@@ -67,6 +67,7 @@ class InvestmentPriceRefreshManager extends ChangeNotifier {
   Timer? _timer;
   Timer? _countdownTimer;
   bool _started = false;
+  bool _disposed = false;
   bool isRefreshing = false;
   String? errorMessage;
   String? infoMessage;
@@ -90,9 +91,10 @@ class InvestmentPriceRefreshManager extends ChangeNotifier {
   }
 
   Future<void> start() async {
-    if (_started) return;
+    if (_started || _disposed) return;
     _started = true;
     final prefs = await SharedPreferences.getInstance();
+    if (_disposed) return;
     interval = MarketRefreshIntervalX.fromStorage(
       prefs.getString(_intervalKey),
     );
@@ -103,12 +105,13 @@ class InvestmentPriceRefreshManager extends ChangeNotifier {
     final attempt = prefs.getString(_lastAttemptKey);
     if (attempt != null) _lastAttemptAt = DateTime.tryParse(attempt);
     await loadCachedPrices();
+    if (_disposed) return;
     _countdownTimer?.cancel();
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (_started) notifyListeners();
+      if (_started && !_disposed) notifyListeners();
     });
     _scheduleNext();
-    if (_isDue) {
+    if (_isDue && !_disposed) {
       await refresh(manual: false);
     }
   }
@@ -137,13 +140,16 @@ class InvestmentPriceRefreshManager extends ChangeNotifier {
   }
 
   Future<void> loadCachedPrices() async {
+    if (_disposed) return;
     final db = await _database.database;
+    if (_disposed) return;
     final rows = await db.query(
       'investment_price_cache',
       where: 'market = ? AND asset_type IN (?, ?)',
       whereArgs: ['INDIA', 'Gold', 'Silver'],
       orderBy: 'asset_type ASC, symbol ASC',
     );
+    if (_disposed) return;
     prices = rows.map(InvestmentMarketPrice.fromMap).toList();
     if (prices.isNotEmpty) {
       final latest = prices
@@ -152,7 +158,7 @@ class InvestmentPriceRefreshManager extends ChangeNotifier {
       lastUpdated ??= latest;
     }
     _updateNextRefresh();
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
   Future<bool> refresh({bool manual = true}) async {
@@ -214,9 +220,11 @@ class InvestmentPriceRefreshManager extends ChangeNotifier {
       return false;
     } finally {
       isRefreshing = false;
-      _scheduleNext();
-      await loadCachedPrices();
-      notifyListeners();
+      if (!_disposed) {
+        _scheduleNext();
+        await loadCachedPrices();
+        if (!_disposed) notifyListeners();
+      }
     }
   }
 
@@ -303,6 +311,8 @@ class InvestmentPriceRefreshManager extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _started = false;
     _timer?.cancel();
     _countdownTimer?.cancel();
     _service.close();

@@ -137,34 +137,54 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
   Future<Map<String, double>> _loadHeldStockPrices(
     List<InvestmentHolding> holdings,
   ) async {
-    final stockSymbols = holdings
-        .where(
-          (h) =>
-              h.quantity > 0 &&
-              h.assetType.toLowerCase() == 'stocks' &&
-              (h.symbol ?? h.assetName).trim().isNotEmpty,
-        )
-        .map((h) => (h.symbol ?? h.assetName).trim())
-        .toSet();
     final result = <String, double>{};
-    for (final raw in stockSymbols) {
-      try {
-        final ticker = _historicalService.normalizeIndianTicker(raw);
-        var series = await _historicalService.readStoredStockSeries(
-          symbol: ticker,
-        );
-        if (series.isEmpty) {
-          series = await _historicalService.loadStockSeries(
+    for (final h in holdings) {
+      if (h.quantity <= 0 || h.quantityUnit == 'Amt.') continue;
+      final type = h.assetType.toLowerCase();
+      final raw = (h.symbol ?? h.assetName).trim();
+      if (raw.isEmpty) continue;
+
+      if (type == 'stocks' ||
+          (type == 'others' && h.symbol != null && h.symbol!.trim().isNotEmpty)) {
+        try {
+          final ticker = _historicalService.normalizeIndianTicker(raw);
+          var series = await _historicalService.readStoredStockSeries(
             symbol: ticker,
-            range: '30D',
           );
+          if (series.isEmpty) {
+            series = await _historicalService.loadStockSeries(
+              symbol: ticker,
+              range: '30D',
+            );
+          }
+          if (series.isNotEmpty) {
+            result[raw.toUpperCase()] = series.last.price;
+            result[ticker.toUpperCase()] = series.last.price;
+          }
+        } catch (_) {
+          // Unsupported or offline symbols stay unvalued cleanly.
         }
-        if (series.isNotEmpty) {
-          result[raw.toUpperCase()] = series.last.price;
-          result[ticker.toUpperCase()] = series.last.price;
+      } else if (type == 'mutual funds' &&
+          h.symbol != null &&
+          RegExp(r'^\d+$').hasMatch(h.symbol!.trim())) {
+        try {
+          final code = h.symbol!.trim();
+          var series = await _historicalService.readStoredStockSeries(
+            symbol: code,
+            assetTypeLabel: 'Mutual Funds',
+            purityLabel: 'MF',
+          );
+          if (series.isEmpty) {
+            series = await _historicalService.loadMutualFundSeries(
+              schemeCode: code,
+            );
+          }
+          if (series.isNotEmpty) {
+            result['MF:$code'] = series.last.price;
+          }
+        } catch (_) {
+          // Keep unvalued cleanly if offline.
         }
-      } catch (_) {
-        // Unsupported or offline stock symbols stay unvalued cleanly.
       }
     }
     return result;
@@ -184,6 +204,7 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
       _holdings.fold(0, (sum, holding) => sum + holding.investedAmount);
 
   double? _currentValueFor(InvestmentHolding holding) {
+    if (holding.quantityUnit == 'Amt.') return null;
     final type = holding.assetType.toLowerCase();
     if (type == 'gold' || type == 'silver') {
       final quote = _priceFor(holding.assetType, 'SELL');
@@ -194,9 +215,15 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
           : holding.quantity;
       return quantity * quote.price;
     }
-    if (type == 'stocks') {
+    if (type == 'stocks' || type == 'others') {
       final key = (holding.symbol ?? holding.assetName).trim().toUpperCase();
       final price = _stockLatestPrices[key];
+      if (price != null && price > 0) {
+        return holding.quantity * price;
+      }
+    }
+    if (type == 'mutual funds' && holding.symbol != null) {
+      final price = _stockLatestPrices['MF:${holding.symbol!.trim()}'];
       if (price != null && price > 0) {
         return holding.quantity * price;
       }
@@ -1018,6 +1045,7 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
   final MarketPriceService _liveMetals = MarketPriceService();
   Timer? _stockLookupDebounce;
   List<StockSearchResult> _stockSuggestions = [];
+  List<MutualFundSearchResult> _mfSuggestions = [];
   bool _saving = false;
   int _lookupGeneration = 0;
 
@@ -1057,8 +1085,26 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
 
   Future<void> _lookupHistoricalRate() async {
     final generation = ++_lookupGeneration;
-    if (_assetType == 'Stocks') {
+    if (_quantityUnit == 'Amt.') {
+      if (_priceController.text.trim().isEmpty) {
+        _priceController.text = '1';
+      }
+      if (mounted) {
+        setState(() {
+          _lookingUpRate = false;
+          _historicalRateMessage =
+              'Amount-based entry: enter total ₹ invested in Amount invested (rate defaults to ₹1).';
+        });
+      }
+      return;
+    }
+    if (_assetType == 'Stocks' ||
+        (_assetType == 'Others' && _symbolController.text.trim().isNotEmpty)) {
       await _lookupStockRate(generation);
+      return;
+    }
+    if (_assetType == 'Mutual Funds') {
+      await _lookupMutualFundRate(generation);
       return;
     }
     if (_assetType != 'Gold' && _assetType != 'Silver') {
@@ -1298,21 +1344,103 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
     }
   }
 
-  void _onStockTextChanged(String value) {
-    if (_assetType != 'Stocks') return;
+  Future<void> _lookupMutualFundRate(int generation) async {
+    final codeInput = _symbolController.text.trim();
+    final nameInput = _nameController.text.trim();
+    final query = codeInput.isNotEmpty ? codeInput : nameInput;
+    if (query.isEmpty) {
+      if (mounted && generation == _lookupGeneration) {
+        setState(() {
+          _lookingUpRate = false;
+          _historicalRateMessage =
+              'Search a Mutual Fund scheme name or AMFI code to auto-fetch its date-wise NAV.';
+        });
+      }
+      return;
+    }
+
+    final requested = DateTime(_date.year, _date.month, _date.day);
+    if (mounted && generation == _lookupGeneration) {
+      setState(() {
+        _lookingUpRate = true;
+        _historicalRateMessage =
+            'Fetching AMFI NAV for "$query" on ${_formatRateDate(requested)}…';
+      });
+    }
+
+    try {
+      final lookup = await _historicalPrices.getMutualFundNavForDateResult(
+        schemeOrQuery: query,
+        date: requested,
+      );
+      if (!mounted || generation != _lookupGeneration) return;
+      if (lookup != null) {
+        final point = lookup.point;
+        if (_symbolController.text.trim().isEmpty && point.symbol != null) {
+          _symbolController.text = point.symbol!;
+        }
+        _priceController.text = point.price.toStringAsFixed(4);
+        setState(() {
+          _historicalRateMessage = lookup.carriedForward
+              ? 'No NAV published on ${_formatRateDate(requested)}; using latest NAV (${_formatRateDate(point.date)} • ${point.source}).'
+              : 'Auto-fetched AMFI NAV • ${_formatRateDate(point.date)} • ${point.source}.';
+        });
+      } else {
+        setState(() {
+          _historicalRateMessage =
+              'No NAV found near ${_formatRateDate(requested)} for "$query". Enter NAV or switch unit to Amt.';
+        });
+      }
+    } catch (error) {
+      if (!mounted || generation != _lookupGeneration) return;
+      setState(() {
+        _historicalRateMessage =
+            'Could not fetch mutual fund NAV: $error';
+      });
+    } finally {
+      if (mounted && generation == _lookupGeneration) {
+        setState(() => _lookingUpRate = false);
+      }
+    }
+  }
+
+  void _onStockTextChanged(String value, {bool fromSymbol = false}) {
+    if (_assetType != 'Stocks' &&
+        _assetType != 'Mutual Funds' &&
+        _assetType != 'Others') {
+      return;
+    }
     _stockLookupDebounce?.cancel();
     final trimmed = value.trim();
     if (trimmed.length < 2) {
-      if (mounted) setState(() => _stockSuggestions = []);
+      if (mounted) {
+        setState(() {
+          _stockSuggestions = [];
+          _mfSuggestions = [];
+        });
+      }
       return;
     }
     _stockLookupDebounce = Timer(
       const Duration(milliseconds: 450),
       () async {
         try {
-          final results = await _historicalPrices.searchStocks(trimmed);
-          if (!mounted) return;
-          setState(() => _stockSuggestions = results);
+          if (_assetType == 'Mutual Funds') {
+            final results = await _historicalPrices.searchMutualFunds(trimmed);
+            if (!mounted) return;
+            setState(() => _mfSuggestions = results);
+            if (fromSymbol && RegExp(r'^\d{5,7}$').hasMatch(trimmed)) {
+              _lookupHistoricalRate();
+            }
+          } else {
+            final results = await _historicalPrices.searchStocks(trimmed);
+            if (!mounted) return;
+            setState(() => _stockSuggestions = results);
+            if (fromSymbol &&
+                RegExp(r'^[A-Za-z0-9._-]{2,20}$').hasMatch(trimmed)) {
+              _lookupHistoricalRate();
+            }
+          }
         } catch (_) {
           // Ignore transient search errors while typing.
         }
@@ -1331,6 +1459,7 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
       _assetType = value;
       _quantityUnit = _defaultUnitFor(value);
       _stockSuggestions = [];
+      _mfSuggestions = [];
       if (!widget.isBuy) {
         final matching = _availableHoldings.where(
           (item) => item.assetType == value,
@@ -1499,6 +1628,40 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
                   },
                 ),
               ],
+              if (_assetType == 'Others' && !isSell) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    for (final preset in const [
+                      ('ETF (Groww)', 'unit'),
+                      ('Fixed Deposit', 'Amt.'),
+                      ('PPF / EPF', 'Amt.'),
+                      ('SGB / Bonds', 'unit'),
+                      ('NPS', 'Amt.'),
+                    ])
+                      ActionChip(
+                        label: Text(preset.$1),
+                        onPressed: () {
+                          setState(() {
+                            if (preset.$1 != 'ETF (Groww)') {
+                              _nameController.text = preset.$1;
+                              _symbolController.clear();
+                            } else {
+                              _nameController.clear();
+                            }
+                            _quantityUnit = preset.$2;
+                            if (_quantityUnit == 'Amt.') {
+                              _priceController.text = '1';
+                            }
+                          });
+                          _lookupHistoricalRate();
+                        },
+                      ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               if (isSell && matchingHoldings.isNotEmpty)
                 DropdownButtonFormField<String>(
@@ -1536,11 +1699,17 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
               else
                 TextFormField(
                   controller: _nameController,
-                  onChanged: _onStockTextChanged,
+                  onChanged: (v) => _onStockTextChanged(v, fromSymbol: false),
                   decoration: InputDecoration(
-                    labelText: 'Asset name',
+                    labelText: _assetType == 'Mutual Funds'
+                        ? 'Scheme / Mutual Fund name'
+                        : 'Asset name',
                     hintText: _assetType == 'Stocks'
                         ? 'e.g. Reliance Industries, Tata Motors'
+                        : _assetType == 'Mutual Funds'
+                        ? 'e.g. Parag Parikh Flexi Cap, SBI Nifty 50'
+                        : _assetType == 'Others'
+                        ? 'e.g. NIFTYBEES ETF, Fixed Deposit, PPF'
                         : 'e.g. 24K Gold, Fine Silver',
                     border: const OutlineInputBorder(),
                   ),
@@ -1556,17 +1725,26 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
                       child: TextFormField(
                         controller: _symbolController,
                         textCapitalization: TextCapitalization.characters,
-                        onChanged: _onStockTextChanged,
+                        onChanged: (v) =>
+                            _onStockTextChanged(v, fromSymbol: true),
                         decoration: InputDecoration(
                           labelText: _assetType == 'Stocks'
-                              ? 'Stock symbol (for live & date rates)'
+                              ? 'Stock symbol (Groww live & historical)'
+                              : _assetType == 'Mutual Funds'
+                              ? 'AMFI scheme code (optional)'
+                              : _assetType == 'Others'
+                              ? 'ETF / Ticker symbol (optional)'
                               : 'Symbol (optional)',
-                          hintText: 'e.g. RELIANCE or TCS',
+                          hintText: _assetType == 'Mutual Funds'
+                              ? 'e.g. 122639 or search fund name above'
+                              : 'e.g. RELIANCE, NIFTYBEES',
                           border: const OutlineInputBorder(),
                         ),
                       ),
                     ),
-                    if (_assetType == 'Stocks') ...[
+                    if (_assetType == 'Stocks' ||
+                        _assetType == 'Mutual Funds' ||
+                        _assetType == 'Others') ...[
                       const SizedBox(width: 8),
                       FilledButton.tonalIcon(
                         onPressed:
@@ -1577,7 +1755,8 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
                     ],
                   ],
                 ),
-                if (_assetType == 'Stocks' && _stockSuggestions.isNotEmpty)
+                if ((_assetType == 'Stocks' || _assetType == 'Others') &&
+                    _stockSuggestions.isNotEmpty)
                   Container(
                     margin: const EdgeInsets.only(top: 6),
                     constraints: const BoxConstraints(maxHeight: 150),
@@ -1608,10 +1787,50 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
                       },
                     ),
                   ),
+                if (_assetType == 'Mutual Funds' && _mfSuggestions.isNotEmpty)
+                  Container(
+                    margin: const EdgeInsets.only(top: 6),
+                    constraints: const BoxConstraints(maxHeight: 160),
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: _mfSuggestions.length,
+                      itemBuilder: (context, index) {
+                        final item = _mfSuggestions[index];
+                        return ListTile(
+                          dense: true,
+                          title: Text(item.schemeName),
+                          subtitle: Text('AMFI Scheme Code: ${item.schemeCode}'),
+                          onTap: () {
+                            setState(() {
+                              _nameController.text = item.schemeName;
+                              _symbolController.text = item.schemeCode;
+                              _mfSuggestions = [];
+                            });
+                            _lookupHistoricalRate();
+                          },
+                        );
+                      },
+                    ),
+                  ),
               ],
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                initialValue: _quantityUnit,
+                key: ValueKey('qty_unit_$_quantityUnit'),
+                initialValue: const [
+                  'gram',
+                  'kg',
+                  'share',
+                  'unit',
+                  'Amt.',
+                ].contains(_quantityUnit)
+                    ? _quantityUnit
+                    : 'unit',
                 decoration: const InputDecoration(
                   labelText: 'Quantity unit',
                   border: OutlineInputBorder(),
@@ -1621,9 +1840,20 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
                   DropdownMenuItem(value: 'kg', child: Text('Kilogram')),
                   DropdownMenuItem(value: 'share', child: Text('Share')),
                   DropdownMenuItem(value: 'unit', child: Text('Unit')),
+                  DropdownMenuItem(
+                    value: 'Amt.',
+                    child: Text('Amt. (₹ invested)'),
+                  ),
                 ],
                 onChanged: (value) {
-                  if (value != null) setState(() => _quantityUnit = value);
+                  if (value == null) return;
+                  setState(() {
+                    _quantityUnit = value;
+                    if (value == 'Amt.') {
+                      _priceController.text = '1';
+                    }
+                  });
+                  _lookupHistoricalRate();
                 },
               ),
               const SizedBox(height: 12),
@@ -1636,16 +1866,22 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
                   FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
                 ],
                 decoration: InputDecoration(
-                  labelText: 'Quantity',
+                  labelText: _quantityUnit == 'Amt.'
+                      ? 'Amount invested (₹)'
+                      : 'Quantity',
                   helperText: isSell && matchingHoldings.isNotEmpty
                       ? 'Available: ${matchingHoldings.firstWhere((item) => item.assetName == _nameController.text, orElse: () => matchingHoldings.first).quantity} $_quantityUnit'
-                      : null,
+                      : (_quantityUnit == 'Amt.'
+                            ? 'Enter total ₹ invested directly'
+                            : null),
                   border: const OutlineInputBorder(),
                 ),
                 validator: (value) {
                   final parsed = double.tryParse(value ?? '');
                   if (parsed == null || parsed <= 0) {
-                    return 'Enter a valid quantity';
+                    return _quantityUnit == 'Amt.'
+                        ? 'Enter a valid invested amount'
+                        : 'Enter a valid quantity';
                   }
                   return null;
                 },
@@ -1664,9 +1900,13 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
                 ],
-                decoration: const InputDecoration(
-                  labelText: 'Rate per unit (₹)',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: _quantityUnit == 'Amt.'
+                      ? 'Rate per ₹1 unit (default 1)'
+                      : (_assetType == 'Mutual Funds'
+                            ? 'NAV per unit (₹)'
+                            : 'Rate per unit (₹)'),
+                  border: const OutlineInputBorder(),
                 ),
                 validator: (value) {
                   final parsed = double.tryParse(value ?? '');

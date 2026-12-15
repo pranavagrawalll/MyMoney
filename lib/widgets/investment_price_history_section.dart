@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Historical & intraday market analysis for Gold, Silver, Copper, ETFs and
-/// custom stocks using Groww, TrackLivePrice/Dharun IBJA, and Westmetall LME.
+/// Historical & live intraday market analysis for Gold, Silver, Physical Copper,
+/// separate Groww Live ETFs, and Custom Stocks.
 class InvestmentPriceHistorySection extends StatefulWidget {
-  const InvestmentPriceHistorySection({super.key});
+  final int reloadToken;
+
+  const InvestmentPriceHistorySection({super.key, this.reloadToken = 0});
 
   @override
   State<InvestmentPriceHistorySection> createState() =>
@@ -20,23 +22,39 @@ class _InvestmentPriceHistorySectionState
   final InvestmentHistoricalPriceService _service =
       InvestmentHistoricalPriceService();
 
-  // Asset choices:
+  static const _stockPrefsKey = 'mymoney_market_watch_custom_stocks';
+  static const _etfPrefsKey = 'mymoney_market_watch_etfs';
+  static const List<String> _defaultEtfs = [
+    'GOLDBEES.NS',
+    'SILVERBEES.NS',
+    'NIFTYBEES.NS',
+    'BANKBEES.NS',
+    'ITBEES.NS',
+    'JUNIORBEES.NS',
+    'CPSEETF.NS',
+  ];
+
+  // Asset categories:
   // - 'Gold': IBJA INR/gram
-  // - 'GoldETF': Groww NSE GOLDBEES live OHLCV
   // - 'Silver': IBJA INR/gram
-  // - 'SilverETF': Groww NSE SILVERBEES live OHLCV
-  // - 'Copper': Westmetall LME + Frankfurter INR/kg
-  // - 'CopperStock': Groww NSE HINDCOPPER live OHLCV
+  // - 'Copper': Physical Copper (Westmetall LME + Frankfurter INR/kg)
+  // - 'ETFs': Completely separate Groww Live ETFs section
   // - 'Stocks': Custom Groww NSE/BSE stocks
   String _asset = 'Gold';
   String _purity = '24K';
   String? _selectedStockSymbol;
   List<String> _customStocks = [];
-  static const _stockPrefsKey = 'mymoney_market_watch_custom_stocks';
+  String _selectedEtfSymbol = 'GOLDBEES.NS';
+  List<String> _etfList = List<String>.from(_defaultEtfs);
   String _range = '90D';
-  String _chartType = 'Candles'; // 'Candles' or 'Line'
+  String _chartType = 'Candles';
+  bool _liveAutoRefresh = true;
+  DateTime? _lastLiveTickAt;
+  Timer? _liveTimer;
+
   bool _loading = true;
   bool _refreshing = false;
+  bool _disposed = false;
   String? _fetchError;
   List<HistoricalPricePoint> _allPoints = [];
   int? _selectedIndex;
@@ -49,16 +67,10 @@ class _InvestmentPriceHistorySectionState
   Map<String, List<HistoricalPricePoint>> _comparisonSeries = {};
   int _loadGeneration = 0;
 
-  bool get _isGrowwAsset =>
-      _asset == 'Stocks' ||
-      _asset == 'GoldETF' ||
-      _asset == 'SilverETF' ||
-      _asset == 'CopperStock';
+  bool get _isGrowwAsset => _asset == 'Stocks' || _asset == 'ETFs';
 
   String? get _activeGrowwSymbol => switch (_asset) {
-    'GoldETF' => 'GOLDBEES.NS',
-    'SilverETF' => 'SILVERBEES.NS',
-    'CopperStock' => 'HINDCOPPER.NS',
+    'ETFs' => _selectedEtfSymbol,
     'Stocks' => _selectedStockSymbol,
     _ => null,
   };
@@ -66,7 +78,8 @@ class _InvestmentPriceHistorySectionState
   String get _unitLabel => switch (_asset) {
     'Copper' => 'kg',
     'Gold' || 'Silver' => 'gram',
-    _ => 'unit',
+    'ETFs' => 'unit',
+    _ => 'share',
   };
 
   DateTime? get _fromDate {
@@ -97,10 +110,86 @@ class _InvestmentPriceHistorySectionState
         .where((point) => !point.date.isBefore(from))
         .toList();
     if (_range == '1D' && filtered.isEmpty && _allPoints.isNotEmpty) {
-      // If market hasn't published today (weekend/holiday), show latest day.
       return [_allPoints.last];
     }
     return filtered;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeChart();
+  }
+
+  @override
+  void didUpdateWidget(covariant InvestmentPriceHistorySection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reloadToken != widget.reloadToken) {
+      _load();
+    }
+  }
+
+  Future<void> _initializeChart() async {
+    await _loadSavedLists();
+    unawaited(_service.ensureDailyHistorySynced());
+    if (mounted) {
+      await _load();
+      _configureLiveTimer();
+    }
+  }
+
+  Future<void> _loadSavedLists() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedStocks = prefs.getStringList(_stockPrefsKey) ?? [];
+    final savedEtfs = prefs.getStringList(_etfPrefsKey);
+    if (!mounted) return;
+    setState(() {
+      _customStocks = savedStocks.toSet().toList();
+      if (_selectedStockSymbol == null ||
+          !_customStocks.contains(_selectedStockSymbol)) {
+        _selectedStockSymbol = _customStocks.isNotEmpty
+            ? _customStocks.first
+            : null;
+      }
+      _etfList = (savedEtfs != null && savedEtfs.isNotEmpty)
+          ? savedEtfs.toSet().toList()
+          : List<String>.from(_defaultEtfs);
+      if (!_etfList.contains(_selectedEtfSymbol)) {
+        _selectedEtfSymbol = _etfList.first;
+      }
+    });
+  }
+
+  void _configureLiveTimer() {
+    _liveTimer?.cancel();
+    if (!mounted || !_liveAutoRefresh || !_isGrowwAsset) return;
+    if (_activeGrowwSymbol == null) return;
+    _liveTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (!mounted || !_liveAutoRefresh || !_isGrowwAsset) return;
+      _pollLiveTick();
+    });
+  }
+
+  Future<void> _pollLiveTick() async {
+    final sym = _activeGrowwSymbol;
+    if (sym == null || _refreshing) return;
+    try {
+      final loaded = await _service.loadStockSeries(
+        symbol: sym,
+        range: _range,
+        forceRefresh: true,
+        assetTypeLabel: _asset == 'ETFs' ? 'ETFs' : 'Stocks',
+        purityLabel: _asset == 'ETFs' ? 'ETF' : 'CUSTOM',
+      );
+      if (!mounted || _activeGrowwSymbol != sym) return;
+      setState(() {
+        _allPoints = loaded;
+        _lastLiveTickAt = DateTime.now();
+        _fetchError = null;
+      });
+    } catch (_) {
+      // Keep last good live candles visible if a poll misses.
+    }
   }
 
   Future<Map<String, List<HistoricalPricePoint>>> _readComparisonFromCache({
@@ -153,8 +242,8 @@ class _InvestmentPriceHistorySectionState
       return _service.readStoredStockSeries(
         symbol: growwSym,
         from: _range == '1D' ? null : from,
-        assetTypeLabel: _asset == 'Stocks' ? 'Stocks' : _asset,
-        purityLabel: _asset == 'Stocks' ? 'CUSTOM' : 'GROWW',
+        assetTypeLabel: _asset == 'ETFs' ? 'ETFs' : 'Stocks',
+        purityLabel: _asset == 'ETFs' ? 'ETF' : 'CUSTOM',
       );
     }
     if (_asset == 'Copper') {
@@ -189,11 +278,12 @@ class _InvestmentPriceHistorySectionState
     });
 
     try {
-      final cached = await Future.wait([
+      if (_disposed) return;
+      final cached = await Future.wait<dynamic>([
         _readCachedForActive(from),
         _readComparisonFromCache(from: from),
       ]);
-      if (!mounted || generation != _loadGeneration) return;
+      if (!mounted || _disposed || generation != _loadGeneration) return;
       setState(() {
         _allPoints = cached[0] as List<HistoricalPricePoint>;
         _comparisonSeries =
@@ -209,21 +299,18 @@ class _InvestmentPriceHistorySectionState
     }
 
     final fetchErrors = <String>[];
-    List<HistoricalPricePoint>? liveIntraday;
+    List<HistoricalPricePoint>? liveSeries;
     try {
       if (_isGrowwAsset && growwSym != null) {
-        final loaded = await _service.loadStockSeries(
+        liveSeries = await _service.loadStockSeries(
           symbol: growwSym,
           range: _range,
           forceRefresh: force,
-          assetTypeLabel: selectedAsset == 'Stocks' ? 'Stocks' : selectedAsset,
-          purityLabel: selectedAsset == 'Stocks' ? 'CUSTOM' : 'GROWW',
+          assetTypeLabel: selectedAsset == 'ETFs' ? 'ETFs' : 'Stocks',
+          purityLabel: selectedAsset == 'ETFs' ? 'ETF' : 'CUSTOM',
         );
-        if (_range == '1D') {
-          liveIntraday = loaded;
-        }
       } else if (selectedAsset == 'Copper') {
-        await _service.loadCopperSeries(forceRefresh: force);
+        liveSeries = await _service.loadCopperSeries(forceRefresh: force);
       } else if (selectedAsset == 'Gold' || selectedAsset == 'Silver') {
         await _service.loadSeries(
           assetType: selectedAsset,
@@ -235,20 +322,24 @@ class _InvestmentPriceHistorySectionState
       fetchErrors.add(error.toString());
     }
 
-    if (!mounted || generation != _loadGeneration) return;
+    if (!mounted || _disposed || generation != _loadGeneration) return;
     try {
-      final refreshed = await Future.wait([
-        liveIntraday != null
-            ? Future.value(liveIntraday)
+      final refreshed = await Future.wait<dynamic>([
+        liveSeries != null && (selectedAsset != 'Copper' && _range == '1D' || selectedAsset == 'Copper' && _range == 'All')
+            ? Future.value(liveSeries)
             : _readCachedForActive(from),
         _readComparisonFromCache(from: from),
       ]);
-      if (!mounted || generation != _loadGeneration) return;
-      final rows = refreshed[0] as List<HistoricalPricePoint>;
+      if (!mounted || _disposed || generation != _loadGeneration) return;
+      var rows = refreshed[0] as List<HistoricalPricePoint>;
+      if (rows.isEmpty && liveSeries != null && liveSeries.isNotEmpty) {
+        rows = liveSeries;
+      }
       setState(() {
         _allPoints = rows;
         _comparisonSeries =
             refreshed[1] as Map<String, List<HistoricalPricePoint>>;
+        _lastLiveTickAt = _isGrowwAsset ? DateTime.now() : _lastLiveTickAt;
         _loading = false;
         _refreshing = false;
         _fetchError = rows.isEmpty && fetchErrors.isNotEmpty
@@ -265,155 +356,14 @@ class _InvestmentPriceHistorySectionState
     }
   }
 
-  @override
-  void initState() {
-    super.initState();
-    _initializeChart();
-  }
-
-  Future<void> _initializeChart() async {
-    await _loadCustomStocks();
-    // Sync everyday Gold/Silver/Copper history in background so all dates stay populated.
-    unawaited(_service.ensureDailyHistorySynced());
-    if (mounted) await _load();
-  }
-
-  Future<void> _loadCustomStocks() async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getStringList(_stockPrefsKey) ?? [];
-    if (!mounted) return;
-    setState(() {
-      _customStocks = saved;
-      if (_selectedStockSymbol == null ||
-          !saved.contains(_selectedStockSymbol)) {
-        _selectedStockSymbol = saved.isNotEmpty ? saved.first : null;
-      }
-    });
-  }
-
-  Future<void> _addCustomStock() async {
-    final controller = TextEditingController();
-    var searchResults = <StockSearchResult>[];
-    var searching = false;
-    String? searchError;
-    Timer? debounce;
-
+  Future<void> _addInstrument({required bool isEtf}) async {
     final selectedTicker = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          Future<void> runSearch(String query) async {
-            final trimmed = query.trim();
-            if (trimmed.length < 2) {
-              setDialogState(() {
-                searchResults = [];
-                searching = false;
-                searchError = null;
-              });
-              return;
-            }
-            setDialogState(() {
-              searching = true;
-              searchError = null;
-            });
-            try {
-              final results = await _service.searchStocks(trimmed);
-              if (!dialogContext.mounted) return;
-              setDialogState(() {
-                searchResults = results;
-                searching = false;
-              });
-            } catch (error) {
-              if (!dialogContext.mounted) return;
-              setDialogState(() {
-                searching = false;
-                searchError = error.toString();
-              });
-            }
-          }
-
-          return AlertDialog(
-            title: const Text('Add custom stock'),
-            content: SizedBox(
-              width: 420,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    controller: controller,
-                    autofocus: true,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(
-                      labelText: 'Stock name or symbol',
-                      hintText: 'e.g. RELIANCE, TCS, Tata Motors',
-                      helperText: 'Powered by Groww (NSE/BSE)',
-                    ),
-                    onChanged: (value) {
-                      debounce?.cancel();
-                      debounce = Timer(
-                        const Duration(milliseconds: 350),
-                        () => runSearch(value),
-                      );
-                    },
-                    onSubmitted: (value) => Navigator.pop(dialogContext, value),
-                  ),
-                  if (searching)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 10),
-                      child: LinearProgressIndicator(minHeight: 2),
-                    ),
-                  if (searchError != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        searchError!,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    ),
-                  if (searchResults.isNotEmpty)
-                    Container(
-                      margin: const EdgeInsets.only(top: 8),
-                      constraints: const BoxConstraints(maxHeight: 210),
-                      child: ListView.builder(
-                        shrinkWrap: true,
-                        itemCount: searchResults.length,
-                        itemBuilder: (context, index) {
-                          final item = searchResults[index];
-                          return ListTile(
-                            dense: true,
-                            title: Text(item.title),
-                            subtitle: Text('${item.exchange}: ${item.symbol}'),
-                            trailing: const Icon(Icons.add_circle_outline),
-                            onTap: () => Navigator.pop(
-                              dialogContext,
-                              item.normalizedTicker,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, controller.text),
-                child: const Text('Add stock'),
-              ),
-            ],
-          );
-        },
+      builder: (_) => _AddGrowwInstrumentDialog(
+        service: _service,
+        isEtf: isEtf,
       ),
     );
-    debounce?.cancel();
-    controller.dispose();
     if (selectedTicker == null || selectedTicker.trim().isEmpty || !mounted) {
       return;
     }
@@ -421,41 +371,62 @@ class _InvestmentPriceHistorySectionState
     try {
       final ticker = await _service.resolveStockSymbol(selectedTicker);
       if (!mounted) return;
-      if (_customStocks.contains(ticker)) {
+      final list = isEtf ? _etfList : _customStocks;
+      final prefsKey = isEtf ? _etfPrefsKey : _stockPrefsKey;
+
+      if (list.contains(ticker)) {
         setState(() {
-          _selectedStockSymbol = ticker;
-          _asset = 'Stocks';
+          if (isEtf) {
+            _selectedEtfSymbol = ticker;
+            _asset = 'ETFs';
+          } else {
+            _selectedStockSymbol = ticker;
+            _asset = 'Stocks';
+          }
         });
+        _configureLiveTimer();
         await _load(force: true);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('$ticker is already in your watchlist.')),
+            SnackBar(content: Text('$ticker is already in your list.')),
           );
         }
         return;
       }
 
-      // Verify Groww data works before adding to watchlist.
       await _service.loadStockSeries(
         symbol: ticker,
         range: _range,
         forceRefresh: true,
+        assetTypeLabel: isEtf ? 'ETFs' : 'Stocks',
+        purityLabel: isEtf ? 'ETF' : 'CUSTOM',
       );
 
-      final updated = [..._customStocks, ticker];
+      final updated = [...list, ticker];
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_stockPrefsKey, updated);
+      await prefs.setStringList(prefsKey, updated);
       if (!mounted) return;
       setState(() {
-        _customStocks = updated;
-        _selectedStockSymbol = ticker;
-        _asset = 'Stocks';
+        if (isEtf) {
+          _etfList = updated;
+          _selectedEtfSymbol = ticker;
+          _asset = 'ETFs';
+        } else {
+          _customStocks = updated;
+          _selectedStockSymbol = ticker;
+          _asset = 'Stocks';
+        }
       });
+      _configureLiveTimer();
       await _load();
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not add stock: $error')),
+        SnackBar(
+          content: Text(
+            'Could not add ${isEtf ? 'ETF' : 'stock'}: $error',
+          ),
+        ),
       );
     }
   }
@@ -472,12 +443,15 @@ class _InvestmentPriceHistorySectionState
       _selectedStockSymbol = updated.isEmpty ? null : updated.first;
       if (updated.isEmpty) _asset = 'Gold';
     });
+    _configureLiveTimer();
     _load();
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _loadGeneration++;
+    _liveTimer?.cancel();
     _service.close();
     super.dispose();
   }
@@ -635,10 +609,10 @@ class _InvestmentPriceHistorySectionState
 
   String _friendlyFetchError(String error) {
     if (error.contains('HTTP 500')) {
-      return 'Data provider is temporarily returning a server error (HTTP 500). Showing saved data; try refresh later.';
+      return 'Data provider returned HTTP 500. Showing saved data; try refresh later.';
     }
     if (error.contains('HTTP 503')) {
-      return 'Data provider is temporarily unavailable. Showing saved data; try again later.';
+      return 'Data provider temporarily unavailable. Showing saved data; try again later.';
     }
     return 'Could not refresh the provider. Showing saved data where available. $error';
   }
@@ -655,13 +629,9 @@ class _InvestmentPriceHistorySectionState
   String _subtitleForAsset() {
     return switch (_asset) {
       'Stocks' =>
-        'Groww live/historical OHLCV • ${_selectedStockSymbol ?? 'Select a stock'}',
-      'GoldETF' => 'Groww NSE GOLDBEES ETF • Live 5m / Daily OHLCV • ₹/unit',
-      'SilverETF' =>
-        'Groww NSE SILVERBEES ETF • Live 5m / Daily OHLCV • ₹/unit',
+        'Groww Live Stocks (NSE/BSE) • ${_selectedStockSymbol ?? 'Select a stock'}',
+      'ETFs' => 'Groww Live ETFs • $_selectedEtfSymbol • ₹/unit',
       'Copper' => 'Westmetall LME Cash + Frankfurter USD/INR • ₹/kg',
-      'CopperStock' =>
-        'Groww NSE HINDCOPPER • Live 5m / Daily OHLCV • ₹/share',
       _ => 'TrackLivePrice + Dharun IBJA daily benchmark • ₹/gram',
     };
   }
@@ -669,12 +639,20 @@ class _InvestmentPriceHistorySectionState
   String _selectedPointSummary(HistoricalPricePoint p) {
     final when = _date(p.date, includeTime: p.isIntraday);
     if (p.hasOhlc) {
+      final vol = p.volume == null ? '' : '  Vol ${_compactVol(p.volume!)}';
       return '$when  •  O ₹${p.open!.toStringAsFixed(2)}  '
           'H ₹${p.high!.toStringAsFixed(2)}  '
           'L ₹${p.low!.toStringAsFixed(2)}  '
-          'C ₹${p.price.toStringAsFixed(2)}';
+          'C ₹${p.price.toStringAsFixed(2)}$vol';
     }
     return '$when  •  ₹${p.price.toStringAsFixed(2)} / $_unitLabel';
+  }
+
+  String _compactVol(double v) {
+    if (v >= 10000000) return '${(v / 10000000).toStringAsFixed(2)}Cr';
+    if (v >= 100000) return '${(v / 100000).toStringAsFixed(2)}L';
+    if (v >= 1000) return '${(v / 1000).toStringAsFixed(1)}K';
+    return v.toStringAsFixed(0);
   }
 
   @override
@@ -691,12 +669,17 @@ class _InvestmentPriceHistorySectionState
     final average = prices.isEmpty
         ? 0.0
         : prices.reduce((a, b) => a + b) / prices.length;
-    final change = prices.length < 2 || prices.first == 0
-        ? null
-        : ((prices.last - prices.first) / prices.first) * 100;
+    final latestPoint = points.isEmpty ? null : points.last;
+    final firstPrice = points.isEmpty ? null : (points.first.open ?? points.first.price);
+    final absChange = (latestPoint != null && firstPrice != null)
+        ? latestPoint.price - firstPrice
+        : null;
+    final change = (absChange != null && firstPrice != null && firstPrice != 0)
+        ? (absChange / firstPrice) * 100
+        : null;
     final selected = _selectedIndex != null && _selectedIndex! < points.length
         ? points[_selectedIndex!]
-        : (points.isEmpty ? null : points.last);
+        : latestPoint;
     final hasAnyOhlc = points.any((p) => p.hasOhlc);
     final months = _monthlyAverages;
     final moves = _dailyMoves;
@@ -756,12 +739,27 @@ class _InvestmentPriceHistorySectionState
               children: [
                 Expanded(
                   child: Text(
-                    'Market Charts & Candles',
+                    'Market Charts & Live Candles',
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
+                if (_isGrowwAsset)
+                  IconButton(
+                    tooltip: _liveAutoRefresh
+                        ? 'Pause live candle stream'
+                        : 'Resume live candle stream',
+                    onPressed: () {
+                      setState(() => _liveAutoRefresh = !_liveAutoRefresh);
+                      _configureLiveTimer();
+                    },
+                    icon: Icon(
+                      _liveAutoRefresh
+                          ? Icons.pause_circle_outline_rounded
+                          : Icons.play_circle_outline_rounded,
+                    ),
+                  ),
                 IconButton(
                   tooltip: 'Refresh chart data',
                   onPressed: (_loading || _refreshing)
@@ -794,44 +792,60 @@ class _InvestmentPriceHistorySectionState
                   items: const [
                     DropdownMenuItem(value: 'Gold', child: Text('Gold (IBJA)')),
                     DropdownMenuItem(
-                      value: 'GoldETF',
-                      child: Text('Gold ETF • GOLDBEES (Live)'),
-                    ),
-                    DropdownMenuItem(
                       value: 'Silver',
                       child: Text('Silver (IBJA)'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'SilverETF',
-                      child: Text('Silver ETF • SILVERBEES (Live)'),
                     ),
                     DropdownMenuItem(
                       value: 'Copper',
                       child: Text('Physical Copper (LME)'),
                     ),
                     DropdownMenuItem(
-                      value: 'CopperStock',
-                      child: Text('Copper • HINDCOPPER (Live)'),
+                      value: 'ETFs',
+                      child: Text('ETFs (Groww Live)'),
                     ),
                     DropdownMenuItem(
                       value: 'Stocks',
-                      child: Text('Custom stocks'),
+                      child: Text('Custom Stocks (Groww Live)'),
                     ),
                   ],
-                  onChanged: _loading
-                      ? null
-                      : (value) {
-                          if (value == null) return;
-                          setState(() => _asset = value);
-                          _load(force: true);
-                        },
+                  onChanged: (value) {
+                    if (value == null) return;
+                    setState(() => _asset = value);
+                    _configureLiveTimer();
+                    _load(force: true);
+                  },
                 ),
+                if (_asset == 'ETFs') ...[
+                  DropdownButton<String>(
+                    value: _etfList.contains(_selectedEtfSymbol)
+                        ? _selectedEtfSymbol
+                        : _etfList.first,
+                    items: _etfList
+                        .map(
+                          (ticker) => DropdownMenuItem(
+                            value: ticker,
+                            child: Text(ticker),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => _selectedEtfSymbol = value);
+                      _configureLiveTimer();
+                      _load(force: true);
+                    },
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => _addInstrument(isEtf: true),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add ETF'),
+                  ),
+                ],
                 if (_asset == 'Stocks') ...[
                   DropdownButton<String>(
-                    value:
-                        _customStocks.contains(_selectedStockSymbol)
-                            ? _selectedStockSymbol
-                            : null,
+                    value: _customStocks.contains(_selectedStockSymbol)
+                        ? _selectedStockSymbol
+                        : null,
                     hint: const Text('Select stock'),
                     items: _customStocks
                         .map(
@@ -841,16 +855,17 @@ class _InvestmentPriceHistorySectionState
                           ),
                         )
                         .toList(),
-                    onChanged: _loading || _customStocks.isEmpty
+                    onChanged: _customStocks.isEmpty
                         ? null
                         : (value) {
                             if (value == null) return;
                             setState(() => _selectedStockSymbol = value);
+                            _configureLiveTimer();
                             _load();
                           },
                   ),
                   OutlinedButton.icon(
-                    onPressed: _addCustomStock,
+                    onPressed: () => _addInstrument(isEtf: false),
                     icon: const Icon(Icons.add),
                     label: const Text('Add stock'),
                   ),
@@ -869,13 +884,11 @@ class _InvestmentPriceHistorySectionState
                       DropdownMenuItem(value: '22K', child: Text('22K')),
                       DropdownMenuItem(value: '18K', child: Text('18K')),
                     ],
-                    onChanged: _loading
-                        ? null
-                        : (value) {
-                            if (value == null) return;
-                            setState(() => _purity = value);
-                            _load(force: true);
-                          },
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => _purity = value);
+                      _load(force: true);
+                    },
                   ),
                 DropdownButton<String>(
                   value: _range,
@@ -887,13 +900,11 @@ class _InvestmentPriceHistorySectionState
                     DropdownMenuItem(value: '1Y', child: Text('1 year')),
                     DropdownMenuItem(value: 'All', child: Text('All history')),
                   ],
-                  onChanged: _loading
-                      ? null
-                      : (value) {
-                          if (value == null) return;
-                          setState(() => _range = value);
-                          _load();
-                        },
+                  onChanged: (value) {
+                    if (value == null) return;
+                    setState(() => _range = value);
+                    _load();
+                  },
                 ),
                 SegmentedButton<String>(
                   segments: const [
@@ -914,40 +925,6 @@ class _InvestmentPriceHistorySectionState
                 ),
               ],
             ),
-            if (_range == '1D' && !_isGrowwAsset) ...[
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    '1D intraday 5-minute candles are available via Groww live feeds:',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  ActionChip(
-                    label: Text(
-                      _asset == 'Gold'
-                          ? 'Open GOLDBEES 1D Candles'
-                          : _asset == 'Silver'
-                          ? 'Open SILVERBEES 1D Candles'
-                          : 'Open HINDCOPPER 1D Candles',
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        _asset = _asset == 'Gold'
-                            ? 'GoldETF'
-                            : _asset == 'Silver'
-                            ? 'SilverETF'
-                            : 'CopperStock';
-                        _chartType = 'Candles';
-                      });
-                      _load(force: true);
-                    },
-                  ),
-                ],
-              ),
-            ],
             if (_asset == 'Stocks' && _customStocks.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 18),
@@ -957,7 +934,7 @@ class _InvestmentPriceHistorySectionState
                     const Text('Your custom stock watchlist is empty.'),
                     const SizedBox(height: 8),
                     FilledButton.icon(
-                      onPressed: _addCustomStock,
+                      onPressed: () => _addInstrument(isEtf: false),
                       icon: const Icon(Icons.add),
                       label: const Text('Add your first stock'),
                     ),
@@ -990,40 +967,122 @@ class _InvestmentPriceHistorySectionState
                     style: TextStyle(color: theme.colorScheme.error),
                   ),
                 ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
+              // Groww-style Live Price Header
               Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Text(
-                    _chartType == 'Candles' ? 'Candlestick chart' : 'Price trend',
-                    style: theme.textTheme.titleMedium,
+                    '₹${latestPoint!.price.toStringAsFixed(2)}',
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                  const SizedBox(width: 8),
-                  if (_chartType == 'Candles' && !hasAnyOhlc)
-                    Text(
-                      '(Single daily close source — no intraday range)',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                  const SizedBox(width: 10),
+                  if (absChange != null && change != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: (absChange >= 0 ? Colors.green : Colors.red)
+                            .withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '${absChange >= 0 ? '+' : ''}₹${absChange.toStringAsFixed(2)} (${change >= 0 ? '+' : ''}${change.toStringAsFixed(2)}%)',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: absChange >= 0
+                              ? Colors.green.shade700
+                              : Colors.red.shade700,
+                        ),
+                      ),
+                    ),
+                  const Spacer(),
+                  if (_isGrowwAsset)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color:
+                            (_liveAutoRefresh ? Colors.green : Colors.blueGrey)
+                                .withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.circle,
+                            size: 8,
+                            color: _liveAutoRefresh
+                                ? Colors.green.shade700
+                                : Colors.blueGrey,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            _liveAutoRefresh
+                                ? (_lastLiveTickAt == null
+                                      ? 'LIVE 10s'
+                                      : 'LIVE • ${_lastLiveTickAt!.hour.toString().padLeft(2, '0')}:${_lastLiveTickAt!.minute.toString().padLeft(2, '0')}:${_lastLiveTickAt!.second.toString().padLeft(2, '0')}')
+                                : 'PAUSED',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: _liveAutoRefresh
+                                  ? Colors.green.shade700
+                                  : Colors.blueGrey,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                 ],
               ),
-              const SizedBox(height: 8),
+              if (selected != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    _selectedPointSummary(selected),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              if (_chartType == 'Candles' && !hasAnyOhlc)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Daily benchmark feed publishes a single daily settlement rate (no intraday O/H/L). Showing connected trend markers; use ETFs (Groww Live) for live 5-min OHLC candles.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 10),
               SizedBox(
-                height: 230,
+                height: 270,
                 width: double.infinity,
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    int indexAt(Offset position) =>
-                        points.length <= 1 || constraints.maxWidth <= 0
+                    const rightAxisWidth = 64.0;
+                    final chartWidth = math.max(
+                      1.0,
+                      constraints.maxWidth - rightAxisWidth,
+                    );
+                    int indexAt(Offset position) => points.length <= 1
                         ? 0
-                        : ((position.dx / constraints.maxWidth).clamp(
-                                    0.0,
-                                    1.0,
-                                  ) *
+                        : ((position.dx / chartWidth).clamp(0.0, 1.0) *
                                   (points.length - 1))
                               .round();
                     return MouseRegion(
-                      cursor: SystemMouseCursors.click,
+                      cursor: SystemMouseCursors.precise,
+                      onExit: (_) => setState(() => _selectedIndex = null),
                       onHover: (event) => setState(
                         () => _selectedIndex = indexAt(event.localPosition),
                       ),
@@ -1043,7 +1102,10 @@ class _InvestmentPriceHistorySectionState
                               ? _CandlestickChartPainter(
                                   points: points,
                                   gridColor: theme.dividerColor,
+                                  labelColor:
+                                      theme.colorScheme.onSurfaceVariant,
                                   selectedIndex: _selectedIndex,
+                                  isIntraday: _range == '1D' && _isGrowwAsset,
                                 )
                               : _LineChartPainter(
                                   values: prices,
@@ -1058,14 +1120,6 @@ class _InvestmentPriceHistorySectionState
                   },
                 ),
               ),
-              if (selected != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    _selectedPointSummary(selected),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
               const SizedBox(height: 16),
               Wrap(
                 spacing: 22,
@@ -1590,6 +1644,149 @@ class _InvestmentPriceHistorySectionState
   }
 }
 
+class _AddGrowwInstrumentDialog extends StatefulWidget {
+  final InvestmentHistoricalPriceService service;
+  final bool isEtf;
+
+  const _AddGrowwInstrumentDialog({
+    required this.service,
+    required this.isEtf,
+  });
+
+  @override
+  State<_AddGrowwInstrumentDialog> createState() =>
+      _AddGrowwInstrumentDialogState();
+}
+
+class _AddGrowwInstrumentDialogState extends State<_AddGrowwInstrumentDialog> {
+  final TextEditingController _controller = TextEditingController();
+  Timer? _debounce;
+  List<StockSearchResult> _results = [];
+  bool _searching = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _runSearch(String query) async {
+    final trimmed = query.trim();
+    if (trimmed.length < 2) {
+      if (!mounted) return;
+      setState(() {
+        _results = [];
+        _searching = false;
+        _error = null;
+      });
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _searching = true;
+      _error = null;
+    });
+    try {
+      final matches = await widget.service.searchStocks(trimmed);
+      if (!mounted) return;
+      setState(() {
+        _results = matches;
+        _searching = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _searching = false;
+        _error = error.toString();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.isEtf ? 'Add ETF (Groww)' : 'Add custom stock'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(
+                labelText: widget.isEtf
+                    ? 'ETF symbol or name'
+                    : 'Stock name or symbol',
+                hintText: widget.isEtf
+                    ? 'e.g. NIFTYBEES, GOLDBEES, BANKBEES'
+                    : 'e.g. RELIANCE, TCS, Tata Motors',
+                helperText: 'Powered by Groww (NSE/BSE)',
+              ),
+              onChanged: (value) {
+                _debounce?.cancel();
+                _debounce = Timer(
+                  const Duration(milliseconds: 350),
+                  () => _runSearch(value),
+                );
+              },
+              onSubmitted: (value) => Navigator.of(context).pop(value),
+            ),
+            if (_searching)
+              const Padding(
+                padding: EdgeInsets.only(top: 10),
+                child: LinearProgressIndicator(minHeight: 2),
+              ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _error!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ),
+            if (_results.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.only(top: 8),
+                constraints: const BoxConstraints(maxHeight: 210),
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: _results.length,
+                  itemBuilder: (context, index) {
+                    final item = _results[index];
+                    return ListTile(
+                      dense: true,
+                      title: Text(item.title),
+                      subtitle: Text('${item.exchange}: ${item.symbol}'),
+                      trailing: const Icon(Icons.add_circle_outline),
+                      onTap: () => Navigator.of(context).pop(item.normalizedTicker),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: Text(widget.isEtf ? 'Add ETF' : 'Add stock'),
+        ),
+      ],
+    );
+  }
+}
+
 class _MonthAverage {
   const _MonthAverage(this.month, this.average, this.count);
   final String month;
@@ -1607,21 +1804,39 @@ class _CandlestickChartPainter extends CustomPainter {
   const _CandlestickChartPainter({
     required this.points,
     required this.gridColor,
+    required this.labelColor,
     required this.selectedIndex,
+    required this.isIntraday,
   });
 
   final List<HistoricalPricePoint> points;
   final Color gridColor;
+  final Color labelColor;
   final int? selectedIndex;
+  final bool isIntraday;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (points.isEmpty) return;
-    const pad = 12.0;
-    final rect = Rect.fromLTRB(pad, pad, size.width - pad, size.height - pad);
+    const padTop = 10.0;
+    const padLeft = 6.0;
+    const rightAxisWidth = 64.0;
+    const bottomAxisHeight = 20.0;
+    final hasVolume = points.any((p) => (p.volume ?? 0) > 0);
+    final totalChartHeight = size.height - padTop - bottomAxisHeight;
+    final priceHeight = hasVolume ? totalChartHeight * 0.78 : totalChartHeight;
+    final priceRect = Rect.fromLTWH(
+      padLeft,
+      padTop,
+      math.max(1.0, size.width - padLeft - rightAxisWidth),
+      math.max(1.0, priceHeight),
+    );
+    final volumeTop = priceRect.bottom + 4;
+    final volumeHeight = math.max(0.0, size.height - bottomAxisHeight - volumeTop);
 
     double minVal = double.infinity;
     double maxVal = double.negativeInfinity;
+    double maxVol = 0;
     for (final p in points) {
       final lo = p.low ?? p.price;
       final hi = p.high ?? p.price;
@@ -1629,28 +1844,60 @@ class _CandlestickChartPainter extends CustomPainter {
       if (hi > maxVal) maxVal = hi;
       if (p.price < minVal) minVal = p.price;
       if (p.price > maxVal) maxVal = p.price;
+      if ((p.volume ?? 0) > maxVol) maxVol = p.volume!;
     }
-    final span = maxVal == minVal ? 1.0 : maxVal - minVal;
+    final rawSpan = maxVal - minVal;
+    final padSpan = rawSpan == 0 ? 1.0 : rawSpan * 0.06;
+    minVal -= padSpan;
+    maxVal += padSpan;
+    final span = maxVal - minVal;
 
+    double yFor(double v) =>
+        priceRect.bottom - ((v - minVal) / span) * priceRect.height;
+
+    // Gridlines + Right-axis Y labels
     for (var i = 0; i <= 3; i++) {
-      final y = rect.top + rect.height * i / 3;
+      final y = priceRect.top + priceRect.height * i / 3;
       canvas.drawLine(
-        Offset(rect.left, y),
-        Offset(rect.right, y),
+        Offset(priceRect.left, y),
+        Offset(priceRect.right, y),
         Paint()
-          ..color = gridColor
-          ..strokeWidth = 1,
+          ..color = gridColor.withValues(alpha: 0.55)
+          ..strokeWidth = 0.8,
+      );
+      final labelVal = maxVal - (span * i / 3);
+      _drawText(
+        canvas,
+        '₹${labelVal.toStringAsFixed(labelVal >= 1000 ? 0 : 2)}',
+        Offset(priceRect.right + 6, y - 6),
+        labelColor,
       );
     }
 
-    double yFor(double v) => rect.bottom - ((v - minVal) / span) * rect.height;
+    final slot = priceRect.width / points.length;
+    final bodyWidth = math.max(2.0, math.min(13.0, slot * 0.62));
+    final hasAnyOhlc = points.any((p) => p.hasOhlc);
 
-    final slot = rect.width / points.length;
-    final bodyWidth = math.max(2.0, math.min(14.0, slot * 0.62));
+    // Connect settlement-only points cleanly so single-rate series (LME Copper) render clearly.
+    if (!hasAnyOhlc && points.length > 1) {
+      for (var i = 1; i < points.length; i++) {
+        final cx1 = priceRect.left + slot * (i - 1) + slot / 2;
+        final cx2 = priceRect.left + slot * i + slot / 2;
+        final up = points[i].price >= points[i - 1].price;
+        canvas.drawLine(
+          Offset(cx1, yFor(points[i - 1].price)),
+          Offset(cx2, yFor(points[i].price)),
+          Paint()
+            ..color = (up ? Colors.green.shade700 : Colors.red.shade700)
+                .withValues(alpha: 0.85)
+            ..strokeWidth = 2.0,
+        );
+      }
+    }
 
     for (var i = 0; i < points.length; i++) {
       final p = points[i];
-      final cx = rect.left + slot * i + slot / 2;
+      final cx = priceRect.left + slot * i + slot / 2;
       final closeY = yFor(p.price);
 
       if (p.hasOhlc) {
@@ -1660,16 +1907,14 @@ class _CandlestickChartPainter extends CustomPainter {
         final bullish = p.price >= open;
         final color = bullish ? Colors.green.shade700 : Colors.red.shade700;
 
-        // Wick
         canvas.drawLine(
           Offset(cx, yFor(high)),
           Offset(cx, yFor(low)),
           Paint()
             ..color = color
-            ..strokeWidth = 1.4,
+            ..strokeWidth = 1.3,
         );
 
-        // Candle body
         final openY = yFor(open);
         final topY = math.min(openY, closeY);
         final botY = math.max(openY, closeY);
@@ -1677,34 +1922,124 @@ class _CandlestickChartPainter extends CustomPainter {
         canvas.drawRRect(
           RRect.fromRectAndRadius(
             Rect.fromLTWH(cx - bodyWidth / 2, topY, bodyWidth, bodyHeight),
-            const Radius.circular(1.5),
+            const Radius.circular(1.2),
           ),
           Paint()..color = color,
         );
+
+        if (hasVolume && (p.volume ?? 0) > 0 && maxVol > 0 && volumeHeight > 4) {
+          final vHeight = (p.volume! / maxVol) * volumeHeight;
+          canvas.drawRect(
+            Rect.fromLTWH(
+              cx - bodyWidth / 2,
+              volumeTop + volumeHeight - vHeight,
+              bodyWidth,
+              vHeight,
+            ),
+            Paint()..color = color.withValues(alpha: 0.25),
+          );
+        }
       } else {
         final prevPrice = i > 0 ? points[i - 1].price : p.price;
         final color =
             p.price >= prevPrice ? Colors.green.shade700 : Colors.red.shade700;
-        canvas.drawCircle(Offset(cx, closeY), 3.0, Paint()..color = color);
-      }
-
-      if (selectedIndex == i) {
-        canvas.drawLine(
-          Offset(cx, rect.top),
-          Offset(cx, rect.bottom),
-          Paint()
-            ..color = Colors.blueGrey.withValues(alpha: 0.75)
-            ..strokeWidth = 1.2,
-        );
+        canvas.drawCircle(Offset(cx, closeY), 2.8, Paint()..color = color);
       }
     }
+
+    // Live / latest price dashed marker line + right-axis pill
+    final latest = points.last;
+    final latestY = yFor(latest.price).clamp(priceRect.top, priceRect.bottom);
+    final latestUp = points.length < 2 || latest.price >= points.first.price;
+    final markerColor = latestUp ? Colors.green.shade700 : Colors.red.shade700;
+    for (double x = priceRect.left; x < priceRect.right; x += 7) {
+      canvas.drawLine(
+        Offset(x, latestY),
+        Offset(math.min(x + 4, priceRect.right), latestY),
+        Paint()
+          ..color = markerColor.withValues(alpha: 0.65)
+          ..strokeWidth = 1.1,
+      );
+    }
+    final pillRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(priceRect.right + 3, latestY - 9, rightAxisWidth - 5, 18),
+      const Radius.circular(4),
+    );
+    canvas.drawRRect(pillRect, Paint()..color = markerColor);
+    _drawText(
+      canvas,
+      latest.price.toStringAsFixed(latest.price >= 1000 ? 0 : 2),
+      Offset(priceRect.right + 7, latestY - 6),
+      Colors.white,
+      bold: true,
+    );
+
+    // X-axis labels (start, mid, end)
+    final xIndices = <int>{0, points.length ~/ 2, points.length - 1};
+    for (final idx in xIndices) {
+      final d = points[idx].date;
+      final label = isIntraday
+          ? '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}'
+          : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
+      final cx = (priceRect.left + slot * idx + slot / 2 - 14).clamp(
+        priceRect.left,
+        priceRect.right - 34,
+      );
+      _drawText(canvas, label, Offset(cx, size.height - 15), labelColor);
+    }
+
+    // Crosshair on selected candle
+    if (selectedIndex != null &&
+        selectedIndex! >= 0 &&
+        selectedIndex! < points.length) {
+      final p = points[selectedIndex!];
+      final cx = priceRect.left + slot * selectedIndex! + slot / 2;
+      final cy = yFor(p.price).clamp(priceRect.top, priceRect.bottom);
+      final crossPaint = Paint()
+        ..color = Colors.blueGrey.withValues(alpha: 0.75)
+        ..strokeWidth = 1.0;
+      canvas.drawLine(
+        Offset(cx, priceRect.top),
+        Offset(cx, size.height - bottomAxisHeight),
+        crossPaint,
+      );
+      canvas.drawLine(
+        Offset(priceRect.left, cy),
+        Offset(priceRect.right, cy),
+        crossPaint,
+      );
+      canvas.drawCircle(Offset(cx, cy), 4, Paint()..color = markerColor);
+    }
+  }
+
+  void _drawText(
+    Canvas canvas,
+    String text,
+    Offset offset,
+    Color color, {
+    bool bold = false,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontSize: 10,
+          color: color,
+          fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    painter.paint(canvas, offset);
   }
 
   @override
   bool shouldRepaint(covariant _CandlestickChartPainter oldDelegate) =>
       oldDelegate.points != points ||
       oldDelegate.gridColor != gridColor ||
-      oldDelegate.selectedIndex != selectedIndex;
+      oldDelegate.labelColor != labelColor ||
+      oldDelegate.selectedIndex != selectedIndex ||
+      oldDelegate.isIntraday != isIntraday;
 }
 
 class _LineChartPainter extends CustomPainter {

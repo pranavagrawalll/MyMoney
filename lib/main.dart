@@ -15,6 +15,7 @@ import 'package:mymoney/screens/trash_screen.dart';
 import 'package:mymoney/screens/budget_screen.dart';
 import 'package:mymoney/screens/investment_screen.dart';
 import 'package:mymoney/screens/market_watch_screen.dart';
+import 'package:mymoney/widgets/financial_analysis_charts.dart';
 
 // WCAG contrast helpers. All foreground colours are checked against the
 // surface on which they are displayed before being used by the UI.
@@ -521,6 +522,8 @@ class _MainScreenState extends State<MainScreen> {
   double upiBalance = 0;
   double monthlyIncome = 0;
   double monthlyExpense = 0;
+  double overallIncome = 0;
+  double overallExpense = 0;
   double totalInvestedAmount = 0;
 
   final List<Transaction> transactions = [];
@@ -662,6 +665,15 @@ class _MainScreenState extends State<MainScreen> {
 
       var income = 0.0;
       var expense = 0.0;
+      var allTimeIncome = 0.0;
+      var allTimeExpense = 0.0;
+      for (final item in loadedTransactions) {
+        if (item.isIncome) {
+          allTimeIncome += item.amount;
+        } else {
+          allTimeExpense += item.amount;
+        }
+      }
       for (final item in monthTransactions) {
         if (item.isIncome) {
           income += item.amount;
@@ -670,13 +682,15 @@ class _MainScreenState extends State<MainScreen> {
         }
       }
       // Investment BUY counts as an investment expense once in expense views,
-      // keeping invested principal out of Monthly Savings. SELL proceeds are
-      // tracked in account balances and Calendar without inflating income.
+      // keeping invested principal out of Monthly & Overall Savings. SELL
+      // proceeds are tracked in account balances and Calendar without inflating income.
       for (final item in loadedInvestmentActivity) {
-        if (item.isBuy &&
-            item.date.year == current.year &&
-            item.date.month == current.month) {
-          expense += item.totalAmount;
+        if (item.isBuy) {
+          allTimeExpense += item.totalAmount;
+          if (item.date.year == current.year &&
+              item.date.month == current.month) {
+            expense += item.totalAmount;
+          }
         }
       }
 
@@ -690,6 +704,8 @@ class _MainScreenState extends State<MainScreen> {
         upiBalance = accountMap['UPI']!.balance;
         monthlyIncome = income;
         monthlyExpense = expense;
+        overallIncome = allTimeIncome;
+        overallExpense = allTimeExpense;
         totalInvestedAmount = investedTotal;
         transactions
           ..clear()
@@ -2497,6 +2513,21 @@ class _MainScreenState extends State<MainScreen> {
     final maxAmount = monthlyIncome > monthlyExpense
         ? monthlyIncome
         : monthlyExpense;
+    final maxOverall = overallIncome > overallExpense
+        ? overallIncome
+        : overallExpense;
+    final analysisItems = transactions
+        .map<AnalysisTransactionData>(
+          (t) => (
+            date: t.date,
+            amount: t.amount,
+            isIncome: t.isIncome,
+            category: t.category,
+            isEmergency: t.isEmergency,
+            isInvestment: t.isInvestment,
+          ),
+        )
+        .toList();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(22),
@@ -2518,8 +2549,18 @@ class _MainScreenState extends State<MainScreen> {
                 child: summaryCard(
                   'Monthly Savings',
                   monthlyIncome - monthlyExpense,
-                  Icons.savings_outlined,
+                  Icons.calendar_today_outlined,
                   palette.accent,
+                  const Color(0xFFE4F4EC),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: summaryCard(
+                  'Overall Savings',
+                  overallIncome - overallExpense,
+                  Icons.savings_outlined,
+                  const Color(0xFF159B70),
                   const Color(0xFFE4F4EC),
                 ),
               ),
@@ -2535,16 +2576,33 @@ class _MainScreenState extends State<MainScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 22),
+          const Text(
+            'This Month • Income vs Expenses',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+          ),
+          const SizedBox(height: 14),
+          analysisBar('Monthly Income', monthlyIncome, maxAmount, const Color(0xFF159B70)),
+          const SizedBox(height: 14),
+          analysisBar('Monthly Expenses', monthlyExpense, maxAmount, const Color(0xFFE16D55)),
           const SizedBox(height: 20),
           const Text(
-            'Income vs Expenses',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            'Overall (All Time) • Income vs Expenses',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
           ),
-          const SizedBox(height: 18),
-          analysisBar('Income', monthlyIncome, maxAmount, palette.chart),
-          const SizedBox(height: 18),
-          analysisBar('Expenses', monthlyExpense, maxAmount, palette.chart),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
+          analysisBar('Overall Income', overallIncome, maxOverall, const Color(0xFF159B70)),
+          const SizedBox(height: 14),
+          analysisBar('Overall Expenses', overallExpense, maxOverall, const Color(0xFFE16D55)),
+          const SizedBox(height: 24),
+          FinancialAnalysisCharts(
+            transactions: analysisItems,
+            accentColor: palette.accent,
+            cardColor: palette.card,
+            chartColor: palette.chart,
+            currency: currency,
+          ),
+          const SizedBox(height: 24),
           const Text(
             'Expense Categories',
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),

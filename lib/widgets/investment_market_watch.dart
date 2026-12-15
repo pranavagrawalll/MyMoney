@@ -249,7 +249,7 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                 subtitle: const Text('Charts, comparisons and price history'),
                 children: [
                   InvestmentPriceHistorySection(
-                    key: ValueKey(_historyReloadKey),
+                    reloadToken: _historyReloadKey,
                   ),
                 ],
               ),

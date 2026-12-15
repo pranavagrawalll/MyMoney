@@ -272,4 +272,68 @@ void main() {
     expect(stored.length, greaterThanOrEqualTo(2));
     expect(stored.any((p) => p.hasOhlc && p.price == 916.0), true);
   });
+
+  test('InvestmentHistoricalPriceService fetches multi-year old stock dates via Groww all-history and Mutual Fund NAVs via MFAPI', () async {
+    final mockClient = MockClient((request) async {
+      if (request.url.path.contains('/RELIANCE/all')) {
+        // 2023-06-15 00:00:00 UTC = 1686787200
+        return http.Response(
+          jsonEncode({
+            'candles': [
+              [1686787200, 1250.0, 1265.0, 1245.0, 1260.5, 4200000],
+              [1797206400, 1280.0, 1290.0, 1275.0, 1285.0, 3100000],
+            ],
+          }),
+          200,
+        );
+      }
+      if (request.url.host == 'api.mfapi.in' && request.url.path == '/mf/search') {
+        return http.Response(
+          jsonEncode([
+            {
+              'schemeCode': 122639,
+              'schemeName': 'Parag Parikh Flexi Cap Fund - Direct Plan - Growth',
+            },
+          ]),
+          200,
+        );
+      }
+      if (request.url.host == 'api.mfapi.in' && request.url.path == '/mf/122639') {
+        return http.Response(
+          jsonEncode({
+            'meta': {
+              'scheme_code': 122639,
+              'scheme_name': 'Parag Parikh Flexi Cap Fund - Direct Plan - Growth',
+            },
+            'data': [
+              {'date': '14-12-2026', 'nav': '97.01230'},
+              {'date': '15-06-2023', 'nav': '58.42100'},
+            ],
+          }),
+          200,
+        );
+      }
+      return http.Response('Not found', 404);
+    });
+
+    final service = InvestmentHistoricalPriceService(client: mockClient);
+
+    final oldStock = await service.getStockRateForDateResult(
+      symbol: 'RELIANCE',
+      date: DateTime(2023, 6, 15),
+    );
+    expect(oldStock, isNotNull);
+    expect(oldStock!.point.price, 1260.5);
+
+    final mfSearch = await service.searchMutualFunds('Parag Parikh');
+    expect(mfSearch.length, 1);
+    expect(mfSearch.first.schemeCode, '122639');
+
+    final mfLookup = await service.getMutualFundNavForDateResult(
+      schemeOrQuery: '122639',
+      date: DateTime(2023, 6, 15),
+    );
+    expect(mfLookup, isNotNull);
+    expect(mfLookup!.point.price, closeTo(58.421, 0.0001));
+  });
 }

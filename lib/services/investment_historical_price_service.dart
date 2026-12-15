@@ -10,15 +10,27 @@ class StockSearchResult {
   final String symbol;
   final String exchange;
   final String title;
+  final String entityType;
 
   const StockSearchResult({
     required this.symbol,
     required this.exchange,
     required this.title,
+    this.entityType = 'Stocks',
   });
 
   String get normalizedTicker =>
       exchange.toUpperCase() == 'BSE' ? '$symbol.BO' : '$symbol.NS';
+}
+
+class MutualFundSearchResult {
+  final String schemeCode;
+  final String schemeName;
+
+  const MutualFundSearchResult({
+    required this.schemeCode,
+    required this.schemeName,
+  });
 }
 
 class HistoricalPricePoint {
@@ -279,13 +291,17 @@ class InvestmentHistoricalPriceService {
           p.date.month == requested.month &&
           p.date.day == requested.day,
     );
+    final earliestStored = points.isEmpty ? null : points.first.date;
+    final needsOlderFetch =
+        !hasExact &&
+        (earliestStored == null || requested.isBefore(earliestStored));
 
-    if (!hasExact || ageDays <= 1) {
+    if (!hasExact || ageDays <= 1 || needsOlderFetch) {
       final range = ageDays <= 0
           ? '1D'
-          : ageDays <= 28
+          : (ageDays <= 25 && !needsOlderFetch)
           ? '30D'
-          : ageDays <= 360
+          : (ageDays <= 350 && !needsOlderFetch)
           ? '1Y'
           : 'All';
       try {
@@ -294,14 +310,16 @@ class InvestmentHistoricalPriceService {
           range: range,
           forceRefresh: ageDays <= 1 || !hasExact,
         );
-        if (range == '1D' && fetched.isNotEmpty) {
+        if (range == '1D' && fetched.isNotEmpty && ageDays <= 0) {
           return HistoricalPriceLookupResult(
             point: fetched.last,
             requestedDate: requested,
             carriedForward: false,
           );
         }
-        points = await readStoredStockSeries(symbol: resolved);
+        points = fetched.isNotEmpty
+            ? fetched
+            : await readStoredStockSeries(symbol: resolved);
       } catch (_) {
         // Fall back to stored series.
       }
@@ -326,12 +344,191 @@ class InvestmentHistoricalPriceService {
             .where(
               (p) =>
                   !p.date.isAfter(requested) &&
-                  requested.difference(p.date).inDays <= 7,
+                  requested.difference(p.date).inDays <= 10,
             )
             .toList()
           ..sort((a, b) => b.date.compareTo(a.date));
     if (eligible.isEmpty) return null;
 
+    return HistoricalPriceLookupResult(
+      point: eligible.first,
+      requestedDate: requested,
+      carriedForward: true,
+    );
+  }
+
+  /// Searches AMFI-sourced Mutual Fund schemes via free `api.mfapi.in`.
+  Future<List<MutualFundSearchResult>> searchMutualFunds(String query) async {
+    final clean = query.trim();
+    if (clean.isEmpty) return [];
+    final uri = Uri.https('api.mfapi.in', '/mf/search', {'q': clean});
+    final response = await _client
+        .get(uri, headers: const {'Accept': 'application/json'})
+        .timeout(const Duration(seconds: 12));
+    if (response.statusCode != 200) {
+      throw Exception('Mutual fund search returned HTTP ${response.statusCode}.');
+    }
+    final decoded = jsonDecode(response.body);
+    if (decoded is! List) return [];
+    final results = <MutualFundSearchResult>[];
+    for (final item in decoded.take(12)) {
+      if (item is! Map) continue;
+      final code = item['schemeCode']?.toString().trim();
+      final name = item['schemeName']?.toString().trim();
+      if (code != null && code.isNotEmpty && name != null && name.isNotEmpty) {
+        results.add(MutualFundSearchResult(schemeCode: code, schemeName: name));
+      }
+    }
+    return results;
+  }
+
+  /// Fetches historical daily NAVs for an Indian Mutual Fund scheme from
+  /// `api.mfapi.in` and stores them in `investment_price_history`.
+  Future<List<HistoricalPricePoint>> loadMutualFundSeries({
+    required String schemeCode,
+    bool forceRefresh = false,
+  }) async {
+    final cleanCode = schemeCode.trim();
+    if (!RegExp(r'^\d+$').hasMatch(cleanCode)) {
+      throw ArgumentError('Enter a valid AMFI scheme code (digits only).');
+    }
+
+    final cacheKey = 'MF:$cleanCode';
+    final lastFetch = _stockLastFetch[cacheKey];
+    final cached = _stockMemory[cacheKey];
+    if (!forceRefresh &&
+        cached != null &&
+        lastFetch != null &&
+        DateTime.now().difference(lastFetch) < const Duration(hours: 6)) {
+      return cached;
+    }
+
+    try {
+      final uri = Uri.https('api.mfapi.in', '/mf/$cleanCode');
+      final response = await _client
+          .get(uri, headers: const {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) {
+        throw Exception('MFAPI returned HTTP ${response.statusCode}.');
+      }
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map || decoded['data'] is! List) {
+        throw const FormatException('Unexpected mutual fund NAV response.');
+      }
+      final meta = decoded['meta'] is Map ? decoded['meta'] as Map : const {};
+      final schemeName =
+          meta['scheme_name']?.toString().trim() ?? 'Scheme $cleanCode';
+      final rows = decoded['data'] as List;
+
+      final points = <HistoricalPricePoint>[];
+      for (final item in rows) {
+        if (item is! Map) continue;
+        final dateStr = item['date']?.toString().trim();
+        final nav = double.tryParse(item['nav']?.toString().trim() ?? '');
+        if (dateStr == null || nav == null || !nav.isFinite || nav <= 0) {
+          continue;
+        }
+        final parts = dateStr.split('-');
+        if (parts.length != 3) continue;
+        final day = int.tryParse(parts[0]);
+        final month = int.tryParse(parts[1]);
+        final year = int.tryParse(parts[2]);
+        if (day == null || month == null || year == null) continue;
+        points.add(
+          HistoricalPricePoint(
+            date: DateTime(year, month, day),
+            price: nav,
+            assetType: 'Mutual Funds',
+            purity: 'MF',
+            source: 'AMFI • MFAPI ($schemeName)',
+            market: 'INDIA',
+            symbol: cleanCode,
+            currency: 'INR',
+          ),
+        );
+      }
+      points.sort((a, b) => a.date.compareTo(b.date));
+      if (points.isEmpty) {
+        throw Exception('No NAV history found for scheme $cleanCode.');
+      }
+
+      // Persist recent 730 NAV points + any requested date window cleanly in SQLite.
+      final db = await _database.database;
+      final fetchedAt = DateTime.now().toIso8601String();
+      final toPersist =
+          points.length > 800 ? points.sublist(points.length - 800) : points;
+      await db.transaction((txn) async {
+        for (final point in toPersist) {
+          final day =
+              '${point.date.year.toString().padLeft(4, '0')}-${point.date.month.toString().padLeft(2, '0')}-${point.date.day.toString().padLeft(2, '0')}';
+          await txn.insert('investment_price_history', {
+            'id': 'mf_${cleanCode}_$day',
+            'asset_type': 'Mutual Funds',
+            'asset_name': schemeName,
+            'symbol': cleanCode,
+            'market': 'INDIA',
+            'purity': 'MF',
+            'quote_side': 'NAV',
+            'price': point.price,
+            'currency': 'INR',
+            'price_unit': 'unit',
+            'source': point.source,
+            'price_status': 'historical',
+            'as_of': day,
+            'fetched_at': fetchedAt,
+            'granularity': 'daily',
+          }, conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+      });
+      _stockMemory[cacheKey] = points;
+      _stockLastFetch[cacheKey] = DateTime.now();
+      return points;
+    } catch (error) {
+      final stored = await readStoredStockSeries(
+        symbol: cleanCode,
+        assetTypeLabel: 'Mutual Funds',
+        purityLabel: 'MF',
+      );
+      if (stored.isNotEmpty) return stored;
+      rethrow;
+    }
+  }
+
+  Future<HistoricalPriceLookupResult?> getMutualFundNavForDateResult({
+    required String schemeOrQuery,
+    required DateTime date,
+  }) async {
+    String schemeCode = schemeOrQuery.trim();
+    if (!RegExp(r'^\d+$').hasMatch(schemeCode)) {
+      final matches = await searchMutualFunds(schemeCode);
+      if (matches.isEmpty) return null;
+      schemeCode = matches.first.schemeCode;
+    }
+    final requested = DateTime(date.year, date.month, date.day);
+    final points = await loadMutualFundSeries(schemeCode: schemeCode);
+    final exact = points.where(
+      (p) =>
+          p.date.year == requested.year &&
+          p.date.month == requested.month &&
+          p.date.day == requested.day,
+    );
+    if (exact.isNotEmpty) {
+      return HistoricalPriceLookupResult(
+        point: exact.last,
+        requestedDate: requested,
+        carriedForward: false,
+      );
+    }
+    final eligible =
+        points
+            .where(
+              (p) =>
+                  !p.date.isAfter(requested) &&
+                  requested.difference(p.date).inDays <= 10,
+            )
+            .toList()
+          ..sort((a, b) => b.date.compareTo(a.date));
+    if (eligible.isEmpty) return null;
     return HistoricalPriceLookupResult(
       point: eligible.first,
       requestedDate: requested,
@@ -399,14 +596,24 @@ class InvestmentHistoricalPriceService {
         final key = 'NSE:$nse';
         if (seen.add(key)) {
           results.add(
-            StockSearchResult(symbol: nse, exchange: 'NSE', title: title),
+            StockSearchResult(
+              symbol: nse,
+              exchange: 'NSE',
+              title: title,
+              entityType: entityType,
+            ),
           );
         }
       } else if (bse != null && bse.isNotEmpty) {
         final key = 'BSE:$bse';
         if (seen.add(key)) {
           results.add(
-            StockSearchResult(symbol: bse, exchange: 'BSE', title: title),
+            StockSearchResult(
+              symbol: bse,
+              exchange: 'BSE',
+              title: title,
+              entityType: entityType,
+            ),
           );
         }
       }
@@ -481,7 +688,7 @@ class InvestmentHistoricalPriceService {
     final growwWindow = switch (range) {
       '1D' => 'daily',
       '30D' => '1m',
-      'All' => '5y',
+      'All' => 'all',
       _ => '1y',
     };
     final queryParams = is1D
@@ -613,8 +820,14 @@ class InvestmentHistoricalPriceService {
           'granularity': 'daily',
         }, conflictAlgorithm: ConflictAlgorithm.replace);
       } else {
+        // Persist up to the most recent 1500 daily trading bars in SQLite so
+        // historical lookups across multiple years work offline too, while
+        // returning the complete fetched series in memory.
+        final toPersist = points.length > 1500
+            ? points.sublist(points.length - 1500)
+            : points;
         await db.transaction((txn) async {
-          for (final point in points) {
+          for (final point in toPersist) {
             final day =
                 '${point.date.year.toString().padLeft(4, '0')}-${point.date.month.toString().padLeft(2, '0')}-${point.date.day.toString().padLeft(2, '0')}';
             await txn.insert('investment_price_history', {
@@ -676,7 +889,9 @@ class InvestmentHistoricalPriceService {
     String assetTypeLabel = 'Stocks',
     String purityLabel = 'CUSTOM',
   }) async {
-    final ticker = normalizeIndianTicker(symbol);
+    final ticker = purityLabel == 'MF'
+        ? symbol.trim()
+        : normalizeIndianTicker(symbol);
     final db = await _database.database;
     final where = <String>['asset_type = ?', 'symbol = ?', 'purity = ?'];
     final args = <Object?>[assetTypeLabel, ticker, purityLabel];
