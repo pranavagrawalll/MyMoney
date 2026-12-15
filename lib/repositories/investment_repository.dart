@@ -2,12 +2,15 @@ import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/models/investment_transaction.dart';
 
 class InvestmentRepository {
+  static int _idCounter = 0;
+
   final AppDatabase _appDatabase;
 
   InvestmentRepository({AppDatabase? appDatabase})
     : _appDatabase = appDatabase ?? AppDatabase.instance;
 
-  String _newId() => 'inv_${DateTime.now().microsecondsSinceEpoch}';
+  String _newId() =>
+      'inv_${DateTime.now().microsecondsSinceEpoch}_${_idCounter++}';
 
   String _assetKey(String type, String name, String? symbol, String? purity) =>
       '${type.trim().toLowerCase()}|'

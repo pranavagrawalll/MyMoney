@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/finance_transaction.dart';
+import 'package:mymoney/models/investment_transaction.dart';
 import 'package:mymoney/repositories/account_repository.dart';
 import 'package:mymoney/repositories/transaction_repository.dart';
 import 'package:mymoney/repositories/investment_repository.dart';
@@ -599,7 +600,7 @@ class _MainScreenState extends State<MainScreen> {
       // or the normal transaction list from rendering.
       final loadedTransactions = await _transactionRepository.getTransactions();
 
-      var loadedInvestmentActivity = <dynamic>[];
+      var loadedInvestmentActivity = <InvestmentTransaction>[];
       var investedTotal = 0.0;
       try {
         loadedInvestmentActivity = await _investmentRepository.getActivity();
@@ -666,6 +667,16 @@ class _MainScreenState extends State<MainScreen> {
           income += item.amount;
         } else {
           expense += item.amount;
+        }
+      }
+      // Investment BUY counts as an investment expense once in expense views,
+      // keeping invested principal out of Monthly Savings. SELL proceeds are
+      // tracked in account balances and Calendar without inflating income.
+      for (final item in loadedInvestmentActivity) {
+        if (item.isBuy &&
+            item.date.year == current.year &&
+            item.date.month == current.month) {
+          expense += item.totalAmount;
         }
       }
 
@@ -2122,7 +2133,7 @@ class _MainScreenState extends State<MainScreen> {
         .where((t) => t.isIncome && !t.isInvestment)
         .fold<double>(0, (sum, t) => sum + t.amount);
     final expense = dayTransactions
-        .where((t) => !t.isIncome && !t.isInvestment)
+        .where((t) => !t.isIncome)
         .fold<double>(0, (sum, t) => sum + t.amount);
     return Padding(
       padding: const EdgeInsets.only(top: 14, bottom: 10),
@@ -2548,9 +2559,12 @@ class _MainScreenState extends State<MainScreen> {
   List<Widget> _buildCategoryRows() {
     final totals = <String, double>{};
     for (final transaction in transactions) {
-      if (!transaction.isIncome && !transaction.isInvestment) {
+      if (!transaction.isIncome) {
+        final categoryLabel = transaction.isInvestment
+            ? 'Investment • ${transaction.category}'
+            : transaction.category;
         totals.update(
-          transaction.category,
+          categoryLabel,
           (value) => value + transaction.amount,
           ifAbsent: () => transaction.amount,
         );

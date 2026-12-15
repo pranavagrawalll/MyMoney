@@ -120,6 +120,22 @@ class AccountRepository {
         );
       }
 
+      // Prevent deletion if account is linked to investment ledger entries.
+      final investments = await txn.query(
+        'investment_transactions',
+        columns: ['id'],
+        where: 'account_id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+
+      if (investments.isNotEmpty) {
+        throw StateError(
+          'Account has investment history. '
+          'Remove or reassign its investment records first.',
+        );
+      }
+
       await txn.delete(
         'accounts',
         where: 'id = ? AND deleted_at IS NOT NULL',

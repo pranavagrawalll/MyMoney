@@ -324,17 +324,6 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
     return rows;
   }
 
-  Map<String, Object?>? _rowForSide(
-    String assetType,
-    String side, {
-    String? name,
-  }) {
-    for (final row in _rowsFor(assetType, assetName: name)) {
-      if ((row['symbol'] as String?)?.toUpperCase() == side) return row;
-    }
-    return null;
-  }
-
   String _priceText(Map<String, Object?>? row) {
     if (row == null || row['price'] is! num) return '—';
     final unit = row['price_unit'] as String? ?? 'kg';

@@ -2,16 +2,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/repositories/account_repository.dart';
 import 'package:mymoney/repositories/transaction_repository.dart';
+import 'package:mymoney/repositories/transfer_repository.dart';
 import 'package:mymoney/repositories/investment_repository.dart';
 
 class TrashCleanupResult {
   final int deletedTransactions;
+  final int deletedTransfers;
   final int deletedAccounts;
   final int deletedInvestmentTransactions;
   final int accountsProtected;
 
   const TrashCleanupResult({
     required this.deletedTransactions,
+    this.deletedTransfers = 0,
     required this.deletedAccounts,
     this.deletedInvestmentTransactions = 0,
     required this.accountsProtected,
@@ -32,6 +35,8 @@ class TrashService {
   final AppDatabase _database = AppDatabase.instance;
 
   final TransactionRepository _transactions = TransactionRepository();
+
+  final TransferRepository _transfers = TransferRepository();
 
   final AccountRepository _accounts = AccountRepository();
 
@@ -87,6 +92,7 @@ class TrashService {
     final expiryLimit = now.subtract(Duration(days: retentionDays));
 
     int deletedTransactions = 0;
+    int deletedTransfers = 0;
     int deletedAccounts = 0;
     int deletedInvestmentTransactions = 0;
     int accountsProtected = 0;
@@ -104,6 +110,21 @@ class TrashService {
 
       await _transactions.permanentlyDeleteTransaction(id);
       deletedTransactions++;
+    }
+
+    // Remove expired deleted transfers without touching account balances.
+    final expiredTransfers = await db.query(
+      'transfers',
+      columns: ['id'],
+      where: 'deleted_at IS NOT NULL AND deleted_at <= ?',
+      whereArgs: [expiryLimit.toIso8601String()],
+    );
+
+    for (final row in expiredTransfers) {
+      final id = row['id'] as String;
+
+      await _transfers.permanentlyDeleteTransfer(id);
+      deletedTransfers++;
     }
 
     // Investment records use the same retention setting. They are ledger
@@ -148,6 +169,7 @@ class TrashService {
 
     return TrashCleanupResult(
       deletedTransactions: deletedTransactions,
+      deletedTransfers: deletedTransfers,
       deletedAccounts: deletedAccounts,
       deletedInvestmentTransactions: deletedInvestmentTransactions,
       accountsProtected: accountsProtected,

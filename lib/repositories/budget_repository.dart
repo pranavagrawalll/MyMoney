@@ -40,6 +40,8 @@ class BudgetAnalytics {
 }
 
 class BudgetRepository {
+  static int _idCounter = 0;
+
   final AppDatabase _database;
 
   BudgetRepository({AppDatabase? database})
@@ -196,7 +198,7 @@ class BudgetRepository {
 
     if (id == null) {
       await db.insert('budgets', {
-        'id': DateTime.now().microsecondsSinceEpoch.toString(),
+        'id': 'bgt_${DateTime.now().microsecondsSinceEpoch}_${_idCounter++}',
         ...values,
         'created_at': now,
       });
