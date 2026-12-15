@@ -179,4 +179,108 @@ void main() {
     expect(find.textContaining('Histogram'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Groww charts run continuously without pause, support expert indicators, and switch Candles/Line cleanly', (
+    WidgetTester tester,
+  ) async {
+    await tester.runAsync(() async {
+      final db = await AppDatabase.instance.database;
+      final start = DateTime.now().subtract(const Duration(days: 35));
+      for (var i = 0; i < 36; i++) {
+        final d = start.add(Duration(days: i));
+        final base = 60.0 + i * 0.4 + (i.isEven ? 0.5 : -0.3);
+        await db.insert('investment_price_history', {
+          'id': 'goldbees_$i',
+          'asset_type': 'ETFs',
+          'asset_name': 'GOLDBEES',
+          'symbol': 'GOLDBEES.NS',
+          'market': 'NSE',
+          'purity': 'ETF',
+          'quote_side': 'CLOSE',
+          'price': base + 0.3,
+          'currency': 'INR',
+          'price_unit': 'unit',
+          'source':
+              'Groww • NSE [OHLC:${base.toStringAsFixed(2)}|${(base + 0.8).toStringAsFixed(2)}|${(base - 0.5).toStringAsFixed(2)}|12000]',
+          'price_status': 'live',
+          'as_of': d.toIso8601String(),
+          'fetched_at': DateTime.now().toIso8601String(),
+          'granularity': 'daily',
+        });
+      }
+    });
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: InvestmentPriceHistorySection(),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 250)));
+    await tester.pump();
+
+    // Switch to ETFs (Groww Live).
+    await tester.tap(find.text('Gold (IBJA)'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('ETFs (Groww Live)').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
+      await tester.pump();
+    }
+
+    // Confirm live clock badge exists and no pause button exists.
+    expect(find.textContaining('LIVE • '), findsOneWidget);
+    expect(find.byTooltip('Pause live candle stream'), findsNothing);
+    expect(find.byIcon(Icons.pause_circle_outline_rounded), findsNothing);
+
+    // Advance live clock by 2 seconds and confirm timer keeps ticking without error.
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.textContaining('LIVE • '), findsOneWidget);
+
+    // Toggle expert indicators directly on Candles chart.
+    for (final label in [
+      'SMA 20',
+      'EMA 9',
+      'BB (20,2)',
+      'VWAP',
+      'RSI (14)',
+      'MACD (12,26,9)',
+    ]) {
+      await tester.tap(find.widgetWithText(FilterChip, label));
+      await tester.pump();
+    }
+    expect(find.text('Indicators (6)'), findsOneWidget);
+    expect(find.textContaining('SMA20: ₹'), findsOneWidget);
+    expect(find.textContaining('EMA9: ₹'), findsOneWidget);
+    expect(find.text('RSI (14)'), findsAtLeastNWidgets(2));
+    expect(find.text('MACD (12, 26, 9)'), findsOneWidget);
+
+    // Switch to Line chart and verify overlays + oscillators + live clock continue cleanly.
+    await tester.tap(find.text('Line'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('LIVE • '), findsOneWidget);
+    expect(find.textContaining('SMA20: ₹'), findsOneWidget);
+    expect(find.text('MACD (12, 26, 9)'), findsOneWidget);
+
+    // Open and close the Trading Indicators dialog cleanly.
+    await tester.tap(find.text('Indicators (6)'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Trading Indicators'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(tester.takeException(), isNull);
+
+    // Dispose widget tree so live timers cancel cleanly with zero pending timers.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+    await tester.pump();
+  });
 }
