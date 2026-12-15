@@ -5,7 +5,9 @@ import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/services/copper_benchmark_service.dart';
 
 class PhysicalCopperBenchmarkSection extends StatefulWidget {
-  const PhysicalCopperBenchmarkSection({super.key});
+  final VoidCallback? onUpdated;
+
+  const PhysicalCopperBenchmarkSection({super.key, this.onUpdated});
 
   @override
   State<PhysicalCopperBenchmarkSection> createState() =>
@@ -27,7 +29,20 @@ class _PhysicalCopperBenchmarkSectionState
   @override
   void initState() {
     super.initState();
-    _loadSaved();
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    await _loadSaved();
+    if (!mounted) return;
+    final fetchedAt = DateTime.tryParse(_cached?['fetched_at'] as String? ?? '');
+    final shouldAutoFetch =
+        _cached == null ||
+        fetchedAt == null ||
+        DateTime.now().difference(fetchedAt) >= const Duration(hours: 6);
+    if (shouldAutoFetch) {
+      await _refresh();
+    }
   }
 
   @override
@@ -74,18 +89,18 @@ class _PhysicalCopperBenchmarkSectionState
       _message = null;
     });
     try {
-      final quote = await _service.fetch();
+      final series = await _service.fetchWithHistory();
+      final quote = series.latest;
       final db = await AppDatabase.instance.database;
-      final id = 'copper_lme_cash_inr_kg';
-      final source =
-          'LME Official Prices (day-delayed) + ExchangeRate.fun USD/INR; '
-          'Bid ${quote.cashBidUsdPerTonne.toStringAsFixed(2)} USD/t; '
-          'Ask ${quote.cashAskUsdPerTonne.toStringAsFixed(2)} USD/t; '
-          'USD/INR ${quote.usdInr.toStringAsFixed(4)}; '
-          'FX date ${quote.fxDate.toIso8601String().substring(0, 10)}. '
+      const id = 'copper_lme_cash_inr_kg';
+
+      String sourceText(CopperBenchmarkQuote q) =>
+          'Westmetall LME Copper Cash-Settlement + Frankfurter USD/INR; '
+          'Cash ${q.cashUsdPerTonne.toStringAsFixed(2)} USD/t'
+          '${q.threeMonthUsdPerTonne == null ? '' : '; 3M ${q.threeMonthUsdPerTonne!.toStringAsFixed(2)} USD/t'}; '
+          'USD/INR ${q.usdInr.toStringAsFixed(4)}; '
+          'FX date ${q.fxDate.toIso8601String().substring(0, 10)}. '
           'Indicative benchmark only; India premium, GST and freight excluded.';
-      final asOf = quote.lmeDate.toIso8601String();
-      final fetchedAt = quote.fetchedAt.toIso8601String();
 
       await db.transaction((txn) async {
         await txn.insert('investment_price_cache', {
@@ -97,36 +112,42 @@ class _PhysicalCopperBenchmarkSectionState
           'price': quote.inrPerKg,
           'currency': 'INR',
           'price_unit': 'kg',
-          'source': source,
+          'source': sourceText(quote),
           'price_status': 'delayed',
-          'as_of': asOf,
-          'fetched_at': fetchedAt,
+          'as_of': quote.lmeDate.toIso8601String(),
+          'fetched_at': quote.fetchedAt.toIso8601String(),
         }, conflictAlgorithm: ConflictAlgorithm.replace);
-        await txn.insert('investment_price_history', {
-          'id':
-              '${id}_${quote.lmeDate.year}${quote.lmeDate.month.toString().padLeft(2, '0')}${quote.lmeDate.day.toString().padLeft(2, '0')}',
-          'asset_type': 'Copper',
-          'asset_name': _assetName,
-          'symbol': 'INDICATIVE',
-          'market': _market,
-          'purity': null,
-          'quote_side': 'INDICATIVE',
-          'price': quote.inrPerKg,
-          'currency': 'INR',
-          'price_unit': 'kg',
-          'source': source,
-          'price_status': 'delayed',
-          'as_of': asOf,
-          'fetched_at': fetchedAt,
-          'granularity': 'daily',
-        }, conflictAlgorithm: ConflictAlgorithm.replace);
+
+        for (final item in series.dailyQuotes) {
+          final dayId =
+              '${id}_${item.lmeDate.year}${item.lmeDate.month.toString().padLeft(2, '0')}${item.lmeDate.day.toString().padLeft(2, '0')}';
+          await txn.insert('investment_price_history', {
+            'id': dayId,
+            'asset_type': 'Copper',
+            'asset_name': _assetName,
+            'symbol': 'INDICATIVE',
+            'market': _market,
+            'purity': null,
+            'quote_side': 'INDICATIVE',
+            'price': item.inrPerKg,
+            'currency': 'INR',
+            'price_unit': 'kg',
+            'source': sourceText(item),
+            'price_status': 'delayed',
+            'as_of': item.lmeDate.toIso8601String(),
+            'fetched_at': item.fetchedAt.toIso8601String(),
+            'granularity': 'daily',
+          }, conflictAlgorithm: ConflictAlgorithm.replace);
+        }
       });
 
       if (mounted) {
         setState(() {
-          _message = 'Benchmark updated. LME date: ${_date(quote.lmeDate)}';
+          _message =
+              'Updated ${series.dailyQuotes.length} daily records. Latest LME date: ${_date(quote.lmeDate)}';
         });
       }
+      widget.onUpdated?.call();
     } catch (error) {
       if (mounted) setState(() => _message = 'Refresh failed: $error');
     } finally {
@@ -183,7 +204,7 @@ class _PhysicalCopperBenchmarkSectionState
               ],
             ),
             Text(
-              'Grade-A Copper cash • Indicative INR/kg • day-delayed',
+              'Grade-A Copper cash • Indicative INR/kg • Westmetall LME + Frankfurter FX',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -220,7 +241,7 @@ class _PhysicalCopperBenchmarkSectionState
             ],
             const SizedBox(height: 8),
             Text(
-              'This is a global LME cash benchmark converted using a separately dated USD/INR reference rate. It is not an Indian supplier quote. India premium, GST, freight, brand and physical delivery costs are excluded.',
+              'Global LME cash-settlement benchmark converted using Frankfurter USD/INR. Distinct from local Copper Scrap rates; excludes India premium, GST and freight.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -237,7 +258,7 @@ class _PhysicalCopperBenchmarkSectionState
                     ),
                   )
                 else
-                  ..._history.map((row) {
+                  ..._history.take(15).map((row) {
                     final date = DateTime.tryParse(
                       row['as_of'] as String? ?? '',
                     );

@@ -19,7 +19,6 @@ class CopperScrapMarketSection extends StatefulWidget {
 }
 
 class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
-  static const _copperEnabledKey = 'market_watch_copper_enabled';
   static const _scrapEnabledKey = 'market_watch_scrap_enabled';
   static const _cityKey = 'market_watch_copper_scrap_city';
 
@@ -66,13 +65,17 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
 
   static const _scrapCategories = <String>[
     'Copper Scrap',
+    'Iron Scrap',
+    'Steel Scrap',
+    'Iron / Steel Scrap',
     'Aluminium Scrap',
     'Brass Scrap',
-    'Iron / Steel Scrap',
+    'Zinc Scrap',
+    'Lead Scrap',
+    'Nickel Scrap',
     'Stainless Steel Scrap',
   ];
 
-  bool _copperEnabled = true;
   bool _scrapEnabled = true;
   String _city = 'Mumbai';
   bool _loading = true;
@@ -82,8 +85,7 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
   List<Map<String, Object?>> _cacheRows = [];
   List<Map<String, Object?>> _historyRows = [];
 
-  String get _marketKey =>
-      _city == 'All India' ? 'INDIA:All India' : 'INDIA:$_city';
+  String get _marketKey => 'INDIA:$_city';
 
   @override
   void initState() {
@@ -101,14 +103,28 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
-      _copperEnabled = prefs.getBool(_copperEnabledKey) ?? true;
       _scrapEnabled = prefs.getBool(_scrapEnabledKey) ?? true;
       _city = prefs.getString(_cityKey) ?? 'Mumbai';
-      if (_city != 'All India' && !_cities.contains(_city)) {
+      if (!_cities.contains(_city)) {
         _city = 'Mumbai';
       }
     });
     await _loadStoredRates();
+    if (!mounted) return;
+    final hasIronSteel = _cacheRows.any(
+      (row) => row['asset_name'] == 'Iron Scrap' || row['asset_name'] == 'Steel Scrap',
+    );
+    final latestFetch = _cacheRows.isEmpty
+        ? null
+        : DateTime.tryParse(_cacheRows.first['fetched_at'] as String? ?? '');
+    final needsRefresh =
+        _cacheRows.isEmpty ||
+        !hasIronSteel ||
+        latestFetch == null ||
+        DateTime.now().difference(latestFetch) >= const Duration(hours: 12);
+    if (needsRefresh) {
+      await _refreshPublicRates();
+    }
   }
 
   Future<void> _loadStoredRates() async {
@@ -214,21 +230,11 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
     }
   }
 
-  Future<void> _setEnabled({required bool copper, required bool value}) async {
+  Future<void> _setScrapEnabled(bool value) async {
     final prefs = await SharedPreferences.getInstance();
-    if (copper) {
-      await prefs.setBool(_copperEnabledKey, value);
-    } else {
-      await prefs.setBool(_scrapEnabledKey, value);
-    }
+    await prefs.setBool(_scrapEnabledKey, value);
     if (!mounted) return;
-    setState(() {
-      if (copper) {
-        _copperEnabled = value;
-      } else {
-        _scrapEnabled = value;
-      }
-    });
+    setState(() => _scrapEnabled = value);
   }
 
   Future<void> _selectCity() async {
@@ -573,14 +579,35 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
             const SizedBox(height: 8),
             if (_loading)
               const LinearProgressIndicator(minHeight: 2)
-            else ...[
-              if (_scrapEnabled)
-                _compactPriceCard(
-                  title: 'Copper Scrap',
-                  assetType: 'Scrap',
-                  assetName: 'Copper Scrap',
-                  unit: 'kg',
-                ),
+            else if (_scrapEnabled) ...[
+              _compactPriceCard(
+                title: 'Copper Scrap',
+                assetType: 'Scrap',
+                assetName: 'Copper Scrap',
+                unit: 'kg',
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _compactPriceCard(
+                      title: 'Iron Scrap',
+                      assetType: 'Scrap',
+                      assetName: 'Iron Scrap',
+                      unit: 'kg',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _compactPriceCard(
+                      title: 'Steel Scrap',
+                      assetType: 'Scrap',
+                      assetName: 'Steel Scrap',
+                      unit: 'kg',
+                    ),
+                  ),
+                ],
+              ),
             ],
             const SizedBox(height: 8),
             ExpansionTile(
@@ -588,39 +615,18 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
               childrenPadding: const EdgeInsets.only(bottom: 8),
               visualDensity: VisualDensity.compact,
               title: const Text(
-                'More market details',
+                'More scrap categories & history',
                 style: TextStyle(fontWeight: FontWeight.w600),
               ),
               subtitle: const Text(
-                'Physical copper, scrap categories, source details and saved history',
+                'Brass, Aluminium, Zinc, Lead, Nickel, Iron/Steel & saved history',
               ),
               children: [
                 _toggleRow(
-                  title: 'Physical Copper (Cathode)',
-                  subtitle:
-                      'Refined copper • separate from copper scrap • INR/kg',
-                  value: _copperEnabled,
-                  onChanged: (value) => _setEnabled(copper: true, value: value),
-                ),
-                if (_copperEnabled)
-                  ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
-                    title: const Text('Physical Copper / Cathode details'),
-                    children: [
-                      _marketQuoteCard(
-                        title: 'Copper cathode / refined copper',
-                        assetType: 'Copper',
-                        unit: 'kg',
-                      ),
-                    ],
-                  ),
-                const Divider(height: 12),
-                _toggleRow(
-                  title: 'Scrap',
-                  subtitle: 'Category and grade-wise rates • INR/kg',
+                  title: 'Scrap rates',
+                  subtitle: 'Category and grade-wise recycler rates • INR/kg',
                   value: _scrapEnabled,
-                  onChanged: (value) =>
-                      _setEnabled(copper: false, value: value),
+                  onChanged: _setScrapEnabled,
                 ),
                 if (_scrapEnabled)
                   ..._scrapCategories.map(

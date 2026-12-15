@@ -93,6 +93,12 @@ class CopperScrapMarketService {
         date: date,
         requireScrapWord: true,
       );
+      if (iron != null) {
+        parsed['Iron Scrap'] = iron;
+      }
+      if (steel != null) {
+        parsed['Steel Scrap'] = steel;
+      }
       if (iron != null && steel != null) {
         final low = [
           iron.rangeLow ?? iron.value,
@@ -201,17 +207,21 @@ class CopperScrapMarketService {
     bool requireScrapWord = false,
   }) {
     final escaped = RegExp.escape(material);
-    final suffix = requireScrapWord ? r'(?:\s+scrap)?' : r'(?:\s+scrap)?';
-    // Match only the material's own nearby rate. The industrial publisher
-    // formats the rates as "Iron scrap ₹26–₹28/kg" and "Steel scrap ₹29–₹33/kg".
+    final suffix = requireScrapWord ? r'\s+scrap' : r'(?:\s+scrap)?';
+    // Match only the material's own nearby rate (never bleed into another metal's row).
     final heading = RegExp('\\b$escaped$suffix\\b', caseSensitive: false);
     for (final match in heading.allMatches(text)) {
-      final tailEnd = match.end + 180 < text.length
-          ? match.end + 180
+      final tailEnd = match.end + 90 < text.length
+          ? match.end + 90
           : text.length;
       final tail = text.substring(match.end, tailEnd);
+      // Skip prose mentions like "Rates for iron, steel... quoted on request".
+      if (tail.trimLeft().startsWith(',') ||
+          tail.toLowerCase().contains('quoted on request')) {
+        continue;
+      }
       final rateMatch = RegExp(
-        r'₹\s*([\d,]+(?:\.\d+)?)\s*(?:/\s*kg)?\s*(?:[-–—]\s*₹?\s*([\d,]+(?:\.\d+)?))?',
+        r'^[^₹]{0,28}?₹\s*([\d,]+(?:\.\d+)?)\s*(?:/\s*kg)?\s*(?:[-–—]\s*₹?\s*([\d,]+(?:\.\d+)?))?',
         caseSensitive: false,
       ).firstMatch(tail);
       if (rateMatch == null) continue;

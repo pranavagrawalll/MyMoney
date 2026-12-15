@@ -1,0 +1,275 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/services/copper_benchmark_service.dart';
+import 'package:mymoney/services/copper_scrap_market_service.dart';
+import 'package:mymoney/services/investment_historical_price_service.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Directory testDir;
+
+  setUpAll(() async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    testDir = await Directory.systemTemp.createTemp('mymoney_market_tests_');
+    AppDatabase.setDatabasePathForTesting(p.join(testDir.path, 'mymoney.db'));
+  });
+
+  tearDownAll(() async {
+    await AppDatabase.instance.close();
+    AppDatabase.setDatabasePathForTesting(null);
+    if (await testDir.exists()) {
+      await testDir.delete(recursive: true);
+    }
+  });
+
+  setUp(() async {
+    await AppDatabase.instance.close();
+    final dbFile = File(p.join(testDir.path, 'mymoney.db'));
+    if (await dbFile.exists()) {
+      await dbFile.delete();
+    }
+  });
+
+  tearDown(() async {
+    await AppDatabase.instance.close();
+  });
+
+  test('CopperBenchmarkService parses Westmetall + Frankfurter into INR/kg', () async {
+    final mockClient = MockClient((request) async {
+      if (request.url.host.contains('westmetall.com')) {
+        return http.Response('''
+          <table>
+            <tr><th>date</th><th>LME Copper Cash-Settlement</th><th>LME Copper 3-month</th></tr>
+            <tr><td>14. December 2026</td><td>11,696.00</td><td>11,758.00</td></tr>
+            <tr><td>11. December 2026</td><td>12,007.00</td><td>12,055.50</td></tr>
+          </table>
+        ''', 200);
+      }
+      if (request.url.host.contains('frankfurter.app')) {
+        return http.Response(
+          jsonEncode({
+            'amount': 1.0,
+            'base': 'USD',
+            'rates': {
+              '2026-12-11': {'INR': 92.42},
+              '2026-12-14': {'INR': 92.19},
+            },
+          }),
+          200,
+        );
+      }
+      return http.Response('Not found', 404);
+    });
+
+    final service = CopperBenchmarkService(client: mockClient);
+    final series = await service.fetchWithHistory();
+    expect(series.dailyQuotes.length, 2);
+    expect(series.latest.lmeDate, DateTime(2026, 12, 14));
+    expect(series.latest.cashUsdPerTonne, 11696.0);
+    expect(series.latest.usdInr, 92.19);
+    expect(series.latest.inrPerKg, closeTo(11696.0 * 92.19 / 1000, 0.001));
+  });
+
+  test('CopperScrapMarketService parses Copper, Iron Scrap & Steel Scrap without prose false matches', () async {
+    final mockClient = MockClient((request) async {
+      if (request.url.path == '/scrap-rates/') {
+        return http.Response.bytes(
+          utf8.encode('''
+          <html><body>
+            <p>Rates as on 15 December 2026. Rates for iron, steel, e-waste are quoted on request.</p>
+            <div>Copper ₹935.71 /kg ₹889–₹982 15 Dec 2026</div>
+            <div>Brass ₹645.32 /kg ₹613–₹678 15 Dec 2026</div>
+            <div>Aluminium ₹158.80 /kg ₹151–₹167 15 Dec 2026</div>
+          </body></html>
+        '''),
+          200,
+          headers: {'content-type': 'text/html; charset=utf-8'},
+        );
+      }
+      if (request.url.path == '/scrap-rates/industrial/') {
+        return http.Response.bytes(
+          utf8.encode('''
+          <html><body>
+            <p>Rates as on 15 December 2026. Rates for iron, steel, e-waste are quoted on request.</p>
+            <div>Iron scrap ₹26–₹28/kg Steel scrap ₹29–₹33/kg Copper (bare) ₹889–₹982/kg</div>
+          </body></html>
+        '''),
+          200,
+          headers: {'content-type': 'text/html; charset=utf-8'},
+        );
+      }
+      return http.Response('Not found', 404);
+    });
+
+    final service = CopperScrapMarketService(client: mockClient);
+    final quotes = await service.fetchNationalRecyclingRates();
+
+    final mumbaiCopper = quotes.firstWhere(
+      (q) => q.area == 'Mumbai' && q.material == 'Copper Scrap',
+    );
+    final mumbaiIron = quotes.firstWhere(
+      (q) => q.area == 'Mumbai' && q.material == 'Iron Scrap',
+    );
+    final mumbaiSteel = quotes.firstWhere(
+      (q) => q.area == 'Mumbai' && q.material == 'Steel Scrap',
+    );
+    final mumbaiCombined = quotes.firstWhere(
+      (q) => q.area == 'Mumbai' && q.material == 'Iron / Steel Scrap',
+    );
+
+    expect(mumbaiCopper.pricePerKg, 935.71);
+    expect(mumbaiIron.pricePerKg, 27.0);
+    expect(mumbaiSteel.pricePerKg, 31.0);
+    expect(mumbaiCombined.pricePerKg, 29.5);
+    expect(mumbaiCombined.rangeLow, 26.0);
+    expect(mumbaiCombined.rangeHigh, 33.0);
+  });
+
+  test('InvestmentHistoricalPriceService parses Dharun + TrackLivePrice and auto-fetches date rates', () async {
+    final mockClient = MockClient((request) async {
+      if (request.url.host == 'trackliveprice.com') {
+        return http.Response(
+          jsonEncode({
+            'metal': 'gold',
+            'purity': '999',
+            'rows': [
+              {
+                'date': '2026-12-10',
+                'close': 12800.0,
+                'am': 12750.0,
+                'pm': 12800.0,
+              },
+            ],
+          }),
+          200,
+        );
+      }
+      if (request.url.host == 'api.dharun.dev') {
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'metal': 'gold',
+              'purity': '999',
+              'rates': [
+                {'date': '2026-12-11', 'session': 'AM', 'perGram': 12850.0},
+                {'date': '2026-12-11', 'session': 'PM', 'perGram': 12910.0},
+              ],
+            },
+          }),
+          200,
+        );
+      }
+      return http.Response('Not found', 404);
+    });
+
+    final service = InvestmentHistoricalPriceService(client: mockClient);
+    final lookup = await service.getRateForDateResult(
+      assetType: 'Gold',
+      purity: '24K',
+      date: DateTime(2026, 12, 11),
+      fetchIfMissing: true,
+    );
+
+    expect(lookup, isNotNull);
+    expect(lookup!.carriedForward, false);
+    expect(lookup.point.price, 12910.0);
+    expect(lookup.point.open, 12850.0);
+    expect(lookup.point.high, 12910.0);
+    expect(lookup.point.low, 12850.0);
+
+    // Weekend lookup (Dec 12) carries forward Dec 11's stored rate cleanly.
+    final weekendLookup = await service.getRateForDateResult(
+      assetType: 'Gold',
+      purity: '24K',
+      date: DateTime(2026, 12, 12),
+      fetchIfMissing: false,
+    );
+    expect(weekendLookup, isNotNull);
+    expect(weekendLookup!.carriedForward, true);
+    expect(weekendLookup.point.price, 12910.0);
+  });
+
+  test('InvestmentHistoricalPriceService resolves Groww stocks and fetches 1D & daily OHLCV', () async {
+    final mockClient = MockClient((request) async {
+      if (request.url.path.contains('/search/v3/query/')) {
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'content': [
+                {
+                  'entity_type': 'Stocks',
+                  'title': 'Tata Motors Ltd',
+                  'nse_scrip_code': 'TATAMOTORS',
+                  'bse_scrip_code': '500570',
+                },
+              ],
+            },
+          }),
+          200,
+        );
+      }
+      if (request.url.path.contains('/TATAMOTORS/daily')) {
+        return http.Response(
+          jsonEncode({
+            'candles': [
+              [1797306300, 910.0, 915.0, 908.0, 914.5, 10000],
+              [1797306600, 914.5, 918.0, 913.0, 917.25, 15000],
+            ],
+          }),
+          200,
+        );
+      }
+      if (request.url.path.contains('/TATAMOTORS/1y')) {
+        return http.Response(
+          jsonEncode({
+            'candles': [
+              [1796947200, 900.0, 912.0, 898.0, 909.5, 50000],
+              [1797033600, 909.5, 920.0, 907.0, 916.0, 62000],
+            ],
+          }),
+          200,
+        );
+      }
+      return http.Response('Not found', 404);
+    });
+
+    final service = InvestmentHistoricalPriceService(client: mockClient);
+    final ticker = await service.resolveStockSymbol('Tata Motors');
+    expect(ticker, 'TATAMOTORS.NS');
+
+    final intraday = await service.loadStockSeries(
+      symbol: ticker,
+      range: '1D',
+      forceRefresh: true,
+    );
+    expect(intraday.length, 2);
+    expect(intraday.last.isIntraday, true);
+    expect(intraday.last.hasOhlc, true);
+    expect(intraday.last.price, 917.25);
+
+    final daily = await service.loadStockSeries(
+      symbol: ticker,
+      range: '1Y',
+      forceRefresh: true,
+    );
+    expect(daily.length, 2);
+    expect(daily.first.isIntraday, false);
+    expect(daily.first.open, 900.0);
+    expect(daily.last.price, 916.0);
+
+    // Verify stored series restores OHLC metadata from SQLite cleanly.
+    final stored = await service.readStoredStockSeries(symbol: ticker);
+    expect(stored.length, greaterThanOrEqualTo(2));
+    expect(stored.any((p) => p.hasOhlc && p.price == 916.0), true);
+  });
+}

@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/investment_transaction.dart';
 import 'package:mymoney/models/investment_market_price.dart';
@@ -8,6 +11,7 @@ import 'package:mymoney/repositories/account_repository.dart';
 import 'package:mymoney/repositories/investment_repository.dart';
 import 'package:mymoney/services/investment_price_refresh_manager.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
+import 'package:mymoney/services/market_price_service.dart';
 
 class InvestmentScreen extends StatefulWidget {
   final Future<void> Function()? onChanged;
@@ -23,6 +27,8 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
   final AccountRepository _accountRepository = AccountRepository();
   final InvestmentPriceRefreshManager _priceManager =
       InvestmentPriceRefreshManager();
+  final InvestmentHistoricalPriceService _historicalService =
+      InvestmentHistoricalPriceService();
   bool _refreshingPrices = false;
 
   bool _loading = true;
@@ -31,6 +37,7 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
   List<InvestmentHolding> _holdings = [];
   List<InvestmentTransaction> _activity = [];
   List<InvestmentMarketPrice> _marketPrices = [];
+  Map<String, double> _stockLatestPrices = {};
 
   static const _assetTypes = [
     'Gold',
@@ -52,6 +59,7 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
     } catch (_) {
       // Cached prices and the rest of the investment screen remain usable.
     }
+    unawaited(_historicalService.ensureDailyHistorySynced());
     if (mounted) await _load();
   }
 
@@ -83,12 +91,14 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
       ]);
       final holdings = results[1] as List<InvestmentHolding>;
       final marketPrices = await _loadHeldAssetPrices(holdings);
+      final stockPrices = await _loadHeldStockPrices(holdings);
       if (!mounted) return;
       setState(() {
         _accounts = results[0] as List<FinanceAccount>;
         _holdings = holdings;
         _activity = results[2] as List<InvestmentTransaction>;
         _marketPrices = marketPrices;
+        _stockLatestPrices = stockPrices;
         _loading = false;
       });
     } catch (error) {
@@ -124,6 +134,42 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
     return rows.map(InvestmentMarketPrice.fromMap).toList();
   }
 
+  Future<Map<String, double>> _loadHeldStockPrices(
+    List<InvestmentHolding> holdings,
+  ) async {
+    final stockSymbols = holdings
+        .where(
+          (h) =>
+              h.quantity > 0 &&
+              h.assetType.toLowerCase() == 'stocks' &&
+              (h.symbol ?? h.assetName).trim().isNotEmpty,
+        )
+        .map((h) => (h.symbol ?? h.assetName).trim())
+        .toSet();
+    final result = <String, double>{};
+    for (final raw in stockSymbols) {
+      try {
+        final ticker = _historicalService.normalizeIndianTicker(raw);
+        var series = await _historicalService.readStoredStockSeries(
+          symbol: ticker,
+        );
+        if (series.isEmpty) {
+          series = await _historicalService.loadStockSeries(
+            symbol: ticker,
+            range: '30D',
+          );
+        }
+        if (series.isNotEmpty) {
+          result[raw.toUpperCase()] = series.last.price;
+          result[ticker.toUpperCase()] = series.last.price;
+        }
+      } catch (_) {
+        // Unsupported or offline stock symbols stay unvalued cleanly.
+      }
+    }
+    return result;
+  }
+
   InvestmentMarketPrice? _priceFor(String assetType, String side) {
     for (final price in _marketPrices) {
       if (price.assetType.toLowerCase() == assetType.toLowerCase() &&
@@ -147,6 +193,13 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
           ? holding.quantity * 1000
           : holding.quantity;
       return quantity * quote.price;
+    }
+    if (type == 'stocks') {
+      final key = (holding.symbol ?? holding.assetName).trim().toUpperCase();
+      final price = _stockLatestPrices[key];
+      if (price != null && price > 0) {
+        return holding.quantity * price;
+      }
     }
     return null;
   }
@@ -390,6 +443,7 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
   @override
   void dispose() {
     _priceManager.dispose();
+    _historicalService.close();
     super.dispose();
   }
 
@@ -961,7 +1015,11 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
   bool _lookingUpRate = false;
   final InvestmentHistoricalPriceService _historicalPrices =
       InvestmentHistoricalPriceService();
+  final MarketPriceService _liveMetals = MarketPriceService();
+  Timer? _stockLookupDebounce;
+  List<StockSearchResult> _stockSuggestions = [];
   bool _saving = false;
+  int _lookupGeneration = 0;
 
   List<InvestmentHolding> get _availableHoldings =>
       widget.holdings.where((item) => item.quantity > 0).toList();
@@ -974,9 +1032,7 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
         : (_availableHoldings.isNotEmpty
               ? _availableHoldings.first.assetType
               : 'Gold');
-    _quantityUnit = _assetType == 'Gold' || _assetType == 'Silver'
-        ? 'gram'
-        : 'unit';
+    _quantityUnit = _defaultUnitFor(_assetType);
     _account = widget.accounts.first;
     if (!widget.isBuy && _availableHoldings.isNotEmpty) {
       final first = _availableHoldings.first;
@@ -984,14 +1040,27 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
       _symbolController.text = first.symbol ?? '';
       _quantityUnit = first.quantityUnit;
     }
-    if (_assetType == 'Gold' || _assetType == 'Silver') {
+    if (_assetType == 'Gold' ||
+        _assetType == 'Silver' ||
+        (_assetType == 'Stocks' && !widget.isBuy)) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _lookupHistoricalRate(),
       );
     }
   }
 
+  String _defaultUnitFor(String type) {
+    if (type == 'Gold' || type == 'Silver') return 'gram';
+    if (type == 'Stocks') return 'share';
+    return 'unit';
+  }
+
   Future<void> _lookupHistoricalRate() async {
+    final generation = ++_lookupGeneration;
+    if (_assetType == 'Stocks') {
+      await _lookupStockRate(generation);
+      return;
+    }
     if (_assetType != 'Gold' && _assetType != 'Silver') {
       if (mounted) setState(() => _historicalRateMessage = null);
       return;
@@ -1009,7 +1078,8 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
     if (mounted) {
       setState(() {
         _lookingUpRate = true;
-        _historicalRateMessage = 'Checking saved ${side.toLowerCase()} quote…';
+        _historicalRateMessage =
+            'Fetching ${side.toLowerCase()} rate for ${_formatRateDate(requested)}…';
       });
     }
 
@@ -1020,7 +1090,8 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
       final historyRows = await db.query(
         'investment_price_history',
         columns: ['price', 'as_of', 'source', 'quote_side', 'purity'],
-        where: 'asset_type = ? AND market = ? AND quote_side = ? AND DATE(as_of) = DATE(?) AND (purity = ? OR (purity IS NULL AND ? IN (?, ?)))',
+        where:
+            'asset_type = ? AND market = ? AND quote_side = ? AND DATE(as_of) = DATE(?) AND (purity = ? OR (purity IS NULL AND ? IN (?, ?)))',
         whereArgs: [
           _assetType,
           'INDIA',
@@ -1038,82 +1109,215 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
       if (historyRows.isNotEmpty) {
         final row = historyRows.first;
         final rate = (row['price'] as num).toDouble();
-        if (rate > 0 && mounted) {
+        if (rate > 0 && mounted && generation == _lookupGeneration) {
           _priceController.text = rate.toStringAsFixed(2);
           final quoteDate = DateTime.parse(row['as_of'] as String);
           setState(() {
             _historicalRateMessage =
-                'Saved $side quote • ${_formatRateDate(quoteDate)} • ${row['source']}. This is the matching transaction-side quote.';
+                'Saved $side quote • ${_formatRateDate(quoteDate)} • ${InvestmentHistoricalPriceService.stripOhlcMetadata(row['source'] as String? ?? '')}.';
           });
           return;
         }
       }
 
-      // Today's cache contains separate BUY/SELL quotes. The gold cache is
-      // 24K only, so never apply it to 22K or 18K entries.
+      // For today's 24K Gold / Silver, also check/refresh live OroPocket BUY/SELL.
       if (isToday && (_assetType == 'Silver' || purity == '24K')) {
-        final cacheRows = await db.query(
+        var cacheRows = await db.query(
           'investment_price_cache',
-          columns: ['price', 'as_of', 'source', 'price_status'],
+          columns: ['price', 'as_of', 'source', 'price_status', 'fetched_at'],
           where: 'asset_type = ? AND market = ? AND symbol = ?',
           whereArgs: [_assetType, 'INDIA', side],
           limit: 1,
         );
+        final fetchedAt = cacheRows.isEmpty
+            ? null
+            : DateTime.tryParse(
+                cacheRows.first['fetched_at'] as String? ?? '',
+              );
+        final needsLiveFetch =
+            cacheRows.isEmpty ||
+            fetchedAt == null ||
+            DateTime.now().difference(fetchedAt) > const Duration(minutes: 15);
+        if (needsLiveFetch) {
+          try {
+            final snapshot = await _liveMetals.fetchIndianGoldSilver();
+            final nowIso = DateTime.now().toIso8601String();
+            final asOfIso = snapshot.asOf.toIso8601String();
+            final age = DateTime.now().difference(snapshot.asOf).inMinutes;
+            final status =
+                age <= 45 ? 'fresh' : (age <= 180 ? 'delayed' : 'stale');
+            final entries = [
+              (asset: 'Gold', side: 'BUY', price: snapshot.goldBuy),
+              (asset: 'Gold', side: 'SELL', price: snapshot.goldSell),
+              (asset: 'Silver', side: 'BUY', price: snapshot.silverBuy),
+              (asset: 'Silver', side: 'SELL', price: snapshot.silverSell),
+            ];
+            await db.transaction((txn) async {
+              for (final item in entries) {
+                final id =
+                    'india_${item.asset.toLowerCase()}_${item.side.toLowerCase()}';
+                await txn.insert('investment_price_cache', {
+                  'id': id,
+                  'asset_type': item.asset,
+                  'asset_name': item.asset,
+                  'symbol': item.side,
+                  'market': 'INDIA',
+                  'price': item.price,
+                  'currency': 'INR',
+                  'price_unit': 'gram',
+                  'source': snapshot.source,
+                  'price_status': status,
+                  'as_of': asOfIso,
+                  'fetched_at': nowIso,
+                }, conflictAlgorithm: ConflictAlgorithm.replace);
+              }
+            });
+            cacheRows = await db.query(
+              'investment_price_cache',
+              columns: ['price', 'as_of', 'source', 'price_status'],
+              where: 'asset_type = ? AND market = ? AND symbol = ?',
+              whereArgs: [_assetType, 'INDIA', side],
+              limit: 1,
+            );
+          } catch (_) {
+            // Fall through to cached/historical lookup below.
+          }
+        }
         if (cacheRows.isNotEmpty) {
           final row = cacheRows.first;
           final rate = (row['price'] as num).toDouble();
-          if (rate > 0 && mounted) {
+          if (rate > 0 && mounted && generation == _lookupGeneration) {
             _priceController.text = rate.toStringAsFixed(2);
             final quoteDate = DateTime.tryParse(row['as_of'] as String? ?? '');
             setState(() {
               _historicalRateMessage = quoteDate == null
-                  ? 'Latest saved $side quote • ${row['source']}. Verify it before confirming.'
-                  : 'Latest saved $side quote • ${_formatRateDate(quoteDate)} • ${row['source']} • ${row['price_status']}. Verify it before confirming.';
+                  ? 'Live $side quote • ${row['source']}.'
+                  : 'Live $side quote • ${_formatRateDate(quoteDate)} • ${row['source']} • ${row['price_status']}.';
             });
             return;
           }
         }
       }
 
-      // Existing historical provider data is a benchmark/CLOSE series, not
-      // a historical BUY/SELL feed. Label it honestly as a fallback.
-      final stored = await _historicalPrices.readStoredSeries(
+      // Auto-fetch and persist everyday IBJA history so any date gets its rate.
+      final lookup = await _historicalPrices.getRateForDateResult(
         assetType: _assetType,
+        date: requested,
         purity: purity,
+        fetchIfMissing: true,
       );
-      final eligible =
-          stored
-              .where(
-                (point) =>
-                    !point.date.isAfter(requested) &&
-                    requested.difference(point.date).inDays <= 3,
-              )
-              .toList()
-            ..sort((a, b) => b.date.compareTo(a.date));
 
-      if (!mounted) return;
-      if (eligible.isNotEmpty) {
-        final benchmark = eligible.first;
+      if (!mounted || generation != _lookupGeneration) return;
+      if (lookup != null) {
+        final benchmark = lookup.point;
         _priceController.text = benchmark.price.toStringAsFixed(2);
         setState(() {
-          _historicalRateMessage =
-              'No historical $side quote is stored for this date. Showing benchmark/CLOSE rate • ${_formatRateDate(benchmark.date)} • ${benchmark.source}. Enter the actual deal rate if different.';
+          _historicalRateMessage = lookup.carriedForward
+              ? 'Market closed on ${_formatRateDate(requested)}; using latest published IBJA $purity rate (${_formatRateDate(benchmark.date)} • ${benchmark.source}).'
+              : 'Auto-fetched IBJA $purity rate • ${_formatRateDate(benchmark.date)} • ${benchmark.source}.';
         });
       } else {
         setState(() {
           _historicalRateMessage =
-              'No saved $side quote or benchmark for this date. Enter the actual transaction rate manually, or refresh Market Watch.';
+              'No IBJA rate published near ${_formatRateDate(requested)}. Enter the actual transaction rate manually.';
         });
       }
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _lookupGeneration) return;
       setState(() {
         _historicalRateMessage =
-            'Saved price lookup unavailable. Enter the actual transaction rate manually. ($error)';
+            'Rate auto-fetch unavailable. Enter the transaction rate manually. ($error)';
       });
     } finally {
-      if (mounted) setState(() => _lookingUpRate = false);
+      if (mounted && generation == _lookupGeneration) {
+        setState(() => _lookingUpRate = false);
+      }
     }
+  }
+
+  Future<void> _lookupStockRate(int generation) async {
+    final symbolInput = _symbolController.text.trim();
+    final nameInput = _nameController.text.trim();
+    final query = symbolInput.isNotEmpty ? symbolInput : nameInput;
+    if (query.isEmpty) {
+      if (mounted && generation == _lookupGeneration) {
+        setState(() {
+          _lookingUpRate = false;
+          _historicalRateMessage =
+              'Enter a stock symbol or name (e.g. RELIANCE, TCS, Tata Motors) to auto-fetch its date-wise rate.';
+        });
+      }
+      return;
+    }
+
+    final requested = DateTime(_date.year, _date.month, _date.day);
+    if (mounted && generation == _lookupGeneration) {
+      setState(() {
+        _lookingUpRate = true;
+        _historicalRateMessage =
+            'Fetching Groww rate for "$query" on ${_formatRateDate(requested)}…';
+      });
+    }
+
+    try {
+      final lookup = await _historicalPrices.getStockRateForDateResult(
+        symbol: query,
+        date: requested,
+      );
+      if (!mounted || generation != _lookupGeneration) return;
+      if (lookup != null) {
+        final point = lookup.point;
+        if (_symbolController.text.trim().isEmpty && point.symbol != null) {
+          _symbolController.text = point.symbol!;
+        }
+        if (_nameController.text.trim().isEmpty && point.symbol != null) {
+          _nameController.text = point.symbol!;
+        }
+        _priceController.text = point.price.toStringAsFixed(2);
+        setState(() {
+          _historicalRateMessage = lookup.carriedForward
+              ? 'Market closed on ${_formatRateDate(requested)}; using latest trading close (${_formatRateDate(point.date)} • ${point.source}).'
+              : 'Auto-fetched ${point.symbol ?? query} • ${_formatRateDate(point.date)} • ${point.source}.';
+        });
+      } else {
+        setState(() {
+          _historicalRateMessage =
+              'No stock close found near ${_formatRateDate(requested)} for "$query". Enter rate manually.';
+        });
+      }
+    } catch (error) {
+      if (!mounted || generation != _lookupGeneration) return;
+      setState(() {
+        _historicalRateMessage =
+            'Could not fetch stock rate for "$query": $error';
+      });
+    } finally {
+      if (mounted && generation == _lookupGeneration) {
+        setState(() => _lookingUpRate = false);
+      }
+    }
+  }
+
+  void _onStockTextChanged(String value) {
+    if (_assetType != 'Stocks') return;
+    _stockLookupDebounce?.cancel();
+    final trimmed = value.trim();
+    if (trimmed.length < 2) {
+      if (mounted) setState(() => _stockSuggestions = []);
+      return;
+    }
+    _stockLookupDebounce = Timer(
+      const Duration(milliseconds: 450),
+      () async {
+        try {
+          final results = await _historicalPrices.searchStocks(trimmed);
+          if (!mounted) return;
+          setState(() => _stockSuggestions = results);
+        } catch (_) {
+          // Ignore transient search errors while typing.
+        }
+      },
+    );
   }
 
   String _formatRateDate(DateTime date) =>
@@ -1125,7 +1329,8 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
     if (value == null) return;
     setState(() {
       _assetType = value;
-      _quantityUnit = value == 'Gold' || value == 'Silver' ? 'gram' : 'unit';
+      _quantityUnit = _defaultUnitFor(value);
+      _stockSuggestions = [];
       if (!widget.isBuy) {
         final matching = _availableHoldings.where(
           (item) => item.assetType == value,
@@ -1226,12 +1431,14 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
 
   @override
   void dispose() {
+    _stockLookupDebounce?.cancel();
     _nameController.dispose();
     _symbolController.dispose();
     _quantityController.dispose();
     _priceController.dispose();
     _notesController.dispose();
     _historicalPrices.close();
+    _liveMetals.close();
     super.dispose();
   }
 
@@ -1323,15 +1530,19 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
                       _symbolController.text = selected.symbol ?? '';
                       _quantityUnit = selected.quantityUnit;
                     });
+                    _lookupHistoricalRate();
                   },
                 )
               else
                 TextFormField(
                   controller: _nameController,
-                  decoration: const InputDecoration(
+                  onChanged: _onStockTextChanged,
+                  decoration: InputDecoration(
                     labelText: 'Asset name',
-                    hintText: 'e.g. 24K Gold, Tata Motors',
-                    border: OutlineInputBorder(),
+                    hintText: _assetType == 'Stocks'
+                        ? 'e.g. Reliance Industries, Tata Motors'
+                        : 'e.g. 24K Gold, Fine Silver',
+                    border: const OutlineInputBorder(),
                   ),
                   validator: (value) => (value == null || value.trim().isEmpty)
                       ? 'Enter asset name'
@@ -1339,14 +1550,64 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
                 ),
               if (!isSell || matchingHoldings.isEmpty) ...[
                 const SizedBox(height: 12),
-                TextFormField(
-                  controller: _symbolController,
-                  decoration: const InputDecoration(
-                    labelText: 'Symbol (optional)',
-                    hintText: 'e.g. TATAMOTORS',
-                    border: OutlineInputBorder(),
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _symbolController,
+                        textCapitalization: TextCapitalization.characters,
+                        onChanged: _onStockTextChanged,
+                        decoration: InputDecoration(
+                          labelText: _assetType == 'Stocks'
+                              ? 'Stock symbol (for live & date rates)'
+                              : 'Symbol (optional)',
+                          hintText: 'e.g. RELIANCE or TCS',
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    if (_assetType == 'Stocks') ...[
+                      const SizedBox(width: 8),
+                      FilledButton.tonalIcon(
+                        onPressed:
+                            _lookingUpRate ? null : _lookupHistoricalRate,
+                        icon: const Icon(Icons.sync_rounded, size: 18),
+                        label: const Text('Fetch rate'),
+                      ),
+                    ],
+                  ],
                 ),
+                if (_assetType == 'Stocks' && _stockSuggestions.isNotEmpty)
+                  Container(
+                    margin: const EdgeInsets.only(top: 6),
+                    constraints: const BoxConstraints(maxHeight: 150),
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: _stockSuggestions.length,
+                      itemBuilder: (context, index) {
+                        final item = _stockSuggestions[index];
+                        return ListTile(
+                          dense: true,
+                          title: Text(item.title),
+                          subtitle: Text('${item.exchange}: ${item.symbol}'),
+                          onTap: () {
+                            setState(() {
+                              _nameController.text = item.title;
+                              _symbolController.text = item.normalizedTicker;
+                              _stockSuggestions = [];
+                            });
+                            _lookupHistoricalRate();
+                          },
+                        );
+                      },
+                    ),
+                  ),
               ],
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(

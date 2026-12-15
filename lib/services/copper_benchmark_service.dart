@@ -2,11 +2,11 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-/// Day-delayed LME Grade-A Copper cash benchmark converted to INR/kg.
+/// Day-delayed LME Grade-A Copper cash-settlement benchmark converted to INR/kg.
 /// Global indicative benchmark only; not a local Indian supplier quote.
 class CopperBenchmarkQuote {
-  final double cashBidUsdPerTonne;
-  final double cashAskUsdPerTonne;
+  final double cashUsdPerTonne;
+  final double? threeMonthUsdPerTonne;
   final double usdInr;
   final double inrPerKg;
   final DateTime lmeDate;
@@ -14,8 +14,8 @@ class CopperBenchmarkQuote {
   final DateTime fetchedAt;
 
   const CopperBenchmarkQuote({
-    required this.cashBidUsdPerTonne,
-    required this.cashAskUsdPerTonne,
+    required this.cashUsdPerTonne,
+    this.threeMonthUsdPerTonne,
     required this.usdInr,
     required this.inrPerKg,
     required this.lmeDate,
@@ -24,12 +24,19 @@ class CopperBenchmarkQuote {
   });
 }
 
+class CopperBenchmarkSeries {
+  final CopperBenchmarkQuote latest;
+  final List<CopperBenchmarkQuote> dailyQuotes;
+
+  const CopperBenchmarkSeries({
+    required this.latest,
+    required this.dailyQuotes,
+  });
+}
+
 class CopperBenchmarkService {
-  static final Uri _lmeUri = Uri.parse(
-    'https://www.lme.com/en/Market-data/Reports-and-data/LME-Official-Prices',
-  );
-  static final Uri _fxUri = Uri.parse(
-    'https://api.frankfurter.app/latest?from=USD&to=INR',
+  static final Uri _westmetallUri = Uri.parse(
+    'https://www.westmetall.com/en/markdaten.php?action=table&field=LME_Cu_cash',
   );
 
   final http.Client _client;
@@ -38,45 +45,136 @@ class CopperBenchmarkService {
     : _client = client ?? http.Client();
 
   Future<CopperBenchmarkQuote> fetch() async {
+    final series = await fetchWithHistory();
+    return series.latest;
+  }
+
+  Future<CopperBenchmarkSeries> fetchWithHistory() async {
     final lmeResponse = await _client
         .get(
-          _lmeUri,
+          _westmetallUri,
           headers: const {
-            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-            'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X) AppleWebKit/537.36 Chrome/120 Safari/537.36',
+            'Accept':
+                'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'User-Agent':
+                'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
           },
         )
         .timeout(const Duration(seconds: 25));
 
     if (lmeResponse.statusCode != 200) {
-      throw Exception('LME returned HTTP ${lmeResponse.statusCode}.');
-    }
-
-    final lmeHtml = lmeResponse.body;
-    final lmeText = _plainText(lmeHtml);
-    final cash = _extractCopperCashRow(lmeHtml, lmeText);
-    final lmeDate = _extractLmeDate(lmeHtml, lmeText);
-    if (cash == null || lmeDate == null) {
       throw Exception(
-        'LME page did not expose a verifiable Copper cash bid/ask and publication date. No new price was saved.',
+        'Westmetall LME Copper source returned HTTP ${lmeResponse.statusCode}.',
       );
     }
 
-    final fxResponse = await _client
+    final parsedRows = parseWestmetallRows(lmeResponse.body);
+    if (parsedRows.isEmpty) {
+      throw Exception(
+        'Westmetall LME Copper table did not contain verifiable dated prices. No new price was saved.',
+      );
+    }
+
+    parsedRows.sort((a, b) => a.date.compareTo(b.date));
+    final earliest = parsedRows.first.date;
+    final latestDate = parsedRows.last.date;
+    final fxStart = _dateKey(earliest.subtract(const Duration(days: 7)));
+    final fxEnd = _dateKey(DateTime.now());
+
+    final fxRangeUri = Uri.parse(
+      'https://api.frankfurter.app/$fxStart..$fxEnd?from=USD&to=INR',
+    );
+    final fxByDate = await _fetchFxRange(
+      fxRangeUri,
+      fallbackLatestDate: latestDate,
+    );
+    if (fxByDate.isEmpty) {
+      throw Exception('Could not load USD/INR rates from Frankfurter.');
+    }
+
+    final sortedFxDates = fxByDate.keys.toList()..sort();
+    final fetchedAt = DateTime.now();
+    final dailyQuotes = <CopperBenchmarkQuote>[];
+
+    for (final row in parsedRows) {
+      final fxMatch = _nearestFxOnOrBefore(row.date, fxByDate, sortedFxDates);
+      if (fxMatch == null) continue;
+      final inrPerKg = row.cashUsdPerTonne * fxMatch.rate / 1000.0;
+      if (!inrPerKg.isFinite || inrPerKg <= 0) continue;
+      dailyQuotes.add(
+        CopperBenchmarkQuote(
+          cashUsdPerTonne: row.cashUsdPerTonne,
+          threeMonthUsdPerTonne: row.threeMonthUsdPerTonne,
+          usdInr: fxMatch.rate,
+          inrPerKg: inrPerKg,
+          lmeDate: row.date,
+          fxDate: fxMatch.date,
+          fetchedAt: fetchedAt,
+        ),
+      );
+    }
+
+    if (dailyQuotes.isEmpty) {
+      throw Exception('Could not match LME Copper dates with USD/INR rates.');
+    }
+
+    return CopperBenchmarkSeries(
+      latest: dailyQuotes.last,
+      dailyQuotes: dailyQuotes,
+    );
+  }
+
+  Future<Map<String, double>> _fetchFxRange(
+    Uri uri, {
+    required DateTime fallbackLatestDate,
+  }) async {
+    try {
+      final response = await _client
+          .get(
+            uri,
+            headers: const {
+              'Accept': 'application/json',
+              'User-Agent': 'MyMoneyMarketWatch/1.0',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic> &&
+            decoded['rates'] is Map<String, dynamic>) {
+          final rates = decoded['rates'] as Map<String, dynamic>;
+          final result = <String, double>{};
+          for (final entry in rates.entries) {
+            final dayRates = entry.value;
+            if (dayRates is Map<String, dynamic>) {
+              final inr = dayRates['INR'];
+              if (inr is num && inr.isFinite && inr > 0) {
+                result[entry.key] = inr.toDouble();
+              }
+            }
+          }
+          if (result.isNotEmpty) return result;
+        }
+      }
+    } catch (_) {
+      // Fall back to latest FX endpoint below.
+    }
+
+    final latestResponse = await _client
         .get(
-          _fxUri,
+          Uri.parse('https://api.frankfurter.app/latest?from=USD&to=INR'),
           headers: const {
             'Accept': 'application/json',
             'User-Agent': 'MyMoneyMarketWatch/1.0',
           },
         )
         .timeout(const Duration(seconds: 20));
-
-    if (fxResponse.statusCode != 200) {
-      throw Exception('USD/INR source returned HTTP ${fxResponse.statusCode}.');
+    if (latestResponse.statusCode != 200) {
+      throw Exception(
+        'USD/INR source returned HTTP ${latestResponse.statusCode}.',
+      );
     }
-
-    final decoded = jsonDecode(fxResponse.body);
+    final decoded = jsonDecode(latestResponse.body);
     if (decoded is! Map<String, dynamic>) {
       throw Exception('Unexpected USD/INR response format.');
     }
@@ -85,31 +183,46 @@ class CopperBenchmarkService {
     if (rawInr is! num || !rawInr.isFinite || rawInr <= 0) {
       throw Exception('Invalid USD/INR rate received.');
     }
-
-    final fxDate = DateTime.tryParse(decoded['date']?.toString() ?? '');
-    if (fxDate == null) {
-      throw Exception('USD/INR source did not provide a valid date.');
-    }
-
-    final midpoint = (cash.$1 + cash.$2) / 2;
-    final inrPerKg = midpoint * rawInr.toDouble() / 1000;
-    if (!inrPerKg.isFinite || inrPerKg <= 0) {
-      throw Exception('Calculated Copper benchmark is invalid.');
-    }
-
-    return CopperBenchmarkQuote(
-      cashBidUsdPerTonne: cash.$1,
-      cashAskUsdPerTonne: cash.$2,
-      usdInr: rawInr.toDouble(),
-      inrPerKg: inrPerKg,
-      lmeDate: lmeDate,
-      fxDate: fxDate,
-      fetchedAt: DateTime.now(),
-    );
+    final fxDateStr =
+        decoded['date']?.toString() ?? _dateKey(fallbackLatestDate);
+    return {fxDateStr: rawInr.toDouble()};
   }
 
-  (double, double)? _extractCopperCashRow(String html, String plain) {
-    // Parse the official HTML table first: Copper, then cash bid and cash ask.
+  ({DateTime date, double rate})? _nearestFxOnOrBefore(
+    DateTime target,
+    Map<String, double> fxByDate,
+    List<String> sortedKeys,
+  ) {
+    final targetKey = _dateKey(target);
+    String? bestKey;
+    for (final key in sortedKeys) {
+      if (key.compareTo(targetKey) <= 0) {
+        bestKey = key;
+      } else {
+        break;
+      }
+    }
+    bestKey ??= sortedKeys.isNotEmpty ? sortedKeys.first : null;
+    if (bestKey == null) return null;
+    final date = DateTime.tryParse(bestKey);
+    final rate = fxByDate[bestKey];
+    if (date == null || rate == null) return null;
+    return (date: date, rate: rate);
+  }
+
+  /// Parses Westmetall's LME Copper Cash-Settlement HTML table rows.
+  List<
+    ({DateTime date, double cashUsdPerTonne, double? threeMonthUsdPerTonne})
+  >
+  parseWestmetallRows(String html) {
+    final result =
+        <
+          ({
+            DateTime date,
+            double cashUsdPerTonne,
+            double? threeMonthUsdPerTonne,
+          })
+        >[];
     final rows = RegExp(
       r'<tr\b[^>]*>(.*?)</tr>',
       caseSensitive: false,
@@ -117,70 +230,33 @@ class CopperBenchmarkService {
     ).allMatches(html);
 
     for (final row in rows) {
-      final rowHtml = row.group(1)!;
-      final rowText = _plainText(rowHtml);
-      if (!RegExp(r'^\s*Copper\b', caseSensitive: false).hasMatch(rowText)) {
-        continue;
-      }
-
       final cells = RegExp(
         r'<t[dh]\b[^>]*>(.*?)</t[dh]>',
         caseSensitive: false,
         dotAll: true,
-      ).allMatches(rowHtml).map((m) => _plainText(m.group(1)!)).toList();
+      ).allMatches(row.group(1)!).map((m) => _plainText(m.group(1)!)).toList();
+      if (cells.length < 2) continue;
 
-      final numbers = cells
-          .skip(1)
-          .map(_parseNumber)
-          .whereType<double>()
-          .toList();
-      if (numbers.length >= 2 && numbers[0] > 0 && numbers[1] >= numbers[0]) {
-        return (numbers[0], numbers[1]);
+      final date = _parseWestmetallDate(cells[0]);
+      final cash = _parseNumber(cells[1]);
+      if (date == null || cash == null || !cash.isFinite || cash <= 0) {
+        continue;
       }
-
-      final rowNumbers = RegExp(r'\d[\d,]*(?:\.\d+)?')
-          .allMatches(rowText)
-          .map((m) => _parseNumber(m.group(0)!))
-          .whereType<double>()
-          .toList();
-      if (rowNumbers.length >= 2 &&
-          rowNumbers[0] > 0 &&
-          rowNumbers[1] >= rowNumbers[0]) {
-        return (rowNumbers[0], rowNumbers[1]);
-      }
+      final threeMonth = cells.length >= 3 ? _parseNumber(cells[2]) : null;
+      result.add((
+        date: date,
+        cashUsdPerTonne: cash,
+        threeMonthUsdPerTonne: threeMonth,
+      ));
     }
-
-    // Text fallback for LME page variants that render the table outside <tr>.
-    final copper = RegExp(
-      r'\bCopper\b([\s\S]{0,180})',
-      caseSensitive: false,
-    ).firstMatch(plain);
-    if (copper == null) return null;
-    final values = RegExp(r'\d[\d,]*(?:\.\d+)?')
-        .allMatches(copper.group(1)!)
-        .map((m) => _parseNumber(m.group(0)!))
-        .whereType<double>()
-        .toList();
-    if (values.length < 2 || values[0] <= 0 || values[1] < values[0]) {
-      return null;
-    }
-    return (values[0], values[1]);
+    return result;
   }
 
-  DateTime? _extractLmeDate(String html, String plain) {
-    // LME currently labels its table "Data valid for 01 Dec 2026 02 Dec 2026".
-    final combined =
-        '$plain ${_decodeEntities(html.replaceAll(RegExp(r'<[^>]+>'), ' '))}';
-    final marker = RegExp(
-      r'Data\s+valid\s+for\s*[:：]?\s*([\s\S]{0,180})',
-      caseSensitive: false,
-    ).firstMatch(combined);
-    final dateText = marker?.group(1) ?? combined;
-    final matches = RegExp(r'(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4})')
-        .allMatches(dateText)
-        .toList();
-    if (matches.isEmpty) return null;
-
+  DateTime? _parseWestmetallDate(String raw) {
+    final match = RegExp(
+      r'(\d{1,2})\.?\s+([A-Za-z]{3,12})\s+(\d{4})',
+    ).firstMatch(raw.trim());
+    if (match == null) return null;
     const months = <String, int>{
       'jan': 1,
       'feb': 2,
@@ -195,47 +271,40 @@ class CopperBenchmarkService {
       'nov': 11,
       'dec': 12,
     };
-    // LME can show two valid dates; use the latest displayed date.
-    for (final match in matches.reversed) {
-      final month = months[match.group(2)!.substring(0, 3).toLowerCase()];
-      final day = int.tryParse(match.group(1)!);
-      final year = int.tryParse(match.group(3)!);
-      if (month != null && day != null && year != null) {
-        return DateTime(year, month, day);
-      }
-    }
-    return null;
+    final day = int.tryParse(match.group(1)!);
+    final month = months[match.group(2)!.substring(0, 3).toLowerCase()];
+    final year = int.tryParse(match.group(3)!);
+    if (day == null || month == null || year == null) return null;
+    return DateTime(year, month, day);
   }
 
   double? _parseNumber(String value) {
-    final cleaned = value
-        .replaceAll(',', '')
-        .replaceAll(RegExp(r'[^0-9.]'), '');
+    final cleaned = value.replaceAll(',', '').trim();
+    if (!RegExp(r'^\d+(?:\.\d+)?$').hasMatch(cleaned)) return null;
     return double.tryParse(cleaned);
   }
 
-  String _decodeEntities(String value) => value
+  String _dateKey(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
+  String _plainText(String html) => html
+      .replaceAll(
+        RegExp(r'<script\b[^>]*>[\s\S]*?</script>', caseSensitive: false),
+        ' ',
+      )
+      .replaceAll(
+        RegExp(r'<style\b[^>]*>[\s\S]*?</style>', caseSensitive: false),
+        ' ',
+      )
+      .replaceAll(RegExp(r'<[^>]+>'), ' ')
       .replaceAll('&nbsp;', ' ')
       .replaceAll('&#160;', ' ')
       .replaceAll('\u00a0', ' ')
       .replaceAll('&amp;', '&')
-      .replaceAll('&#8211;', '–')
-      .replaceAll('&ndash;', '–')
-      .replaceAll('&#8212;', '—')
-      .replaceAll('&mdash;', '—');
-
-  String _plainText(String html) => _decodeEntities(
-    html
-        .replaceAll(
-          RegExp(r'<script\b[^>]*>[\s\S]*?</script>', caseSensitive: false),
-          ' ',
-        )
-        .replaceAll(
-          RegExp(r'<style\b[^>]*>[\s\S]*?</style>', caseSensitive: false),
-          ' ',
-        )
-        .replaceAll(RegExp(r'<[^>]+>'), ' '),
-  ).replaceAll(RegExp(r'\s+'), ' ').trim();
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
 
   void close() => _client.close();
 }

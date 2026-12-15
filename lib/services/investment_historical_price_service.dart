@@ -1,12 +1,34 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/services/copper_benchmark_service.dart';
+
+class StockSearchResult {
+  final String symbol;
+  final String exchange;
+  final String title;
+
+  const StockSearchResult({
+    required this.symbol,
+    required this.exchange,
+    required this.title,
+  });
+
+  String get normalizedTicker =>
+      exchange.toUpperCase() == 'BSE' ? '$symbol.BO' : '$symbol.NS';
+}
 
 class HistoricalPricePoint {
   final DateTime date;
   final double price;
+  final double? open;
+  final double? high;
+  final double? low;
+  final double? volume;
+  final bool isIntraday;
   final String assetType;
   final String purity;
   final String source;
@@ -17,6 +39,11 @@ class HistoricalPricePoint {
   const HistoricalPricePoint({
     required this.date,
     required this.price,
+    this.open,
+    this.high,
+    this.low,
+    this.volume,
+    this.isIntraday = false,
     required this.assetType,
     required this.purity,
     required this.source,
@@ -24,6 +51,16 @@ class HistoricalPricePoint {
     this.symbol,
     this.currency = 'INR',
   });
+
+  double get close => price;
+
+  bool get hasOhlc =>
+      open != null &&
+      high != null &&
+      low != null &&
+      open! > 0 &&
+      high! > 0 &&
+      low! > 0;
 }
 
 class HistoricalPriceLookupResult {
@@ -52,10 +89,89 @@ class InvestmentHistoricalPriceService {
     '22K': '916',
     '18K': '750',
   };
+  static DateTime? _lastAutoSyncAt;
+
   final Map<String, DateTime> _lastFetchByKey = {};
   final Map<String, List<HistoricalPricePoint>> _memory = {};
   final Map<String, DateTime> _stockLastFetch = {};
   final Map<String, List<HistoricalPricePoint>> _stockMemory = {};
+  DateTime? _copperLastFetch;
+  List<HistoricalPricePoint>? _copperMemory;
+
+  static String encodeSourceWithOhlc(
+    String cleanSource, {
+    double? open,
+    double? high,
+    double? low,
+    double? volume,
+  }) {
+    final stripped = stripOhlcMetadata(cleanSource);
+    if (open == null || high == null || low == null) return stripped;
+    final volStr = volume == null ? '' : '|${volume.toStringAsFixed(0)}';
+    return '$stripped [OHLC:${open.toStringAsFixed(4)}|${high.toStringAsFixed(4)}|${low.toStringAsFixed(4)}$volStr]';
+  }
+
+  static String stripOhlcMetadata(String source) =>
+      source.replaceAll(RegExp(r'\s*\[OHLC:[^\]]+\]'), '').trim();
+
+  static ({double? open, double? high, double? low, double? volume})
+  parseOhlcMetadata(String source) {
+    final match = RegExp(
+      r'\[OHLC:([0-9.]+)\|([0-9.]+)\|([0-9.]+)(?:\|([0-9.]+))?\]',
+    ).firstMatch(source);
+    if (match == null) {
+      return (open: null, high: null, low: null, volume: null);
+    }
+    return (
+      open: double.tryParse(match.group(1)!),
+      high: double.tryParse(match.group(2)!),
+      low: double.tryParse(match.group(3)!),
+      volume: match.group(4) == null ? null : double.tryParse(match.group(4)!),
+    );
+  }
+
+  /// Syncs everyday Gold (24K/22K/18K), Silver (999), and LME Copper history
+  /// automatically so historical dates have rates stored even on days the app
+  /// was not manually opened.
+  Future<void> ensureDailyHistorySynced({bool force = false}) async {
+    final now = DateTime.now();
+    final minInterval =
+        (now.weekday >= DateTime.monday && now.weekday <= DateTime.friday)
+        ? const Duration(minutes: 45)
+        : const Duration(hours: 6);
+    if (!force &&
+        _lastAutoSyncAt != null &&
+        now.difference(_lastAutoSyncAt!) < minInterval) {
+      return;
+    }
+    _lastAutoSyncAt = now;
+
+    await Future.wait([
+      loadSeries(
+        assetType: 'Gold',
+        purity: '24K',
+        forceRefresh: force,
+      ).catchError((_) => <HistoricalPricePoint>[]),
+      loadSeries(
+        assetType: 'Gold',
+        purity: '22K',
+        forceRefresh: force,
+      ).catchError((_) => <HistoricalPricePoint>[]),
+      loadSeries(
+        assetType: 'Gold',
+        purity: '18K',
+        forceRefresh: force,
+      ).catchError((_) => <HistoricalPricePoint>[]),
+      loadSeries(
+        assetType: 'Silver',
+        purity: '999',
+        forceRefresh: force,
+      ).catchError((_) => <HistoricalPricePoint>[]),
+      loadCopperSeries(
+        forceRefresh: force,
+      ).catchError((_) => <HistoricalPricePoint>[]),
+    ]);
+  }
 
   Future<double?> getRateForDate({
     required String assetType,
@@ -72,23 +188,42 @@ class InvestmentHistoricalPriceService {
 
   /// Returns an exact published rate where available. If IBJA did not publish
   /// on the selected date (weekends/holidays or a delayed publication), the
-  /// most recent published rate up to three calendar days earlier is returned
+  /// most recent published rate up to 5 calendar days earlier is returned
   /// with [HistoricalPriceLookupResult.carriedForward] set to true.
-  /// No interpolated or estimated prices are created.
   Future<HistoricalPriceLookupResult?> getRateForDateResult({
     required String assetType,
     required DateTime date,
     String purity = '24K',
+    bool fetchIfMissing = true,
   }) async {
     final requested = DateTime(date.year, date.month, date.day);
-    List<HistoricalPricePoint> points = [];
-    try {
-      points = await loadSeries(assetType: assetType, purity: purity);
-    } catch (_) {
-      points = await readStoredSeries(
-        assetType: assetType.toLowerCase() == 'gold' ? 'Gold' : 'Silver',
-        purity: assetType.toLowerCase() == 'silver' ? '999' : purity,
-      );
+    final normalizedType = assetType.toLowerCase() == 'gold'
+        ? 'Gold'
+        : 'Silver';
+    final normalizedPurity = normalizedType == 'Silver' ? '999' : purity;
+
+    List<HistoricalPricePoint> points = await readStoredSeries(
+      assetType: normalizedType,
+      purity: normalizedPurity,
+    );
+
+    final hasExactStored = points.any(
+      (point) =>
+          point.date.year == requested.year &&
+          point.date.month == requested.month &&
+          point.date.day == requested.day,
+    );
+
+    if (fetchIfMissing && !hasExactStored) {
+      try {
+        points = await loadSeries(
+          assetType: normalizedType,
+          purity: normalizedPurity,
+          forceRefresh: true,
+        );
+      } catch (_) {
+        // Keep stored series on failure.
+      }
     }
 
     final exact = points.where(
@@ -110,7 +245,7 @@ class InvestmentHistoricalPriceService {
             .where(
               (point) =>
                   !point.date.isAfter(requested) &&
-                  requested.difference(point.date).inDays <= 3,
+                  requested.difference(point.date).inDays <= 5,
             )
             .toList()
           ..sort((a, b) => b.date.compareTo(a.date));
@@ -123,10 +258,89 @@ class InvestmentHistoricalPriceService {
     );
   }
 
-  /// Fetches daily historical stock closes from Yahoo Finance's unofficial
-  /// chart endpoint. No API key is required, but the endpoint is not a
-  /// documented/licensed public API and may be rate-limited or discontinued.
-  /// Bare symbols are treated as NSE tickers and receive the .NS suffix.
+  /// Auto-fetches and returns a stock's price for a specific transaction date
+  /// using Groww's public charting API (with SQLite history persistence).
+  Future<HistoricalPriceLookupResult?> getStockRateForDateResult({
+    required String symbol,
+    required DateTime date,
+  }) async {
+    final resolved = await resolveStockSymbol(symbol);
+    final requested = DateTime(date.year, date.month, date.day);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final ageDays = today.difference(requested).inDays;
+
+    List<HistoricalPricePoint> points = await readStoredStockSeries(
+      symbol: resolved,
+    );
+    final hasExact = points.any(
+      (p) =>
+          p.date.year == requested.year &&
+          p.date.month == requested.month &&
+          p.date.day == requested.day,
+    );
+
+    if (!hasExact || ageDays <= 1) {
+      final range = ageDays <= 0
+          ? '1D'
+          : ageDays <= 28
+          ? '30D'
+          : ageDays <= 360
+          ? '1Y'
+          : 'All';
+      try {
+        final fetched = await loadStockSeries(
+          symbol: resolved,
+          range: range,
+          forceRefresh: ageDays <= 1 || !hasExact,
+        );
+        if (range == '1D' && fetched.isNotEmpty) {
+          return HistoricalPriceLookupResult(
+            point: fetched.last,
+            requestedDate: requested,
+            carriedForward: false,
+          );
+        }
+        points = await readStoredStockSeries(symbol: resolved);
+      } catch (_) {
+        // Fall back to stored series.
+      }
+    }
+
+    final exact = points.where(
+      (p) =>
+          p.date.year == requested.year &&
+          p.date.month == requested.month &&
+          p.date.day == requested.day,
+    );
+    if (exact.isNotEmpty) {
+      return HistoricalPriceLookupResult(
+        point: exact.last,
+        requestedDate: requested,
+        carriedForward: false,
+      );
+    }
+
+    final eligible =
+        points
+            .where(
+              (p) =>
+                  !p.date.isAfter(requested) &&
+                  requested.difference(p.date).inDays <= 7,
+            )
+            .toList()
+          ..sort((a, b) => b.date.compareTo(a.date));
+    if (eligible.isEmpty) return null;
+
+    return HistoricalPriceLookupResult(
+      point: eligible.first,
+      requestedDate: requested,
+      carriedForward: true,
+    );
+  }
+
+  /// Normalizes bare symbols to Indian NSE tickers (`.NS`) while preserving
+  /// explicit `.NS` / `.BO` / index prefixes.
   String normalizeIndianTicker(String input) {
     final value = input.trim().toUpperCase();
     if (!RegExp(r'^[A-Z0-9.^=_-]{1,24}$').hasMatch(value)) {
@@ -139,142 +353,315 @@ class InvestmentHistoricalPriceService {
     return '$value.NS';
   }
 
+  /// Searches Groww's public stock catalog for stocks/ETFs matching [query].
+  Future<List<StockSearchResult>> searchStocks(String query) async {
+    final clean = query.trim();
+    if (clean.isEmpty) return [];
+
+    final uri = Uri.https(
+      'groww.in',
+      '/v1/api/search/v3/query/global/st_p_query',
+      {'page': '0', 'query': clean, 'size': '8', 'web': 'true'},
+    );
+    final response = await _client
+        .get(
+          uri,
+          headers: const {
+            'Accept': 'application/json',
+            'User-Agent':
+                'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+          },
+        )
+        .timeout(const Duration(seconds: 12));
+    if (response.statusCode != 200) {
+      throw Exception('Stock search returned HTTP ${response.statusCode}.');
+    }
+
+    final decoded = jsonDecode(response.body);
+    final content = decoded is Map
+        ? (decoded['data'] is Map ? decoded['data']['content'] : null)
+        : null;
+    if (content is! List) return [];
+
+    final results = <StockSearchResult>[];
+    final seen = <String>{};
+    for (final item in content) {
+      if (item is! Map) continue;
+      final entityType = item['entity_type']?.toString() ?? '';
+      if (entityType != 'Stocks' && entityType != 'ETF') continue;
+      final nse = item['nse_scrip_code']?.toString().trim();
+      final bse = item['bse_scrip_code']?.toString().trim();
+      final title =
+          item['title']?.toString().trim() ??
+          item['company_short_name']?.toString().trim() ??
+          '';
+      if (nse != null && nse.isNotEmpty) {
+        final key = 'NSE:$nse';
+        if (seen.add(key)) {
+          results.add(
+            StockSearchResult(symbol: nse, exchange: 'NSE', title: title),
+          );
+        }
+      } else if (bse != null && bse.isNotEmpty) {
+        final key = 'BSE:$bse';
+        if (seen.add(key)) {
+          results.add(
+            StockSearchResult(symbol: bse, exchange: 'BSE', title: title),
+          );
+        }
+      }
+    }
+    return results;
+  }
+
+  /// Resolves either an exact ticker (e.g. `RELIANCE`, `TCS.NS`, `500325.BO`)
+  /// or a company name (e.g. `Tata Motors`, `HDFC Bank`) via Groww Search.
+  Future<String> resolveStockSymbol(String input) async {
+    final trimmed = input.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError('Enter a stock symbol or company name.');
+    }
+    final upper = trimmed.toUpperCase();
+    if (RegExp(r'^[A-Z0-9._-]{1,24}$').hasMatch(upper) &&
+        !trimmed.contains(' ')) {
+      return normalizeIndianTicker(upper);
+    }
+
+    final matches = await searchStocks(trimmed);
+    if (matches.isEmpty) {
+      throw ArgumentError(
+        'Could not find an NSE/BSE stock matching "$trimmed".',
+      );
+    }
+    return matches.first.normalizedTicker;
+  }
+
+  ({String exchange, String scrip}) _growwTarget(String ticker) {
+    final normalized = normalizeIndianTicker(ticker);
+    if (normalized.endsWith('.BO')) {
+      return (
+        exchange: 'BSE',
+        scrip: normalized.substring(0, normalized.length - 3),
+      );
+    }
+    if (normalized.endsWith('.NS')) {
+      return (
+        exchange: 'NSE',
+        scrip: normalized.substring(0, normalized.length - 3),
+      );
+    }
+    return (exchange: 'NSE', scrip: normalized);
+  }
+
+  /// Fetches live/intraday (1D) or historical daily OHLCV candles from Groww's
+  /// public charting endpoint (no API key required).
   Future<List<HistoricalPricePoint>> loadStockSeries({
     required String symbol,
     String range = '6M',
     bool forceRefresh = false,
+    String assetTypeLabel = 'Stocks',
+    String purityLabel = 'CUSTOM',
   }) async {
     final ticker = normalizeIndianTicker(symbol);
     final cacheKey = '$ticker:$range';
     final lastFetch = _stockLastFetch[cacheKey];
     final cached = _stockMemory[cacheKey];
+    final ttl = range == '1D'
+        ? const Duration(minutes: 2)
+        : const Duration(hours: 4);
     if (!forceRefresh &&
         cached != null &&
         lastFetch != null &&
-        DateTime.now().difference(lastFetch) < const Duration(hours: 6)) {
+        DateTime.now().difference(lastFetch) < ttl) {
       return cached;
     }
 
+    final target = _growwTarget(ticker);
+    final is1D = range == '1D';
+    final growwWindow = switch (range) {
+      '1D' => 'daily',
+      '30D' => '1m',
+      'All' => '5y',
+      _ => '1y',
+    };
+    final queryParams = is1D
+        ? {'intervalInMinutes': '5'}
+        : {'intervalInDays': '1'};
+
     try {
-      final yahooRange = switch (range) {
-        '30D' => '1mo',
-        '90D' => '3mo',
-        '1Y' => '1y',
-        'All' => '5y',
-        _ => '6mo',
-      };
       final uri = Uri.https(
-        'query1.finance.yahoo.com',
-        '/v8/finance/chart/$ticker',
-        {'range': yahooRange, 'interval': '1d', 'events': 'div,splits'},
+        'groww.in',
+        '/v1/api/charting_service/v2/chart/delayed/exchange/${target.exchange}/segment/CASH/${target.scrip}/$growwWindow',
+        queryParams,
       );
       final response = await _client
           .get(
             uri,
             headers: const {
               'Accept': 'application/json',
-              'User-Agent': 'MyMoney educational finance tracker',
+              'User-Agent':
+                  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
             },
           )
           .timeout(const Duration(seconds: 20));
       if (response.statusCode != 200) {
         throw Exception(
-          'Stock provider returned HTTP ${response.statusCode} for $ticker.',
-        );
-      }
-      final decoded = jsonDecode(response.body);
-      final chart = decoded is Map ? decoded['chart'] : null;
-      final results = chart is Map ? chart['result'] : null;
-      if (results is! List || results.isEmpty || results.first is! Map) {
-        final error = chart is Map ? chart['error'] : null;
-        throw Exception(
-          'No stock history found for $ticker${error == null ? '.' : ': $error'}',
-        );
-      }
-      final result = results.first as Map;
-      final timestamps = result['timestamp'];
-      final indicators = result['indicators'];
-      final quotes = indicators is Map ? indicators['quote'] : null;
-      final quote = quotes is List && quotes.isNotEmpty ? quotes.first : null;
-      final closes = quote is Map ? quote['close'] : null;
-      final meta = result['meta'] is Map ? result['meta'] as Map : const {};
-      final currency = meta['currency']?.toString() ?? 'INR';
-      final exchange = meta['exchangeName']?.toString() ?? 'Yahoo Finance';
-      if (timestamps is! List || closes is! List) {
-        throw FormatException(
-          'Stock history response for $ticker is incomplete.',
+          'Groww returned HTTP ${response.statusCode} for $ticker.',
         );
       }
 
+      final decoded = jsonDecode(response.body);
+      final rawCandles = decoded is Map ? decoded['candles'] : null;
+      if (rawCandles is! List) {
+        throw FormatException('Stock chart response for $ticker is incomplete.');
+      }
+
+      final cleanSource = 'Groww • ${target.exchange} ${target.scrip}';
       final points = <HistoricalPricePoint>[];
-      for (var i = 0; i < timestamps.length && i < closes.length; i++) {
-        final seconds = timestamps[i];
-        final rawClose = closes[i];
-        if (seconds is! num || rawClose is! num) continue;
-        final utc = DateTime.fromMillisecondsSinceEpoch(
-          seconds.toInt() * 1000,
+
+      for (final entry in rawCandles) {
+        if (entry is! List || entry.length < 5) continue;
+        final ts = entry[0];
+        final o = entry[1];
+        final h = entry[2];
+        final l = entry[3];
+        final c = entry[4];
+        final v = entry.length >= 6 ? entry[5] : null;
+        if (ts is! num || o is! num || h is! num || l is! num || c is! num) {
+          continue;
+        }
+        final close = c.toDouble();
+        final open = o.toDouble();
+        final high = h.toDouble();
+        final low = l.toDouble();
+        final volume = v is num ? v.toDouble() : null;
+        if (!close.isFinite || close <= 0) continue;
+
+        final dt = DateTime.fromMillisecondsSinceEpoch(
+          ts.toInt() * 1000,
           isUtc: true,
-        );
-        final price = rawClose.toDouble();
-        if (!price.isFinite || price <= 0) continue;
+        ).toLocal();
+        final dateValue = is1D ? dt : DateTime(dt.year, dt.month, dt.day);
+
         points.add(
           HistoricalPricePoint(
-            date: DateTime.utc(utc.year, utc.month, utc.day),
-            price: price,
-            assetType: 'Stocks',
-            purity: 'CUSTOM',
-            source: 'Yahoo Finance chart (unofficial) • $exchange',
-            market: exchange,
+            date: dateValue,
+            price: close,
+            open: open,
+            high: high,
+            low: low,
+            volume: volume,
+            isIntraday: is1D,
+            assetType: assetTypeLabel,
+            purity: purityLabel,
+            source: cleanSource,
+            market: target.exchange,
             symbol: ticker,
-            currency: currency,
+            currency: 'INR',
           ),
         );
       }
+
       points.sort((a, b) => a.date.compareTo(b.date));
       if (points.isEmpty) {
         throw Exception(
-          'No valid daily closing prices were returned for $ticker.',
+          'No valid OHLC prices were returned for $ticker.',
         );
       }
 
       final db = await _database.database;
-      await db.transaction((txn) async {
-        for (final point in points) {
-          final day =
-              '${point.date.year.toString().padLeft(4, '0')}-${point.date.month.toString().padLeft(2, '0')}-${point.date.day.toString().padLeft(2, '0')}';
-          await txn.insert('investment_price_history', {
-            'id': 'stock_${ticker.replaceAll(RegExp(r'[^A-Z0-9]'), '_')}_$day',
-            'asset_type': 'Stocks',
-            'asset_name': ticker,
-            'symbol': ticker,
-            'market': exchange,
-            'purity': 'CUSTOM',
-            'quote_side': 'CLOSE',
-            'price': point.price,
-            'currency': currency,
-            'price_unit': currency,
-            'source': point.source,
-            'price_status': 'historical',
-            'as_of': day,
-            'fetched_at': DateTime.now().toIso8601String(),
-            'granularity': 'daily',
-          }, conflictAlgorithm: ConflictAlgorithm.replace);
-        }
-      });
+      final fetchedAt = DateTime.now().toIso8601String();
+
+      if (is1D) {
+        // Persist today's aggregated daily OHLC bar so date-wise lookups for
+        // today always have an up-to-date saved close without polluting daily
+        // history with 5-minute rows.
+        final first = points.first;
+        final last = points.last;
+        final dayOpen = first.open ?? first.price;
+        final dayHigh = points
+            .map((p) => p.high ?? p.price)
+            .reduce(math.max);
+        final dayLow = points.map((p) => p.low ?? p.price).reduce(math.min);
+        final dayClose = last.price;
+        final dayVol = last.volume;
+        final day =
+            '${last.date.year.toString().padLeft(4, '0')}-${last.date.month.toString().padLeft(2, '0')}-${last.date.day.toString().padLeft(2, '0')}';
+
+        await db.insert('investment_price_history', {
+          'id':
+              'stock_${ticker.replaceAll(RegExp(r'[^A-Z0-9]'), '_')}_$day',
+          'asset_type': assetTypeLabel,
+          'asset_name': ticker,
+          'symbol': ticker,
+          'market': target.exchange,
+          'purity': purityLabel,
+          'quote_side': 'CLOSE',
+          'price': dayClose,
+          'currency': 'INR',
+          'price_unit': 'INR',
+          'source': encodeSourceWithOhlc(
+            cleanSource,
+            open: dayOpen,
+            high: dayHigh,
+            low: dayLow,
+            volume: dayVol,
+          ),
+          'price_status': 'fresh',
+          'as_of': day,
+          'fetched_at': fetchedAt,
+          'granularity': 'daily',
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      } else {
+        await db.transaction((txn) async {
+          for (final point in points) {
+            final day =
+                '${point.date.year.toString().padLeft(4, '0')}-${point.date.month.toString().padLeft(2, '0')}-${point.date.day.toString().padLeft(2, '0')}';
+            await txn.insert('investment_price_history', {
+              'id':
+                  'stock_${ticker.replaceAll(RegExp(r'[^A-Z0-9]'), '_')}_$day',
+              'asset_type': assetTypeLabel,
+              'asset_name': ticker,
+              'symbol': ticker,
+              'market': target.exchange,
+              'purity': purityLabel,
+              'quote_side': 'CLOSE',
+              'price': point.price,
+              'currency': 'INR',
+              'price_unit': 'INR',
+              'source': encodeSourceWithOhlc(
+                point.source,
+                open: point.open,
+                high: point.high,
+                low: point.low,
+                volume: point.volume,
+              ),
+              'price_status': 'historical',
+              'as_of': day,
+              'fetched_at': fetchedAt,
+              'granularity': 'daily',
+            }, conflictAlgorithm: ConflictAlgorithm.replace);
+          }
+        });
+      }
+
       _stockMemory[cacheKey] = points;
       _stockLastFetch[cacheKey] = DateTime.now();
       return points;
     } catch (error) {
-      // Keep previously saved stock history available when the provider is
-      // offline, rate-limited, unavailable, or returns an invalid response.
-      final stored = await readStoredStockSeries(symbol: ticker);
-      if (stored.isNotEmpty) {
-        _stockMemory[cacheKey] = stored;
-        // Briefly cache the fallback to avoid repeatedly calling a failing API.
-        _stockLastFetch[cacheKey] = DateTime.now().subtract(
-          const Duration(hours: 5, minutes: 50),
+      if (!is1D) {
+        final stored = await readStoredStockSeries(
+          symbol: ticker,
+          assetTypeLabel: assetTypeLabel,
+          purityLabel: purityLabel,
         );
-        return stored;
+        if (stored.isNotEmpty) {
+          _stockMemory[cacheKey] = stored;
+          _stockLastFetch[cacheKey] = DateTime.now().subtract(
+            const Duration(hours: 3, minutes: 50),
+          );
+          return stored;
+        }
       }
       throw Exception(
         'Stock history unavailable and no saved local history exists for $ticker. $error',
@@ -286,11 +673,13 @@ class InvestmentHistoricalPriceService {
     required String symbol,
     DateTime? from,
     DateTime? to,
+    String assetTypeLabel = 'Stocks',
+    String purityLabel = 'CUSTOM',
   }) async {
     final ticker = normalizeIndianTicker(symbol);
     final db = await _database.database;
     final where = <String>['asset_type = ?', 'symbol = ?', 'purity = ?'];
-    final args = <Object?>['Stocks', ticker, 'CUSTOM'];
+    final args = <Object?>[assetTypeLabel, ticker, purityLabel];
     if (from != null) {
       where.add('DATE(as_of) >= DATE(?)');
       args.add(from.toIso8601String());
@@ -305,21 +694,151 @@ class InvestmentHistoricalPriceService {
       whereArgs: args,
       orderBy: 'as_of ASC',
     );
-    return rows
-        .map(
-          (row) => HistoricalPricePoint(
-            date: DateTime.parse(row['as_of'] as String),
-            price: (row['price'] as num).toDouble(),
-            assetType: 'Stocks',
-            purity: 'CUSTOM',
-            source:
-                row['source'] as String? ?? 'Yahoo Finance chart (unofficial)',
-            market: row['market'] as String? ?? 'NSE',
-            symbol: row['symbol'] as String?,
-            currency: row['currency'] as String? ?? 'INR',
-          ),
-        )
-        .toList();
+    return rows.map((row) {
+      final rawSource =
+          row['source'] as String? ?? 'Groww • NSE';
+      final ohlc = parseOhlcMetadata(rawSource);
+      return HistoricalPricePoint(
+        date: DateTime.parse(row['as_of'] as String),
+        price: (row['price'] as num).toDouble(),
+        open: ohlc.open,
+        high: ohlc.high,
+        low: ohlc.low,
+        volume: ohlc.volume,
+        assetType: assetTypeLabel,
+        purity: purityLabel,
+        source: stripOhlcMetadata(rawSource),
+        market: row['market'] as String? ?? 'NSE',
+        symbol: row['symbol'] as String?,
+        currency: row['currency'] as String? ?? 'INR',
+      );
+    }).toList();
+  }
+
+  Future<List<HistoricalPricePoint>> loadCopperSeries({
+    bool forceRefresh = false,
+  }) async {
+    if (!forceRefresh &&
+        _copperMemory != null &&
+        _copperLastFetch != null &&
+        DateTime.now().difference(_copperLastFetch!) <
+            const Duration(hours: 6)) {
+      return _copperMemory!;
+    }
+    final copperService = CopperBenchmarkService(client: _client);
+    try {
+      final series = await copperService.fetchWithHistory();
+      final db = await _database.database;
+      const baseId = 'copper_lme_cash_inr_kg';
+
+      String sourceText(CopperBenchmarkQuote q) =>
+          'Westmetall LME Copper Cash-Settlement + Frankfurter USD/INR; '
+          'Cash ${q.cashUsdPerTonne.toStringAsFixed(2)} USD/t';
+
+      await db.transaction((txn) async {
+        final latest = series.latest;
+        await txn.insert('investment_price_cache', {
+          'id': baseId,
+          'asset_type': 'Copper',
+          'asset_name': 'Copper Cathode Benchmark',
+          'symbol': 'INDICATIVE',
+          'market': 'GLOBAL:LME',
+          'price': latest.inrPerKg,
+          'currency': 'INR',
+          'price_unit': 'kg',
+          'source': sourceText(latest),
+          'price_status': 'delayed',
+          'as_of': latest.lmeDate.toIso8601String(),
+          'fetched_at': latest.fetchedAt.toIso8601String(),
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+
+        for (final item in series.dailyQuotes) {
+          final dayId =
+              '${baseId}_${item.lmeDate.year}${item.lmeDate.month.toString().padLeft(2, '0')}${item.lmeDate.day.toString().padLeft(2, '0')}';
+          await txn.insert('investment_price_history', {
+            'id': dayId,
+            'asset_type': 'Copper',
+            'asset_name': 'Copper Cathode Benchmark',
+            'symbol': 'INDICATIVE',
+            'market': 'GLOBAL:LME',
+            'purity': null,
+            'quote_side': 'INDICATIVE',
+            'price': item.inrPerKg,
+            'currency': 'INR',
+            'price_unit': 'kg',
+            'source': sourceText(item),
+            'price_status': 'delayed',
+            'as_of': item.lmeDate.toIso8601String(),
+            'fetched_at': item.fetchedAt.toIso8601String(),
+            'granularity': 'daily',
+          }, conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+      });
+
+      final points = series.dailyQuotes
+          .map(
+            (q) => HistoricalPricePoint(
+              date: q.lmeDate,
+              price: q.inrPerKg,
+              assetType: 'Copper',
+              purity: 'LME',
+              source: 'Westmetall LME Cash + Frankfurter FX',
+              market: 'GLOBAL:LME',
+              currency: 'INR',
+            ),
+          )
+          .toList();
+      _copperMemory = points;
+      _copperLastFetch = DateTime.now();
+      return points;
+    } catch (_) {
+      final stored = await readStoredCopperSeries();
+      if (stored.isNotEmpty) return stored;
+      rethrow;
+    }
+  }
+
+  Future<List<HistoricalPricePoint>> readStoredCopperSeries({
+    DateTime? from,
+    DateTime? to,
+  }) async {
+    final db = await _database.database;
+    final where = <String>[
+      'asset_type = ?',
+      'asset_name = ?',
+      'market = ?',
+    ];
+    final args = <Object?>[
+      'Copper',
+      'Copper Cathode Benchmark',
+      'GLOBAL:LME',
+    ];
+    if (from != null) {
+      where.add('DATE(as_of) >= DATE(?)');
+      args.add(from.toIso8601String());
+    }
+    if (to != null) {
+      where.add('DATE(as_of) <= DATE(?)');
+      args.add(to.toIso8601String());
+    }
+    final rows = await db.query(
+      'investment_price_history',
+      where: where.join(' AND '),
+      whereArgs: args,
+      orderBy: 'as_of ASC',
+    );
+    return rows.map((row) {
+      final rawSource = row['source'] as String? ?? 'Westmetall LME';
+      return HistoricalPricePoint(
+        date: DateTime.parse(row['as_of'] as String),
+        price: (row['price'] as num).toDouble(),
+        assetType: 'Copper',
+        purity: 'LME',
+        source: stripOhlcMetadata(rawSource),
+        market: 'GLOBAL:LME',
+        currency: 'INR',
+      );
+    }).toList();
   }
 
   Future<List<HistoricalPricePoint>> loadSeries({
@@ -328,6 +847,9 @@ class InvestmentHistoricalPriceService {
     bool forceRefresh = false,
   }) async {
     final normalized = assetType.toLowerCase();
+    if (normalized == 'copper') {
+      return loadCopperSeries(forceRefresh: forceRefresh);
+    }
     if (normalized != 'gold' && normalized != 'silver') return [];
     final normalizedPurity = normalized == 'silver'
         ? '999'
@@ -404,9 +926,6 @@ class InvestmentHistoricalPriceService {
       }
     }
 
-    // Independent free fallback for the same IBJA-published daily series.
-    // Also query it when the primary feed is stale, so the newest few days
-    // are not silently omitted just because older rows were returned.
     DateTime? newestPrimaryDate;
     for (final raw in rows) {
       if (raw is! Map) continue;
@@ -425,6 +944,7 @@ class InvestmentHistoricalPriceService {
           newestPrimaryDate.day,
         ).isBefore(DateTime(today.year, today.month, today.day));
     var usedSecondarySource = false;
+
     if (rows.isEmpty || primaryIsStale) {
       try {
         final metal = normalized == 'gold' ? 'gold' : 'silver';
@@ -432,7 +952,7 @@ class InvestmentHistoricalPriceService {
         final fallbackUri = Uri.https('api.dharun.dev', '/v1/bullion/history', {
           'metal': metal,
           'purity': purityCode,
-          'days': '365',
+          'days': '90',
         });
         final response = await _client
             .get(fallbackUri, headers: const {'Accept': 'application/json'})
@@ -443,30 +963,13 @@ class InvestmentHistoricalPriceService {
           );
         }
         final decoded = jsonDecode(response.body);
-        final rawData = decoded is Map<String, dynamic>
-            ? (decoded['data'] ?? decoded['rows'])
-            : null;
-        if (rawData is! List) {
+        final fallbackRows = parseDharunHistoryRows(decoded);
+        if (fallbackRows.isEmpty) {
           throw const FormatException(
-            'Secondary historical response has no data list.',
+            'Secondary historical response contained no usable rates.',
           );
         }
-        final fallbackRows = rawData
-            .map((raw) {
-              if (raw is! Map) return raw;
-              return {
-                'date': raw['date'] ?? raw['as_of'] ?? raw['timestamp'],
-                'close':
-                    raw['price'] ?? raw['rate'] ?? raw['close'] ?? raw['value'],
-                'source': raw['source'],
-                '_source': 'Dharun API • IBJA',
-              };
-            })
-            .whereType<Map>()
-            .toList();
 
-        // Keep the primary provider's value for duplicate dates; add only
-        // dates it does not contain. This preserves provenance per series.
         final existingDates = <String>{};
         for (final raw in rows) {
           if (raw is Map) {
@@ -498,17 +1001,29 @@ class InvestmentHistoricalPriceService {
     for (final raw in rows) {
       if (raw is! Map) continue;
       final date = DateTime.tryParse(raw['date']?.toString() ?? '');
-      final rawPrice = raw['close'] ?? raw['pm'] ?? raw['am'];
-      final price = rawPrice is num
-          ? rawPrice.toDouble()
-          : double.tryParse(rawPrice?.toString() ?? '');
-      if (date == null || price == null || !price.isFinite || price <= 0) {
+      final close = _toDouble(raw['close'] ?? raw['pm'] ?? raw['am']);
+      final am = _toDouble(raw['am']);
+      final pm = _toDouble(raw['pm']);
+      if (date == null || close == null || !close.isFinite || close <= 0) {
         continue;
       }
+
+      double? open;
+      double? high;
+      double? low;
+      if (am != null && pm != null && am > 0 && pm > 0) {
+        open = am;
+        high = [am, pm, close].reduce(math.max);
+        low = [am, pm, close].reduce(math.min);
+      }
+
       points.add(
         HistoricalPricePoint(
           date: DateTime(date.year, date.month, date.day),
-          price: price,
+          price: close,
+          open: open,
+          high: high,
+          low: low,
           assetType: normalized == 'gold' ? 'Gold' : 'Silver',
           purity: displayPurity,
           source:
@@ -532,23 +1047,10 @@ class InvestmentHistoricalPriceService {
             point.date.month,
             point.date.day,
           );
-          final existing = await txn.query(
-            'investment_price_history',
-            columns: ['id'],
-            where: 'asset_type = ? AND market = ? AND purity = ? AND DATE(as_of) = DATE(?) AND granularity = ?',
-            whereArgs: [
-              point.assetType,
-              'INDIA',
-              point.purity,
-              day.toIso8601String(),
-              'daily',
-            ],
-            limit: 1,
-          );
-          if (existing.isNotEmpty) continue;
+          final id =
+              'hist_${point.assetType.toLowerCase()}_${point.purity}_${day.toIso8601String().substring(0, 10)}';
           await txn.insert('investment_price_history', {
-            'id':
-                'hist_${point.assetType.toLowerCase()}_${point.purity}_${day.toIso8601String().substring(0, 10)}',
+            'id': id,
             'asset_type': point.assetType,
             'asset_name': point.assetType,
             'symbol': null,
@@ -558,12 +1060,17 @@ class InvestmentHistoricalPriceService {
             'price': point.price,
             'currency': 'INR',
             'price_unit': 'gram',
-            'source': point.source,
+            'source': encodeSourceWithOhlc(
+              point.source,
+              open: point.open,
+              high: point.high,
+              low: point.low,
+            ),
             'price_status': 'historical',
             'as_of': day.toIso8601String(),
             'fetched_at': fetchedAt,
             'granularity': 'daily',
-          });
+          }, conflictAlgorithm: ConflictAlgorithm.replace);
         }
       });
       _memory[key] = points;
@@ -571,14 +1078,12 @@ class InvestmentHistoricalPriceService {
       return points;
     }
 
-    // Provider failed or returned no usable records: use the local history.
     final stored = await readStoredSeries(
       assetType: normalized == 'gold' ? 'Gold' : 'Silver',
       purity: displayPurity,
     );
     if (stored.isNotEmpty) {
       _memory[key] = stored;
-      // Cache the fallback briefly to avoid hammering a failing endpoint.
       _lastFetchByKey[key] = DateTime.now().subtract(
         const Duration(hours: 5, minutes: 50),
       );
@@ -592,12 +1097,77 @@ class InvestmentHistoricalPriceService {
     return [];
   }
 
+  /// Parses Dharun Bullion's `{"data": {"rates": [{"date": ..., "session": "AM"/"PM", "perGram": ...}]}}`
+  /// format (and also tolerates flat `data` / `rows` lists).
+  List<Map<String, dynamic>> parseDharunHistoryRows(dynamic decoded) {
+    List<dynamic>? rawList;
+    if (decoded is Map) {
+      final data = decoded['data'];
+      if (data is Map && data['rates'] is List) {
+        rawList = data['rates'] as List;
+      } else if (data is List) {
+        rawList = data;
+      } else if (decoded['rows'] is List) {
+        rawList = decoded['rows'] as List;
+      }
+    }
+    if (rawList == null) return [];
+
+    final byDate = <String, Map<String, dynamic>>{};
+    for (final raw in rawList) {
+      if (raw is! Map) continue;
+      final dateStr =
+          (raw['date'] ?? raw['as_of'] ?? raw['timestamp'])?.toString();
+      final parsedDate = dateStr == null ? null : DateTime.tryParse(dateStr);
+      final price = _toDouble(
+        raw['perGram'] ??
+            raw['price'] ??
+            raw['rate'] ??
+            raw['close'] ??
+            raw['value'],
+      );
+      if (parsedDate == null || price == null || !price.isFinite || price <= 0) {
+        continue;
+      }
+      final dayKey =
+          '${parsedDate.year.toString().padLeft(4, '0')}-${parsedDate.month.toString().padLeft(2, '0')}-${parsedDate.day.toString().padLeft(2, '0')}';
+      final session = raw['session']?.toString().toUpperCase().trim();
+      final entry = byDate.putIfAbsent(
+        dayKey,
+        () => <String, dynamic>{
+          'date': dayKey,
+          '_source': 'Dharun API • IBJA',
+        },
+      );
+      if (session == 'AM') {
+        entry['am'] = price;
+        entry['close'] ??= price;
+      } else if (session == 'PM') {
+        entry['pm'] = price;
+        entry['close'] = price;
+      } else {
+        entry['close'] = price;
+      }
+    }
+    final result = byDate.values.toList()
+      ..sort((a, b) => (a['date'] as String).compareTo(b['date'] as String));
+    return result;
+  }
+
+  double? _toDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '');
+  }
+
   Future<List<HistoricalPricePoint>> readStoredSeries({
     required String assetType,
     String purity = '24K',
     DateTime? from,
     DateTime? to,
   }) async {
+    if (assetType.toLowerCase() == 'copper') {
+      return readStoredCopperSeries(from: from, to: to);
+    }
     final db = await _database.database;
     final where = <String>['asset_type = ?', 'market = ?', 'purity = ?'];
     final args = <Object?>[assetType, 'INDIA', purity];
@@ -615,20 +1185,24 @@ class InvestmentHistoricalPriceService {
       whereArgs: args,
       orderBy: 'as_of ASC',
     );
-    return rows
-        .map(
-          (row) => HistoricalPricePoint(
-            date: DateTime.parse(row['as_of'] as String),
-            price: (row['price'] as num).toDouble(),
-            assetType: row['asset_type'] as String,
-            purity: (row['purity'] as String?) ?? purity,
-            source: row['source'] as String,
-            market: row['market'] as String,
-            symbol: row['symbol'] as String?,
-            currency: row['currency'] as String? ?? 'INR',
-          ),
-        )
-        .toList();
+    return rows.map((row) {
+      final rawSource = row['source'] as String;
+      final ohlc = parseOhlcMetadata(rawSource);
+      return HistoricalPricePoint(
+        date: DateTime.parse(row['as_of'] as String),
+        price: (row['price'] as num).toDouble(),
+        open: ohlc.open,
+        high: ohlc.high,
+        low: ohlc.low,
+        volume: ohlc.volume,
+        assetType: row['asset_type'] as String,
+        purity: (row['purity'] as String?) ?? purity,
+        source: stripOhlcMetadata(rawSource),
+        market: row['market'] as String,
+        symbol: row['symbol'] as String?,
+        currency: row['currency'] as String? ?? 'INR',
+      );
+    }).toList();
   }
 
   List<dynamic> _parseCsvRows(String body) {

@@ -4,6 +4,7 @@ import 'package:mymoney/models/investment_market_price.dart';
 import 'package:mymoney/services/investment_price_refresh_manager.dart';
 import 'package:mymoney/widgets/investment_price_history_section.dart';
 import 'package:mymoney/widgets/copper_scrap_market_section.dart';
+import 'package:mymoney/widgets/physical_copper_benchmark_section.dart';
 
 class InvestmentMarketWatch extends StatefulWidget {
   const InvestmentMarketWatch({super.key});
@@ -226,6 +227,12 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                   ],
                 ),
               ),
+            ),
+            const SizedBox(height: 16),
+            PhysicalCopperBenchmarkSection(
+              onUpdated: () {
+                if (mounted) setState(() => _historyReloadKey++);
+              },
             ),
             const SizedBox(height: 16),
             const CopperScrapMarketSection(),
