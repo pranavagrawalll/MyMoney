@@ -1,0 +1,535 @@
+import 'package:flutter/foundation.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:path/path.dart';
+
+class AppDatabase {
+  AppDatabase._privateConstructor();
+
+  static final AppDatabase instance = AppDatabase._privateConstructor();
+
+  static Database? _database;
+  static Future<Database>? _databaseOpening;
+  static String? _databasePathOverride;
+
+  /// Allows tests to use an isolated SQLite file without touching user data.
+  @visibleForTesting
+  static void setDatabasePathForTesting(String? path) {
+    if (_database?.isOpen == true || _databaseOpening != null) {
+      throw StateError('Close the database before changing its test path.');
+    }
+    _databasePathOverride = path;
+  }
+
+  static const int _databaseVersion = 8;
+  static const String _databaseName = 'mymoney.db';
+
+  static const String retentionSettingKey = 'trash_retention_days';
+
+  static const String defaultRetentionDays = '7';
+
+  Future<Database> get database async {
+    final current = _database;
+    if (current != null && current.isOpen) return current;
+
+    // Multiple repositories/screens can request the database during the same
+    // frame. Share one opening Future so SQLite is never opened twice.
+    final opening = _databaseOpening;
+    if (opening != null) return opening;
+
+    final pending = _initDatabase();
+    _databaseOpening = pending;
+    try {
+      final opened = await pending;
+      _database = opened;
+      return opened;
+    } finally {
+      if (identical(_databaseOpening, pending)) _databaseOpening = null;
+    }
+  }
+
+  Future<Database> _initDatabase() async {
+    // Initialize SQLite FFI for macOS.
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    }
+
+    final databasePath = await getDatabasesPath();
+    final path = _databasePathOverride ?? join(databasePath, _databaseName);
+
+    return openDatabase(
+      path,
+      version: _databaseVersion,
+      onConfigure: _onConfigure,
+      onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
+    );
+  }
+
+  Future<void> _onConfigure(Database db) async {
+    await db.execute('PRAGMA foreign_keys = ON');
+  }
+
+  Future<void> _onCreate(Database db, int version) async {
+    final batch = db.batch();
+
+    // ACCOUNTS
+    batch.execute('''
+      CREATE TABLE accounts (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        type TEXT NOT NULL,
+        balance REAL NOT NULL DEFAULT 0,
+        currency TEXT NOT NULL DEFAULT 'INR',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      )
+    ''');
+
+    // FINANCIAL TRANSACTIONS
+    batch.execute('''
+      CREATE TABLE finance_transactions (
+        id TEXT PRIMARY KEY,
+        account_id TEXT,
+        title TEXT NOT NULL,
+        category TEXT NOT NULL,
+        payment_method TEXT NOT NULL,
+        amount REAL NOT NULL CHECK (amount >= 0),
+        is_income INTEGER NOT NULL DEFAULT 0,
+        transaction_date TEXT NOT NULL,
+        description TEXT,
+        is_emergency INTEGER NOT NULL DEFAULT 0 CHECK (is_emergency IN (0, 1)),
+        emergency_reason TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT,
+        sync_status TEXT NOT NULL DEFAULT 'pending'
+      )
+    ''');
+
+    // ACCOUNT TRANSFERS
+    batch.execute('''
+      CREATE TABLE transfers (
+        id TEXT PRIMARY KEY,
+        from_account_id TEXT NOT NULL,
+        to_account_id TEXT NOT NULL,
+        amount REAL NOT NULL CHECK (amount > 0),
+        transfer_date TEXT NOT NULL,
+        description TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT,
+        sync_status TEXT NOT NULL DEFAULT 'pending'
+      )
+    ''');
+
+    // CATEGORIES
+    batch.execute('''
+      CREATE TABLE categories (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        type TEXT NOT NULL,
+        icon TEXT,
+        color TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      )
+    ''');
+
+    // BUDGETS
+    batch.execute('''
+      CREATE TABLE budgets (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        amount REAL NOT NULL CHECK (amount >= 0),
+        start_date TEXT NOT NULL,
+        end_date TEXT NOT NULL,
+        category_id TEXT,
+        budget_scope TEXT NOT NULL DEFAULT 'overall',
+        category_name TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      )
+    ''');
+
+    // INVESTMENT LEDGER: each buy/sell is stored as an immutable-style record.
+    // Current holdings and cost basis are calculated from active ledger entries.
+    batch.execute('''
+      CREATE TABLE investment_transactions (
+        id TEXT PRIMARY KEY,
+        asset_type TEXT NOT NULL,
+        asset_name TEXT NOT NULL,
+        symbol TEXT,
+        purity TEXT,
+        account_id TEXT,
+        payment_method TEXT NOT NULL DEFAULT 'Cash',
+        transaction_type TEXT NOT NULL CHECK (transaction_type IN ('BUY', 'SELL')),
+        quantity REAL NOT NULL CHECK (quantity > 0),
+        quantity_unit TEXT NOT NULL DEFAULT 'unit',
+        unit_price REAL NOT NULL CHECK (unit_price >= 0),
+        total_amount REAL NOT NULL CHECK (total_amount >= 0),
+        currency TEXT NOT NULL DEFAULT 'INR',
+        transaction_date TEXT NOT NULL,
+        notes TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT,
+        sync_status TEXT NOT NULL DEFAULT 'pending'
+      )
+    ''');
+
+    // Cached market quotes are kept separately from the investment ledger.
+    // Updating a quote must never change Cash/Card/UPI balances.
+    batch.execute('''
+      CREATE TABLE investment_price_cache (
+        id TEXT PRIMARY KEY,
+        asset_type TEXT NOT NULL,
+        asset_name TEXT NOT NULL,
+        symbol TEXT,
+        market TEXT NOT NULL DEFAULT 'GLOBAL',
+        price REAL NOT NULL CHECK (price >= 0),
+        currency TEXT NOT NULL DEFAULT 'INR',
+        price_unit TEXT NOT NULL DEFAULT 'unit',
+        source TEXT NOT NULL,
+        price_status TEXT NOT NULL DEFAULT 'stale',
+        as_of TEXT NOT NULL,
+        fetched_at TEXT NOT NULL
+      )
+    ''');
+
+    // Append-only historical market prices. The latest quote cache above is
+    // intentionally separate; refreshing a quote must never erase history.
+    batch.execute('''
+      CREATE TABLE investment_price_history (
+        id TEXT PRIMARY KEY,
+        asset_type TEXT NOT NULL,
+        asset_name TEXT NOT NULL,
+        symbol TEXT,
+        market TEXT NOT NULL DEFAULT 'GLOBAL',
+        purity TEXT,
+        quote_side TEXT,
+        price REAL NOT NULL CHECK (price >= 0),
+        currency TEXT NOT NULL DEFAULT 'INR',
+        price_unit TEXT NOT NULL DEFAULT 'unit',
+        source TEXT NOT NULL,
+        price_status TEXT NOT NULL DEFAULT 'historical',
+        as_of TEXT NOT NULL,
+        fetched_at TEXT NOT NULL,
+        granularity TEXT NOT NULL DEFAULT 'snapshot'
+      )
+    ''');
+
+    // NOTES AND REMINDERS
+    batch.execute('''
+
+      CREATE TABLE notes (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        description TEXT,
+        reminder_date TEXT,
+        is_completed INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      )
+    ''');
+
+    // CLOUD SYNCHRONIZATION QUEUE
+    batch.execute('''
+      CREATE TABLE sync_queue (
+        id TEXT PRIMARY KEY,
+        entity_type TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        operation TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        retry_count INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+
+    // APP SETTINGS
+    batch.execute('''
+      CREATE TABLE app_settings (
+        setting_key TEXT PRIMARY KEY,
+        setting_value TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    // Default Trash retention: 7 days.
+    final now = DateTime.now().toIso8601String();
+
+    batch.execute(
+      '''
+      INSERT OR IGNORE INTO app_settings (
+        setting_key,
+        setting_value,
+        updated_at
+      ) VALUES (?, ?, ?)
+      ''',
+      [retentionSettingKey, defaultRetentionDays, now],
+    );
+
+    // INDEXES
+    batch.execute('''
+      CREATE INDEX idx_transactions_date
+      ON finance_transactions(transaction_date)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_transactions_category
+      ON finance_transactions(category)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_transactions_account
+      ON finance_transactions(account_id)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_transactions_deleted
+      ON finance_transactions(deleted_at)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_transactions_emergency
+      ON finance_transactions(is_emergency, transaction_date)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_budgets_dates
+      ON budgets(start_date, end_date, deleted_at)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_accounts_deleted
+      ON accounts(deleted_at)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_investment_transactions_date
+      ON investment_transactions(transaction_date, deleted_at)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_investment_transactions_asset
+      ON investment_transactions(asset_type, asset_name, deleted_at)
+    ''');
+    batch.execute('''
+      CREATE INDEX idx_investment_transactions_account
+      ON investment_transactions(account_id, transaction_date, deleted_at)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_investment_price_cache_asset
+      ON investment_price_cache(asset_type, asset_name, market)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_investment_price_history_asset_date
+      ON investment_price_history(asset_type, asset_name, as_of)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_investment_price_history_market_purity_date
+      ON investment_price_history(market, purity, as_of)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_sync_queue_created
+      ON sync_queue(created_at)
+    ''');
+
+    await batch.commit(noResult: true);
+  }
+
+  // DATABASE MIGRATIONS
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute('''
+        CREATE TABLE app_settings (
+          setting_key TEXT PRIMARY KEY,
+          setting_value TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )
+      ''');
+
+      final now = DateTime.now().toIso8601String();
+
+      await db.insert('app_settings', {
+        'setting_key': retentionSettingKey,
+        'setting_value': defaultRetentionDays,
+        'updated_at': now,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+
+    if (oldVersion < 3) {
+      // Existing transactions remain normal transactions by default.
+      await db.execute('''
+        ALTER TABLE finance_transactions
+        ADD COLUMN is_emergency INTEGER NOT NULL DEFAULT 0
+        CHECK (is_emergency IN (0, 1))
+      ''');
+
+      await db.execute('''
+        ALTER TABLE finance_transactions
+        ADD COLUMN emergency_reason TEXT
+      ''');
+
+      await db.execute('''
+        CREATE INDEX idx_transactions_emergency
+        ON finance_transactions(is_emergency, transaction_date)
+      ''');
+    }
+
+    if (oldVersion < 4) {
+      await db.execute('''
+        ALTER TABLE budgets
+        ADD COLUMN budget_scope TEXT NOT NULL DEFAULT 'overall'
+      ''');
+      await db.execute('''
+        ALTER TABLE budgets
+        ADD COLUMN category_name TEXT
+      ''');
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_budgets_dates
+        ON budgets(start_date, end_date, deleted_at)
+      ''');
+    }
+
+    if (oldVersion < 5) {
+      await db.execute('''
+        CREATE TABLE investment_transactions (
+          id TEXT PRIMARY KEY,
+          asset_type TEXT NOT NULL,
+          asset_name TEXT NOT NULL,
+          symbol TEXT,
+          transaction_type TEXT NOT NULL CHECK (transaction_type IN ('BUY', 'SELL')),
+          quantity REAL NOT NULL CHECK (quantity > 0),
+          unit_price REAL NOT NULL CHECK (unit_price >= 0),
+          total_amount REAL NOT NULL CHECK (total_amount >= 0),
+          currency TEXT NOT NULL DEFAULT 'INR',
+          transaction_date TEXT NOT NULL,
+          notes TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          deleted_at TEXT,
+          sync_status TEXT NOT NULL DEFAULT 'pending'
+        )
+      ''');
+
+      await db.execute('''
+        CREATE TABLE investment_price_cache (
+          id TEXT PRIMARY KEY,
+          asset_type TEXT NOT NULL,
+          asset_name TEXT NOT NULL,
+          symbol TEXT,
+          market TEXT NOT NULL DEFAULT 'GLOBAL',
+          price REAL NOT NULL CHECK (price >= 0),
+          currency TEXT NOT NULL DEFAULT 'INR',
+          price_unit TEXT NOT NULL DEFAULT 'unit',
+          source TEXT NOT NULL,
+          price_status TEXT NOT NULL DEFAULT 'stale',
+          as_of TEXT NOT NULL,
+          fetched_at TEXT NOT NULL
+        )
+      ''');
+
+      await db.execute('''
+        CREATE INDEX idx_investment_transactions_date
+        ON investment_transactions(transaction_date, deleted_at)
+      ''');
+
+      await db.execute('''
+        CREATE INDEX idx_investment_transactions_asset
+        ON investment_transactions(asset_type, asset_name, deleted_at)
+      ''');
+
+      await db.execute('''
+        CREATE INDEX idx_investment_price_cache_asset
+        ON investment_price_cache(asset_type, asset_name, market)
+      ''');
+    }
+
+    if (oldVersion < 6) {
+      // Track which money account funded each purchase/sale and the unit
+      // used for quantity (grams, shares, units, etc.). Existing ledger rows
+      // receive safe defaults and all existing data is preserved.
+      await db.execute('''
+        ALTER TABLE investment_transactions
+        ADD COLUMN account_id TEXT
+      ''');
+      await db.execute('''
+        ALTER TABLE investment_transactions
+        ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'Cash'
+      ''');
+      await db.execute('''
+        ALTER TABLE investment_transactions
+        ADD COLUMN quantity_unit TEXT NOT NULL DEFAULT 'unit'
+      ''');
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_investment_transactions_account
+        ON investment_transactions(account_id, transaction_date, deleted_at)
+      ''');
+    }
+
+    if (oldVersion < 7) {
+      // Keep every fetched/verified quote as a dated record. Existing v6
+      // cache and investment ledger rows are deliberately left untouched.
+      await db.execute('''
+        CREATE TABLE investment_price_history (
+          id TEXT PRIMARY KEY,
+          asset_type TEXT NOT NULL,
+          asset_name TEXT NOT NULL,
+          symbol TEXT,
+          market TEXT NOT NULL DEFAULT 'GLOBAL',
+          purity TEXT,
+          quote_side TEXT,
+          price REAL NOT NULL CHECK (price >= 0),
+          currency TEXT NOT NULL DEFAULT 'INR',
+          price_unit TEXT NOT NULL DEFAULT 'unit',
+          source TEXT NOT NULL,
+          price_status TEXT NOT NULL DEFAULT 'historical',
+          as_of TEXT NOT NULL,
+          fetched_at TEXT NOT NULL,
+          granularity TEXT NOT NULL DEFAULT 'snapshot'
+        )
+      ''');
+
+      await db.execute('''
+        CREATE INDEX idx_investment_price_history_asset_date
+        ON investment_price_history(asset_type, asset_name, as_of)
+      ''');
+
+      await db.execute('''
+        CREATE INDEX idx_investment_price_history_market_purity_date
+        ON investment_price_history(market, purity, as_of)
+      ''');
+    }
+
+    if (oldVersion < 8) {
+      // Preserve the selected metal purity on every investment ledger entry.
+      await db.execute(
+        'ALTER TABLE investment_transactions ADD COLUMN purity TEXT',
+      );
+    }
+  }
+
+  // CLOSE DATABASE
+  Future<void> close() async {
+    // Wait for an in-flight open before closing, avoiding a close/open race.
+    final opening = _databaseOpening;
+    if (opening != null) {
+      try {
+        await opening;
+      } catch (_) {
+        /* Preserve the original open error. */
+      }
+    }
+    final current = _database;
+    if (current != null && current.isOpen) await current.close();
+    _database = null;
+  }
+}

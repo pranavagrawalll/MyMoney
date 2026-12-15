@@ -1,0 +1,1487 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:mymoney/models/finance_account.dart';
+import 'package:mymoney/models/investment_transaction.dart';
+import 'package:mymoney/models/investment_market_price.dart';
+import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/repositories/account_repository.dart';
+import 'package:mymoney/repositories/investment_repository.dart';
+import 'package:mymoney/services/investment_price_refresh_manager.dart';
+import 'package:mymoney/services/investment_historical_price_service.dart';
+
+class InvestmentScreen extends StatefulWidget {
+  final Future<void> Function()? onChanged;
+
+  const InvestmentScreen({super.key, this.onChanged});
+
+  @override
+  State<InvestmentScreen> createState() => _InvestmentScreenState();
+}
+
+class _InvestmentScreenState extends State<InvestmentScreen> {
+  final InvestmentRepository _repository = InvestmentRepository();
+  final AccountRepository _accountRepository = AccountRepository();
+  final InvestmentPriceRefreshManager _priceManager =
+      InvestmentPriceRefreshManager();
+  bool _refreshingPrices = false;
+
+  bool _loading = true;
+  String? _error;
+  List<FinanceAccount> _accounts = [];
+  List<InvestmentHolding> _holdings = [];
+  List<InvestmentTransaction> _activity = [];
+  List<InvestmentMarketPrice> _marketPrices = [];
+
+  static const _assetTypes = [
+    'Gold',
+    'Silver',
+    'Stocks',
+    'Mutual Funds',
+    'Others',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    try {
+      await _priceManager.start();
+    } catch (_) {
+      // Cached prices and the rest of the investment screen remain usable.
+    }
+    if (mounted) await _load();
+  }
+
+  Future<void> _refreshMarketPrices() async {
+    if (_refreshingPrices) return;
+    setState(() => _refreshingPrices = true);
+    final updated = await _priceManager.refresh(manual: true);
+    await _load();
+    if (!mounted) return;
+    setState(() => _refreshingPrices = false);
+    final message = updated
+        ? 'Market prices refreshed successfully.'
+        : (_priceManager.errorMessage ??
+              'Could not refresh now. Showing the last saved market prices.');
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final results = await Future.wait([
+        _accountRepository.getAccounts(),
+        _repository.getHoldings(),
+        _repository.getActivity(),
+      ]);
+      final holdings = results[1] as List<InvestmentHolding>;
+      final marketPrices = await _loadHeldAssetPrices(holdings);
+      if (!mounted) return;
+      setState(() {
+        _accounts = results[0] as List<FinanceAccount>;
+        _holdings = holdings;
+        _activity = results[2] as List<InvestmentTransaction>;
+        _marketPrices = marketPrices;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  Future<List<InvestmentMarketPrice>> _loadHeldAssetPrices(
+    List<InvestmentHolding> holdings,
+  ) async {
+    final heldTypes = holdings
+        .where((holding) => holding.quantity > 0)
+        .map((holding) => holding.assetType.toLowerCase())
+        .where((type) => type == 'gold' || type == 'silver')
+        .toSet();
+    if (heldTypes.isEmpty) return [];
+
+    final db = await AppDatabase.instance.database;
+    final rows = await db.query(
+      'investment_price_cache',
+      where:
+          'market = ? AND asset_type IN (${List.filled(heldTypes.length, '?').join(',')})',
+      whereArgs: [
+        'INDIA',
+        ...heldTypes.map((type) => type[0].toUpperCase() + type.substring(1)),
+      ],
+      orderBy: 'asset_type ASC, symbol ASC',
+    );
+    return rows.map(InvestmentMarketPrice.fromMap).toList();
+  }
+
+  InvestmentMarketPrice? _priceFor(String assetType, String side) {
+    for (final price in _marketPrices) {
+      if (price.assetType.toLowerCase() == assetType.toLowerCase() &&
+          price.side.toUpperCase() == side.toUpperCase()) {
+        return price;
+      }
+    }
+    return null;
+  }
+
+  double get _totalInvested =>
+      _holdings.fold(0, (sum, holding) => sum + holding.investedAmount);
+
+  double? _currentValueFor(InvestmentHolding holding) {
+    final type = holding.assetType.toLowerCase();
+    if (type == 'gold' || type == 'silver') {
+      final quote = _priceFor(holding.assetType, 'SELL');
+      if (quote == null || quote.price <= 0) return null;
+      final unit = holding.quantityUnit.toLowerCase();
+      final quantity = unit == 'kg'
+          ? holding.quantity * 1000
+          : holding.quantity;
+      return quantity * quote.price;
+    }
+    return null;
+  }
+
+  double? _profitFor(InvestmentHolding holding) {
+    final value = _currentValueFor(holding);
+    return value == null ? null : value - holding.investedAmount;
+  }
+
+  double get _pricedPortfolioValue => _holdings.fold<double>(
+    0,
+    (sum, holding) => sum + (_currentValueFor(holding) ?? 0),
+  );
+
+  double get _pricedPortfolioCost => _holdings.fold<double>(
+    0,
+    (sum, holding) =>
+        sum + (_currentValueFor(holding) == null ? 0 : holding.investedAmount),
+  );
+
+  Future<void> _openEntryForm({required bool isBuy}) async {
+    if (_accounts.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No active money account was found.')),
+      );
+      return;
+    }
+
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (context) => _InvestmentEntrySheet(
+        isBuy: isBuy,
+        accounts: _accounts,
+        holdings: _holdings,
+        assetTypes: _assetTypes,
+        repository: _repository,
+      ),
+    );
+
+    if (saved == true) {
+      await _load();
+      await widget.onChanged?.call();
+    }
+  }
+
+  Future<void> _deleteEntry(InvestmentTransaction item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Move investment entry to Trash?'),
+        content: Text(
+          'This will reverse the linked account balance movement for '
+          '${item.assetName}. If other sales depend on this purchase, it cannot be deleted.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Move to Trash'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await _repository.deleteActivity(item.id);
+      await _load();
+      await widget.onChanged?.call();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Investment entry moved to Trash.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final accent = theme.colorScheme.primary;
+
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.error_outline_rounded, size: 42),
+              const SizedBox(height: 12),
+              const Text('Could not load investment data.'),
+              const SizedBox(height: 8),
+              Text(_error!, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _load,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(22, 12, 22, 100),
+        children: [
+          Text(
+            'Investment',
+            style: theme.textTheme.headlineMedium?.copyWith(
+              color: accent,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            'Only assets you have invested in, with your holdings and transaction history.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 20),
+          _PortfolioSummary(
+            totalInvested: _totalInvested,
+            holdingsCount: _holdings.length,
+            currentValue: _pricedPortfolioValue,
+            pricedCost: _pricedPortfolioCost,
+            hasPricedHoldings: _holdings.any(
+              (holding) => _currentValueFor(holding) != null,
+            ),
+          ),
+          if (_holdings.any(
+            (holding) =>
+                holding.quantity > 0 &&
+                (holding.assetType.toLowerCase() == 'gold' ||
+                    holding.assetType.toLowerCase() == 'silver'),
+          )) ...[
+            const SizedBox(height: 16),
+            _HeldAssetMarketCard(
+              holdings: _holdings,
+              priceFor: _priceFor,
+              onRefresh: _refreshMarketPrices,
+              refreshing: _refreshingPrices,
+            ),
+            const SizedBox(height: 16),
+          ],
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => _openEntryForm(isBuy: true),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Buy'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _openEntryForm(isBuy: false),
+                  icon: const Icon(Icons.sell_outlined),
+                  label: const Text('Sell'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 26),
+          _sectionTitle('My Holdings', '${_holdings.length} assets'),
+          const SizedBox(height: 10),
+          if (_holdings.isEmpty)
+            const _EmptyInvestmentCard(
+              icon: Icons.account_balance_wallet_outlined,
+              title: 'Your portfolio is empty',
+              message: 'Add your first investment using the Buy button.',
+            )
+          else
+            ..._holdings.map(
+              (holding) => _HoldingTile(
+                holding: holding,
+                currentValue: _currentValueFor(holding),
+                profitLoss: _profitFor(holding),
+              ),
+            ),
+          const SizedBox(height: 24),
+          _sectionTitle('Investment Activity', '${_activity.length} entries'),
+          const SizedBox(height: 10),
+          if (_activity.isEmpty)
+            const _EmptyInvestmentCard(
+              icon: Icons.receipt_long_outlined,
+              title: 'No investment activity yet',
+              message: 'Your purchases and sales will appear here.',
+            )
+          else
+            ..._activity.map(
+              (item) =>
+                  _ActivityTile(item: item, onDelete: () => _deleteEntry(item)),
+            ),
+          const SizedBox(height: 18),
+          Card(
+            elevation: 0,
+            color: theme.colorScheme.surfaceContainerHighest.withValues(
+              alpha: 0.55,
+            ),
+            child: const Padding(
+              padding: EdgeInsets.all(14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline_rounded),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Current value and unrealized profit/loss use the latest saved SELL quote for supported assets. Values are indicative and depend on quote freshness; unsupported assets remain unvalued until a price source is connected.',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _priceManager.dispose();
+    super.dispose();
+  }
+
+  Widget _sectionTitle(String title, String trailing) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+        ),
+        Text(
+          trailing,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeldAssetMarketCard extends StatelessWidget {
+  final List<InvestmentHolding> holdings;
+  final InvestmentMarketPrice? Function(String assetType, String side) priceFor;
+  final VoidCallback onRefresh;
+  final bool refreshing;
+
+  const _HeldAssetMarketCard({
+    required this.holdings,
+    required this.priceFor,
+    required this.onRefresh,
+    required this.refreshing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final heldTypes = <String>{
+      for (final holding in holdings)
+        if (holding.quantity > 0 &&
+            (holding.assetType.toLowerCase() == 'gold' ||
+                holding.assetType.toLowerCase() == 'silver'))
+          holding.assetType,
+    }.toList();
+
+    return Card(
+      elevation: 0,
+      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.38),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.show_chart_rounded,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Your invested assets • Market rates',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Refresh saved market prices',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: refreshing ? null : onRefresh,
+                  icon: refreshing
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh_rounded),
+                ),
+              ],
+            ),
+            const SizedBox(height: 5),
+            Text(
+              'Prices are shown only for asset types in your active holdings. India indicative rates are quoted per gram and are not city-specific.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 14),
+            for (var i = 0; i < heldTypes.length; i++) ...[
+              if (i > 0) const Divider(height: 20),
+              _HeldAssetPriceRow(
+                assetType: heldTypes[i],
+                buy: priceFor(heldTypes[i], 'BUY'),
+                sell: priceFor(heldTypes[i], 'SELL'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HeldAssetPriceRow extends StatelessWidget {
+  final String assetType;
+  final InvestmentMarketPrice? buy;
+  final InvestmentMarketPrice? sell;
+
+  const _HeldAssetPriceRow({
+    required this.assetType,
+    required this.buy,
+    required this.sell,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final reference = buy ?? sell;
+    final status = reference?.status ?? 'unavailable';
+    final statusLabel = switch (status) {
+      'fresh' => 'Fresh quote',
+      'delayed' => 'Delayed quote',
+      'stale' => 'Saved quote • Stale',
+      _ => 'Price unavailable',
+    };
+    final statusColor = status == 'fresh'
+        ? Colors.green.shade700
+        : status == 'delayed'
+        ? Colors.orange.shade800
+        : theme.colorScheme.onSurfaceVariant;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                assetType,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+            Text(
+              statusLabel,
+              style: TextStyle(
+                fontSize: 11,
+                color: statusColor,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 9),
+        Row(
+          children: [
+            Expanded(
+              child: _priceCell(
+                context,
+                'Buy / ${reference?.unit ?? 'gram'}',
+                buy,
+              ),
+            ),
+            Expanded(
+              child: _priceCell(
+                context,
+                'Sell / ${reference?.unit ?? 'gram'}',
+                sell,
+              ),
+            ),
+          ],
+        ),
+        if (reference != null) ...[
+          const SizedBox(height: 7),
+          Text(
+            'Source: ${reference.source} • Updated ${_formatDateTime(reference.fetchedAt)}',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ] else ...[
+          const SizedBox(height: 7),
+          Text(
+            'No saved market quote yet. Open Market Watch to check the latest available rate.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _priceCell(
+    BuildContext context,
+    String label,
+    InvestmentMarketPrice? value,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value?.formattedPrice ?? '—',
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+      ],
+    );
+  }
+
+  String _formatDateTime(DateTime value) {
+    final local = value.toLocal();
+    final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
+    final minute = local.minute.toString().padLeft(2, '0');
+    final period = local.hour >= 12 ? 'PM' : 'AM';
+    return '${local.day}/${local.month}/${local.year} $hour:$minute $period';
+  }
+}
+
+class _PortfolioSummary extends StatelessWidget {
+  final double totalInvested;
+  final int holdingsCount;
+  final double currentValue;
+  final double pricedCost;
+  final bool hasPricedHoldings;
+
+  const _PortfolioSummary({
+    required this.totalInvested,
+    required this.holdingsCount,
+    required this.currentValue,
+    required this.pricedCost,
+    required this.hasPricedHoldings,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            theme.colorScheme.primary,
+            Color.lerp(
+              theme.colorScheme.primary,
+              const Color(0xFF071426),
+              0.3,
+            )!,
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'TOTAL INVESTED',
+            style: TextStyle(
+              color: Colors.white70,
+              fontSize: 12,
+              letterSpacing: 1.2,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '₹${totalInvested.toStringAsFixed(2)}',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 30,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              const Icon(
+                Icons.pie_chart_outline,
+                color: Colors.white70,
+                size: 17,
+              ),
+              const SizedBox(width: 7),
+              Text(
+                '$holdingsCount active ${holdingsCount == 1 ? 'holding' : 'holdings'}',
+                style: const TextStyle(color: Colors.white70),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            hasPricedHoldings
+                ? 'Current market value (priced holdings): ₹${currentValue.toStringAsFixed(2)}'
+                : 'Current market value: Waiting for a supported quote',
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (hasPricedHoldings) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Unrealized P/L: ${currentValue - pricedCost >= 0 ? '+' : ''}₹${(currentValue - pricedCost).toStringAsFixed(2)}'
+              ' (${pricedCost > 0 ? (((currentValue - pricedCost) / pricedCost) * 100).toStringAsFixed(2) : '0.00'}%)',
+              style: TextStyle(
+                color: currentValue - pricedCost >= 0
+                    ? Colors.lightGreenAccent
+                    : Colors.orangeAccent,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const Text(
+              'Only holdings with an available market quote are included in this valuation.',
+              style: TextStyle(color: Colors.white70, fontSize: 11),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _HoldingTile extends StatelessWidget {
+  final InvestmentHolding holding;
+  final double? currentValue;
+  final double? profitLoss;
+
+  const _HoldingTile({
+    required this.holding,
+    required this.currentValue,
+    required this.profitLoss,
+  });
+
+  IconData get _icon => switch (holding.assetType.toLowerCase()) {
+    'gold' => Icons.workspace_premium_outlined,
+    'silver' => Icons.circle_outlined,
+    'stocks' => Icons.show_chart_rounded,
+    'mutual funds' => Icons.pie_chart_outline_rounded,
+    _ => Icons.account_balance_outlined,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final returnText = profitLoss == null
+        ? 'Return unavailable'
+        : '${profitLoss! >= 0 ? '+' : ''}₹${profitLoss!.toStringAsFixed(2)} '
+              '(${holding.investedAmount > 0 ? (profitLoss! / holding.investedAmount * 100).toStringAsFixed(2) : '0.00'}%)';
+
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 9),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            CircleAvatar(
+              backgroundColor: theme.colorScheme.primary.withValues(
+                alpha: 0.10,
+              ),
+              child: Icon(_icon, color: theme.colorScheme.primary),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    holding.assetName,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${holding.assetType}${holding.purity == null ? '' : ' • ${holding.purity}'} • ${holding.quantity.toStringAsFixed(4)} ${holding.quantityUnit}'
+                    '${holding.symbol == null || holding.symbol!.isEmpty ? '' : ' • ${holding.symbol}'}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 270),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    currentValue == null
+                        ? 'Value unavailable'
+                        : 'Value ₹${currentValue!.toStringAsFixed(2)}',
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  Text(
+                    'Invested ₹${holding.investedAmount.toStringAsFixed(2)}',
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  Text(
+                    returnText,
+                    textAlign: TextAlign.end,
+                    softWrap: true,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: profitLoss == null
+                          ? theme.colorScheme.onSurfaceVariant
+                          : (profitLoss! >= 0
+                                ? Colors.green.shade700
+                                : theme.colorScheme.error),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    'Avg ₹${holding.averageBuyPrice.toStringAsFixed(2)}',
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActivityTile extends StatelessWidget {
+  final InvestmentTransaction item;
+  final VoidCallback onDelete;
+
+  const _ActivityTile({required this.item, required this.onDelete});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isBuy = item.isBuy;
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: (isBuy ? Colors.orange : Colors.green).withValues(
+            alpha: 0.12,
+          ),
+          child: Icon(
+            isBuy ? Icons.south_west_rounded : Icons.north_east_rounded,
+            color: isBuy ? Colors.orange.shade800 : Colors.green.shade700,
+          ),
+        ),
+        title: Text(
+          '${isBuy ? 'Buy' : 'Sell'} • ${item.assetName}',
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        subtitle: Text(
+          '${item.quantity} ${item.quantityUnit} × ₹${item.unitPrice.toStringAsFixed(2)}'
+          ' • ${item.date.day}/${item.date.month}/${item.date.year}'
+          '\n${item.paymentMethod}',
+        ),
+        isThreeLine: true,
+        trailing: SizedBox(
+          width: 105,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${isBuy ? '-' : '+'}₹${item.totalAmount.toStringAsFixed(2)}',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: isBuy
+                      ? theme.colorScheme.error
+                      : Colors.green.shade700,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Move to Trash',
+                visualDensity: VisualDensity.compact,
+                onPressed: onDelete,
+                icon: const Icon(Icons.delete_outline_rounded, size: 19),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyInvestmentCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String message;
+
+  const _EmptyInvestmentCard({
+    required this.icon,
+    required this.title,
+    required this.message,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 0,
+      child: Padding(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          children: [
+            Icon(icon, size: 38, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(height: 10),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 5),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InvestmentEntrySheet extends StatefulWidget {
+  final bool isBuy;
+  final List<FinanceAccount> accounts;
+  final List<InvestmentHolding> holdings;
+  final List<String> assetTypes;
+  final InvestmentRepository repository;
+
+  const _InvestmentEntrySheet({
+    required this.isBuy,
+    required this.accounts,
+    required this.holdings,
+    required this.assetTypes,
+    required this.repository,
+  });
+
+  @override
+  State<_InvestmentEntrySheet> createState() => _InvestmentEntrySheetState();
+}
+
+class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _symbolController = TextEditingController();
+  final _quantityController = TextEditingController();
+  final _priceController = TextEditingController();
+  final _notesController = TextEditingController();
+
+  late String _assetType;
+  late String _quantityUnit;
+  late FinanceAccount _account;
+  DateTime _date = DateTime.now();
+  String _purity = '24K';
+  String? _historicalRateMessage;
+  bool _lookingUpRate = false;
+  final InvestmentHistoricalPriceService _historicalPrices =
+      InvestmentHistoricalPriceService();
+  bool _saving = false;
+
+  List<InvestmentHolding> get _availableHoldings =>
+      widget.holdings.where((item) => item.quantity > 0).toList();
+
+  @override
+  void initState() {
+    super.initState();
+    _assetType = widget.isBuy
+        ? 'Gold'
+        : (_availableHoldings.isNotEmpty
+              ? _availableHoldings.first.assetType
+              : 'Gold');
+    _quantityUnit = _assetType == 'Gold' || _assetType == 'Silver'
+        ? 'gram'
+        : 'unit';
+    _account = widget.accounts.first;
+    if (!widget.isBuy && _availableHoldings.isNotEmpty) {
+      final first = _availableHoldings.first;
+      _nameController.text = first.assetName;
+      _symbolController.text = first.symbol ?? '';
+      _quantityUnit = first.quantityUnit;
+    }
+    if (_assetType == 'Gold' || _assetType == 'Silver') {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _lookupHistoricalRate(),
+      );
+    }
+  }
+
+  Future<void> _lookupHistoricalRate() async {
+    if (_assetType != 'Gold' && _assetType != 'Silver') {
+      if (mounted) setState(() => _historicalRateMessage = null);
+      return;
+    }
+
+    final requested = DateTime(_date.year, _date.month, _date.day);
+    final side = widget.isBuy ? 'BUY' : 'SELL';
+    final purity = _assetType == 'Silver' ? '999' : _purity;
+    final now = DateTime.now();
+    final isToday =
+        requested.year == now.year &&
+        requested.month == now.month &&
+        requested.day == now.day;
+
+    if (mounted) {
+      setState(() {
+        _lookingUpRate = true;
+        _historicalRateMessage = 'Checking saved ${side.toLowerCase()} quote…';
+      });
+    }
+
+    try {
+      final db = await AppDatabase.instance.database;
+
+      // Prefer a genuine side-specific quote stored for this exact date.
+      final historyRows = await db.query(
+        'investment_price_history',
+        columns: ['price', 'as_of', 'source', 'quote_side', 'purity'],
+        where: 'asset_type = ? AND market = ? AND quote_side = ? AND DATE(as_of) = DATE(?) AND (purity = ? OR (purity IS NULL AND ? IN (?, ?)))',
+        whereArgs: [
+          _assetType,
+          'INDIA',
+          side,
+          requested.toIso8601String(),
+          purity,
+          purity,
+          '24K',
+          '999',
+        ],
+        orderBy: 'as_of DESC',
+        limit: 1,
+      );
+
+      if (historyRows.isNotEmpty) {
+        final row = historyRows.first;
+        final rate = (row['price'] as num).toDouble();
+        if (rate > 0 && mounted) {
+          _priceController.text = rate.toStringAsFixed(2);
+          final quoteDate = DateTime.parse(row['as_of'] as String);
+          setState(() {
+            _historicalRateMessage =
+                'Saved $side quote • ${_formatRateDate(quoteDate)} • ${row['source']}. This is the matching transaction-side quote.';
+          });
+          return;
+        }
+      }
+
+      // Today's cache contains separate BUY/SELL quotes. The gold cache is
+      // 24K only, so never apply it to 22K or 18K entries.
+      if (isToday && (_assetType == 'Silver' || purity == '24K')) {
+        final cacheRows = await db.query(
+          'investment_price_cache',
+          columns: ['price', 'as_of', 'source', 'price_status'],
+          where: 'asset_type = ? AND market = ? AND symbol = ?',
+          whereArgs: [_assetType, 'INDIA', side],
+          limit: 1,
+        );
+        if (cacheRows.isNotEmpty) {
+          final row = cacheRows.first;
+          final rate = (row['price'] as num).toDouble();
+          if (rate > 0 && mounted) {
+            _priceController.text = rate.toStringAsFixed(2);
+            final quoteDate = DateTime.tryParse(row['as_of'] as String? ?? '');
+            setState(() {
+              _historicalRateMessage = quoteDate == null
+                  ? 'Latest saved $side quote • ${row['source']}. Verify it before confirming.'
+                  : 'Latest saved $side quote • ${_formatRateDate(quoteDate)} • ${row['source']} • ${row['price_status']}. Verify it before confirming.';
+            });
+            return;
+          }
+        }
+      }
+
+      // Existing historical provider data is a benchmark/CLOSE series, not
+      // a historical BUY/SELL feed. Label it honestly as a fallback.
+      final stored = await _historicalPrices.readStoredSeries(
+        assetType: _assetType,
+        purity: purity,
+      );
+      final eligible =
+          stored
+              .where(
+                (point) =>
+                    !point.date.isAfter(requested) &&
+                    requested.difference(point.date).inDays <= 3,
+              )
+              .toList()
+            ..sort((a, b) => b.date.compareTo(a.date));
+
+      if (!mounted) return;
+      if (eligible.isNotEmpty) {
+        final benchmark = eligible.first;
+        _priceController.text = benchmark.price.toStringAsFixed(2);
+        setState(() {
+          _historicalRateMessage =
+              'No historical $side quote is stored for this date. Showing benchmark/CLOSE rate • ${_formatRateDate(benchmark.date)} • ${benchmark.source}. Enter the actual deal rate if different.';
+        });
+      } else {
+        setState(() {
+          _historicalRateMessage =
+              'No saved $side quote or benchmark for this date. Enter the actual transaction rate manually, or refresh Market Watch.';
+        });
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _historicalRateMessage =
+            'Saved price lookup unavailable. Enter the actual transaction rate manually. ($error)';
+      });
+    } finally {
+      if (mounted) setState(() => _lookingUpRate = false);
+    }
+  }
+
+  String _formatRateDate(DateTime date) =>
+      '${date.day.toString().padLeft(2, '0')}/'
+      '${date.month.toString().padLeft(2, '0')}/'
+      '${date.year}';
+
+  void _selectAssetType(String? value) {
+    if (value == null) return;
+    setState(() {
+      _assetType = value;
+      _quantityUnit = value == 'Gold' || value == 'Silver' ? 'gram' : 'unit';
+      if (!widget.isBuy) {
+        final matching = _availableHoldings.where(
+          (item) => item.assetType == value,
+        );
+        if (matching.isNotEmpty) {
+          _nameController.text = matching.first.assetName;
+          _symbolController.text = matching.first.symbol ?? '';
+          _quantityUnit = matching.first.quantityUnit;
+        } else {
+          _nameController.clear();
+          _symbolController.clear();
+        }
+      }
+    });
+    _lookupHistoricalRate();
+  }
+
+  Future<void> _pickDate() async {
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now(),
+    );
+    if (selected != null) {
+      setState(() => _date = selected);
+      _lookupHistoricalRate();
+    }
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+
+    try {
+      final quantity = double.parse(_quantityController.text.trim());
+      final price = double.parse(_priceController.text.trim());
+      final name = _nameController.text.trim();
+      final symbol = _symbolController.text.trim();
+
+      final args = {
+        'assetType': _assetType,
+        'assetName': name,
+        'symbol': symbol.isEmpty ? null : symbol,
+        'purity': _assetType == 'Gold'
+            ? _purity
+            : (_assetType == 'Silver' ? '999' : null),
+        'accountId': _account.id,
+        'paymentMethod': _account.type,
+        'quantity': quantity,
+        'quantityUnit': _quantityUnit,
+        'unitPrice': price,
+        'date': _date,
+        'notes': _notesController.text.trim().isEmpty
+            ? null
+            : _notesController.text.trim(),
+      };
+
+      if (widget.isBuy) {
+        await widget.repository.addBuy(
+          assetType: args['assetType'] as String,
+          assetName: args['assetName'] as String,
+          symbol: args['symbol'] as String?,
+          purity: args['purity'] as String?,
+          accountId: args['accountId'] as String,
+          paymentMethod: args['paymentMethod'] as String,
+          quantity: args['quantity'] as double,
+          quantityUnit: args['quantityUnit'] as String,
+          unitPrice: args['unitPrice'] as double,
+          date: args['date'] as DateTime,
+          notes: args['notes'] as String?,
+        );
+      } else {
+        await widget.repository.addSell(
+          assetType: args['assetType'] as String,
+          assetName: args['assetName'] as String,
+          symbol: args['symbol'] as String?,
+          purity: args['purity'] as String?,
+          accountId: args['accountId'] as String,
+          paymentMethod: args['paymentMethod'] as String,
+          quantity: args['quantity'] as double,
+          quantityUnit: args['quantityUnit'] as String,
+          unitPrice: args['unitPrice'] as double,
+          date: args['date'] as DateTime,
+          notes: args['notes'] as String?,
+        );
+      }
+
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _symbolController.dispose();
+    _quantityController.dispose();
+    _priceController.dispose();
+    _notesController.dispose();
+    _historicalPrices.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final isSell = !widget.isBuy;
+    final matchingHoldings = _availableHoldings
+        .where((item) => item.assetType == _assetType)
+        .toList();
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + bottomInset),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isSell ? 'Sell Investment' : 'Buy Investment',
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                initialValue: _assetType,
+                decoration: const InputDecoration(
+                  labelText: 'Asset type',
+                  border: OutlineInputBorder(),
+                ),
+                items: widget.assetTypes
+                    .map(
+                      (type) =>
+                          DropdownMenuItem(value: type, child: Text(type)),
+                    )
+                    .toList(),
+                onChanged: _selectAssetType,
+              ),
+              if (_assetType == 'Gold') ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: _purity,
+                  decoration: const InputDecoration(
+                    labelText: 'Gold purity',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: '24K', child: Text('24K (999)')),
+                    DropdownMenuItem(value: '22K', child: Text('22K (916)')),
+                    DropdownMenuItem(value: '18K', child: Text('18K (750)')),
+                  ],
+                  onChanged: (value) {
+                    if (value == null) return;
+                    setState(() => _purity = value);
+                    _lookupHistoricalRate();
+                  },
+                ),
+              ],
+              const SizedBox(height: 12),
+              if (isSell && matchingHoldings.isNotEmpty)
+                DropdownButtonFormField<String>(
+                  initialValue:
+                      matchingHoldings.any(
+                        (item) => item.assetName == _nameController.text,
+                      )
+                      ? _nameController.text
+                      : matchingHoldings.first.assetName,
+                  decoration: const InputDecoration(
+                    labelText: 'Select holding',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: matchingHoldings.map((item) {
+                    return DropdownMenuItem(
+                      value: item.assetName,
+                      child: Text(
+                        '${item.assetName} (${item.quantity} ${item.quantityUnit})',
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: (value) {
+                    if (value == null) return;
+                    final selected = matchingHoldings.firstWhere(
+                      (item) => item.assetName == value,
+                    );
+                    setState(() {
+                      _nameController.text = selected.assetName;
+                      _symbolController.text = selected.symbol ?? '';
+                      _quantityUnit = selected.quantityUnit;
+                    });
+                  },
+                )
+              else
+                TextFormField(
+                  controller: _nameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Asset name',
+                    hintText: 'e.g. 24K Gold, Tata Motors',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) => (value == null || value.trim().isEmpty)
+                      ? 'Enter asset name'
+                      : null,
+                ),
+              if (!isSell || matchingHoldings.isEmpty) ...[
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _symbolController,
+                  decoration: const InputDecoration(
+                    labelText: 'Symbol (optional)',
+                    hintText: 'e.g. TATAMOTORS',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _quantityUnit,
+                decoration: const InputDecoration(
+                  labelText: 'Quantity unit',
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(value: 'gram', child: Text('Gram')),
+                  DropdownMenuItem(value: 'kg', child: Text('Kilogram')),
+                  DropdownMenuItem(value: 'share', child: Text('Share')),
+                  DropdownMenuItem(value: 'unit', child: Text('Unit')),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _quantityUnit = value);
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _quantityController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                ],
+                decoration: InputDecoration(
+                  labelText: 'Quantity',
+                  helperText: isSell && matchingHoldings.isNotEmpty
+                      ? 'Available: ${matchingHoldings.firstWhere((item) => item.assetName == _nameController.text, orElse: () => matchingHoldings.first).quantity} $_quantityUnit'
+                      : null,
+                  border: const OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  final parsed = double.tryParse(value ?? '');
+                  if (parsed == null || parsed <= 0) {
+                    return 'Enter a valid quantity';
+                  }
+                  return null;
+                },
+              ),
+              if (_assetType == 'Silver')
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text('Silver benchmark: 999 purity (per gram).'),
+                ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _priceController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                ],
+                decoration: const InputDecoration(
+                  labelText: 'Rate per unit (₹)',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  final parsed = double.tryParse(value ?? '');
+                  if (parsed == null || parsed < 0) return 'Enter a valid rate';
+                  return null;
+                },
+              ),
+              if (_lookingUpRate)
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: LinearProgressIndicator(),
+                ),
+              if (_historicalRateMessage != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    _historicalRateMessage!,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<FinanceAccount>(
+                initialValue: _account,
+                decoration: const InputDecoration(
+                  labelText: 'Money account',
+                  border: OutlineInputBorder(),
+                ),
+                items: widget.accounts.map((account) {
+                  return DropdownMenuItem(
+                    value: account,
+                    child: Text(
+                      '${account.name} • ₹${account.balance.toStringAsFixed(2)}',
+                    ),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  if (value != null) setState(() => _account = value);
+                },
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.calendar_month_outlined),
+                title: const Text('Transaction date'),
+                subtitle: Text('${_date.day}/${_date.month}/${_date.year}'),
+                trailing: TextButton(
+                  onPressed: _pickDate,
+                  child: const Text('Change'),
+                ),
+              ),
+              TextFormField(
+                controller: _notesController,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Notes (optional)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: _saving
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(isSell ? 'Confirm Sale' : 'Confirm Purchase'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

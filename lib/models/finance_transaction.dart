@@ -1,0 +1,66 @@
+class FinanceTransaction {
+  final String id;
+  final String? accountId;
+  final String title;
+  final String category;
+  final String paymentMethod;
+  final double amount;
+  final bool isIncome;
+  final DateTime date;
+  final String? description;
+  final bool isEmergency;
+  final String? emergencyReason;
+
+  const FinanceTransaction({
+    required this.id,
+    this.accountId,
+    required this.title,
+    required this.category,
+    required this.paymentMethod,
+    required this.amount,
+    required this.isIncome,
+    required this.date,
+    this.description,
+    this.isEmergency = false,
+    this.emergencyReason,
+  });
+
+  // Convert transaction into SQLite-compatible data.
+  Map<String, dynamic> toMap() {
+    final now = DateTime.now().toIso8601String();
+
+    return {
+      'id': id,
+      'account_id': accountId,
+      'title': title,
+      'category': category,
+      'payment_method': paymentMethod,
+      'amount': amount,
+      'is_income': isIncome ? 1 : 0,
+      'transaction_date': date.toIso8601String(),
+      'description': description,
+      'is_emergency': isEmergency ? 1 : 0,
+      'emergency_reason': emergencyReason,
+      'created_at': now,
+      'updated_at': now,
+      'sync_status': 'pending',
+    };
+  }
+
+  // Convert SQLite data back into a transaction.
+  factory FinanceTransaction.fromMap(Map<String, dynamic> map) {
+    return FinanceTransaction(
+      id: map['id'] as String,
+      accountId: map['account_id'] as String?,
+      title: map['title'] as String,
+      category: map['category'] as String,
+      paymentMethod: map['payment_method'] as String,
+      amount: (map['amount'] as num).toDouble(),
+      isIncome: (map['is_income'] as num).toInt() == 1,
+      date: DateTime.parse(map['transaction_date'] as String),
+      description: map['description'] as String?,
+      isEmergency: ((map['is_emergency'] as num?)?.toInt() ?? 0) == 1,
+      emergencyReason: map['emergency_reason'] as String?,
+    );
+  }
+}
