@@ -16,6 +16,7 @@ import 'package:mymoney/screens/budget_screen.dart';
 import 'package:mymoney/screens/investment_screen.dart';
 import 'package:mymoney/screens/market_watch_screen.dart';
 import 'package:mymoney/widgets/financial_analysis_charts.dart';
+import 'package:mymoney/widgets/statement_import_flow.dart';
 
 // WCAG contrast helpers. All foreground colours are checked against the
 // surface on which they are displayed before being used by the UI.
@@ -2379,6 +2380,14 @@ class _MainScreenState extends State<MainScreen> {
                     icon: const Icon(Icons.delete_outline),
                   ),
                 ] else ...[
+                  IconButton(
+                    tooltip: 'Import bank statement (PDF, Excel, CSV)',
+                    onPressed: _openStatementImport,
+                    icon: Icon(
+                      Icons.upload_file_rounded,
+                      color: palette.accent,
+                    ),
+                  ),
                   PopupMenuButton<String>(
                     tooltip: 'Filter transactions',
                     initialValue: _transactionFilter,
@@ -3268,6 +3277,29 @@ class _MainScreenState extends State<MainScreen> {
     await _loadFinanceData();
   }
 
+  Future<void> _openStatementImport() async {
+    try {
+      final accounts = await _accountRepository.getAccounts();
+      final existing = await _transactionRepository.getTransactions();
+      if (!mounted) return;
+      await startBankStatementImportFlow(
+        context: context,
+        transactionRepository: _transactionRepository,
+        accounts: accounts,
+        existingTransactions: existing,
+        accentColor: palette.accent,
+        cardColor: palette.card,
+        chartColor: palette.chart,
+        onDatabaseUpdated: _loadFinanceData,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open statement importer: $error')),
+      );
+    }
+  }
+
   Future<void> _confirmExit() async {
     final shouldExit = await showDialog<bool>(
       context: context,
@@ -3468,6 +3500,7 @@ class _MainScreenState extends State<MainScreen> {
 
   Widget buildMore() {
     final items = [
+      ['Bank Statement Import & Analysis', Icons.upload_file_rounded],
       ['Savings Goals', Icons.savings],
       ['Budget', Icons.account_balance_wallet_outlined],
       ['Notes & Reminders', Icons.sticky_note_2],
@@ -3501,6 +3534,10 @@ class _MainScreenState extends State<MainScreen> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
                 switch (item[0] as String) {
+                  case 'Bank Statement Import & Analysis':
+                  case 'Reports & Export':
+                    _openStatementImport();
+                    break;
                   case 'Budget':
                     _openBudget();
                     break;

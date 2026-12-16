@@ -351,6 +351,105 @@ class TransactionRepository {
     });
   }
 
+  // ATOMIC BANK STATEMENT BATCH IMPORT: inserts new rows, replaces resolved
+  // duplicates, and reconciles every linked account balance in one SQLite txn.
+  Future<({int inserted, int replaced})> importStatementBatch({
+    required List<FinanceTransaction> toInsert,
+    List<FinanceTransaction> toReplace = const [],
+  }) async {
+    if (toInsert.isEmpty && toReplace.isEmpty) {
+      return (inserted: 0, replaced: 0);
+    }
+
+    for (final tx in [...toInsert, ...toReplace]) {
+      if (tx.accountId == null || tx.accountId!.isEmpty) {
+        throw ArgumentError(
+          'Every imported transaction must be linked to an account.',
+        );
+      }
+      if (tx.amount <= 0) {
+        throw ArgumentError(
+          'Transaction amount must be positive for "${tx.title}".',
+        );
+      }
+    }
+
+    final db = await _appDatabase.database;
+    final now = DateTime.now().toIso8601String();
+
+    return db.transaction((txn) async {
+      final accountDeltas = <String, double>{};
+      final touchedAccounts = <String>{};
+
+      for (final tx in toInsert) {
+        await txn.insert('finance_transactions', tx.toMap());
+        final effect = tx.isIncome ? tx.amount : -tx.amount;
+        final acctId = tx.accountId!;
+        touchedAccounts.add(acctId);
+        accountDeltas.update(acctId, (v) => v + effect, ifAbsent: () => effect);
+      }
+
+      for (final tx in toReplace) {
+        final rows = await txn.query(
+          'finance_transactions',
+          where: 'id = ? AND deleted_at IS NULL',
+          whereArgs: [tx.id],
+          limit: 1,
+        );
+        if (rows.isEmpty) {
+          throw StateError(
+            'Duplicate target "${tx.title}" was not found in active records.',
+          );
+        }
+        final old = FinanceTransaction.fromMap(rows.first);
+        final oldEffect = old.isIncome ? old.amount : -old.amount;
+        final newEffect = tx.isIncome ? tx.amount : -tx.amount;
+
+        if (old.accountId != null) {
+          touchedAccounts.add(old.accountId!);
+          accountDeltas.update(
+            old.accountId!,
+            (v) => v - oldEffect,
+            ifAbsent: () => -oldEffect,
+          );
+        }
+
+        final newAcctId = tx.accountId!;
+        touchedAccounts.add(newAcctId);
+        accountDeltas.update(
+          newAcctId,
+          (v) => v + newEffect,
+          ifAbsent: () => newEffect,
+        );
+
+        final map = tx.toMap()..remove('created_at');
+        await txn.update(
+          'finance_transactions',
+          {...map, 'updated_at': now, 'sync_status': 'pending'},
+          where: 'id = ? AND deleted_at IS NULL',
+          whereArgs: [tx.id],
+        );
+      }
+
+      for (final acctId in touchedAccounts) {
+        final delta = accountDeltas[acctId] ?? 0.0;
+        final changed = await txn.rawUpdate(
+          '''
+          UPDATE accounts
+          SET balance = balance + ?, updated_at = ?
+          WHERE id = ? AND deleted_at IS NULL
+          ''',
+          [delta, now, acctId],
+        );
+        if (changed != 1) {
+          throw StateError('Linked account ($acctId) was not found.');
+        }
+      }
+
+      return (inserted: toInsert.length, replaced: toReplace.length);
+    });
+  }
+
   // PERMANENTLY DELETE TRANSACTION
   // This operation cannot be undone.
   Future<void> permanentlyDeleteTransaction(String id) async {
