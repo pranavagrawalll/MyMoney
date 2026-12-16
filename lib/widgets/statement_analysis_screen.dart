@@ -439,6 +439,30 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
     }
   }
 
+  int? _hitTestCategorySlice(
+    Offset localPos,
+    Size boxSize,
+    List<CategorySpendSlice> slices,
+    double total,
+  ) {
+    if (slices.isEmpty || total <= 0) return null;
+    final center = Offset(boxSize.width / 2, boxSize.height / 2);
+    final delta = localPos - center;
+    final radius = math.min(boxSize.width, boxSize.height) / 2 - 10;
+    final dist = delta.distance;
+    if (dist > radius + 12) return null;
+    if (_config.donutStyle && dist < radius * 0.48) return null;
+    var angle = math.atan2(delta.dy, delta.dx) + math.pi / 2;
+    if (angle < 0) angle += 2 * math.pi;
+    var accum = 0.0;
+    for (var i = 0; i < slices.length; i++) {
+      final sweep = (slices[i].amount / total) * 2 * math.pi;
+      if (angle >= accum && angle <= accum + sweep) return i;
+      accum += sweep;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final report = _activeReport;
@@ -706,23 +730,65 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                   ? '${report.categoryBreakdown[_selectedPieIndex!].category}: '
                         '₹${report.categoryBreakdown[_selectedPieIndex!].amount.toStringAsFixed(0)} '
                         '(${report.categoryBreakdown[_selectedPieIndex!].sharePercent.toStringAsFixed(1)}% • '
-                        '${report.categoryBreakdown[_selectedPieIndex!].count} txns)'
-                  : 'Expense category shares across ₹${report.totalExpense.toStringAsFixed(0)} total spending',
+                        '${report.categoryBreakdown[_selectedPieIndex!].count} txns • '
+                        'avg ₹${(report.categoryBreakdown[_selectedPieIndex!].amount / math.max(1, report.categoryBreakdown[_selectedPieIndex!].count)).toStringAsFixed(0)})'
+                  : 'Tap any slice or row • ₹${report.totalExpense.toStringAsFixed(0)} total spending across ${report.categoryBreakdown.length} categories',
               child: report.categoryBreakdown.isEmpty
                   ? const Text('No debit categories present.')
                   : LayoutBuilder(
                       builder: (context, constraints) {
+                        const chartSize = Size(205, 205);
                         final donut = SizedBox(
-                          width: 175,
-                          height: 175,
-                          child: CustomPaint(
-                            painter: _CategoryDonutPainter(
-                              slices: report.categoryBreakdown,
-                              palette: _piePalette,
-                              selectedIndex: _selectedPieIndex,
-                              donutStyle: _config.donutStyle,
-                              centerText:
-                                  '₹${report.totalExpense.toStringAsFixed(0)}',
+                          width: chartSize.width,
+                          height: chartSize.height,
+                          child: MouseRegion(
+                            cursor: SystemMouseCursors.click,
+                            onHover: (e) {
+                              final hit = _hitTestCategorySlice(
+                                e.localPosition,
+                                chartSize,
+                                report.categoryBreakdown,
+                                report.totalExpense,
+                              );
+                              if (hit != _selectedPieIndex) {
+                                setState(() => _selectedPieIndex = hit);
+                              }
+                            },
+                            onExit: (_) =>
+                                setState(() => _selectedPieIndex = null),
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTapDown: (d) {
+                                final hit = _hitTestCategorySlice(
+                                  d.localPosition,
+                                  chartSize,
+                                  report.categoryBreakdown,
+                                  report.totalExpense,
+                                );
+                                setState(() {
+                                  _selectedPieIndex =
+                                      (hit != null && hit == _selectedPieIndex)
+                                      ? null
+                                      : hit;
+                                });
+                              },
+                              child: CustomPaint(
+                                painter: _CategoryDonutPainter(
+                                  slices: report.categoryBreakdown,
+                                  palette: _piePalette,
+                                  selectedIndex: _selectedPieSliceOrDefault(
+                                    _selectedPieIndex,
+                                    report.categoryBreakdown.length,
+                                  ),
+                                  donutStyle: _config.donutStyle,
+                                  separatorColor: widget.cardColor,
+                                  textColor: theme.colorScheme.onSurface,
+                                  subTextColor:
+                                      theme.colorScheme.onSurfaceVariant,
+                                  totalAmount: report.totalExpense,
+                                  totalCount: report.expenseCount,
+                                ),
+                              ),
                             ),
                           ),
                         );
@@ -733,47 +799,83 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                               i < report.categoryBreakdown.length;
                               i++
                             )
-                              InkWell(
-                                onTap: () =>
-                                    setState(() => _selectedPieIndex = i),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 4,
+                              () {
+                                final slice = report.categoryBreakdown[i];
+                                final color =
+                                    _piePalette[i % _piePalette.length];
+                                final avg = slice.count > 0
+                                    ? slice.amount / slice.count
+                                    : 0.0;
+                                return InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: () => setState(
+                                    () => _selectedPieIndex =
+                                        _selectedPieIndex == i ? null : i,
                                   ),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        width: 11,
-                                        height: 11,
-                                        decoration: BoxDecoration(
-                                          color:
-                                              _piePalette[i %
-                                                  _piePalette.length],
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 5,
+                                      horizontal: 4,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Container(
+                                              width: 11,
+                                              height: 11,
+                                              decoration: BoxDecoration(
+                                                color: color,
+                                                borderRadius:
+                                                    BorderRadius.circular(3),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                '${slice.category} (${slice.count} txn${slice.count == 1 ? '' : 's'} • avg ₹${avg.toStringAsFixed(0)})',
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 12.5,
+                                                  fontWeight:
+                                                      _selectedPieIndex == i
+                                                      ? FontWeight.w800
+                                                      : FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                            Text(
+                                              '₹${slice.amount.toStringAsFixed(0)} '
+                                              '(${slice.sharePercent.toStringAsFixed(1)}%)',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 3),
+                                        ClipRRect(
                                           borderRadius: BorderRadius.circular(
-                                            3,
+                                            4,
+                                          ),
+                                          child: LinearProgressIndicator(
+                                            value: (slice.sharePercent / 100)
+                                                .clamp(0.0, 1.0),
+                                            minHeight: 4,
+                                            color: color,
+                                            backgroundColor: color.withValues(
+                                              alpha: 0.14,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          '${report.categoryBreakdown[i].category} (${report.categoryBreakdown[i].count})',
-                                          style: TextStyle(
-                                            fontWeight: _selectedPieIndex == i
-                                                ? FontWeight.w800
-                                                : FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                      Text(
-                                        '₹${report.categoryBreakdown[i].amount.toStringAsFixed(0)} '
-                                        '(${report.categoryBreakdown[i].sharePercent.toStringAsFixed(1)}%)',
-                                        style: const TextStyle(fontSize: 12),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              ),
+                                );
+                              }(),
                           ],
                         );
                         if (constraints.maxWidth < 480) {
@@ -1341,17 +1443,28 @@ class _CumulativeCashflowLinePainter extends CustomPainter {
       oldDelegate.showGrid != showGrid;
 }
 
+int? _selectedPieSliceOrDefault(int? idx, int len) =>
+    (idx != null && idx >= 0 && idx < len) ? idx : null;
+
 class _CategoryDonutPainter extends CustomPainter {
   final List<CategorySpendSlice> slices;
   final List<Color> palette;
   final int? selectedIndex;
   final bool donutStyle;
-  final String centerText;
+  final Color separatorColor;
+  final Color textColor;
+  final Color subTextColor;
+  final double totalAmount;
+  final int totalCount;
 
   const _CategoryDonutPainter({
     required this.slices,
     required this.palette,
-    required this.centerText,
+    required this.separatorColor,
+    required this.textColor,
+    required this.subTextColor,
+    required this.totalAmount,
+    required this.totalCount,
     this.donutStyle = true,
     this.selectedIndex,
   });
@@ -1361,50 +1474,99 @@ class _CategoryDonutPainter extends CustomPainter {
     final total = slices.fold<double>(0, (s, item) => s + item.amount);
     if (total <= 0) return;
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width, size.height) / 2 - 10;
+    final radius = math.min(size.width, size.height) / 2 - 12;
     var startAngle = -math.pi / 2;
 
     for (var i = 0; i < slices.length; i++) {
       final sweep = (slices[i].amount / total) * math.pi * 2;
       final selected = selectedIndex == i;
-      if (donutStyle) {
+      final color = palette[i % palette.length];
+      final r = selected ? radius + 6 : radius;
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: r),
+        startAngle,
+        sweep,
+        true,
+        Paint()..color = color,
+      );
+      if (slices.length > 1) {
         canvas.drawArc(
-          Rect.fromCircle(center: center, radius: radius),
-          startAngle,
-          sweep,
-          false,
-          Paint()
-            ..color = palette[i % palette.length]
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = selected ? 26 : 22,
-        );
-      } else {
-        canvas.drawArc(
-          Rect.fromCircle(
-            center: center,
-            radius: selected ? radius + 5 : radius,
-          ),
+          Rect.fromCircle(center: center, radius: r),
           startAngle,
           sweep,
           true,
-          Paint()..color = palette[i % palette.length],
+          Paint()
+            ..color = separatorColor
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.8,
         );
+      }
+      if (slices[i].sharePercent >= 6.0) {
+        final mid = startAngle + sweep / 2;
+        final labelR = donutStyle ? r * 0.77 : r * 0.65;
+        final pt = Offset(
+          center.dx + labelR * math.cos(mid),
+          center.dy + labelR * math.sin(mid),
+        );
+        final tp = TextPainter(
+          text: TextSpan(
+            text: '${slices[i].sharePercent.toStringAsFixed(0)}%',
+            style: const TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas, pt - Offset(tp.width / 2, tp.height / 2));
       }
       startAngle += sweep;
     }
 
     if (donutStyle) {
+      canvas.drawCircle(center, radius * 0.54, Paint()..color = separatorColor);
+      final hasSel = selectedIndex != null && selectedIndex! < slices.length;
+      final focusTitle = hasSel ? slices[selectedIndex!].category : 'Total Out';
+      final focusAmt = hasSel
+          ? '₹${slices[selectedIndex!].amount.toStringAsFixed(0)}'
+          : '₹${totalAmount.toStringAsFixed(0)}';
+      final focusSub = hasSel
+          ? '${slices[selectedIndex!].sharePercent.toStringAsFixed(1)}% • ${slices[selectedIndex!].count}x'
+          : '$totalCount txns';
       final tp = TextPainter(
+        textAlign: TextAlign.center,
+        maxLines: 3,
         text: TextSpan(
-          text: centerText,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            color: Color(0xFF193B66),
-          ),
+          children: [
+            TextSpan(
+              text: '${focusTitle.length > 13 ? '${focusTitle.substring(0, 11)}..' : focusTitle}\n',
+              style: TextStyle(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w600,
+                color: subTextColor,
+              ),
+            ),
+            TextSpan(
+              text: '$focusAmt\n',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                color: textColor,
+              ),
+            ),
+            TextSpan(
+              text: focusSub,
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+                color: subTextColor,
+              ),
+            ),
+          ],
         ),
         textDirection: TextDirection.ltr,
-      )..layout();
+      )..layout(maxWidth: radius * 0.95);
       tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
     }
   }
@@ -1413,7 +1575,8 @@ class _CategoryDonutPainter extends CustomPainter {
   bool shouldRepaint(covariant _CategoryDonutPainter oldDelegate) =>
       oldDelegate.slices != slices ||
       oldDelegate.selectedIndex != selectedIndex ||
-      oldDelegate.donutStyle != donutStyle;
+      oldDelegate.donutStyle != donutStyle ||
+      oldDelegate.separatorColor != separatorColor;
 }
 
 class _AmountHistogramPainter extends CustomPainter {

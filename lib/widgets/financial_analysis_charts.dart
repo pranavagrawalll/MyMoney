@@ -34,9 +34,12 @@ class FinancialAnalysisCharts extends StatefulWidget {
       _FinancialAnalysisChartsState();
 }
 
+enum _PieBreakdownMode { categories, flowTypes, income }
+
 class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
   String _scope = 'Overall'; // 'Monthly', '3M', '6M', 'Overall'
   _AnalysisGranularity _granularity = _AnalysisGranularity.monthly;
+  _PieBreakdownMode _pieMode = _PieBreakdownMode.categories;
   int _histogramBinCount = 6;
   bool _donutStyle = true;
   bool _cumulativeLineMode = true;
@@ -133,14 +136,41 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
   }
 
   List<_PieCategory> get _pieCategories {
-    final totals = <String, ({double total, int count})>{};
+    final totals =
+        <String, ({double total, int count, double minAmt, double maxAmt})>{};
     for (final t in _scopedTransactions) {
-      if (t.isIncome) continue;
-      final label = t.isInvestment
-          ? 'Investment • ${t.category}'
-          : (t.isEmergency ? 'Emergency • ${t.category}' : t.category);
-      final prev = totals[label] ?? (total: 0.0, count: 0);
-      totals[label] = (total: prev.total + t.amount, count: prev.count + 1);
+      if (_pieMode == _PieBreakdownMode.income) {
+        if (!t.isIncome || t.isInvestment) continue;
+      } else {
+        if (t.isIncome) continue;
+      }
+      final label = switch (_pieMode) {
+        _PieBreakdownMode.categories =>
+          t.isInvestment
+              ? 'Investment • ${t.category}'
+              : (t.isEmergency ? 'Emergency • ${t.category}' : t.category),
+        _PieBreakdownMode.flowTypes =>
+          t.isInvestment
+              ? 'Investments'
+              : (t.isEmergency ? 'Emergency' : 'Regular Spend'),
+        _PieBreakdownMode.income => t.category,
+      };
+      final prev = totals[label];
+      if (prev == null) {
+        totals[label] = (
+          total: t.amount,
+          count: 1,
+          minAmt: t.amount,
+          maxAmt: t.amount,
+        );
+      } else {
+        totals[label] = (
+          total: prev.total + t.amount,
+          count: prev.count + 1,
+          minAmt: math.min(prev.minAmt, t.amount),
+          maxAmt: math.max(prev.maxAmt, t.amount),
+        );
+      }
     }
     final sorted = totals.entries.toList()
       ..sort((a, b) => b.value.total.compareTo(a.value.total));
@@ -150,9 +180,37 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
           label: sorted[i].key,
           amount: sorted[i].value.total,
           count: sorted[i].value.count,
+          minAmount: sorted[i].value.minAmt,
+          maxAmount: sorted[i].value.maxAmt,
           color: _piePalette[i % _piePalette.length],
         ),
     ];
+  }
+
+  int? _hitTestPieSlice(
+    Offset localPos,
+    Size boxSize,
+    List<_PieCategory> slices,
+    double total,
+  ) {
+    if (slices.isEmpty || total <= 0) return null;
+    final center = Offset(boxSize.width / 2, boxSize.height / 2);
+    final delta = localPos - center;
+    final radius = math.min(boxSize.width, boxSize.height) / 2 - 6;
+    final dist = delta.distance;
+    if (dist > radius + 8) return null;
+    if (_donutStyle && dist < radius * 0.48) return null;
+    var angle = math.atan2(delta.dy, delta.dx) + math.pi / 2;
+    if (angle < 0) angle += 2 * math.pi;
+    var accum = 0.0;
+    for (var i = 0; i < slices.length; i++) {
+      final sweep = (slices[i].amount / total) * 2 * math.pi;
+      if (angle >= accum && angle <= accum + sweep) {
+        return i;
+      }
+      accum += sweep;
+    }
+    return null;
   }
 
   List<_HistogramBucket> get _histogramBuckets {
@@ -633,98 +691,231 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
           const SizedBox(height: 14),
         ],
 
-        // 3. Pie / Donut Chart: Expense Category Share
+        // 3. Pie / Donut Chart: Detailed Breakdown
         if (_showPie) ...[
           _chartCard(
             context,
-            title: 'Pie Chart • Expense Distribution ($_scope)',
+            title: switch (_pieMode) {
+              _PieBreakdownMode.categories =>
+                'Pie Chart • Expense Distribution ($_scope)',
+              _PieBreakdownMode.flowTypes =>
+                'Pie Chart • Outflow Types ($_scope)',
+              _PieBreakdownMode.income =>
+                'Pie Chart • Income Sources ($_scope)',
+            },
             subtitle:
-                'Tap any category slice to inspect exact spend, share & transaction count',
+                'Tap/hover any slice or row to inspect share, ticket avg, and min–max range',
+            trailing: SegmentedButton<_PieBreakdownMode>(
+              segments: const [
+                ButtonSegment(
+                  value: _PieBreakdownMode.categories,
+                  label: Text('Categories'),
+                ),
+                ButtonSegment(
+                  value: _PieBreakdownMode.flowTypes,
+                  label: Text('Channels'),
+                ),
+                ButtonSegment(
+                  value: _PieBreakdownMode.income,
+                  label: Text('Income'),
+                ),
+              ],
+              selected: {_pieMode},
+              onSelectionChanged: (v) => setState(() {
+                _pieMode = v.first;
+                _selectedPieSlice = null;
+              }),
+            ),
             child: pie.isEmpty
-                ? const _EmptyChartNote('No expenses recorded in this period.')
-                : LayoutBuilder(
-                    builder: (context, constraints) {
-                      final chart = SizedBox(
-                        width: 175,
-                        height: 175,
-                        child: CustomPaint(
-                          painter: _PieChartPainter(
-                            slices: pie,
-                            total: totalPie,
-                            selectedIndex: _selectedPieSlice,
-                            donutStyle: _donutStyle,
-                            centerColor: widget.cardColor,
-                            textColor: theme.colorScheme.onSurface,
-                            currency: widget.currency,
-                          ),
-                        ),
-                      );
-                      final legend = Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (var i = 0; i < pie.length; i++)
-                            InkWell(
-                              onTap: () => setState(
-                                () => _selectedPieSlice =
-                                    _selectedPieSlice == i ? null : i,
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 3,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 10,
-                                      height: 10,
-                                      decoration: BoxDecoration(
-                                        color: pie[i].color,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 7),
-                                    Expanded(
-                                      child: Text(
-                                        '${pie[i].label} (${pie[i].count})',
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: _selectedPieSlice == i
-                                              ? FontWeight.bold
-                                              : FontWeight.normal,
-                                        ),
-                                      ),
-                                    ),
-                                    Text(
-                                      '${widget.currency}${pie[i].amount.toStringAsFixed(0)} (${(pie[i].amount / totalPie * 100).toStringAsFixed(1)}%)',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
+                ? _EmptyChartNote(
+                    _pieMode == _PieBreakdownMode.income
+                        ? 'No income recorded in this period.'
+                        : 'No expenses recorded in this period.',
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          const chartSize = Size(205, 205);
+                          final chart = SizedBox(
+                            width: chartSize.width,
+                            height: chartSize.height,
+                            child: MouseRegion(
+                              cursor: SystemMouseCursors.click,
+                              onHover: (e) {
+                                final hit = _hitTestPieSlice(
+                                  e.localPosition,
+                                  chartSize,
+                                  pie,
+                                  totalPie,
+                                );
+                                if (hit != _selectedPieSlice) {
+                                  setState(() => _selectedPieSlice = hit);
+                                }
+                              },
+                              onExit: (_) =>
+                                  setState(() => _selectedPieSlice = null),
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTapDown: (d) {
+                                  final hit = _hitTestPieSlice(
+                                    d.localPosition,
+                                    chartSize,
+                                    pie,
+                                    totalPie,
+                                  );
+                                  setState(() {
+                                    _selectedPieSlice =
+                                        (hit != null && hit == _selectedPieSlice)
+                                        ? null
+                                        : hit;
+                                  });
+                                },
+                                child: CustomPaint(
+                                  painter: _PieChartPainter(
+                                    slices: pie,
+                                    total: totalPie,
+                                    selectedIndex: _selectedPieSlice,
+                                    donutStyle: _donutStyle,
+                                    centerColor: widget.cardColor,
+                                    textColor: theme.colorScheme.onSurface,
+                                    subTextColor:
+                                        theme.colorScheme.onSurfaceVariant,
+                                    currency: widget.currency,
+                                  ),
                                 ),
                               ),
                             ),
-                        ],
-                      );
-                      if (constraints.maxWidth < 460) {
-                        return Column(
-                          children: [
-                            Center(child: chart),
-                            const SizedBox(height: 12),
-                            legend,
-                          ],
-                        );
-                      }
-                      return Row(
-                        children: [
-                          chart,
-                          const SizedBox(width: 16),
-                          Expanded(child: legend),
-                        ],
-                      );
-                    },
+                          );
+                          final legend = Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (var i = 0; i < pie.length; i++)
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: () => setState(
+                                    () => _selectedPieSlice =
+                                        _selectedPieSlice == i ? null : i,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 5,
+                                      horizontal: 4,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Container(
+                                              width: 10,
+                                              height: 10,
+                                              decoration: BoxDecoration(
+                                                color: pie[i].color,
+                                                shape: BoxShape.circle,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 7),
+                                            Expanded(
+                                              child: Text(
+                                                '${pie[i].label} (${pie[i].count} txn${pie[i].count == 1 ? '' : 's'} • avg ${widget.currency}${pie[i].average.toStringAsFixed(0)})',
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight:
+                                                      _selectedPieSlice == i
+                                                      ? FontWeight.bold
+                                                      : FontWeight.w500,
+                                                ),
+                                              ),
+                                            ),
+                                            Text(
+                                              '${widget.currency}${pie[i].amount.toStringAsFixed(0)} (${(pie[i].amount / totalPie * 100).toStringAsFixed(1)}%)',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 3),
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(
+                                            4,
+                                          ),
+                                          child: LinearProgressIndicator(
+                                            value: (pie[i].amount / totalPie)
+                                                .clamp(0.0, 1.0),
+                                            minHeight: 4,
+                                            color: pie[i].color,
+                                            backgroundColor: pie[i].color
+                                                .withValues(alpha: 0.14),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          );
+                          if (constraints.maxWidth < 480) {
+                            return Column(
+                              children: [
+                                Center(child: chart),
+                                const SizedBox(height: 12),
+                                legend,
+                              ],
+                            );
+                          }
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              chart,
+                              const SizedBox(width: 18),
+                              Expanded(child: legend),
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 10),
+                      Builder(
+                        builder: (context) {
+                          final idx = (_selectedPieSlice != null &&
+                                  _selectedPieSlice! < pie.length)
+                              ? _selectedPieSlice!
+                              : 0;
+                          final s = pie[idx];
+                          final share = totalPie > 0
+                              ? (s.amount / totalPie * 100)
+                              : 0.0;
+                          return Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: s.color.withValues(alpha: 0.09),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: s.color.withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Text(
+                              '${_selectedPieSlice == null ? 'Top Category' : 'Selected'}: ${s.label}  •  '
+                              'Total ${widget.currency}${s.amount.toStringAsFixed(0)} (${share.toStringAsFixed(1)}%)  •  '
+                              '${s.count} txns  •  Avg ${widget.currency}${s.average.toStringAsFixed(0)}  •  '
+                              'Min ${widget.currency}${s.minAmount.toStringAsFixed(0)} / Max ${widget.currency}${s.maxAmount.toStringAsFixed(0)}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                   ),
           ),
           const SizedBox(height: 14),
@@ -969,13 +1160,19 @@ class _PieCategory {
   final String label;
   final double amount;
   final int count;
+  final double minAmount;
+  final double maxAmount;
   final Color color;
   const _PieCategory({
     required this.label,
     required this.amount,
     required this.count,
+    required this.minAmount,
+    required this.maxAmount,
     required this.color,
   });
+
+  double get average => count == 0 ? 0 : amount / count;
 }
 
 class _HistogramBucket {
@@ -1273,6 +1470,7 @@ class _PieChartPainter extends CustomPainter {
   final bool donutStyle;
   final Color centerColor;
   final Color textColor;
+  final Color subTextColor;
   final String currency;
 
   const _PieChartPainter({
@@ -1282,6 +1480,7 @@ class _PieChartPainter extends CustomPainter {
     this.donutStyle = true,
     required this.centerColor,
     required this.textColor,
+    required this.subTextColor,
     required this.currency,
   });
 
@@ -1289,13 +1488,13 @@ class _PieChartPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (slices.isEmpty || total <= 0) return;
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width, size.height) / 2 - 6;
+    final radius = math.min(size.width, size.height) / 2 - 10;
     var startAngle = -math.pi / 2;
 
     for (var i = 0; i < slices.length; i++) {
       final sweep = (slices[i].amount / total) * 2 * math.pi;
       final isSel = selectedIndex == i;
-      final r = isSel ? radius + 5 : radius;
+      final r = isSel ? radius + 6 : radius;
       canvas.drawArc(
         Rect.fromCircle(center: center, radius: r),
         startAngle,
@@ -1303,26 +1502,93 @@ class _PieChartPainter extends CustomPainter {
         true,
         Paint()..color = slices[i].color,
       );
+      if (slices.length > 1) {
+        canvas.drawArc(
+          Rect.fromCircle(center: center, radius: r),
+          startAngle,
+          sweep,
+          true,
+          Paint()
+            ..color = centerColor
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.8,
+        );
+      }
+
+      // Draw % share directly inside prominent slices (>= 6%).
+      final pct = (slices[i].amount / total) * 100.0;
+      if (pct >= 6.0) {
+        final mid = startAngle + sweep / 2;
+        final labelR = donutStyle ? r * 0.77 : r * 0.65;
+        final pt = Offset(
+          center.dx + labelR * math.cos(mid),
+          center.dy + labelR * math.sin(mid),
+        );
+        final tp = TextPainter(
+          text: TextSpan(
+            text: '${pct.toStringAsFixed(0)}%',
+            style: const TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas, Offset(pt.dx - tp.width / 2, pt.dy - tp.height / 2));
+      }
+
       startAngle += sweep;
     }
 
     if (donutStyle) {
       canvas.drawCircle(center, radius * 0.54, Paint()..color = centerColor);
 
-      final focusText = (selectedIndex != null && selectedIndex! < slices.length)
+      final hasSel = selectedIndex != null && selectedIndex! < slices.length;
+      final focusTitle = hasSel
+          ? slices[selectedIndex!].label
+          : 'Total';
+      final focusAmt = hasSel
           ? '$currency${slices[selectedIndex!].amount.toStringAsFixed(0)}'
           : '$currency${total.toStringAsFixed(0)}';
+      final totalTxns = slices.fold<int>(0, (sum, s) => sum + s.count);
+      final focusSub = hasSel
+          ? '${(slices[selectedIndex!].amount / total * 100).toStringAsFixed(1)}% • ${slices[selectedIndex!].count}x'
+          : '$totalTxns txns';
+
       final tp = TextPainter(
+        textAlign: TextAlign.center,
+        maxLines: 3,
         text: TextSpan(
-          text: focusText,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            color: textColor,
-          ),
+          children: [
+            TextSpan(
+              text: '${focusTitle.length > 13 ? '${focusTitle.substring(0, 11)}..' : focusTitle}\n',
+              style: TextStyle(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w600,
+                color: subTextColor,
+              ),
+            ),
+            TextSpan(
+              text: '$focusAmt\n',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                color: textColor,
+              ),
+            ),
+            TextSpan(
+              text: focusSub,
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+                color: subTextColor,
+              ),
+            ),
+          ],
         ),
         textDirection: TextDirection.ltr,
-      )..layout();
+      )..layout(maxWidth: radius * 0.95);
       tp.paint(canvas, Offset(center.dx - tp.width / 2, center.dy - tp.height / 2));
     }
   }
@@ -1332,7 +1598,8 @@ class _PieChartPainter extends CustomPainter {
       oldDelegate.slices != slices ||
       oldDelegate.selectedIndex != selectedIndex ||
       oldDelegate.donutStyle != donutStyle ||
-      oldDelegate.centerColor != centerColor;
+      oldDelegate.centerColor != centerColor ||
+      oldDelegate.subTextColor != subTextColor;
 }
 
 class _HistogramPainter extends CustomPainter {

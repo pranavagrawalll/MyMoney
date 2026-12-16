@@ -1346,53 +1346,102 @@ class StatementPdfExporter {
       crossAxisAlignment: pw.CrossAxisAlignment.center,
       children: [
         pw.SizedBox(
-          width: 120,
-          height: 120,
-          child: pw.CustomPaint(
-            painter: (canvas, size) {
-              final cx = size.x / 2;
-              final cy = size.y / 2;
-              final outerR = math.min(cx, cy) - 4;
-              final innerR = donut ? outerR * 0.54 : 0.0;
-              var startAngle = math.pi / 2;
-              for (var i = 0; i < top.length; i++) {
-                final sweep = totalExpense > 0
-                    ? (top[i].amount / totalExpense) * 2 * math.pi
-                    : 0.0;
-                if (sweep <= 0) continue;
-                canvas.setFillColor(_pdfSliceColors[i % _pdfSliceColors.length]);
-                const steps = 28;
-                final segSteps = math.max(
-                  3,
-                  (sweep / (2 * math.pi) * steps).ceil(),
-                );
-                canvas.moveTo(
-                  cx + outerR * math.cos(startAngle),
-                  cy + outerR * math.sin(startAngle),
-                );
-                for (var s = 1; s <= segSteps; s++) {
-                  final a = startAngle - sweep * (s / segSteps);
-                  canvas.lineTo(
-                    cx + outerR * math.cos(a),
-                    cy + outerR * math.sin(a),
-                  );
-                }
-                if (donut) {
-                  for (var s = segSteps; s >= 0; s--) {
-                    final a = startAngle - sweep * (s / segSteps);
-                    canvas.lineTo(
-                      cx + innerR * math.cos(a),
-                      cy + innerR * math.sin(a),
+          width: 130,
+          height: 130,
+          child: pw.Stack(
+            alignment: pw.Alignment.center,
+            children: [
+              pw.CustomPaint(
+                size: const PdfPoint(130, 130),
+                painter: (canvas, size) {
+                  final cx = size.x / 2;
+                  final cy = size.y / 2;
+                  final outerR = math.min(cx, cy) - 4;
+                  final innerR = donut ? outerR * 0.56 : 0.0;
+                  var startAngle = math.pi / 2;
+                  for (var i = 0; i < top.length; i++) {
+                    final sweep = totalExpense > 0
+                        ? (top[i].amount / totalExpense) * 2 * math.pi
+                        : 0.0;
+                    if (sweep <= 0) continue;
+                    canvas.setFillColor(
+                      _pdfSliceColors[i % _pdfSliceColors.length],
                     );
+                    const steps = 28;
+                    final segSteps = math.max(
+                      3,
+                      (sweep / (2 * math.pi) * steps).ceil(),
+                    );
+                    canvas.moveTo(
+                      cx + outerR * math.cos(startAngle),
+                      cy + outerR * math.sin(startAngle),
+                    );
+                    for (var s = 1; s <= segSteps; s++) {
+                      final a = startAngle - sweep * (s / segSteps);
+                      canvas.lineTo(
+                        cx + outerR * math.cos(a),
+                        cy + outerR * math.sin(a),
+                      );
+                    }
+                    if (donut) {
+                      for (var s = segSteps; s >= 0; s--) {
+                        final a = startAngle - sweep * (s / segSteps);
+                        canvas.lineTo(
+                          cx + innerR * math.cos(a),
+                          cy + innerR * math.sin(a),
+                        );
+                      }
+                    } else {
+                      canvas.lineTo(cx, cy);
+                    }
+                    canvas.closePath();
+                    canvas.fillPath();
+                    if (top.length > 1) {
+                      canvas.setStrokeColor(PdfColors.white);
+                      canvas.setLineWidth(1.4);
+                      canvas.moveTo(
+                        cx + innerR * math.cos(startAngle),
+                        cy + innerR * math.sin(startAngle),
+                      );
+                      canvas.lineTo(
+                        cx + outerR * math.cos(startAngle),
+                        cy + outerR * math.sin(startAngle),
+                      );
+                      canvas.strokePath();
+                    }
+                    startAngle -= sweep;
                   }
-                } else {
-                  canvas.lineTo(cx, cy);
-                }
-                canvas.closePath();
-                canvas.fillPath();
-                startAngle -= sweep;
-              }
-            },
+                },
+              ),
+              if (donut)
+                pw.Column(
+                  mainAxisSize: pw.MainAxisSize.min,
+                  children: [
+                    pw.Text(
+                      'TOTAL OUT',
+                      style: const pw.TextStyle(
+                        fontSize: 6.5,
+                        color: PdfColors.grey600,
+                      ),
+                    ),
+                    pw.Text(
+                      _fmtCompactRs(totalExpense),
+                      style: pw.TextStyle(
+                        fontSize: 10,
+                        fontWeight: pw.FontWeight.bold,
+                        color: const PdfColor.fromInt(0xFF193B66),
+                      ),
+                    ),
+                    pw.Text(
+                      '${slices.length} cat.',
+                      style: const pw.TextStyle(
+                        fontSize: 6.8,
+                        color: PdfColors.grey700,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
           ),
         ),
         pw.SizedBox(width: 16),
@@ -1400,32 +1449,65 @@ class StatementPdfExporter {
           child: pw.Column(
             children: [
               for (var i = 0; i < top.length; i++)
-                pw.Padding(
-                  padding: const pw.EdgeInsets.only(bottom: 4),
-                  child: pw.Row(
-                    children: [
-                      pw.Container(
-                        width: 9,
-                        height: 9,
-                        color: _pdfSliceColors[i % _pdfSliceColors.length],
-                      ),
-                      pw.SizedBox(width: 6),
-                      pw.Expanded(
-                        child: pw.Text(
-                          '${top[i].category} (${top[i].count} txns)',
-                          style: const pw.TextStyle(fontSize: 8.8),
+                () {
+                  final s = top[i];
+                  final avg = s.count > 0 ? s.amount / s.count : 0.0;
+                  final sliceColor = _pdfSliceColors[i % _pdfSliceColors.length];
+                  return pw.Padding(
+                    padding: const pw.EdgeInsets.only(bottom: 5),
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Row(
+                          children: [
+                            pw.Container(width: 8, height: 8, color: sliceColor),
+                            pw.SizedBox(width: 6),
+                            pw.Expanded(
+                              child: pw.Text(
+                                '${s.category} (${s.count}x, avg ${_fmtCompactRs(avg)})',
+                                style: const pw.TextStyle(fontSize: 8.5),
+                              ),
+                            ),
+                            pw.Text(
+                              '${s.sharePercent.toStringAsFixed(1)}%  |  ${_fmtRs(s.amount)}',
+                              style: pw.TextStyle(
+                                fontSize: 8.5,
+                                fontWeight: pw.FontWeight.bold,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      pw.Text(
-                        '${top[i].sharePercent.toStringAsFixed(1)}%  |  ${_fmtRs(top[i].amount)}',
-                        style: pw.TextStyle(
-                          fontSize: 8.5,
-                          fontWeight: pw.FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                        pw.SizedBox(height: 2),
+                        () {
+                          final fillFlex = math.max(
+                            1,
+                            (s.sharePercent.clamp(0.0, 100.0) * 10).round(),
+                          );
+                          final restFlex = math.max(0, 1000 - fillFlex);
+                          return pw.Row(
+                            children: [
+                              pw.Expanded(
+                                flex: fillFlex,
+                                child: pw.Container(
+                                  height: 3.5,
+                                  color: sliceColor,
+                                ),
+                              ),
+                              if (restFlex > 0)
+                                pw.Expanded(
+                                  flex: restFlex,
+                                  child: pw.Container(
+                                    height: 3.5,
+                                    color: const PdfColor.fromInt(0xFFEDF2F7),
+                                  ),
+                                ),
+                            ],
+                          );
+                        }(),
+                      ],
+                    ),
+                  );
+                }(),
             ],
           ),
         ),

@@ -178,6 +178,21 @@ void main() {
     expect(find.textContaining('Pie Chart'), findsOneWidget);
     expect(find.textContaining('Histogram'), findsOneWidget);
     expect(find.textContaining('Weekday Pattern'), findsOneWidget);
+    expect(find.textContaining('Top Category:'), findsOneWidget);
+
+    // Switch Pie Chart breakdown mode between Categories, Channels, and Income.
+    await tester.ensureVisible(find.text('Channels'));
+    await tester.pump();
+    await tester.tap(find.text('Channels'));
+    await tester.pump();
+    expect(find.textContaining('Outflow Types'), findsOneWidget);
+    await tester.tap(find.text('Income'));
+    await tester.pump();
+    expect(find.textContaining('Income Sources'), findsOneWidget);
+    await tester.tap(find.text('Categories'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Customize'));
+    await tester.pump();
 
     // Open & apply Customize Visual Analytics dialog cleanly.
     await tester.tap(find.text('Customize'));
