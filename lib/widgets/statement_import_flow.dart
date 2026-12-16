@@ -107,6 +107,7 @@ Future<void> startBankStatementImportFlow({
         MaterialPageRoute(
           builder: (_) => StatementAnalysisScreen(
             report: report,
+            parsedSource: parsed,
             initialSections: sections,
             accentColor: accentColor,
             cardColor: cardColor,

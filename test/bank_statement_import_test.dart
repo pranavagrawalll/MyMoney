@@ -713,6 +713,7 @@ This is a system generated statement
         MaterialApp(
           home: StatementAnalysisScreen(
             report: report,
+            parsedSource: parsed,
             initialSections: const {
               StatementReportSection.incomeExpenseBar,
               StatementReportSection.topMerchantsTable,
@@ -726,7 +727,28 @@ This is a system generated statement
       await tester.pump();
 
       expect(find.text('Export as PDF'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Executive Financial Insights'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Executive Financial Insights'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text(StatementReportSection.incomeExpenseBar.title),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text(StatementReportSection.incomeExpenseBar.title), findsOneWidget);
+
+      // Open Customize modal and adjust granularity & bin count cleanly.
+      await tester.tap(find.byTooltip('Customize charts & bins'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Customize Charts & PDF Report'), findsOneWidget);
+      await tester.tap(find.text('Weekly').last);
+      await tester.tap(find.text('8 bins'));
+      await tester.tap(find.text('Apply'));
+      await tester.pump(const Duration(milliseconds: 300));
+
       await tester.scrollUntilVisible(
         find.text(StatementReportSection.topMerchantsTable.title),
         300,
@@ -736,7 +758,7 @@ This is a system generated statement
       // Unselected sections should not render.
       expect(find.text(StatementReportSection.amountHistogram.title), findsNothing);
       expect(find.text('BLINKIT'), findsNothing);
-      expect(find.text('Groceries'), findsOneWidget);
+      expect(find.text('Groceries'), findsNWidgets(2));
       expect(tester.takeException(), isNull);
     });
   });

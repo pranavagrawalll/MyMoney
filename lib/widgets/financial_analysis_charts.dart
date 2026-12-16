@@ -11,6 +11,8 @@ typedef AnalysisTransactionData = ({
   bool isInvestment,
 });
 
+enum _AnalysisGranularity { daily, weekly, monthly }
+
 class FinancialAnalysisCharts extends StatefulWidget {
   final List<AnalysisTransactionData> transactions;
   final Color accentColor;
@@ -33,11 +35,26 @@ class FinancialAnalysisCharts extends StatefulWidget {
 }
 
 class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
-  String _scope = 'Overall'; // 'Overall' or 'Monthly'
+  String _scope = 'Overall'; // 'Monthly', '3M', '6M', 'Overall'
+  _AnalysisGranularity _granularity = _AnalysisGranularity.monthly;
+  int _histogramBinCount = 6;
+  bool _donutStyle = true;
+  bool _cumulativeLineMode = true;
+  bool _showAverageLine = true;
+  bool _showAreaFill = true;
+  bool _includeInvestments = true;
+  bool _includeEmergency = true;
+  bool _showBar = true;
+  bool _showLine = true;
+  bool _showPie = true;
+  bool _showHistogram = true;
+  bool _showWeekday = true;
+
   int? _selectedBarMonth;
   int? _selectedLineMonth;
   int? _selectedPieSlice;
   int? _selectedHistogramBin;
+  int? _selectedWeekdayIndex;
 
   static const List<Color> _piePalette = [
     Color(0xFF2878B5),
@@ -50,23 +67,53 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
     Color(0xFF8A6D3B),
   ];
 
-  List<AnalysisTransactionData> get _scopedTransactions {
-    if (_scope == 'Overall') return widget.transactions;
-    final now = DateTime.now();
-    return widget.transactions
-        .where((t) => t.date.year == now.year && t.date.month == now.month)
-        .toList();
+  List<AnalysisTransactionData> get _filteredBaseTransactions {
+    return widget.transactions.where((t) {
+      if (!_includeInvestments && t.isInvestment) return false;
+      if (!_includeEmergency && t.isEmergency) return false;
+      return true;
+    }).toList();
   }
 
-  List<_MonthlyCashflow> get _monthlySeries {
+  List<AnalysisTransactionData> get _scopedTransactions {
+    final now = DateTime.now();
+    final base = _filteredBaseTransactions;
+    switch (_scope) {
+      case 'Monthly':
+        return base
+            .where((t) => t.date.year == now.year && t.date.month == now.month)
+            .toList();
+      case '3M':
+        final cutoff = DateTime(now.year, now.month - 3, now.day);
+        return base.where((t) => !t.date.isBefore(cutoff)).toList();
+      case '6M':
+        final cutoff = DateTime(now.year, now.month - 6, now.day);
+        return base.where((t) => !t.date.isBefore(cutoff)).toList();
+      default:
+        return base;
+    }
+  }
+
+  List<_PeriodCashflow> get _periodSeries {
+    final source = _scope == 'Overall'
+        ? _filteredBaseTransactions
+        : _scopedTransactions;
     final map = <String, ({double income, double expense})>{};
-    for (final t in widget.transactions) {
+    for (final t in source) {
       if (t.isInvestment && t.isIncome) {
         // SELL proceeds are not ordinary income.
         continue;
       }
-      final key =
-          '${t.date.year}-${t.date.month.toString().padLeft(2, '0')}';
+      final key = switch (_granularity) {
+        _AnalysisGranularity.daily =>
+          '${t.date.year}-${t.date.month.toString().padLeft(2, '0')}-${t.date.day.toString().padLeft(2, '0')}',
+        _AnalysisGranularity.weekly => () {
+          final mon = t.date.subtract(Duration(days: t.date.weekday - 1));
+          return '${mon.year}-${mon.month.toString().padLeft(2, '0')}-${mon.day.toString().padLeft(2, '0')}';
+        }(),
+        _AnalysisGranularity.monthly =>
+          '${t.date.year}-${t.date.month.toString().padLeft(2, '0')}',
+      };
       final prev = map[key] ?? (income: 0.0, expense: 0.0);
       map[key] = (
         income: prev.income + (t.isIncome ? t.amount : 0.0),
@@ -76,8 +123,8 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
     final keys = map.keys.toList()..sort();
     return keys
         .map(
-          (k) => _MonthlyCashflow(
-            month: k,
+          (k) => _PeriodCashflow(
+            label: k,
             income: map[k]!.income,
             expense: map[k]!.expense,
           ),
@@ -86,21 +133,23 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
   }
 
   List<_PieCategory> get _pieCategories {
-    final totals = <String, double>{};
+    final totals = <String, ({double total, int count})>{};
     for (final t in _scopedTransactions) {
       if (t.isIncome) continue;
       final label = t.isInvestment
           ? 'Investment • ${t.category}'
           : (t.isEmergency ? 'Emergency • ${t.category}' : t.category);
-      totals.update(label, (v) => v + t.amount, ifAbsent: () => t.amount);
+      final prev = totals[label] ?? (total: 0.0, count: 0);
+      totals[label] = (total: prev.total + t.amount, count: prev.count + 1);
     }
     final sorted = totals.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
+      ..sort((a, b) => b.value.total.compareTo(a.value.total));
     return [
       for (var i = 0; i < sorted.length; i++)
         _PieCategory(
           label: sorted[i].key,
-          amount: sorted[i].value,
+          amount: sorted[i].value.total,
+          count: sorted[i].value.count,
           color: _piePalette[i % _piePalette.length],
         ),
     ];
@@ -115,7 +164,7 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
 
     final minVal = amounts.reduce(math.min);
     final maxVal = amounts.reduce(math.max);
-    const binCount = 6;
+    final binCount = _histogramBinCount.clamp(4, 10);
     if (maxVal <= minVal) {
       return [
         _HistogramBucket(low: minVal, high: maxVal, count: amounts.length),
@@ -140,336 +189,701 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
     ];
   }
 
+  List<({String day, double total, int count})> get _weekdaySpend {
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final totals = List<double>.filled(7, 0);
+    final counts = List<int>.filled(7, 0);
+    for (final t in _scopedTransactions) {
+      if (t.isIncome) continue;
+      final idx = (t.date.weekday - 1).clamp(0, 6);
+      totals[idx] += t.amount;
+      counts[idx]++;
+    }
+    return [
+      for (var i = 0; i < 7; i++)
+        (day: names[i], total: totals[i], count: counts[i]),
+    ];
+  }
+
+  Future<void> _openCustomizeDialog() async {
+    var gran = _granularity;
+    var bins = _histogramBinCount;
+    var donut = _donutStyle;
+    var avgLine = _showAverageLine;
+    var areaFill = _showAreaFill;
+    var incInv = _includeInvestments;
+    var incEmg = _includeEmergency;
+    var sBar = _showBar;
+    var sLine = _showLine;
+    var sPie = _showPie;
+    var sHist = _showHistogram;
+    var sWeek = _showWeekday;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) => AlertDialog(
+          title: const Text('Customize Visual Analytics'),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Time Granularity (Bar & Line)',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final g in _AnalysisGranularity.values)
+                        ChoiceChip(
+                          label: Text(
+                            g.name[0].toUpperCase() + g.name.substring(1),
+                          ),
+                          selected: gran == g,
+                          onSelected: (_) => setModalState(() => gran = g),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Histogram Brackets',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final count in [4, 6, 8, 10])
+                        ChoiceChip(
+                          label: Text('$count bins'),
+                          selected: bins == count,
+                          onSelected: (_) => setModalState(() => bins = count),
+                        ),
+                    ],
+                  ),
+                  const Divider(height: 18),
+                  const Text(
+                    'Visible Charts',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  CheckboxListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    value: sBar,
+                    title: const Text('Bar Graph • Income vs Expenses'),
+                    onChanged: (v) => setModalState(() => sBar = v ?? true),
+                  ),
+                  CheckboxListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    value: sLine,
+                    title: const Text('Line Graph • Savings Trajectory'),
+                    onChanged: (v) => setModalState(() => sLine = v ?? true),
+                  ),
+                  CheckboxListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    value: sPie,
+                    title: const Text('Pie Chart • Expense Distribution'),
+                    onChanged: (v) => setModalState(() => sPie = v ?? true),
+                  ),
+                  CheckboxListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    value: sHist,
+                    title: const Text('Histogram • Spend Size Distribution'),
+                    onChanged: (v) => setModalState(() => sHist = v ?? true),
+                  ),
+                  CheckboxListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    value: sWeek,
+                    title: const Text('Day-of-Week Outflow Pattern'),
+                    onChanged: (v) => setModalState(() => sWeek = v ?? true),
+                  ),
+                  const Divider(height: 18),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Donut style (off = filled Pie)'),
+                    value: donut,
+                    onChanged: (v) => setModalState(() => donut = v),
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Show dashed average line'),
+                    value: avgLine,
+                    onChanged: (v) => setModalState(() => avgLine = v),
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Area shading under Savings line'),
+                    value: areaFill,
+                    onChanged: (v) => setModalState(() => areaFill = v),
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Include Investment BUY outflows'),
+                    value: incInv,
+                    onChanged: (v) => setModalState(() => incInv = v),
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Include Emergency expenses'),
+                    value: incEmg,
+                    onChanged: (v) => setModalState(() => incEmg = v),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                setState(() {
+                  _granularity = gran;
+                  _histogramBinCount = bins;
+                  _donutStyle = donut;
+                  _showAverageLine = avgLine;
+                  _showAreaFill = areaFill;
+                  _includeInvestments = incInv;
+                  _includeEmergency = incEmg;
+                  _showBar = sBar;
+                  _showLine = sLine;
+                  _showPie = sPie;
+                  _showHistogram = sHist;
+                  _showWeekday = sWeek;
+                  _selectedBarMonth = null;
+                  _selectedLineMonth = null;
+                  _selectedPieSlice = null;
+                  _selectedHistogramBin = null;
+                  _selectedWeekdayIndex = null;
+                });
+                Navigator.of(ctx).pop();
+              },
+              child: const Text('Apply'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final monthly = _monthlySeries;
+    final periods = _periodSeries;
     final pie = _pieCategories;
     final hist = _histogramBuckets;
+    final weekday = _weekdaySpend;
     final totalPie = pie.fold<double>(0, (s, c) => s + c.amount);
 
     final cumulativeSavings = <double>[];
     var running = 0.0;
-    for (final m in monthly) {
-      running += m.net;
+    for (final p in periods) {
+      running += p.net;
       cumulativeSavings.add(running);
     }
+    final lineSeries = _cumulativeLineMode
+        ? cumulativeSavings
+        : periods.map((p) => p.net).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
           children: [
-            Expanded(
-              child: Text(
-                'Visual Analytics',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+            Text(
+              'Visual Analytics',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
               ),
             ),
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'Monthly', label: Text('Monthly')),
-                ButtonSegment(value: 'Overall', label: Text('Overall')),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'Monthly', label: Text('Monthly')),
+                    ButtonSegment(value: '3M', label: Text('3M')),
+                    ButtonSegment(value: '6M', label: Text('6M')),
+                    ButtonSegment(value: 'Overall', label: Text('Overall')),
+                  ],
+                  selected: {_scope},
+                  onSelectionChanged: (v) => setState(() {
+                    _scope = v.first;
+                    _selectedBarMonth = null;
+                    _selectedLineMonth = null;
+                    _selectedPieSlice = null;
+                    _selectedHistogramBin = null;
+                    _selectedWeekdayIndex = null;
+                  }),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _openCustomizeDialog,
+                  icon: const Icon(Icons.tune_rounded, size: 17),
+                  label: const Text('Customize'),
+                ),
               ],
-              selected: {_scope},
-              onSelectionChanged: (v) => setState(() {
-                _scope = v.first;
-                _selectedPieSlice = null;
-                _selectedHistogramBin = null;
-              }),
             ),
           ],
         ),
         const SizedBox(height: 14),
 
-        // 1. Bar Graph: Monthly Income vs Expenses
-        _chartCard(
-          context,
-          title: 'Bar Graph • Monthly Income vs Expenses',
-          subtitle: 'Green = Income • Orange = Expenses (including Investment BUY)',
-          child: monthly.isEmpty
-              ? const _EmptyChartNote('Add transactions to render the bar graph.')
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      height: 170,
-                      width: double.infinity,
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          int idxAt(Offset pos) => (monthly.isEmpty ||
-                                  constraints.maxWidth <= 0)
-                              ? 0
-                              : ((pos.dx / constraints.maxWidth)
-                                            .clamp(0.0, 0.9999) *
-                                        monthly.length)
-                                    .floor();
-                          return MouseRegion(
-                            cursor: SystemMouseCursors.click,
-                            onHover: (e) => setState(
-                              () => _selectedBarMonth = idxAt(e.localPosition),
-                            ),
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTapDown: (e) => setState(
-                                () => _selectedBarMonth = idxAt(e.localPosition),
-                              ),
-                              child: CustomPaint(
-                                painter: _GroupedBarPainter(
-                                  series: monthly,
-                                  gridColor: theme.dividerColor,
-                                  labelColor:
-                                      theme.colorScheme.onSurfaceVariant,
-                                  selectedIndex: _selectedBarMonth,
+        // 1. Bar Graph: Income vs Expenses
+        if (_showBar) ...[
+          _chartCard(
+            context,
+            title:
+                'Bar Graph • ${_granularity.name[0].toUpperCase()}${_granularity.name.substring(1)} Income vs Expenses',
+            subtitle:
+                'Green = Income • Coral = Expenses${_showAverageLine ? ' • Dashed = Avg Expense' : ''}',
+            child: periods.isEmpty
+                ? const _EmptyChartNote(
+                    'Add transactions to render the bar graph.',
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        height: 190,
+                        width: double.infinity,
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            const leftAxis = 48.0;
+                            final plotW = math.max(
+                              1.0,
+                              constraints.maxWidth - leftAxis,
+                            );
+                            int idxAt(Offset pos) =>
+                                (periods.isEmpty || plotW <= 0)
+                                ? 0
+                                : (((pos.dx - leftAxis) / plotW)
+                                              .clamp(0.0, 0.9999) *
+                                          periods.length)
+                                      .floor();
+                            return MouseRegion(
+                              cursor: SystemMouseCursors.click,
+                              onExit: (_) =>
+                                  setState(() => _selectedBarMonth = null),
+                              onHover: (e) => setState(
+                                () => _selectedBarMonth = idxAt(
+                                  e.localPosition,
                                 ),
-                                child: const SizedBox.expand(),
                               ),
-                            ),
-                          );
-                        },
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTapDown: (e) => setState(
+                                  () => _selectedBarMonth = idxAt(
+                                    e.localPosition,
+                                  ),
+                                ),
+                                child: CustomPaint(
+                                  painter: _GroupedBarPainter(
+                                    series: periods,
+                                    gridColor: theme.dividerColor,
+                                    labelColor:
+                                        theme.colorScheme.onSurfaceVariant,
+                                    currency: widget.currency,
+                                    showAverageLine: _showAverageLine,
+                                    selectedIndex: _selectedBarMonth,
+                                  ),
+                                  child: const SizedBox.expand(),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      () {
-                        final idx = (_selectedBarMonth != null &&
-                                _selectedBarMonth! < monthly.length)
-                            ? _selectedBarMonth!
-                            : monthly.length - 1;
-                        final m = monthly[idx];
-                        return '${m.month}  •  Income: ${widget.currency}${m.income.toStringAsFixed(0)}  •  Expenses: ${widget.currency}${m.expense.toStringAsFixed(0)}  •  Net: ${m.net >= 0 ? '+' : '-'}${widget.currency}${m.net.abs().toStringAsFixed(0)}';
-                      }(),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                      const SizedBox(height: 6),
+                      Text(
+                        () {
+                          final idx = (_selectedBarMonth != null &&
+                                  _selectedBarMonth! < periods.length)
+                              ? _selectedBarMonth!
+                              : periods.length - 1;
+                          final m = periods[idx];
+                          return '${m.label}  •  Income: ${widget.currency}${m.income.toStringAsFixed(0)}  •  Expenses: ${widget.currency}${m.expense.toStringAsFixed(0)}  •  Net: ${m.net >= 0 ? '+' : '-'}${widget.currency}${m.net.abs().toStringAsFixed(0)}';
+                        }(),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-        ),
-        const SizedBox(height: 14),
+                    ],
+                  ),
+          ),
+          const SizedBox(height: 14),
+        ],
 
-        // 2. Line Graph: Cumulative & Monthly Net Savings
-        _chartCard(
-          context,
-          title: 'Line Graph • Overall Savings Trend',
-          subtitle: 'Cumulative net savings progression across months',
-          child: monthly.isEmpty
-              ? const _EmptyChartNote('Add transactions to render the line graph.')
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      height: 165,
-                      width: double.infinity,
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          int idxAt(Offset pos) => (cumulativeSavings.length <= 1 ||
-                                  constraints.maxWidth <= 0)
-                              ? 0
-                              : ((pos.dx / constraints.maxWidth)
-                                            .clamp(0.0, 1.0) *
-                                        (cumulativeSavings.length - 1))
-                                    .round();
-                          return MouseRegion(
-                            cursor: SystemMouseCursors.click,
-                            onHover: (e) => setState(
-                              () => _selectedLineMonth = idxAt(e.localPosition),
-                            ),
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTapDown: (e) => setState(
-                                () => _selectedLineMonth = idxAt(e.localPosition),
-                              ),
-                              child: CustomPaint(
-                                painter: _SavingsLinePainter(
-                                  values: cumulativeSavings,
-                                  lineColor: widget.chartColor,
-                                  gridColor: theme.dividerColor,
-                                  labelColor:
-                                      theme.colorScheme.onSurfaceVariant,
-                                  selectedIndex: _selectedLineMonth,
+        // 2. Line Graph: Cumulative or Period Savings Trend
+        if (_showLine) ...[
+          _chartCard(
+            context,
+            title: 'Line Graph • Overall Savings Trend',
+            subtitle: _cumulativeLineMode
+                ? 'Cumulative net savings progression over time'
+                : 'Net cashflow per ${_granularity.name} bucket',
+            trailing: SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: true, label: Text('Cumulative')),
+                ButtonSegment(value: false, label: Text('Per Period')),
+              ],
+              selected: {_cumulativeLineMode},
+              onSelectionChanged: (v) =>
+                  setState(() => _cumulativeLineMode = v.first),
+            ),
+            child: periods.isEmpty
+                ? const _EmptyChartNote(
+                    'Add transactions to render the line graph.',
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        height: 185,
+                        width: double.infinity,
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            const leftAxis = 48.0;
+                            final plotW = math.max(
+                              1.0,
+                              constraints.maxWidth - leftAxis - 8,
+                            );
+                            int idxAt(Offset pos) =>
+                                (lineSeries.length <= 1 || plotW <= 0)
+                                ? 0
+                                : (((pos.dx - leftAxis) / plotW).clamp(
+                                            0.0,
+                                            0.9999,
+                                          ) *
+                                          lineSeries.length)
+                                      .floor();
+                            return MouseRegion(
+                              cursor: SystemMouseCursors.precise,
+                              onExit: (_) =>
+                                  setState(() => _selectedLineMonth = null),
+                              onHover: (e) => setState(
+                                () => _selectedLineMonth = idxAt(
+                                  e.localPosition,
                                 ),
-                                child: const SizedBox.expand(),
                               ),
-                            ),
-                          );
-                        },
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTapDown: (e) => setState(
+                                  () => _selectedLineMonth = idxAt(
+                                    e.localPosition,
+                                  ),
+                                ),
+                                child: CustomPaint(
+                                  painter: _SavingsLinePainter(
+                                    values: lineSeries,
+                                    labels: periods.map((p) => p.label).toList(),
+                                    lineColor: widget.chartColor,
+                                    gridColor: theme.dividerColor,
+                                    labelColor:
+                                        theme.colorScheme.onSurfaceVariant,
+                                    currency: widget.currency,
+                                    showAreaFill: _showAreaFill,
+                                    selectedIndex: _selectedLineMonth,
+                                  ),
+                                  child: const SizedBox.expand(),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      () {
-                        final idx = (_selectedLineMonth != null &&
-                                _selectedLineMonth! < monthly.length)
-                            ? _selectedLineMonth!
-                            : monthly.length - 1;
-                        final cum = cumulativeSavings[idx];
-                        final monthNet = monthly[idx].net;
-                        return '${monthly[idx].month}  •  Month Net: ${monthNet >= 0 ? '+' : '-'}${widget.currency}${monthNet.abs().toStringAsFixed(0)}  •  Cumulative Overall Savings: ${cum >= 0 ? '+' : '-'}${widget.currency}${cum.abs().toStringAsFixed(0)}';
-                      }(),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                      const SizedBox(height: 6),
+                      Text(
+                        () {
+                          final idx = (_selectedLineMonth != null &&
+                                  _selectedLineMonth! < periods.length)
+                              ? _selectedLineMonth!
+                              : periods.length - 1;
+                          final cum = cumulativeSavings[idx];
+                          final periodNet = periods[idx].net;
+                          return '${periods[idx].label}  •  Period Net: ${periodNet >= 0 ? '+' : '-'}${widget.currency}${periodNet.abs().toStringAsFixed(0)}  •  Cumulative Overall Savings: ${cum >= 0 ? '+' : '-'}${widget.currency}${cum.abs().toStringAsFixed(0)}';
+                        }(),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-        ),
-        const SizedBox(height: 14),
+                    ],
+                  ),
+          ),
+          const SizedBox(height: 14),
+        ],
 
         // 3. Pie / Donut Chart: Expense Category Share
-        _chartCard(
-          context,
-          title: 'Pie Chart • Expense Distribution ($_scope)',
-          subtitle: 'Share of each expense, investment BUY, and emergency category',
-          child: pie.isEmpty
-              ? const _EmptyChartNote('No expenses recorded in this period.')
-              : Column(
-                  children: [
-                    Row(
-                      children: [
-                        SizedBox(
-                          width: 170,
-                          height: 170,
-                          child: CustomPaint(
-                            painter: _PieChartPainter(
-                              slices: pie,
-                              total: totalPie,
-                              selectedIndex: _selectedPieSlice,
-                              centerColor: widget.cardColor,
-                              textColor: theme.colorScheme.onSurface,
-                              currency: widget.currency,
-                            ),
+        if (_showPie) ...[
+          _chartCard(
+            context,
+            title: 'Pie Chart • Expense Distribution ($_scope)',
+            subtitle:
+                'Tap any category slice to inspect exact spend, share & transaction count',
+            child: pie.isEmpty
+                ? const _EmptyChartNote('No expenses recorded in this period.')
+                : LayoutBuilder(
+                    builder: (context, constraints) {
+                      final chart = SizedBox(
+                        width: 175,
+                        height: 175,
+                        child: CustomPaint(
+                          painter: _PieChartPainter(
+                            slices: pie,
+                            total: totalPie,
+                            selectedIndex: _selectedPieSlice,
+                            donutStyle: _donutStyle,
+                            centerColor: widget.cardColor,
+                            textColor: theme.colorScheme.onSurface,
+                            currency: widget.currency,
                           ),
                         ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              for (var i = 0; i < math.min(pie.length, 7); i++)
-                                InkWell(
-                                  onTap: () => setState(
-                                    () => _selectedPieSlice =
-                                        _selectedPieSlice == i ? null : i,
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 3,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          width: 10,
-                                          height: 10,
-                                          decoration: BoxDecoration(
-                                            color: pie[i].color,
-                                            shape: BoxShape.circle,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 7),
-                                        Expanded(
-                                          child: Text(
-                                            pie[i].label,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight:
-                                                  _selectedPieSlice == i
-                                                  ? FontWeight.bold
-                                                  : FontWeight.normal,
-                                            ),
-                                          ),
-                                        ),
-                                        Text(
-                                          '${(pie[i].amount / totalPie * 100).toStringAsFixed(1)}%',
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
+                      );
+                      final legend = Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (var i = 0; i < pie.length; i++)
+                            InkWell(
+                              onTap: () => setState(
+                                () => _selectedPieSlice =
+                                    _selectedPieSlice == i ? null : i,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 3,
                                 ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-        ),
-        const SizedBox(height: 14),
-
-        // 4. Histogram: Transaction Amount Distribution
-        _chartCard(
-          context,
-          title: 'Histogram • Spend Size Distribution ($_scope)',
-          subtitle: 'Number of outgoing transactions per rupee amount range',
-          child: hist.isEmpty
-              ? const _EmptyChartNote('No expense transactions for histogram.')
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      height: 145,
-                      width: double.infinity,
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          int idxAt(Offset pos) => (hist.isEmpty ||
-                                  constraints.maxWidth <= 0)
-                              ? 0
-                              : ((pos.dx / constraints.maxWidth)
-                                            .clamp(0.0, 0.9999) *
-                                        hist.length)
-                                    .floor();
-                          return MouseRegion(
-                            cursor: SystemMouseCursors.click,
-                            onHover: (e) => setState(
-                              () => _selectedHistogramBin = idxAt(
-                                e.localPosition,
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 10,
+                                      height: 10,
+                                      decoration: BoxDecoration(
+                                        color: pie[i].color,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 7),
+                                    Expanded(
+                                      child: Text(
+                                        '${pie[i].label} (${pie[i].count})',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: _selectedPieSlice == i
+                                              ? FontWeight.bold
+                                              : FontWeight.normal,
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      '${widget.currency}${pie[i].amount.toStringAsFixed(0)} (${(pie[i].amount / totalPie * 100).toStringAsFixed(1)}%)',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTapDown: (e) => setState(
+                        ],
+                      );
+                      if (constraints.maxWidth < 460) {
+                        return Column(
+                          children: [
+                            Center(child: chart),
+                            const SizedBox(height: 12),
+                            legend,
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          chart,
+                          const SizedBox(width: 16),
+                          Expanded(child: legend),
+                        ],
+                      );
+                    },
+                  ),
+          ),
+          const SizedBox(height: 14),
+        ],
+
+        // 4. Histogram: Transaction Amount Distribution
+        if (_showHistogram) ...[
+          _chartCard(
+            context,
+            title: 'Histogram • Spend Size Distribution ($_scope)',
+            subtitle:
+                '${hist.length}-bracket transaction size distribution with exact counts',
+            child: hist.isEmpty
+                ? const _EmptyChartNote(
+                    'No expense transactions for histogram.',
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        height: 170,
+                        width: double.infinity,
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            const leftAxis = 34.0;
+                            final plotW = math.max(
+                              1.0,
+                              constraints.maxWidth - leftAxis,
+                            );
+                            int idxAt(Offset pos) =>
+                                (hist.isEmpty || plotW <= 0)
+                                ? 0
+                                : (((pos.dx - leftAxis) / plotW).clamp(
+                                            0.0,
+                                            0.9999,
+                                          ) *
+                                          hist.length)
+                                      .floor();
+                            return MouseRegion(
+                              cursor: SystemMouseCursors.click,
+                              onExit: (_) =>
+                                  setState(() => _selectedHistogramBin = null),
+                              onHover: (e) => setState(
                                 () => _selectedHistogramBin = idxAt(
                                   e.localPosition,
                                 ),
                               ),
-                              child: CustomPaint(
-                                painter: _HistogramPainter(
-                                  buckets: hist,
-                                  barColor: widget.chartColor,
-                                  gridColor: theme.dividerColor,
-                                  selectedIndex: _selectedHistogramBin,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTapDown: (e) => setState(
+                                  () => _selectedHistogramBin = idxAt(
+                                    e.localPosition,
+                                  ),
                                 ),
-                                child: const SizedBox.expand(),
+                                child: CustomPaint(
+                                  painter: _HistogramPainter(
+                                    buckets: hist,
+                                    barColor: widget.chartColor,
+                                    gridColor: theme.dividerColor,
+                                    labelColor:
+                                        theme.colorScheme.onSurfaceVariant,
+                                    currency: widget.currency,
+                                    selectedIndex: _selectedHistogramBin,
+                                  ),
+                                  child: const SizedBox.expand(),
+                                ),
                               ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        () {
+                          final idx = (_selectedHistogramBin != null &&
+                                  _selectedHistogramBin! < hist.length)
+                              ? _selectedHistogramBin!
+                              : 0;
+                          final b = hist[idx];
+                          return 'Band ${idx + 1}: ${widget.currency}${b.low.toStringAsFixed(0)} – ${widget.currency}${b.high.toStringAsFixed(0)}  •  ${b.count} transaction${b.count == 1 ? '' : 's'}';
+                        }(),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+          const SizedBox(height: 14),
+        ],
+
+        // 5. Day-of-Week Outflow Pattern
+        if (_showWeekday)
+          _chartCard(
+            context,
+            title: 'Weekday Pattern • Spending by Day ($_scope)',
+            subtitle:
+                'Mon–Fri vs weekend (Sat–Sun) outflow intensity across active days',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: 155,
+                  width: double.infinity,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      const leftAxis = 48.0;
+                      final plotW = math.max(
+                        1.0,
+                        constraints.maxWidth - leftAxis,
+                      );
+                      int idxAt(Offset pos) =>
+                          (((pos.dx - leftAxis) / plotW).clamp(0.0, 0.9999) * 7)
+                              .floor();
+                      return MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        onExit: (_) =>
+                            setState(() => _selectedWeekdayIndex = null),
+                        onHover: (e) => setState(
+                          () => _selectedWeekdayIndex = idxAt(e.localPosition),
+                        ),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTapDown: (e) => setState(
+                            () => _selectedWeekdayIndex = idxAt(
+                              e.localPosition,
                             ),
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      () {
-                        final idx = (_selectedHistogramBin != null &&
-                                _selectedHistogramBin! < hist.length)
-                            ? _selectedHistogramBin!
-                            : 0;
-                        final b = hist[idx];
-                        return 'Band ${idx + 1}: ${widget.currency}${b.low.toStringAsFixed(0)} – ${widget.currency}${b.high.toStringAsFixed(0)}  •  ${b.count} transaction${b.count == 1 ? '' : 's'}';
-                      }(),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+                          ),
+                          child: CustomPaint(
+                            painter: _AnalysisWeekdayPainter(
+                              days: weekday,
+                              weekdayColor: widget.accentColor,
+                              weekendColor: const Color(0xFFF39C35),
+                              gridColor: theme.dividerColor,
+                              labelColor: theme.colorScheme.onSurfaceVariant,
+                              currency: widget.currency,
+                              selectedIndex: _selectedWeekdayIndex,
+                            ),
+                            child: const SizedBox.expand(),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ),
-        ),
+                const SizedBox(height: 6),
+                Text(
+                  () {
+                    final idx = _selectedWeekdayIndex ?? 0;
+                    final d = weekday[idx];
+                    return '${d.day}: ${widget.currency}${d.total.toStringAsFixed(0)} across ${d.count} debit${d.count == 1 ? '' : 's'}';
+                  }(),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }
@@ -478,6 +892,7 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
     BuildContext context, {
     required String title,
     required String subtitle,
+    Widget? trailing,
     required Widget child,
   }) {
     final theme = Theme.of(context);
@@ -491,19 +906,33 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: widget.accentColor,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            subtitle,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+          Wrap(
+            spacing: 10,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: widget.accentColor,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              ?trailing,
+            ],
           ),
           const SizedBox(height: 14),
           child,
@@ -524,12 +953,12 @@ class _EmptyChartNote extends StatelessWidget {
   );
 }
 
-class _MonthlyCashflow {
-  final String month;
+class _PeriodCashflow {
+  final String label;
   final double income;
   final double expense;
-  const _MonthlyCashflow({
-    required this.month,
+  const _PeriodCashflow({
+    required this.label,
     required this.income,
     required this.expense,
   });
@@ -539,10 +968,12 @@ class _MonthlyCashflow {
 class _PieCategory {
   final String label;
   final double amount;
+  final int count;
   final Color color;
   const _PieCategory({
     required this.label,
     required this.amount,
+    required this.count,
     required this.color,
   });
 }
@@ -558,39 +989,99 @@ class _HistogramBucket {
   });
 }
 
+String _compactMoney(String currency, double v) {
+  final sign = v < 0 ? '-' : '';
+  final abs = v.abs();
+  if (abs >= 100000) return '$sign$currency${(abs / 100000).toStringAsFixed(1)}L';
+  if (abs >= 1000) return '$sign$currency${(abs / 1000).toStringAsFixed(1)}k';
+  return '$sign$currency${abs.toStringAsFixed(0)}';
+}
+
+void _paintAxisLabel(
+  Canvas canvas,
+  String text,
+  Offset offset,
+  Color color, {
+  bool bold = false,
+}) {
+  final tp = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: TextStyle(
+        fontSize: 9.5,
+        color: color,
+        fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  tp.paint(canvas, offset);
+}
+
 class _GroupedBarPainter extends CustomPainter {
-  final List<_MonthlyCashflow> series;
+  final List<_PeriodCashflow> series;
   final Color gridColor;
   final Color labelColor;
+  final String currency;
+  final bool showAverageLine;
   final int? selectedIndex;
 
   const _GroupedBarPainter({
     required this.series,
     required this.gridColor,
     required this.labelColor,
+    required this.currency,
+    this.showAverageLine = true,
     this.selectedIndex,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     if (series.isEmpty) return;
-    const bottomPad = 18.0;
-    final rect = Rect.fromLTWH(0, 6, size.width, size.height - bottomPad - 6);
-
-    for (var i = 0; i <= 3; i++) {
-      final y = rect.top + rect.height * i / 3;
-      canvas.drawLine(
-        Offset(rect.left, y),
-        Offset(rect.right, y),
-        Paint()..color = gridColor.withValues(alpha: 0.6),
-      );
-    }
+    const leftAxis = 48.0;
+    const bottomPad = 20.0;
+    final rect = Rect.fromLTWH(
+      leftAxis,
+      8,
+      math.max(1.0, size.width - leftAxis),
+      math.max(1.0, size.height - bottomPad - 8),
+    );
 
     var maxVal = 0.0;
     for (final m in series) {
       maxVal = math.max(maxVal, math.max(m.income, m.expense));
     }
     if (maxVal <= 0) maxVal = 1.0;
+
+    for (var i = 0; i <= 3; i++) {
+      final y = rect.top + rect.height * i / 3;
+      canvas.drawLine(
+        Offset(rect.left, y),
+        Offset(rect.right, y),
+        Paint()..color = gridColor.withValues(alpha: 0.5),
+      );
+      _paintAxisLabel(
+        canvas,
+        _compactMoney(currency, maxVal * (1 - i / 3)),
+        Offset(2, y - 6),
+        labelColor,
+      );
+    }
+
+    if (showAverageLine) {
+      final avgExp =
+          series.map((e) => e.expense).reduce((a, b) => a + b) / series.length;
+      final avgY = rect.bottom - (avgExp / maxVal) * rect.height;
+      for (double x = rect.left; x < rect.right; x += 6) {
+        canvas.drawLine(
+          Offset(x, avgY),
+          Offset(math.min(x + 3.5, rect.right), avgY),
+          Paint()
+            ..color = const Color(0xFFE16D55).withValues(alpha: 0.65)
+            ..strokeWidth = 1.1,
+        );
+      }
+    }
 
     final slot = rect.width / series.length;
     final barW = math.max(4.0, math.min(20.0, slot * 0.34));
@@ -619,15 +1110,18 @@ class _GroupedBarPainter extends CustomPainter {
           ..color = const Color(0xFFE16D55).withValues(alpha: isSel ? 1.0 : 0.8),
       );
 
-      if (i == 0 || i == series.length - 1 || i == series.length ~/ 2 || isSel) {
-        final tp = TextPainter(
-          text: TextSpan(
-            text: m.month.substring(2),
-            style: TextStyle(fontSize: 9.5, color: labelColor),
-          ),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        tp.paint(canvas, Offset((cx - tp.width / 2).clamp(0, size.width - tp.width), size.height - 14));
+      if (i == 0 ||
+          i == series.length - 1 ||
+          i == series.length ~/ 2 ||
+          isSel) {
+        final lbl = m.label.length > 5 ? m.label.substring(2) : m.label;
+        _paintAxisLabel(
+          canvas,
+          lbl,
+          Offset((cx - 14).clamp(rect.left, rect.right - 36), size.height - 14),
+          labelColor,
+          bold: isSel,
+        );
       }
     }
   }
@@ -635,36 +1129,65 @@ class _GroupedBarPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _GroupedBarPainter oldDelegate) =>
       oldDelegate.series != series ||
-      oldDelegate.selectedIndex != selectedIndex;
+      oldDelegate.selectedIndex != selectedIndex ||
+      oldDelegate.showAverageLine != showAverageLine;
 }
 
 class _SavingsLinePainter extends CustomPainter {
   final List<double> values;
+  final List<String> labels;
   final Color lineColor;
   final Color gridColor;
   final Color labelColor;
+  final String currency;
+  final bool showAreaFill;
   final int? selectedIndex;
 
   const _SavingsLinePainter({
     required this.values,
+    required this.labels,
     required this.lineColor,
     required this.gridColor,
     required this.labelColor,
+    required this.currency,
+    this.showAreaFill = true,
     this.selectedIndex,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     if (values.isEmpty) return;
-    const pad = 12.0;
-    final rect = Rect.fromLTWH(pad, pad, size.width - pad * 2, size.height - pad * 2);
+    const leftAxis = 48.0;
+    const padTop = 10.0;
+    const padBottom = 20.0;
+    final rect = Rect.fromLTWH(
+      leftAxis,
+      padTop,
+      math.max(1.0, size.width - leftAxis - 8),
+      math.max(1.0, size.height - padTop - padBottom),
+    );
     final minV = math.min(0.0, values.reduce(math.min));
     final maxV = math.max(0.0, values.reduce(math.max));
     final span = maxV == minV ? 1.0 : maxV - minV;
 
     double yFor(double v) => rect.bottom - ((v - minV) / span) * rect.height;
 
-    final zeroY = yFor(0);
+    for (var i = 0; i <= 3; i++) {
+      final y = rect.top + rect.height * i / 3;
+      canvas.drawLine(
+        Offset(rect.left, y),
+        Offset(rect.right, y),
+        Paint()..color = gridColor.withValues(alpha: 0.45),
+      );
+      _paintAxisLabel(
+        canvas,
+        _compactMoney(currency, maxV - span * i / 3),
+        Offset(2, y - 6),
+        labelColor,
+      );
+    }
+
+    final zeroY = yFor(0).clamp(rect.top, rect.bottom);
     canvas.drawLine(
       Offset(rect.left, zeroY),
       Offset(rect.right, zeroY),
@@ -673,13 +1196,23 @@ class _SavingsLinePainter extends CustomPainter {
         ..strokeWidth = 1.2,
     );
 
-    Offset at(int i) => Offset(
-      rect.left +
-          (values.length == 1 ? rect.width / 2 : rect.width * i / (values.length - 1)),
-      yFor(values[i]),
-    );
+    final slot = rect.width / values.length;
+    Offset at(int i) => Offset(rect.left + slot * i + slot / 2, yFor(values[i]));
 
     if (values.length > 1) {
+      if (showAreaFill) {
+        final fill = Path()..moveTo(at(0).dx, zeroY);
+        for (var i = 0; i < values.length; i++) {
+          fill.lineTo(at(i).dx, at(i).dy);
+        }
+        fill.lineTo(at(values.length - 1).dx, zeroY);
+        fill.close();
+        canvas.drawPath(
+          fill,
+          Paint()..color = lineColor.withValues(alpha: 0.14),
+        );
+      }
+
       final path = Path()..moveTo(at(0).dx, at(0).dy);
       for (var i = 1; i < values.length; i++) {
         path.lineTo(at(i).dx, at(i).dy);
@@ -689,7 +1222,7 @@ class _SavingsLinePainter extends CustomPainter {
         Paint()
           ..color = lineColor
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.8
+          ..strokeWidth = 2.6
           ..strokeCap = StrokeCap.round,
       );
     }
@@ -697,6 +1230,13 @@ class _SavingsLinePainter extends CustomPainter {
     for (var i = 0; i < values.length; i++) {
       final pt = at(i);
       final isSel = selectedIndex == i;
+      if (isSel) {
+        canvas.drawLine(
+          Offset(pt.dx, rect.top),
+          Offset(pt.dx, rect.bottom),
+          Paint()..color = Colors.blueGrey.withValues(alpha: 0.7),
+        );
+      }
       canvas.drawCircle(
         pt,
         isSel ? 5.5 : 3.5,
@@ -705,6 +1245,16 @@ class _SavingsLinePainter extends CustomPainter {
               ? const Color(0xFF159B70)
               : const Color(0xFFE16D55),
       );
+      if (i == 0 || i == values.length ~/ 2 || i == values.length - 1) {
+        final raw = i < labels.length ? labels[i] : '';
+        final lbl = raw.length > 5 ? raw.substring(2) : raw;
+        _paintAxisLabel(
+          canvas,
+          lbl,
+          Offset((pt.dx - 12).clamp(rect.left, rect.right - 34), size.height - 14),
+          labelColor,
+        );
+      }
     }
   }
 
@@ -712,13 +1262,15 @@ class _SavingsLinePainter extends CustomPainter {
   bool shouldRepaint(covariant _SavingsLinePainter oldDelegate) =>
       oldDelegate.values != values ||
       oldDelegate.selectedIndex != selectedIndex ||
-      oldDelegate.lineColor != lineColor;
+      oldDelegate.lineColor != lineColor ||
+      oldDelegate.showAreaFill != showAreaFill;
 }
 
 class _PieChartPainter extends CustomPainter {
   final List<_PieCategory> slices;
   final double total;
   final int? selectedIndex;
+  final bool donutStyle;
   final Color centerColor;
   final Color textColor;
   final String currency;
@@ -727,6 +1279,7 @@ class _PieChartPainter extends CustomPainter {
     required this.slices,
     required this.total,
     required this.selectedIndex,
+    this.donutStyle = true,
     required this.centerColor,
     required this.textColor,
     required this.currency,
@@ -753,30 +1306,32 @@ class _PieChartPainter extends CustomPainter {
       startAngle += sweep;
     }
 
-    // Donut hole for clean readability
-    canvas.drawCircle(center, radius * 0.54, Paint()..color = centerColor);
+    if (donutStyle) {
+      canvas.drawCircle(center, radius * 0.54, Paint()..color = centerColor);
 
-    final focusText = (selectedIndex != null && selectedIndex! < slices.length)
-        ? '$currency${slices[selectedIndex!].amount.toStringAsFixed(0)}'
-        : '$currency${total.toStringAsFixed(0)}';
-    final tp = TextPainter(
-      text: TextSpan(
-        text: focusText,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w800,
-          color: textColor,
+      final focusText = (selectedIndex != null && selectedIndex! < slices.length)
+          ? '$currency${slices[selectedIndex!].amount.toStringAsFixed(0)}'
+          : '$currency${total.toStringAsFixed(0)}';
+      final tp = TextPainter(
+        text: TextSpan(
+          text: focusText,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            color: textColor,
+          ),
         ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(canvas, Offset(center.dx - tp.width / 2, center.dy - tp.height / 2));
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(center.dx - tp.width / 2, center.dy - tp.height / 2));
+    }
   }
 
   @override
   bool shouldRepaint(covariant _PieChartPainter oldDelegate) =>
       oldDelegate.slices != slices ||
       oldDelegate.selectedIndex != selectedIndex ||
+      oldDelegate.donutStyle != donutStyle ||
       oldDelegate.centerColor != centerColor;
 }
 
@@ -784,37 +1339,77 @@ class _HistogramPainter extends CustomPainter {
   final List<_HistogramBucket> buckets;
   final Color barColor;
   final Color gridColor;
+  final Color labelColor;
+  final String currency;
   final int? selectedIndex;
 
   const _HistogramPainter({
     required this.buckets,
     required this.barColor,
     required this.gridColor,
+    required this.labelColor,
+    required this.currency,
     this.selectedIndex,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     if (buckets.isEmpty) return;
-    for (var i = 1; i <= 3; i++) {
-      final y = size.height * i / 4;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), Paint()..color = gridColor);
-    }
+    const leftAxis = 34.0;
+    const padTop = 16.0;
+    const padBottom = 20.0;
+    final rect = Rect.fromLTWH(
+      leftAxis,
+      padTop,
+      math.max(1.0, size.width - leftAxis),
+      math.max(1.0, size.height - padTop - padBottom),
+    );
     final maxCount = buckets.map((b) => b.count).reduce(math.max);
     final safeMax = maxCount == 0 ? 1 : maxCount;
-    final slot = size.width / buckets.length;
 
-    for (var i = 0; i < buckets.length; i++) {
-      final h = (buckets[i].count / safeMax) * (size.height - 12);
-      final rect = Rect.fromLTWH(
-        i * slot + slot * 0.12,
-        size.height - h,
-        math.max(4.0, slot * 0.76),
-        h,
+    for (var i = 0; i <= 2; i++) {
+      final y = rect.top + rect.height * i / 2;
+      canvas.drawLine(
+        Offset(rect.left, y),
+        Offset(rect.right, y),
+        Paint()..color = gridColor.withValues(alpha: 0.5),
       );
+      _paintAxisLabel(
+        canvas,
+        '${(safeMax * (1 - i / 2)).round()}',
+        Offset(4, y - 6),
+        labelColor,
+      );
+    }
+
+    final slot = rect.width / buckets.length;
+    for (var i = 0; i < buckets.length; i++) {
+      final b = buckets[i];
+      final h = (b.count / safeMax) * rect.height;
+      final barRect = Rect.fromLTWH(
+        rect.left + i * slot + slot * 0.14,
+        rect.bottom - h,
+        math.max(6.0, slot * 0.72),
+        math.max(2.0, h),
+      );
+      final isSel = selectedIndex == i;
       canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(4)),
-        Paint()..color = barColor.withValues(alpha: selectedIndex == i ? 1.0 : 0.75),
+        RRect.fromRectAndRadius(barRect, const Radius.circular(4)),
+        Paint()..color = barColor.withValues(alpha: isSel ? 1.0 : 0.78),
+      );
+      final cx = rect.left + i * slot + slot / 2;
+      _paintAxisLabel(
+        canvas,
+        '${b.count}',
+        Offset(cx - 5, math.max(0, rect.bottom - h - 13)),
+        labelColor,
+        bold: true,
+      );
+      _paintAxisLabel(
+        canvas,
+        _compactMoney(currency, b.high),
+        Offset((cx - 14).clamp(rect.left, rect.right - 34), size.height - 14),
+        labelColor,
       );
     }
   }
@@ -824,4 +1419,85 @@ class _HistogramPainter extends CustomPainter {
       oldDelegate.buckets != buckets ||
       oldDelegate.selectedIndex != selectedIndex ||
       oldDelegate.barColor != barColor;
+}
+
+class _AnalysisWeekdayPainter extends CustomPainter {
+  final List<({String day, double total, int count})> days;
+  final Color weekdayColor;
+  final Color weekendColor;
+  final Color gridColor;
+  final Color labelColor;
+  final String currency;
+  final int? selectedIndex;
+
+  const _AnalysisWeekdayPainter({
+    required this.days,
+    required this.weekdayColor,
+    required this.weekendColor,
+    required this.gridColor,
+    required this.labelColor,
+    required this.currency,
+    this.selectedIndex,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (days.isEmpty) return;
+    const leftAxis = 48.0;
+    const padTop = 10.0;
+    const padBottom = 20.0;
+    final rect = Rect.fromLTWH(
+      leftAxis,
+      padTop,
+      math.max(1.0, size.width - leftAxis),
+      math.max(1.0, size.height - padTop - padBottom),
+    );
+    final maxExp = math.max(
+      1.0,
+      days.map((d) => d.total).reduce(math.max),
+    );
+    for (var i = 0; i <= 2; i++) {
+      final y = rect.top + rect.height * i / 2;
+      canvas.drawLine(
+        Offset(rect.left, y),
+        Offset(rect.right, y),
+        Paint()..color = gridColor.withValues(alpha: 0.45),
+      );
+      _paintAxisLabel(
+        canvas,
+        _compactMoney(currency, maxExp * (1 - i / 2)),
+        Offset(2, y - 6),
+        labelColor,
+      );
+    }
+
+    final slot = rect.width / days.length;
+    final barW = math.max(14.0, slot * 0.48);
+    for (var i = 0; i < days.length; i++) {
+      final d = days[i];
+      final h = (d.total / maxExp) * rect.height;
+      final cx = rect.left + slot * i + slot / 2;
+      final isSel = selectedIndex == i;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(cx - barW / 2, rect.bottom - h, barW, math.max(2, h)),
+          const Radius.circular(4),
+        ),
+        Paint()
+          ..color = (i >= 5 ? weekendColor : weekdayColor)
+              .withValues(alpha: isSel ? 1.0 : 0.84),
+      );
+      _paintAxisLabel(
+        canvas,
+        d.day,
+        Offset(cx - 10, size.height - 14),
+        labelColor,
+        bold: isSel,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _AnalysisWeekdayPainter oldDelegate) =>
+      oldDelegate.days != days || oldDelegate.selectedIndex != selectedIndex;
 }

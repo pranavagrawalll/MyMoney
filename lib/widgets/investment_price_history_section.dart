@@ -50,6 +50,13 @@ class _InvestmentPriceHistorySectionState
   String _range = '90D';
   String _chartType = 'Candles';
   int _intradayIntervalMinutes = 1;
+  int _visibleCandleLimit = 0; // 0 = show all bars in selected range
+  bool _showVolumeBars = true;
+  bool _showGridLines = true;
+  bool _hollowBullish = false;
+  bool _showCanvasTooltip = true;
+  bool _showAverageLine = false;
+  bool _showAreaFill = true;
   final Set<TechnicalIndicator> _enabledIndicators = {};
   DateTime _liveClock = DateTime.now();
   DateTime? _lastLiveTickAt;
@@ -508,6 +515,117 @@ class _InvestmentPriceHistorySectionState
     TechnicalIndicator.macd => Colors.blue.shade600,
   };
 
+  Future<void> _openChartCustomizationDialog() async {
+    var zoomLimit = _visibleCandleLimit;
+    var showVol = _showVolumeBars;
+    var showGrid = _showGridLines;
+    var hollow = _hollowBullish;
+    var tooltip = _showCanvasTooltip;
+    var avgLine = _showAverageLine;
+    var areaFill = _showAreaFill;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) => AlertDialog(
+          title: const Text('Customize Market Chart'),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Visible Zoom Window (Bars)',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final lim in [0, 120, 60, 30])
+                        ChoiceChip(
+                          label: Text(lim == 0 ? 'All in range' : 'Last $lim'),
+                          selected: zoomLimit == lim,
+                          onSelected: (_) => setModalState(() => zoomLimit = lim),
+                        ),
+                    ],
+                  ),
+                  const Divider(height: 18),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Show Volume histogram bars'),
+                    value: showVol,
+                    onChanged: (v) => setModalState(() => showVol = v),
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Show Gridlines & Vertical time guides'),
+                    value: showGrid,
+                    onChanged: (v) => setModalState(() => showGrid = v),
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Hollow bullish candles'),
+                    value: hollow,
+                    onChanged: (v) => setModalState(() => hollow = v),
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Floating OHLCV crosshair HUD'),
+                    value: tooltip,
+                    onChanged: (v) => setModalState(() => tooltip = v),
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Dashed average price baseline (Line)'),
+                    value: avgLine,
+                    onChanged: (v) => setModalState(() => avgLine = v),
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Gradient area shading (Line)'),
+                    value: areaFill,
+                    onChanged: (v) => setModalState(() => areaFill = v),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                setState(() {
+                  _visibleCandleLimit = zoomLimit;
+                  _showVolumeBars = showVol;
+                  _showGridLines = showGrid;
+                  _hollowBullish = hollow;
+                  _showCanvasTooltip = tooltip;
+                  _showAverageLine = avgLine;
+                  _showAreaFill = areaFill;
+                  _selectedIndex = null;
+                });
+                Navigator.of(ctx).pop();
+              },
+              child: const Text('Apply'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _openIndicatorPicker() async {
     final initial = Set<TechnicalIndicator>.from(_enabledIndicators);
     await showDialog<void>(
@@ -839,8 +957,13 @@ class _InvestmentPriceHistorySectionState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final points = _points;
-    final prices = points.map((point) => point.price).toList();
+    final fullPoints = _points;
+    final fullPrices = fullPoints.map((point) => point.price).toList();
+    final sliceStart = (_visibleCandleLimit > 0 && fullPoints.length > _visibleCandleLimit)
+        ? fullPoints.length - _visibleCandleLimit
+        : 0;
+    final points = sliceStart == 0 ? fullPoints : fullPoints.sublist(sliceStart);
+    final prices = sliceStart == 0 ? fullPrices : fullPrices.sublist(sliceStart);
     final low = points.isEmpty
         ? 0.0
         : points.map((p) => p.low ?? p.price).reduce(math.min);
@@ -866,41 +989,58 @@ class _InvestmentPriceHistorySectionState
         ? _selectedIndex!
         : (points.length - 1);
     final hasAnyOhlc = points.any((p) => p.hasOhlc);
+    List<double?> sliceSeries(List<double?> s) =>
+        sliceStart == 0 ? s : s.sublist(sliceStart);
+
     final overlaySeries = <_OverlaySeries>[
       if (_enabledIndicators.contains(TechnicalIndicator.sma20))
         _OverlaySeries(
           label: 'SMA20',
           color: _indicatorColor(TechnicalIndicator.sma20),
-          values: TechnicalIndicators.sma(prices, 20),
+          values: sliceSeries(TechnicalIndicators.sma(fullPrices, 20)),
         ),
       if (_enabledIndicators.contains(TechnicalIndicator.ema9))
         _OverlaySeries(
           label: 'EMA9',
           color: _indicatorColor(TechnicalIndicator.ema9),
-          values: TechnicalIndicators.ema(prices, 9),
+          values: sliceSeries(TechnicalIndicators.ema(fullPrices, 9)),
         ),
       if (_enabledIndicators.contains(TechnicalIndicator.ema20))
         _OverlaySeries(
           label: 'EMA20',
           color: _indicatorColor(TechnicalIndicator.ema20),
-          values: TechnicalIndicators.ema(prices, 20),
+          values: sliceSeries(TechnicalIndicators.ema(fullPrices, 20)),
         ),
       if (_enabledIndicators.contains(TechnicalIndicator.vwap))
         _OverlaySeries(
           label: 'VWAP',
           color: _indicatorColor(TechnicalIndicator.vwap),
-          values: TechnicalIndicators.vwap(points),
+          values: sliceSeries(TechnicalIndicators.vwap(fullPoints)),
         ),
     ];
-    final bollinger = _enabledIndicators.contains(TechnicalIndicator.bollinger)
-        ? TechnicalIndicators.bollingerBands(prices)
+    final rawBollinger = _enabledIndicators.contains(TechnicalIndicator.bollinger)
+        ? TechnicalIndicators.bollingerBands(fullPrices)
         : null;
+    final bollinger = rawBollinger == null
+        ? null
+        : BollingerBandsResult(
+            upper: sliceSeries(rawBollinger.upper),
+            middle: sliceSeries(rawBollinger.middle),
+            lower: sliceSeries(rawBollinger.lower),
+          );
     final rsiValues = _enabledIndicators.contains(TechnicalIndicator.rsi14)
-        ? TechnicalIndicators.rsi(prices)
+        ? sliceSeries(TechnicalIndicators.rsi(fullPrices))
         : null;
-    final macdResult = _enabledIndicators.contains(TechnicalIndicator.macd)
-        ? TechnicalIndicators.macd(prices)
+    final rawMacd = _enabledIndicators.contains(TechnicalIndicator.macd)
+        ? TechnicalIndicators.macd(fullPrices)
         : null;
+    final macdResult = rawMacd == null
+        ? null
+        : MacdResult(
+            macdLine: sliceSeries(rawMacd.macdLine),
+            signalLine: sliceSeries(rawMacd.signalLine),
+            histogram: sliceSeries(rawMacd.histogram),
+          );
     final months = _monthlyAverages;
     final moves = _dailyMoves;
     final weeks = _weeklyAverages;
@@ -965,6 +1105,16 @@ class _InvestmentPriceHistorySectionState
                     ),
                   ),
                 ),
+                OutlinedButton.icon(
+                  onPressed: _openChartCustomizationDialog,
+                  icon: const Icon(Icons.tune_rounded, size: 17),
+                  label: Text(
+                    _visibleCandleLimit == 0
+                        ? 'Customize'
+                        : 'Last $_visibleCandleLimit',
+                  ),
+                ),
+                const SizedBox(width: 6),
                 OutlinedButton.icon(
                   onPressed: _openIndicatorPicker,
                   icon: const Icon(Icons.insights_rounded, size: 18),
@@ -1421,6 +1571,10 @@ class _InvestmentPriceHistorySectionState
                                   isIntraday: _range == '1D' && _isGrowwAsset,
                                   overlays: overlaySeries,
                                   bollinger: bollinger,
+                                  showVolume: _showVolumeBars,
+                                  showGrid: _showGridLines,
+                                  hollowBullish: _hollowBullish,
+                                  showTooltip: _showCanvasTooltip,
                                 )
                               : _LineChartPainter(
                                   points: points,
@@ -1432,6 +1586,10 @@ class _InvestmentPriceHistorySectionState
                                   isIntraday: _range == '1D' && _isGrowwAsset,
                                   overlays: overlaySeries,
                                   bollinger: bollinger,
+                                  showGrid: _showGridLines,
+                                  showAverageLine: _showAverageLine,
+                                  showAreaFill: _showAreaFill,
+                                  showTooltip: _showCanvasTooltip,
                                 ),
                           child: const SizedBox.expand(),
                         ),
@@ -2342,8 +2500,10 @@ void _drawPriceMarkerAndAxes(
   double Function(double) yFor,
   Color labelColor,
   int? selectedIndex,
-  bool isIntraday,
-) {
+  bool isIntraday, {
+  bool showGrid = true,
+  bool showTooltip = true,
+}) {
   final latest = points.last;
   final latestY = yFor(latest.price).clamp(priceRect.top, priceRect.bottom);
   final latestUp = points.length < 2 || latest.price >= points.first.price;
@@ -2385,7 +2545,7 @@ void _drawPriceMarkerAndAxes(
         ? '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}'
         : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
     final tickX = priceRect.left + slot * idx + slot / 2;
-    if (isIntraday) {
+    if (isIntraday && showGrid) {
       canvas.drawLine(
         Offset(tickX, priceRect.top),
         Offset(tickX, priceRect.bottom),
@@ -2421,6 +2581,41 @@ void _drawPriceMarkerAndAxes(
       crossPaint,
     );
     canvas.drawCircle(Offset(cx, cy), 4, Paint()..color = markerColor);
+
+    if (showTooltip) {
+      final d = p.date;
+      final when = isIntraday
+          ? '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}'
+          : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
+      final hud = p.hasOhlc
+          ? '$when  O:${p.open!.toStringAsFixed(1)}  H:${p.high!.toStringAsFixed(1)}  L:${p.low!.toStringAsFixed(1)}  C:${p.price.toStringAsFixed(1)}'
+          : '$when  ₹${p.price.toStringAsFixed(2)}';
+      final tp = TextPainter(
+        text: TextSpan(
+          text: hud,
+          style: const TextStyle(
+            fontSize: 10,
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final boxRect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          priceRect.left + 6,
+          priceRect.top + 4,
+          math.min(priceRect.width - 12, tp.width + 14),
+          20,
+        ),
+        const Radius.circular(6),
+      );
+      canvas.drawRRect(
+        boxRect,
+        Paint()..color = const Color(0xFF193B66).withValues(alpha: 0.88),
+      );
+      tp.paint(canvas, Offset(priceRect.left + 13, priceRect.top + 8));
+    }
   }
 }
 
@@ -2433,6 +2628,10 @@ class _CandlestickChartPainter extends CustomPainter {
     required this.isIntraday,
     this.overlays = const [],
     this.bollinger,
+    this.showVolume = true,
+    this.showGrid = true,
+    this.hollowBullish = false,
+    this.showTooltip = true,
   });
 
   final List<HistoricalPricePoint> points;
@@ -2442,6 +2641,10 @@ class _CandlestickChartPainter extends CustomPainter {
   final bool isIntraday;
   final List<_OverlaySeries> overlays;
   final BollingerBandsResult? bollinger;
+  final bool showVolume;
+  final bool showGrid;
+  final bool hollowBullish;
+  final bool showTooltip;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -2450,7 +2653,7 @@ class _CandlestickChartPainter extends CustomPainter {
     const padLeft = 6.0;
     const rightAxisWidth = 64.0;
     const bottomAxisHeight = 20.0;
-    final hasVolume = points.any((p) => (p.volume ?? 0) > 0);
+    final hasVolume = showVolume && points.any((p) => (p.volume ?? 0) > 0);
     final totalChartHeight = size.height - padTop - bottomAxisHeight;
     final priceHeight = hasVolume ? totalChartHeight * 0.78 : totalChartHeight;
     final priceRect = Rect.fromLTWH(
@@ -2488,13 +2691,15 @@ class _CandlestickChartPainter extends CustomPainter {
     // Gridlines + Right-axis Y labels
     for (var i = 0; i <= 3; i++) {
       final y = priceRect.top + priceRect.height * i / 3;
-      canvas.drawLine(
-        Offset(priceRect.left, y),
-        Offset(priceRect.right, y),
-        Paint()
-          ..color = gridColor.withValues(alpha: 0.55)
-          ..strokeWidth = 0.8,
-      );
+      if (showGrid) {
+        canvas.drawLine(
+          Offset(priceRect.left, y),
+          Offset(priceRect.right, y),
+          Paint()
+            ..color = gridColor.withValues(alpha: 0.55)
+            ..strokeWidth = 0.8,
+        );
+      }
       final labelVal = maxVal - (span * i / 3);
       _drawText(
         canvas,
@@ -2552,13 +2757,21 @@ class _CandlestickChartPainter extends CustomPainter {
         final topY = math.min(openY, closeY);
         final botY = math.max(openY, closeY);
         final bodyHeight = math.max(2.0, botY - topY);
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(cx - bodyWidth / 2, topY, bodyWidth, bodyHeight),
-            const Radius.circular(1.2),
-          ),
-          Paint()..color = color,
+        final bodyRect = RRect.fromRectAndRadius(
+          Rect.fromLTWH(cx - bodyWidth / 2, topY, bodyWidth, bodyHeight),
+          const Radius.circular(1.2),
         );
+        if (bullish && hollowBullish && bodyWidth >= 2.5) {
+          canvas.drawRRect(
+            bodyRect,
+            Paint()
+              ..color = color
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.2,
+          );
+        } else {
+          canvas.drawRRect(bodyRect, Paint()..color = color);
+        }
 
         if (hasVolume && (p.volume ?? 0) > 0 && maxVol > 0 && volumeHeight > 4) {
           final vHeight = (p.volume! / maxVol) * volumeHeight;
@@ -2593,6 +2806,8 @@ class _CandlestickChartPainter extends CustomPainter {
       labelColor,
       selectedIndex,
       isIntraday,
+      showGrid: showGrid,
+      showTooltip: showTooltip,
     );
   }
 
@@ -2612,7 +2827,11 @@ class _CandlestickChartPainter extends CustomPainter {
       oldDelegate.selectedIndex != selectedIndex ||
       oldDelegate.isIntraday != isIntraday ||
       oldDelegate.overlays != overlays ||
-      oldDelegate.bollinger != bollinger;
+      oldDelegate.bollinger != bollinger ||
+      oldDelegate.showVolume != showVolume ||
+      oldDelegate.showGrid != showGrid ||
+      oldDelegate.hollowBullish != hollowBullish ||
+      oldDelegate.showTooltip != showTooltip;
 }
 
 class _LineChartPainter extends CustomPainter {
@@ -2625,6 +2844,10 @@ class _LineChartPainter extends CustomPainter {
     required this.isIntraday,
     this.overlays = const [],
     this.bollinger,
+    this.showGrid = true,
+    this.showAverageLine = false,
+    this.showAreaFill = true,
+    this.showTooltip = true,
   });
 
   final List<HistoricalPricePoint> points;
@@ -2635,6 +2858,10 @@ class _LineChartPainter extends CustomPainter {
   final bool isIntraday;
   final List<_OverlaySeries> overlays;
   final BollingerBandsResult? bollinger;
+  final bool showGrid;
+  final bool showAverageLine;
+  final bool showAreaFill;
+  final bool showTooltip;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -2668,13 +2895,15 @@ class _LineChartPainter extends CustomPainter {
 
     for (var i = 0; i <= 3; i++) {
       final y = priceRect.top + priceRect.height * i / 3;
-      canvas.drawLine(
-        Offset(priceRect.left, y),
-        Offset(priceRect.right, y),
-        Paint()
-          ..color = gridColor.withValues(alpha: 0.55)
-          ..strokeWidth = 0.8,
-      );
+      if (showGrid) {
+        canvas.drawLine(
+          Offset(priceRect.left, y),
+          Offset(priceRect.right, y),
+          Paint()
+            ..color = gridColor.withValues(alpha: 0.55)
+            ..strokeWidth = 0.8,
+        );
+      }
       final labelVal = maxVal - (span * i / 3);
       _drawChartText(
         canvas,
@@ -2682,6 +2911,19 @@ class _LineChartPainter extends CustomPainter {
         Offset(priceRect.right + 6, y - 6),
         labelColor,
       );
+    }
+
+    if (showAverageLine) {
+      final avgY = yFor(average).clamp(priceRect.top, priceRect.bottom);
+      for (double x = priceRect.left; x < priceRect.right; x += 6) {
+        canvas.drawLine(
+          Offset(x, avgY),
+          Offset(math.min(x + 3.5, priceRect.right), avgY),
+          Paint()
+            ..color = Colors.blueGrey.withValues(alpha: 0.65)
+            ..strokeWidth = 1.1,
+        );
+      }
     }
 
     final slot = priceRect.width / points.length;
@@ -2693,7 +2935,7 @@ class _LineChartPainter extends CustomPainter {
     final isUp = points.length < 2 || points.last.price >= points.first.price;
     final lineColor = isUp ? Colors.green.shade700 : Colors.red.shade700;
 
-    if (points.length >= 2) {
+    if (showAreaFill && points.length >= 2) {
       final fillPath = Path();
       final firstPt = pointAt(0);
       fillPath.moveTo(firstPt.dx, priceRect.bottom);
@@ -2753,6 +2995,8 @@ class _LineChartPainter extends CustomPainter {
       labelColor,
       selectedIndex,
       isIntraday,
+      showGrid: showGrid,
+      showTooltip: showTooltip,
     );
   }
 
@@ -2765,7 +3009,11 @@ class _LineChartPainter extends CustomPainter {
       oldDelegate.selectedIndex != selectedIndex ||
       oldDelegate.isIntraday != isIntraday ||
       oldDelegate.overlays != overlays ||
-      oldDelegate.bollinger != bollinger;
+      oldDelegate.bollinger != bollinger ||
+      oldDelegate.showGrid != showGrid ||
+      oldDelegate.showAverageLine != showAverageLine ||
+      oldDelegate.showAreaFill != showAreaFill ||
+      oldDelegate.showTooltip != showTooltip;
 }
 
 class _OscillatorPane extends StatelessWidget {

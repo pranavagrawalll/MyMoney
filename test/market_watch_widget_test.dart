@@ -177,6 +177,15 @@ void main() {
     expect(find.textContaining('Line Graph'), findsOneWidget);
     expect(find.textContaining('Pie Chart'), findsOneWidget);
     expect(find.textContaining('Histogram'), findsOneWidget);
+    expect(find.textContaining('Weekday Pattern'), findsOneWidget);
+
+    // Open & apply Customize Visual Analytics dialog cleanly.
+    await tester.tap(find.text('Customize'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Customize Visual Analytics'), findsOneWidget);
+    await tester.tap(find.text('8 bins'));
+    await tester.tap(find.text('Apply'));
+    await tester.pump(const Duration(milliseconds: 300));
     expect(tester.takeException(), isNull);
   });
 
@@ -275,6 +284,15 @@ void main() {
     expect(find.text('Trading Indicators'), findsOneWidget);
     await tester.tap(find.text('Done'));
     await tester.pump(const Duration(milliseconds: 300));
+
+    // Open and apply Customize Market Chart zoom window cleanly.
+    await tester.tap(find.text('Customize'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Customize Market Chart'), findsOneWidget);
+    await tester.tap(find.text('Last 30'));
+    await tester.tap(find.text('Apply'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Last 30'), findsOneWidget);
 
     expect(tester.takeException(), isNull);
 
