@@ -49,6 +49,7 @@ class _InvestmentPriceHistorySectionState
   List<String> _etfList = List<String>.from(_defaultEtfs);
   String _range = '90D';
   String _chartType = 'Candles';
+  int _intradayIntervalMinutes = 1;
   final Set<TechnicalIndicator> _enabledIndicators = {};
   DateTime _liveClock = DateTime.now();
   DateTime? _lastLiveTickAt;
@@ -129,7 +130,7 @@ class _InvestmentPriceHistorySectionState
   void didUpdateWidget(covariant InvestmentPriceHistorySection oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.reloadToken != widget.reloadToken) {
-      _load();
+      _load(force: true);
     }
   }
 
@@ -137,7 +138,7 @@ class _InvestmentPriceHistorySectionState
     await _loadSavedLists();
     unawaited(_service.ensureDailyHistorySynced());
     if (mounted) {
-      await _load();
+      unawaited(_load(force: true));
       _configureLiveTimer();
     }
   }
@@ -167,7 +168,19 @@ class _InvestmentPriceHistorySectionState
   void _configureLiveTimer() {
     _liveTimer?.cancel();
     _clockTimer?.cancel();
-    if (!mounted || _disposed || !_isGrowwAsset) return;
+    if (!mounted || _disposed) return;
+
+    if (!_isGrowwAsset) {
+      // For Gold / Silver / Copper, keep 1D or Candle views fresh when active.
+      if (_range == '1D') {
+        _liveTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+          if (!mounted || _disposed || _isGrowwAsset) return;
+          _load(force: true);
+        });
+      }
+      return;
+    }
+
     _liveClock = DateTime.now();
     // Live running clock ticks every second and never pauses on Groww charts.
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -175,7 +188,7 @@ class _InvestmentPriceHistorySectionState
       setState(() => _liveClock = DateTime.now());
     });
     if (_activeGrowwSymbol == null) return;
-    _liveTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+    _liveTimer = Timer.periodic(const Duration(seconds: 2), (_) {
       if (!mounted || _disposed || !_isGrowwAsset) return;
       _pollLiveTick();
     });
@@ -192,6 +205,7 @@ class _InvestmentPriceHistorySectionState
         forceRefresh: true,
         assetTypeLabel: _asset == 'ETFs' ? 'ETFs' : 'Stocks',
         purityLabel: _asset == 'ETFs' ? 'ETF' : 'CUSTOM',
+        intradayIntervalMinutes: _intradayIntervalMinutes,
       );
       if (!mounted || _disposed || _activeGrowwSymbol != sym) return;
       setState(() {
@@ -254,9 +268,20 @@ class _InvestmentPriceHistorySectionState
     final growwSym = _activeGrowwSymbol;
     if (_isGrowwAsset) {
       if (growwSym == null) return Future.value([]);
+      final mem = _service.readMemoryStockSeries(
+        symbol: growwSym,
+        range: _range,
+        intradayIntervalMinutes: _intradayIntervalMinutes,
+      );
+      if (mem != null && mem.isNotEmpty) {
+        return Future.value(mem);
+      }
+      if (_range == '1D') {
+        return Future.value([]);
+      }
       return _service.readStoredStockSeries(
         symbol: growwSym,
-        from: _range == '1D' ? null : from,
+        from: from,
         assetTypeLabel: _asset == 'ETFs' ? 'ETFs' : 'Stocks',
         purityLabel: _asset == 'ETFs' ? 'ETF' : 'CUSTOM',
       );
@@ -323,6 +348,7 @@ class _InvestmentPriceHistorySectionState
           forceRefresh: force,
           assetTypeLabel: selectedAsset == 'ETFs' ? 'ETFs' : 'Stocks',
           purityLabel: selectedAsset == 'ETFs' ? 'ETF' : 'CUSTOM',
+          intradayIntervalMinutes: _intradayIntervalMinutes,
         );
       } else if (selectedAsset == 'Copper') {
         liveSeries = await _service.loadCopperSeries(forceRefresh: force);
@@ -1050,7 +1076,7 @@ class _InvestmentPriceHistorySectionState
                             if (value == null) return;
                             setState(() => _selectedStockSymbol = value);
                             _configureLiveTimer();
-                            _load();
+                            _load(force: true);
                           },
                   ),
                   OutlinedButton.icon(
@@ -1092,9 +1118,23 @@ class _InvestmentPriceHistorySectionState
                   onChanged: (value) {
                     if (value == null) return;
                     setState(() => _range = value);
-                    _load();
+                    _configureLiveTimer();
+                    _load(force: true);
                   },
                 ),
+                if (_range == '1D' && _isGrowwAsset)
+                  SegmentedButton<int>(
+                    segments: const [
+                      ButtonSegment(value: 1, label: Text('1m')),
+                      ButtonSegment(value: 5, label: Text('5m')),
+                    ],
+                    selected: {_intradayIntervalMinutes},
+                    onSelectionChanged: (value) {
+                      setState(() => _intradayIntervalMinutes = value.first);
+                      _configureLiveTimer();
+                      _load(force: true);
+                    },
+                  ),
                 SegmentedButton<String>(
                   segments: const [
                     ButtonSegment(
@@ -1299,11 +1339,40 @@ class _InvestmentPriceHistorySectionState
               if (_chartType == 'Candles' && !hasAnyOhlc)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    'Daily benchmark feed publishes a single daily settlement rate (no intraday O/H/L). Showing connected trend markers; use ETFs (Groww Live) for live 5-min OHLC candles.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        'Daily benchmark feed publishes a daily settlement rate (no intraday O/H/L).',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      if (_asset == 'Gold' || _asset == 'Silver')
+                        ActionChip(
+                          avatar: const Icon(Icons.candlestick_chart_outlined, size: 16),
+                          label: Text(
+                            _asset == 'Gold'
+                                ? 'Open 1D Live Candles (GOLDBEES.NS)'
+                                : 'Open 1D Live Candles (SILVERBEES.NS)',
+                          ),
+                          onPressed: () {
+                            final targetEtf = _asset == 'Gold'
+                                ? 'GOLDBEES.NS'
+                                : 'SILVERBEES.NS';
+                            setState(() {
+                              _asset = 'ETFs';
+                              _selectedEtfSymbol = targetEtf;
+                              _range = '1D';
+                              _chartType = 'Candles';
+                            });
+                            _configureLiveTimer();
+                            _load(force: true);
+                          },
+                        ),
+                    ],
                   ),
                 ),
               const SizedBox(height: 10),
@@ -2301,13 +2370,31 @@ void _drawPriceMarkerAndAxes(
     bold: true,
   );
 
-  final xIndices = <int>{0, points.length ~/ 2, points.length - 1};
+  final xIndices = isIntraday && points.length >= 8
+      ? <int>{
+          0,
+          points.length ~/ 4,
+          points.length ~/ 2,
+          (points.length * 3) ~/ 4,
+          points.length - 1,
+        }
+      : <int>{0, points.length ~/ 2, points.length - 1};
   for (final idx in xIndices) {
     final d = points[idx].date;
     final label = isIntraday
         ? '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}'
         : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
-    final cx = (priceRect.left + slot * idx + slot / 2 - 14).clamp(
+    final tickX = priceRect.left + slot * idx + slot / 2;
+    if (isIntraday) {
+      canvas.drawLine(
+        Offset(tickX, priceRect.top),
+        Offset(tickX, priceRect.bottom),
+        Paint()
+          ..color = labelColor.withValues(alpha: 0.14)
+          ..strokeWidth = 0.7,
+      );
+    }
+    final cx = (tickX - 14).clamp(
       priceRect.left,
       priceRect.right - 34,
     );
@@ -2418,7 +2505,10 @@ class _CandlestickChartPainter extends CustomPainter {
     }
 
     final slot = priceRect.width / points.length;
-    final bodyWidth = math.max(2.0, math.min(13.0, slot * 0.62));
+    final bodyWidth = slot < 2.4
+        ? math.max(0.85, slot * 0.72)
+        : math.max(2.0, math.min(13.0, slot * 0.62));
+    final wickWidth = slot < 2.4 ? 0.85 : 1.3;
     final hasAnyOhlc = points.any((p) => p.hasOhlc);
 
     // Connect settlement-only points cleanly so single-rate series (LME Copper) render clearly.
@@ -2455,7 +2545,7 @@ class _CandlestickChartPainter extends CustomPainter {
           Offset(cx, yFor(low)),
           Paint()
             ..color = color
-            ..strokeWidth = 1.3,
+            ..strokeWidth = wickWidth,
         );
 
         final openY = yFor(open);

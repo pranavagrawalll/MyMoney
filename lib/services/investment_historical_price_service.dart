@@ -662,19 +662,33 @@ class InvestmentHistoricalPriceService {
 
   /// Fetches live/intraday (1D) or historical daily OHLCV candles from Groww's
   /// public charting endpoint (no API key required).
+  List<HistoricalPricePoint>? readMemoryStockSeries({
+    required String symbol,
+    required String range,
+    int intradayIntervalMinutes = 1,
+  }) {
+    final ticker = normalizeIndianTicker(symbol);
+    final suffix = range == '1D' ? ':${intradayIntervalMinutes}m' : '';
+    return _stockMemory['$ticker:$range$suffix'];
+  }
+
   Future<List<HistoricalPricePoint>> loadStockSeries({
     required String symbol,
     String range = '6M',
     bool forceRefresh = false,
     String assetTypeLabel = 'Stocks',
     String purityLabel = 'CUSTOM',
+    int intradayIntervalMinutes = 1,
   }) async {
     final ticker = normalizeIndianTicker(symbol);
-    final cacheKey = '$ticker:$range';
+    final is1D = range == '1D';
+    final cacheKey = is1D
+        ? '$ticker:$range:${intradayIntervalMinutes}m'
+        : '$ticker:$range';
     final lastFetch = _stockLastFetch[cacheKey];
     final cached = _stockMemory[cacheKey];
-    final ttl = range == '1D'
-        ? const Duration(minutes: 2)
+    final ttl = is1D
+        ? const Duration(seconds: 2)
         : const Duration(hours: 4);
     if (!forceRefresh &&
         cached != null &&
@@ -684,7 +698,6 @@ class InvestmentHistoricalPriceService {
     }
 
     final target = _growwTarget(ticker);
-    final is1D = range == '1D';
     final growwWindow = switch (range) {
       '1D' => 'daily',
       '30D' => '1m',
@@ -692,7 +705,7 @@ class InvestmentHistoricalPriceService {
       _ => '1y',
     };
     final queryParams = is1D
-        ? {'intervalInMinutes': '5'}
+        ? {'intervalInMinutes': '$intradayIntervalMinutes'}
         : {'intervalInDays': '1'};
 
     try {
