@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/services/statement_analysis_service.dart';
 
@@ -212,19 +214,33 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
           );
         }
       } else {
-        final savedUri = await FilePicker.saveFile(
-          dialogTitle: 'Save Statement Analysis Report',
-          fileName: outName,
-          bytes: bytes,
-          mimeType: 'application/pdf',
-        );
-        if (savedUri != null && mounted) {
-          final location = savedUri.scheme == 'file'
-              ? savedUri.toFilePath()
-              : savedUri.toString();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('PDF report saved: $location')),
+        if (!kIsWeb && Platform.isMacOS) {
+          final savedPath = await const MethodChannel(
+            'mymoney/native_file_dialog',
+          ).invokeMethod<String>('savePdfFile', {
+            'fileName': outName,
+            'bytes': bytes,
+          });
+          if (savedPath != null && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('PDF report saved: $savedPath')),
+            );
+          }
+        } else {
+          final savedUri = await FilePicker.saveFile(
+            dialogTitle: 'Save Statement Analysis Report',
+            fileName: outName,
+            bytes: bytes,
+            mimeType: 'application/pdf',
           );
+          if (savedUri != null && mounted) {
+            final location = savedUri.scheme == 'file'
+                ? savedUri.toFilePath()
+                : savedUri.toString();
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('PDF report saved: $location')),
+            );
+          }
         }
       }
     } catch (error) {

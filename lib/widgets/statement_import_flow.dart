@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/finance_transaction.dart';
@@ -8,6 +12,32 @@ import 'package:mymoney/services/statement_analysis_service.dart';
 import 'package:mymoney/widgets/statement_analysis_screen.dart';
 
 enum StatementImportMode { autoFeed, analyse }
+
+const MethodChannel _nativeFileDialogChannel = MethodChannel(
+  'mymoney/native_file_dialog',
+);
+
+Future<({String name, Uint8List bytes})?> _pickStatementFile() async {
+  if (!kIsWeb && Platform.isMacOS) {
+    final res = await _nativeFileDialogChannel.invokeMapMethod<String, dynamic>(
+      'pickStatementFile',
+    );
+    if (res == null) return null;
+    final name = res['name'] as String?;
+    final rawBytes = res['bytes'];
+    if (name == null || rawBytes is! Uint8List) return null;
+    return (name: name, bytes: rawBytes);
+  }
+
+  final picked = await FilePicker.pickFiles(
+    type: FileType.custom,
+    allowedExtensions: const ['pdf', 'xlsx', 'csv'],
+  );
+  if (picked.isEmpty) return null;
+  final file = picked.first;
+  final bytes = await file.readAsBytes();
+  return (name: file.name, bytes: bytes);
+}
 
 /// Launches the end-to-end Bank Statement Import & Analysis workflow:
 /// 1. Pick a `.pdf`, `.xlsx`, or `.csv` statement.
@@ -28,14 +58,11 @@ Future<void> startBankStatementImportFlow({
   final navigator = Navigator.of(context);
 
   try {
-    final picked = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['pdf', 'xlsx', 'csv'],
-    );
-    if (picked.isEmpty) return;
+    final pickedFile = await _pickStatementFile();
+    if (pickedFile == null) return;
 
-    final file = picked.first;
-    final bytes = await file.readAsBytes();
+    final fileName = pickedFile.name;
+    final bytes = pickedFile.bytes;
     if (bytes.isEmpty) {
       messenger.showSnackBar(
         const SnackBar(content: Text('Could not read the selected file.')),
@@ -45,7 +72,7 @@ Future<void> startBankStatementImportFlow({
 
     final parsed = await BankStatementParserService.parseBytes(
       bytes: bytes,
-      fileName: file.name,
+      fileName: fileName,
     );
     if (!context.mounted) return;
 
