@@ -191,15 +191,49 @@ class BankStatementParserService {
     Uint8List bytes, {
     String fileName = 'statement.pdf',
   }) {
-    final document = PdfDocument(inputBytes: bytes);
+    late final PdfDocument document;
+    try {
+      document = PdfDocument(inputBytes: bytes);
+    } catch (error) {
+      final msg = error.toString().toLowerCase();
+      if (msg.contains('password') || msg.contains('encrypt')) {
+        return ParsedStatementResult(
+          fileName: fileName,
+          fileType: 'pdf',
+          transactions: const [],
+          warnings: const [
+            'This PDF is password-protected. Please unlock/print-to-PDF without a password and try again.',
+          ],
+        );
+      }
+      rethrow;
+    }
     try {
       final extractor = PdfTextExtractor(document);
-      final buffer = StringBuffer();
+      final visualText = _extractVisualRows(extractor, document.pages.count);
+      final layoutBuffer = StringBuffer();
+      final flowBuffer = StringBuffer();
       for (var i = 0; i < document.pages.count; i++) {
-        buffer.writeln(extractor.extractText(startPageIndex: i, endPageIndex: i));
+        layoutBuffer.writeln(
+          extractor.extractText(
+            startPageIndex: i,
+            endPageIndex: i,
+            layoutText: true,
+          ),
+        );
+        flowBuffer.writeln(
+          extractor.extractText(
+            startPageIndex: i,
+            endPageIndex: i,
+            layoutText: false,
+          ),
+        );
       }
-      final rawText = buffer.toString();
-      if (rawText.trim().isEmpty) {
+      final layoutText = layoutBuffer.toString();
+      final flowText = flowBuffer.toString();
+      if (visualText.trim().isEmpty &&
+          layoutText.trim().isEmpty &&
+          flowText.trim().isEmpty) {
         return ParsedStatementResult(
           fileName: fileName,
           fileType: 'pdf',
@@ -209,10 +243,52 @@ class BankStatementParserService {
           ],
         );
       }
-      return parsePdfExtractedText(rawText, fileName: fileName);
+      final candidates = [
+        if (visualText.trim().isNotEmpty)
+          parsePdfExtractedText(visualText, fileName: fileName),
+        if (layoutText.trim().isNotEmpty)
+          parsePdfExtractedText(layoutText, fileName: fileName),
+        if (flowText.trim().isNotEmpty)
+          parsePdfExtractedText(flowText, fileName: fileName),
+      ];
+      candidates.sort(
+        (a, b) => b.transactions.length.compareTo(a.transactions.length),
+      );
+      return candidates.first;
     } finally {
       document.dispose();
     }
+  }
+
+  static String _extractVisualRows(PdfTextExtractor extractor, int pageCount) {
+    final out = StringBuffer();
+    for (var p = 0; p < pageCount; p++) {
+      final textLines = extractor.extractTextLines(
+        startPageIndex: p,
+        endPageIndex: p,
+      );
+      if (textLines.isEmpty) continue;
+      final sorted = [...textLines]
+        ..sort((a, b) {
+          final dy = a.bounds.top.compareTo(b.bounds.top);
+          return dy != 0 ? dy : a.bounds.left.compareTo(b.bounds.left);
+        });
+      final bands = <List<TextLine>>[];
+      for (final line in sorted) {
+        if (line.text.trim().isEmpty) continue;
+        if (bands.isEmpty ||
+            (line.bounds.top - bands.last.first.bounds.top).abs() > 6.0) {
+          bands.add([line]);
+        } else {
+          bands.last.add(line);
+        }
+      }
+      for (final band in bands) {
+        band.sort((a, b) => a.bounds.left.compareTo(b.bounds.left));
+        out.writeln(band.map((e) => e.text.trim()).join(' '));
+      }
+    }
+    return out.toString();
   }
 
   static ParsedStatementResult parsePdfExtractedText(
@@ -230,7 +306,7 @@ class BankStatementParserService {
     final records = <String>[];
     final current = StringBuffer();
     for (final line in lines) {
-      if (_isPdfNoiseLine(line)) continue;
+      if (_isPdfNoiseLine(line) || _isDateRangeHeaderLine(line)) continue;
       if (_startsWithDateToken(line) != null) {
         if (current.isNotEmpty) {
           records.add(current.toString().trim());
@@ -270,12 +346,24 @@ class BankStatementParserService {
         continue;
       }
 
-      // Extract narration preceding the first numeric/amount token.
+      // Extract narration around/before the first numeric/amount token.
       final firstAmtIndex = amountTokens.first.startIndex;
-      final rawDesc = remainder
+      var rawDesc = remainder
           .substring(0, math.max(0, firstAmtIndex))
           .replaceAll(RegExp(r'\s+'), ' ')
           .trim();
+      if (rawDesc.isEmpty && amountTokens.isNotEmpty) {
+        rawDesc = remainder
+            .replaceAll(
+              RegExp(
+                r'(?:CREDIT|DEBIT|Cr|Dr)?\s*[+-]?\s*(?:₹|INR|Rs\.?)?\s*\d[\d,]*(?:\.\d{1,2})?\s*(?:CREDIT|DEBIT|Cr|Dr)?',
+                caseSensitive: false,
+              ),
+              ' ',
+            )
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim();
+      }
 
       double? debit;
       double? credit;
@@ -715,8 +803,9 @@ class BankStatementParserService {
     if (trimmed.isEmpty || trimmed == '-' || trimmed == '--') return null;
     final negativeParens = trimmed.startsWith('(') && trimmed.endsWith(')');
     var cleaned = trimmed
-        .replaceAll(RegExp(r'[₹$,RsINRinr\s()]', caseSensitive: false), '')
-        .replaceAll(RegExp(r'(Dr|Cr)$', caseSensitive: false), '');
+        .replaceAll(RegExp(r'(?:₹|INR|Rs\.?)\s*', caseSensitive: false), '')
+        .replaceAll(RegExp(r'(Dr|Cr|DEBIT|CREDIT)$', caseSensitive: false), '')
+        .replaceAll(RegExp(r'[$,\s()]'), '');
     // Keep only digits, sign, and decimal dot.
     cleaned = cleaned.replaceAll(RegExp(r'[^0-9.+-]'), '');
     if (cleaned.isEmpty) return null;
@@ -776,29 +865,27 @@ class BankStatementParserService {
       }
     }
 
-    // DD MMM YYYY or DD-MMM-YYYY or DD-MMM-YY
-    const months = {
-      'jan': 1,
-      'feb': 2,
-      'mar': 3,
-      'apr': 4,
-      'may': 5,
-      'jun': 6,
-      'jul': 7,
-      'aug': 8,
-      'sep': 9,
-      'sept': 9,
-      'oct': 10,
-      'nov': 11,
-      'dec': 12,
-    };
-    final namedMatch = RegExp(
-      r'^(\d{1,2})[\s/-]([A-Za-z]{3,4})[\s/-](\d{2,4})$',
+    final namedDayFirst = RegExp(
+      r'^(\d{1,2})[\s,/-]+([A-Za-z]{3,9})[\s,/-]+(\d{2,4})(?:\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[APap][Mm])?)?$',
     ).firstMatch(text);
-    if (namedMatch != null) {
-      final day = int.parse(namedMatch.group(1)!);
-      final month = months[namedMatch.group(2)!.toLowerCase()];
-      var year = int.parse(namedMatch.group(3)!);
+    if (namedDayFirst != null) {
+      final day = int.parse(namedDayFirst.group(1)!);
+      final month = _monthNumber(namedDayFirst.group(2)!);
+      var year = int.parse(namedDayFirst.group(3)!);
+      if (year < 100) year += 2000;
+      if (month != null && day >= 1 && day <= 31) {
+        return DateTime(year, month, day);
+      }
+    }
+
+    // MMM DD, YYYY or MMM D YYYY (PhonePe / GPay / Paytm statements)
+    final namedMonthFirst = RegExp(
+      r'^([A-Za-z]{3,9})[\s/-]+(\d{1,2})[\s,/-]+(\d{2,4})(?:\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[APap][Mm])?)?$',
+    ).firstMatch(text);
+    if (namedMonthFirst != null) {
+      final month = _monthNumber(namedMonthFirst.group(1)!);
+      final day = int.parse(namedMonthFirst.group(2)!);
+      var year = int.parse(namedMonthFirst.group(3)!);
       if (year < 100) year += 2000;
       if (month != null && day >= 1 && day <= 31) {
         return DateTime(year, month, day);
@@ -814,16 +901,61 @@ class BankStatementParserService {
     return null;
   }
 
+  static int? _monthNumber(String raw) {
+    const months = {
+      'jan': 1,
+      'january': 1,
+      'feb': 2,
+      'february': 2,
+      'mar': 3,
+      'march': 3,
+      'apr': 4,
+      'april': 4,
+      'may': 5,
+      'jun': 6,
+      'june': 6,
+      'jul': 7,
+      'july': 7,
+      'aug': 8,
+      'august': 8,
+      'sep': 9,
+      'sept': 9,
+      'september': 9,
+      'oct': 10,
+      'october': 10,
+      'nov': 11,
+      'november': 11,
+      'dec': 12,
+      'december': 12,
+    };
+    return months[raw.trim().toLowerCase()];
+  }
+
   static bool _isPdfNoiseLine(String line) {
     final l = line.toLowerCase();
     return l.startsWith('page ') ||
         l.contains('statement of account') ||
+        l.contains('transaction statement for') ||
+        l.contains('system generated statement') ||
+        l.contains('disclaimer') ||
         l.contains('opening balance') ||
         l.contains('closing balance') ||
         (l.contains('date') &&
             (l.contains('narration') ||
                 l.contains('particulars') ||
+                l.contains('transaction details') ||
                 l.contains('description')));
+  }
+
+  static bool _isDateRangeHeaderLine(String line) {
+    final first = _startsWithDateToken(line);
+    if (first == null) return false;
+    final rest = line.substring(first.endIndex).trimLeft();
+    if (!rest.startsWith('-') && !rest.startsWith('–') && !rest.startsWith('to ')) {
+      return false;
+    }
+    final afterSep = rest.replaceFirst(RegExp(r'^[-–]|^to\s+'), '').trimLeft();
+    return _startsWithDateToken(afterSep) != null;
   }
 
   static ({String dateText, int endIndex})? _startsWithDateToken(String line) {
@@ -832,7 +964,11 @@ class BankStatementParserService {
     final patterns = [
       RegExp(r'^(\d{4}-\d{2}-\d{2})\b'),
       RegExp(r'^(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\b'),
-      RegExp(r'^(\d{1,2}[\s/-][A-Za-z]{3,4}[\s/-]\d{2,4})\b'),
+      RegExp(r'^(\d{1,2}[\s,/-]+[A-Za-z]{3,9}[\s,/-]+\d{2,4})\b'),
+      RegExp(
+        r'^((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[\s/-]+\d{1,2}[\s,/-]+\d{2,4})\b',
+        caseSensitive: false,
+      ),
     ];
     for (final p in patterns) {
       final m = p.firstMatch(trimmed);
@@ -848,22 +984,25 @@ class BankStatementParserService {
 
   static List<({double value, int startIndex, bool? explicitCredit})>
   _extractTrailingAmountTokens(String line) {
+    // 1. Match currency-prefixed amounts (with or without decimals: ₹450, ₹1,250.50, INR 450, Rs. 500)
+    //    OR explicit decimal amounts (450.00 Cr, 1,250.50, -320.50).
     final matches = RegExp(
-      r'([+-]?\s*(?:₹|INR|Rs\.?\s*)?\d{1,3}(?:,\d{2,3})*\.\d{1,2}|\d+\.\d{1,2})(?:\s*(Cr|Dr|CR|DR))?',
+      r'(?:(CREDIT|DEBIT|Cr|Dr)\s+)?([+-]?\s*(?:₹|INR|Rs\.?)\s*\d[\d,]*(?:\.\d{1,2})?|[+-]?\s*\d{1,3}(?:,\d{2,3})*\.\d{1,2}|[+-]?\s*\d+\.\d{1,2})(?:\s*(CREDIT|DEBIT|Cr|Dr))?',
+      caseSensitive: false,
     ).allMatches(line).toList();
-    if (matches.isEmpty) return [];
 
-    // Keep trailing column block at end of record so inline ref IDs are ignored.
     final results = <({double value, int startIndex, bool? explicitCredit})>[];
     for (final m in matches) {
-      final numStr = m.group(1)!;
-      final marker = m.group(2)?.toLowerCase();
+      final leadingMarker = m.group(1)?.toLowerCase();
+      final numStr = m.group(2)!;
+      final trailingMarker = m.group(3)?.toLowerCase();
       final parsed = _parseAmount(numStr);
       if (parsed == null) continue;
+      final marker = trailingMarker ?? leadingMarker;
       bool? explicitCredit;
-      if (marker == 'cr' || numStr.trim().startsWith('+')) {
+      if (marker == 'cr' || marker == 'credit' || numStr.trim().startsWith('+')) {
         explicitCredit = true;
-      } else if (marker == 'dr' || numStr.trim().startsWith('-')) {
+      } else if (marker == 'dr' || marker == 'debit' || numStr.trim().startsWith('-')) {
         explicitCredit = false;
       }
       results.add((
@@ -872,15 +1011,40 @@ class BankStatementParserService {
         explicitCredit: explicitCredit,
       ));
     }
+    if (results.isNotEmpty) return results;
+
+    // 2. Fallback for PDFs whose custom font strips the ₹ glyph before whole-rupee amounts:
+    //    e.g. "DEBIT 450" or "CREDIT ?1,200" or "450 DEBIT".
+    final typeNumMatches = RegExp(
+      r'(CREDIT|DEBIT|CR|DR)\s*[^\dA-Za-z\s]{0,3}\s*(\d{1,3}(?:,\d{2,3})*(?:\.\d{1,2})?|\d{1,7}(?:\.\d{1,2})?)\b|\b(\d{1,3}(?:,\d{2,3})*(?:\.\d{1,2})?|\d{1,7}(?:\.\d{1,2})?)\s*(CREDIT|DEBIT)\b',
+      caseSensitive: false,
+    ).allMatches(line);
+    for (final m in typeNumMatches) {
+      final isFirstAlt = m.group(1) != null;
+      final marker = (isFirstAlt ? m.group(1)! : m.group(4)!).toLowerCase();
+      final numStr = isFirstAlt ? m.group(2)! : m.group(3)!;
+      final parsed = _parseAmount(numStr);
+      if (parsed == null || parsed <= 0) continue;
+      results.add((
+        value: parsed.abs(),
+        startIndex: m.start,
+        explicitCredit: marker == 'cr' || marker == 'credit',
+      ));
+    }
     return results;
   }
 
   static bool _inferDirectionFromText(String text) {
     final lower = text.toLowerCase();
     if (RegExp(
-      r'\b(salary|payroll|dividend|interest|refund|cashback|credited|credit|cr)\b',
+      r'\b(credit|credited|cr|received from|refund from|cashback|salary|payroll|dividend|interest|added to)\b',
     ).hasMatch(lower)) {
       return true;
+    }
+    if (RegExp(
+      r'\b(debit|debited|dr|paid to|payment to|sent to|withdrawal)\b',
+    ).hasMatch(lower)) {
+      return false;
     }
     return false;
   }
@@ -888,7 +1052,23 @@ class BankStatementParserService {
   static String _cleanMerchantTitle(String desc) {
     var title = desc
         .replaceAll(
-          RegExp(r'\b(UPI|IMPS|NEFT|RTGS|POS|ATM|ACH|NACH)[/-]?', caseSensitive: false),
+          RegExp(r'\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?\b', caseSensitive: false),
+          '',
+        )
+        .replaceAll(
+          RegExp(r'\b(?:Transaction\s*ID|Txn\s*ID|Order\s*ID)\s*:?\s*[A-Z0-9-]+\b', caseSensitive: false),
+          '',
+        )
+        .replaceAll(
+          RegExp(r'\bUTR\s*(?:No\.?)?\s*:?\s*[A-Z0-9]+\b', caseSensitive: false),
+          '',
+        )
+        .replaceAll(
+          RegExp(r'\b(?:Paid\s*by|Credited\s*to)\s+[A-Z0-9*Xx-]+\b', caseSensitive: false),
+          '',
+        )
+        .replaceAll(
+          RegExp(r'\b(UPI|IMPS|NEFT|RTGS|POS|ATM|ACH|NACH|DEBIT|CREDIT)[/-]?', caseSensitive: false),
           '',
         )
         .replaceAll(RegExp(r'\b\d{8,}\b'), '')
@@ -961,7 +1141,9 @@ class BankStatementParserService {
 
   static String? inferPaymentMethod(String text) {
     final t = text.toLowerCase();
-    if (RegExp(r'\b(upi|gpay|phonepe|paytm|bhim|vpa)\b').hasMatch(t)) {
+    if (RegExp(
+      r'\b(upi|gpay|phonepe|paytm|bhim|vpa|utr|paid to|received from)\b',
+    ).hasMatch(t)) {
       return 'UPI';
     }
     if (RegExp(r'\b(card|pos|visa|mastercard|rupay|debit card|credit card)\b')

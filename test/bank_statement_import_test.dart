@@ -167,6 +167,92 @@ Date,Narration,Withdrawal Amt,Deposit Amt,Closing Balance
       expect(result.transactions[2].category, 'Health');
     });
 
+    test('parses PhonePe PDF statement text (MMM DD YYYY, wrapped lines, DEBIT/CREDIT, whole-rupee and stripped glyph amounts)', () {
+      const phonePeText = '''
+Transaction Statement for +91 0000000000
+Dec 01, 2026 - Dec 16, 2026
+Date Transaction Details Type Amount
+Dec 15, 2026
+08:42 pm
+Paid to Swiggy
+Transaction ID T261215204200123456
+UTR No. 634912345678
+Paid by XXXXXX1234
+DEBIT
+INR 450
+Dec 14, 2026
+01:15 pm
+Received from Rahul Sharma
+Transaction ID T261214131500987654
+UTR No. 634898765432
+Credited to XX1234
+CREDIT
+?1,500
+Dec 12, 2026 Paid to Uber India DEBIT 280.50
+Page 1 of 1
+This is a system generated statement
+''';
+      final result = BankStatementParserService.parsePdfExtractedText(
+        phonePeText,
+        fileName: 'PhonePe_Statement.pdf',
+      );
+
+      expect(result.transactions.length, 3);
+      expect(result.transactions[0].date, DateTime(2026, 12, 15));
+      expect(result.transactions[0].title, 'Paid to Swiggy');
+      expect(result.transactions[0].isIncome, isFalse);
+      expect(result.transactions[0].amount, 450.0);
+      expect(result.transactions[0].category, 'Food');
+      expect(result.transactions[0].suggestedMethod, 'UPI');
+
+      expect(result.transactions[1].date, DateTime(2026, 12, 14));
+      expect(result.transactions[1].title, 'Received from Rahul Sharma');
+      expect(result.transactions[1].isIncome, isTrue);
+      expect(result.transactions[1].amount, 1500.0);
+      expect(result.transactions[1].suggestedMethod, 'UPI');
+
+      expect(result.transactions[2].date, DateTime(2026, 12, 12));
+      expect(result.transactions[2].title, 'Paid to Uber India');
+      expect(result.transactions[2].isIncome, isFalse);
+      expect(result.transactions[2].amount, 280.50);
+      expect(result.transactions[2].category, 'Travel');
+    });
+
+    test('parses column-positioned PhonePe table binary PDF bytes cleanly via visual row clustering', () async {
+      final pdfDoc = pw.Document();
+      pdfDoc.addPage(
+        pw.Page(
+          build: (_) => pw.Stack(
+            children: [
+              // Put amounts column FIRST in PDF stream and dates LAST to simulate out-of-order stream.
+              pw.Positioned(left: 410, top: 80, child: pw.Text('DEBIT Rs. 725')),
+              pw.Positioned(left: 410, top: 140, child: pw.Text('CREDIT Rs. 2,000')),
+              pw.Positioned(left: 160, top: 80, child: pw.Text('Paid to Zomato')),
+              pw.Positioned(left: 160, top: 140, child: pw.Text('Received from Priya')),
+              pw.Positioned(left: 20, top: 80, child: pw.Text('Dec 15, 2026')),
+              pw.Positioned(left: 20, top: 140, child: pw.Text('Dec 16, 2026')),
+            ],
+          ),
+        ),
+      );
+      final pdfBytes = await pdfDoc.save();
+
+      final result = await BankStatementParserService.parseBytes(
+        bytes: pdfBytes,
+        fileName: 'PhonePe_Table.pdf',
+      );
+
+      expect(result.transactions.length, 2);
+      expect(result.transactions[0].date, DateTime(2026, 12, 15));
+      expect(result.transactions[0].title, 'Paid to Zomato');
+      expect(result.transactions[0].isIncome, isFalse);
+      expect(result.transactions[0].amount, 725.0);
+      expect(result.transactions[1].date, DateTime(2026, 12, 16));
+      expect(result.transactions[1].title, 'Received from Priya');
+      expect(result.transactions[1].isIncome, isTrue);
+      expect(result.transactions[1].amount, 2000.0);
+    });
+
     test('detects exact-date and ±1 day duplicate matches by date, direction, and amount', () {
       final existing = [
         FinanceTransaction(
