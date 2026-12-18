@@ -20,7 +20,7 @@ class AppDatabase {
     _databasePathOverride = path;
   }
 
-  static const int _databaseVersion = 8;
+  static const int _databaseVersion = 9;
   static const String _databaseName = 'mymoney.db';
 
   static const String retentionSettingKey = 'trash_retention_days';
@@ -258,6 +258,62 @@ class AppDatabase {
       )
     ''');
 
+    // REFUND TRACKER (informational unless user explicitly logs settlement)
+    batch.execute('''
+      CREATE TABLE refund_trackers (
+        id TEXT PRIMARY KEY,
+        source TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        expected_amount REAL NOT NULL CHECK (expected_amount > 0),
+        blocked_date TEXT NOT NULL,
+        annual_interest_rate REAL NOT NULL DEFAULT 6.0,
+        interest_source TEXT NOT NULL,
+        received_date TEXT,
+        actual_received_amount REAL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        notes TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      )
+    ''');
+
+    // AUTOPAY / AUTO-DEBIT MANDATES
+    batch.execute('''
+      CREATE TABLE autopay_mandates (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        amount REAL NOT NULL CHECK (amount > 0),
+        billing_cycle TEXT NOT NULL DEFAULT 'Monthly',
+        next_debit_date TEXT NOT NULL,
+        account_id TEXT,
+        payment_method TEXT NOT NULL DEFAULT 'UPI',
+        alert_days_before INTEGER NOT NULL DEFAULT 1,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        last_alert_for_date TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      )
+    ''');
+
+    // ANDROID SMS / NOTIFICATION DEDUP QUEUE
+    batch.execute('''
+      CREATE TABLE detected_notifications (
+        id TEXT PRIMARY KEY,
+        dedup_hash TEXT NOT NULL UNIQUE,
+        source_package TEXT NOT NULL,
+        raw_text TEXT NOT NULL,
+        parsed_amount REAL NOT NULL,
+        is_income INTEGER NOT NULL DEFAULT 0,
+        merchant TEXT NOT NULL,
+        payment_mode TEXT NOT NULL,
+        detected_at TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        created_at TEXT NOT NULL
+      )
+    ''');
+
     // Default Trash retention: 7 days.
     final now = DateTime.now().toIso8601String();
 
@@ -340,6 +396,21 @@ class AppDatabase {
     batch.execute('''
       CREATE INDEX idx_sync_queue_created
       ON sync_queue(created_at)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_refund_trackers_status_date
+      ON refund_trackers(status, blocked_date, deleted_at)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_autopay_next_debit
+      ON autopay_mandates(is_active, next_debit_date, deleted_at)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_detected_notifications_hash
+      ON detected_notifications(dedup_hash, status)
     ''');
 
     await batch.commit(noResult: true);
@@ -514,6 +585,76 @@ class AppDatabase {
       await db.execute(
         'ALTER TABLE investment_transactions ADD COLUMN purity TEXT',
       );
+    }
+
+    if (oldVersion < 9) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS refund_trackers (
+          id TEXT PRIMARY KEY,
+          source TEXT NOT NULL,
+          reason TEXT NOT NULL,
+          expected_amount REAL NOT NULL CHECK (expected_amount > 0),
+          blocked_date TEXT NOT NULL,
+          annual_interest_rate REAL NOT NULL DEFAULT 6.0,
+          interest_source TEXT NOT NULL,
+          received_date TEXT,
+          actual_received_amount REAL,
+          status TEXT NOT NULL DEFAULT 'pending',
+          notes TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          deleted_at TEXT
+        )
+      ''');
+
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS autopay_mandates (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          amount REAL NOT NULL CHECK (amount > 0),
+          billing_cycle TEXT NOT NULL DEFAULT 'Monthly',
+          next_debit_date TEXT NOT NULL,
+          account_id TEXT,
+          payment_method TEXT NOT NULL DEFAULT 'UPI',
+          alert_days_before INTEGER NOT NULL DEFAULT 1,
+          is_active INTEGER NOT NULL DEFAULT 1,
+          last_alert_for_date TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          deleted_at TEXT
+        )
+      ''');
+
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS detected_notifications (
+          id TEXT PRIMARY KEY,
+          dedup_hash TEXT NOT NULL UNIQUE,
+          source_package TEXT NOT NULL,
+          raw_text TEXT NOT NULL,
+          parsed_amount REAL NOT NULL,
+          is_income INTEGER NOT NULL DEFAULT 0,
+          merchant TEXT NOT NULL,
+          payment_mode TEXT NOT NULL,
+          detected_at TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'pending',
+          created_at TEXT NOT NULL
+        )
+      ''');
+
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_refund_trackers_status_date
+        ON refund_trackers(status, blocked_date, deleted_at)
+      ''');
+
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_autopay_next_debit
+        ON autopay_mandates(is_active, next_debit_date, deleted_at)
+      ''');
+
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_detected_notifications_hash
+        ON detected_notifications(dedup_hash, status)
+      ''');
     }
   }
 

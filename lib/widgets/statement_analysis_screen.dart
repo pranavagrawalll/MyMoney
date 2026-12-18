@@ -7,6 +7,10 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/services/bank_statement_parser_service.dart';
 import 'package:mymoney/services/statement_analysis_service.dart';
+import 'package:mymoney/utils/currency_formatter.dart';
+import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
+import 'package:mymoney/widgets/charts/chart_zoom_controller.dart';
+import 'package:mymoney/widgets/charts/interactive_chart_viewport.dart';
 
 /// Prompts the user to select which charts & tables to include in the
 /// standalone Mode 2 financial analysis report.
@@ -122,11 +126,40 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
   late StatementAnalysisConfig _config;
   late StatementAnalysisReport _activeReport;
   bool _exportingPdf = false;
-  int? _selectedBarIndex;
-  int? _selectedLineIndex;
   int? _selectedPieIndex;
-  int? _selectedHistIndex;
-  int? _selectedWeekdayIndex;
+
+  final ChartZoomController _barZoom = ChartZoomController();
+  final ChartZoomController _lineZoom = ChartZoomController();
+  final ChartZoomController _histZoom = ChartZoomController();
+  final ChartZoomController _weekdayZoom = ChartZoomController();
+  final TransformationController _pieTransform = TransformationController();
+  double _pieScale = 1.0;
+
+  @override
+  void dispose() {
+    _barZoom.dispose();
+    _lineZoom.dispose();
+    _histZoom.dispose();
+    _weekdayZoom.dispose();
+    _pieTransform.dispose();
+    super.dispose();
+  }
+
+  void _setPieScale(double targetScale) {
+    final clamped = targetScale.clamp(1.0, 2.8);
+    if ((clamped - 1.0).abs() < 0.02) {
+      _pieTransform.value = Matrix4.identity();
+      setState(() => _pieScale = 1.0);
+      return;
+    }
+    const cx = 102.5;
+    const cy = 102.5;
+    _pieTransform.value = Matrix4.identity()
+      ..translateByDouble(cx, cy, 0.0, 1.0)
+      ..scaleByDouble(clamped, clamped, 1.0, 1.0)
+      ..translateByDouble(-cx, -cy, 0.0, 1.0);
+    setState(() => _pieScale = clamped);
+  }
 
   static const List<Color> _piePalette = [
     Color(0xFF2878B5),
@@ -148,6 +181,10 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
   }
 
   void _applyConfig(StatementAnalysisConfig next) {
+    _barZoom.reset();
+    _lineZoom.reset();
+    _histZoom.reset();
+    _weekdayZoom.reset();
     setState(() {
       _config = next;
       if (widget.parsedSource != null) {
@@ -156,10 +193,7 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
           config: next,
         );
       }
-      _selectedBarIndex = null;
-      _selectedLineIndex = null;
       _selectedPieIndex = null;
-      _selectedHistIndex = null;
     });
   }
 
@@ -662,30 +696,70 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
               title: StatementReportSection.incomeExpenseBar.title,
               subtitle: report.periodBuckets.isEmpty
                   ? 'No period bars available.'
-                  : _selectedBarIndex != null &&
-                        _selectedBarIndex! < report.periodBuckets.length
-                  ? '${report.periodBuckets[_selectedBarIndex!].label}: '
-                        'In ₹${report.periodBuckets[_selectedBarIndex!].income.toStringAsFixed(0)} • '
-                        'Out ₹${report.periodBuckets[_selectedBarIndex!].expense.toStringAsFixed(0)} • '
-                        'Net ${report.periodBuckets[_selectedBarIndex!].net >= 0 ? '+' : '-'}₹${report.periodBuckets[_selectedBarIndex!].net.abs().toStringAsFixed(0)}'
-                  : 'Tap or hover any period to inspect credits, debits, and net cashflow',
+                  : 'Pinch, scroll wheel or use + / − to zoom; hover or tap any bar for exact breakdown',
               child: report.periodBuckets.isEmpty
                   ? const Text('No transactions to plot.')
-                  : SizedBox(
-                      height: 220,
-                      child: _InteractivePaint(
-                        itemCount: report.periodBuckets.length,
-                        leftInset: 50,
-                        onIndex: (i) => setState(() => _selectedBarIndex = i),
-                        painter: _PeriodBarChartPainter(
-                          buckets: report.periodBuckets,
-                          gridColor: theme.dividerColor,
-                          labelColor: theme.colorScheme.onSurfaceVariant,
-                          selectedIndex: _selectedBarIndex,
-                          showGrid: _config.showGridLines,
-                          showAverage: _config.showAverageLine,
-                        ),
-                      ),
+                  : InteractiveChartViewport(
+                      controller: _barZoom,
+                      itemCount: report.periodBuckets.length,
+                      minVisibleItems: math.min(2, report.periodBuckets.length),
+                      height: 225,
+                      leftPlotInset: 50,
+                      rightPlotInset: 6,
+                      tooltipBuilder: (context, window, visIdx, anchorX) {
+                        final visible = report.periodBuckets.sublist(
+                          window.startIndex,
+                          window.endIndex + 1,
+                        );
+                        final b = visible[visIdx];
+                        final margin =
+                            b.income > 0 ? (b.net / b.income) * 100 : null;
+                        return ChartFloatingTooltip(
+                          title: b.label,
+                          anchorFractionX: anchorX,
+                          deltaPercent: margin,
+                          deltaLabel: margin == null ? null : 'margin',
+                          rows: [
+                            (
+                              label: 'In',
+                              value: '₹${b.income.toStringAsFixed(0)}',
+                              color: const Color(0xFF159B70),
+                            ),
+                            (
+                              label: 'Out',
+                              value: '₹${b.expense.toStringAsFixed(0)}',
+                              color: const Color(0xFFE16D55),
+                            ),
+                            (
+                              label: 'Net',
+                              value: CurrencyFormatter.format(
+                                b.net,
+                                showPositiveSign: true,
+                              ),
+                              color: b.net >= 0
+                                  ? const Color(0xFF159B70)
+                                  : const Color(0xFFE16D55),
+                            ),
+                          ],
+                        );
+                      },
+                      builder: (context, window, hoveredVisIdx) {
+                        final visible = report.periodBuckets.sublist(
+                          window.startIndex,
+                          window.endIndex + 1,
+                        );
+                        return CustomPaint(
+                          painter: _PeriodBarChartPainter(
+                            buckets: visible,
+                            gridColor: theme.dividerColor,
+                            labelColor: theme.colorScheme.onSurfaceVariant,
+                            selectedIndex: hoveredVisIdx,
+                            showGrid: _config.showGridLines,
+                            showAverage: _config.showAverageLine,
+                          ),
+                          child: const SizedBox.expand(),
+                        );
+                      },
                     ),
             ),
           if (_sections.contains(
@@ -695,29 +769,64 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
               title: StatementReportSection.cumulativeCashflowLine.title,
               subtitle: report.cumulativeCashflow.isEmpty
                   ? 'No cashflow trajectory available.'
-                  : _selectedLineIndex != null &&
-                        _selectedLineIndex! < report.cumulativeCashflow.length
-                  ? '${report.cumulativeCashflow[_selectedLineIndex!].label}: '
-                        'Day Net ${report.cumulativeCashflow[_selectedLineIndex!].dailyNet >= 0 ? '+' : '-'}₹${report.cumulativeCashflow[_selectedLineIndex!].dailyNet.abs().toStringAsFixed(0)} • '
-                        'Cumulative ₹${report.cumulativeCashflow[_selectedLineIndex!].cumulative.toStringAsFixed(0)}'
-                  : 'Cumulative balance trajectory with Peak ${report.peakCashflow != null ? '₹${report.peakCashflow!.toStringAsFixed(0)}' : '—'} / Low ${report.troughCashflow != null ? '₹${report.troughCashflow!.toStringAsFixed(0)}' : '—'}',
+                  : 'Peak ${report.peakCashflow != null ? '₹${report.peakCashflow!.toStringAsFixed(0)}' : '—'} • Low ${report.troughCashflow != null ? '₹${report.troughCashflow!.toStringAsFixed(0)}' : '—'}',
               child: report.cumulativeCashflow.isEmpty
                   ? const Text('No data to plot.')
-                  : SizedBox(
-                      height: 210,
-                      child: _InteractivePaint(
-                        itemCount: report.cumulativeCashflow.length,
-                        leftInset: 50,
-                        onIndex: (i) => setState(() => _selectedLineIndex = i),
-                        painter: _CumulativeCashflowLinePainter(
-                          points: report.cumulativeCashflow,
-                          lineColor: widget.chartColor,
-                          gridColor: theme.dividerColor,
-                          labelColor: theme.colorScheme.onSurfaceVariant,
-                          selectedIndex: _selectedLineIndex,
-                          showGrid: _config.showGridLines,
-                        ),
+                  : InteractiveChartViewport(
+                      controller: _lineZoom,
+                      itemCount: report.cumulativeCashflow.length,
+                      minVisibleItems: math.min(
+                        2,
+                        report.cumulativeCashflow.length,
                       ),
+                      height: 215,
+                      leftPlotInset: 50,
+                      rightPlotInset: 8,
+                      tooltipBuilder: (context, window, visIdx, anchorX) {
+                        final visible = report.cumulativeCashflow.sublist(
+                          window.startIndex,
+                          window.endIndex + 1,
+                        );
+                        final pt = visible[visIdx];
+                        return ChartFloatingTooltip(
+                          title: pt.label,
+                          anchorFractionX: anchorX,
+                          rows: [
+                            (
+                              label: 'Day Net',
+                              value: CurrencyFormatter.format(
+                                pt.dailyNet,
+                                showPositiveSign: true,
+                              ),
+                              color: pt.dailyNet >= 0
+                                  ? const Color(0xFF159B70)
+                                  : const Color(0xFFE16D55),
+                            ),
+                            (
+                              label: 'Cumulative',
+                              value: '₹${pt.cumulative.toStringAsFixed(0)}',
+                              color: widget.chartColor,
+                            ),
+                          ],
+                        );
+                      },
+                      builder: (context, window, hoveredVisIdx) {
+                        final visible = report.cumulativeCashflow.sublist(
+                          window.startIndex,
+                          window.endIndex + 1,
+                        );
+                        return CustomPaint(
+                          painter: _CumulativeCashflowLinePainter(
+                            points: visible,
+                            lineColor: widget.chartColor,
+                            gridColor: theme.dividerColor,
+                            labelColor: theme.colorScheme.onSurfaceVariant,
+                            selectedIndex: hoveredVisIdx,
+                            showGrid: _config.showGridLines,
+                          ),
+                          child: const SizedBox.expand(),
+                        );
+                      },
                     ),
             ),
           if (_sections.contains(StatementReportSection.categoryDonutPie))
@@ -732,65 +841,165 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                         '(${report.categoryBreakdown[_selectedPieIndex!].sharePercent.toStringAsFixed(1)}% • '
                         '${report.categoryBreakdown[_selectedPieIndex!].count} txns • '
                         'avg ₹${(report.categoryBreakdown[_selectedPieIndex!].amount / math.max(1, report.categoryBreakdown[_selectedPieIndex!].count)).toStringAsFixed(0)})'
-                  : 'Tap any slice or row • ₹${report.totalExpense.toStringAsFixed(0)} total spending across ${report.categoryBreakdown.length} categories',
+                  : 'Pinch/scroll/tap slices • ₹${report.totalExpense.toStringAsFixed(0)} total spending across ${report.categoryBreakdown.length} categories',
               child: report.categoryBreakdown.isEmpty
                   ? const Text('No debit categories present.')
                   : LayoutBuilder(
                       builder: (context, constraints) {
                         const chartSize = Size(205, 205);
-                        final donut = SizedBox(
-                          width: chartSize.width,
-                          height: chartSize.height,
-                          child: MouseRegion(
-                            cursor: SystemMouseCursors.click,
-                            onHover: (e) {
-                              final hit = _hitTestCategorySlice(
-                                e.localPosition,
-                                chartSize,
-                                report.categoryBreakdown,
-                                report.totalExpense,
-                              );
-                              if (hit != _selectedPieIndex) {
-                                setState(() => _selectedPieIndex = hit);
-                              }
-                            },
-                            onExit: (_) =>
-                                setState(() => _selectedPieIndex = null),
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTapDown: (d) {
-                                final hit = _hitTestCategorySlice(
-                                  d.localPosition,
-                                  chartSize,
-                                  report.categoryBreakdown,
-                                  report.totalExpense,
-                                );
-                                setState(() {
-                                  _selectedPieIndex =
-                                      (hit != null && hit == _selectedPieIndex)
-                                      ? null
-                                      : hit;
-                                });
-                              },
-                              child: CustomPaint(
-                                painter: _CategoryDonutPainter(
-                                  slices: report.categoryBreakdown,
-                                  palette: _piePalette,
-                                  selectedIndex: _selectedPieSliceOrDefault(
-                                    _selectedPieIndex,
-                                    report.categoryBreakdown.length,
+                        final donut = Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.surfaceContainerHighest
+                                    .withValues(alpha: 0.55),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: theme.colorScheme.outline.withValues(
+                                    alpha: 0.28,
                                   ),
-                                  donutStyle: _config.donutStyle,
-                                  separatorColor: widget.cardColor,
-                                  textColor: theme.colorScheme.onSurface,
-                                  subTextColor:
-                                      theme.colorScheme.onSurfaceVariant,
-                                  totalAmount: report.totalExpense,
-                                  totalCount: report.expenseCount,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(6),
+                                    onTap: _pieScale > 1.02
+                                        ? () => _setPieScale(_pieScale / 1.3)
+                                        : null,
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(4),
+                                      child: Icon(
+                                        Icons.remove_rounded,
+                                        size: 16,
+                                        color: _pieScale > 1.02
+                                            ? theme.colorScheme.onSurface
+                                            : theme.disabledColor,
+                                      ),
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
+                                    child: Text(
+                                      '${_pieScale.toStringAsFixed(1)}x',
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                  ),
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(6),
+                                    onTap: _pieScale < 2.75
+                                        ? () => _setPieScale(_pieScale * 1.3)
+                                        : null,
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(4),
+                                      child: Icon(
+                                        Icons.add_rounded,
+                                        size: 16,
+                                        color: _pieScale < 2.75
+                                            ? theme.colorScheme.onSurface
+                                            : theme.disabledColor,
+                                      ),
+                                    ),
+                                  ),
+                                  if (_pieScale > 1.02)
+                                    InkWell(
+                                      borderRadius: BorderRadius.circular(6),
+                                      onTap: () => _setPieScale(1.0),
+                                      child: const Padding(
+                                        padding: EdgeInsets.all(4),
+                                        child: Icon(
+                                          Icons.fit_screen_rounded,
+                                          size: 16,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: SizedBox(
+                                width: chartSize.width,
+                                height: chartSize.height,
+                                child: InteractiveViewer(
+                                  transformationController: _pieTransform,
+                                  minScale: 1.0,
+                                  maxScale: 2.8,
+                                  panEnabled: _pieScale > 1.02,
+                                  onInteractionEnd: (_) {
+                                    final scale = _pieTransform.value
+                                        .getMaxScaleOnAxis();
+                                    if ((scale - _pieScale).abs() > 0.02) {
+                                      setState(() => _pieScale = scale);
+                                    }
+                                  },
+                                  child: MouseRegion(
+                                    cursor: SystemMouseCursors.click,
+                                    onHover: (e) {
+                                      final hit = _hitTestCategorySlice(
+                                        e.localPosition,
+                                        chartSize,
+                                        report.categoryBreakdown,
+                                        report.totalExpense,
+                                      );
+                                      if (hit != _selectedPieIndex) {
+                                        setState(() => _selectedPieIndex = hit);
+                                      }
+                                    },
+                                    onExit: (_) =>
+                                        setState(() => _selectedPieIndex = null),
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTapDown: (d) {
+                                        final hit = _hitTestCategorySlice(
+                                          d.localPosition,
+                                          chartSize,
+                                          report.categoryBreakdown,
+                                          report.totalExpense,
+                                        );
+                                        setState(() {
+                                          _selectedPieIndex = (hit != null &&
+                                                  hit == _selectedPieIndex)
+                                              ? null
+                                              : hit;
+                                        });
+                                      },
+                                      child: CustomPaint(
+                                        painter: _CategoryDonutPainter(
+                                          slices: report.categoryBreakdown,
+                                          palette: _piePalette,
+                                          selectedIndex:
+                                              _selectedPieSliceOrDefault(
+                                                _selectedPieIndex,
+                                                report.categoryBreakdown.length,
+                                              ),
+                                          donutStyle: _config.donutStyle,
+                                          separatorColor: widget.cardColor,
+                                          textColor: theme.colorScheme.onSurface,
+                                          subTextColor:
+                                              theme.colorScheme.onSurfaceVariant,
+                                          totalAmount: report.totalExpense,
+                                          totalCount: report.expenseCount,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+                          ],
                         );
                         final legend = Column(
                           children: [
@@ -903,55 +1112,107 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
               title: StatementReportSection.amountHistogram.title,
               subtitle: report.histogramBins.isEmpty
                   ? 'No bins available.'
-                  : _selectedHistIndex != null &&
-                        _selectedHistIndex! < report.histogramBins.length
-                  ? 'Bracket ₹${report.histogramBins[_selectedHistIndex!].label}: '
-                        '${report.histogramBins[_selectedHistIndex!].count} transactions'
-                  : '${report.histogramBins.length}-bracket transaction size distribution',
+                  : '${report.histogramBins.length}-bracket transaction size distribution • Zoomable',
               child: report.histogramBins.isEmpty
                   ? const Text('No data available.')
-                  : SizedBox(
-                      height: 185,
-                      child: _InteractivePaint(
-                        itemCount: report.histogramBins.length,
-                        leftInset: 34,
-                        onIndex: (i) => setState(() => _selectedHistIndex = i),
-                        painter: _AmountHistogramPainter(
-                          bins: report.histogramBins,
-                          barColor: widget.accentColor,
-                          gridColor: theme.dividerColor,
-                          labelColor: theme.colorScheme.onSurfaceVariant,
-                          selectedIndex: _selectedHistIndex,
-                          showGrid: _config.showGridLines,
-                        ),
-                      ),
+                  : InteractiveChartViewport(
+                      controller: _histZoom,
+                      itemCount: report.histogramBins.length,
+                      minVisibleItems: math.min(2, report.histogramBins.length),
+                      height: 190,
+                      leftPlotInset: 34,
+                      rightPlotInset: 6,
+                      tooltipBuilder: (context, window, visIdx, anchorX) {
+                        final visible = report.histogramBins.sublist(
+                          window.startIndex,
+                          window.endIndex + 1,
+                        );
+                        final b = visible[visIdx];
+                        return ChartFloatingTooltip(
+                          title: 'Bracket ₹${b.label}',
+                          anchorFractionX: anchorX,
+                          rows: [
+                            (
+                              label: 'Transactions',
+                              value: '${b.count}',
+                              color: widget.accentColor,
+                            ),
+                          ],
+                        );
+                      },
+                      builder: (context, window, hoveredVisIdx) {
+                        final visible = report.histogramBins.sublist(
+                          window.startIndex,
+                          window.endIndex + 1,
+                        );
+                        return CustomPaint(
+                          painter: _AmountHistogramPainter(
+                            bins: visible,
+                            barColor: widget.accentColor,
+                            gridColor: theme.dividerColor,
+                            labelColor: theme.colorScheme.onSurfaceVariant,
+                            selectedIndex: hoveredVisIdx,
+                            showGrid: _config.showGridLines,
+                          ),
+                          child: const SizedBox.expand(),
+                        );
+                      },
                     ),
             ),
           if (_config.includeWeekdayBreakdown && report.weekdaySpend.isNotEmpty)
             _sectionCard(
               title: 'Day-of-Week Outflow Pattern',
-              subtitle: _selectedWeekdayIndex != null &&
-                      _selectedWeekdayIndex! < report.weekdaySpend.length
-                  ? '${report.weekdaySpend[_selectedWeekdayIndex!].dayName}: '
-                        '₹${report.weekdaySpend[_selectedWeekdayIndex!].totalExpense.toStringAsFixed(0)} '
-                        'across ${report.weekdaySpend[_selectedWeekdayIndex!].count} debits'
-                  : 'Weekday vs weekend spending distribution (Mon – Sun)',
-              child: SizedBox(
-                height: 165,
-                child: _InteractivePaint(
-                  itemCount: report.weekdaySpend.length,
-                  leftInset: 48,
-                  onIndex: (i) => setState(() => _selectedWeekdayIndex = i),
-                  painter: _WeekdayBarPainter(
-                    days: report.weekdaySpend,
-                    weekdayColor: widget.accentColor,
-                    weekendColor: const Color(0xFFF39C35),
-                    gridColor: theme.dividerColor,
-                    labelColor: theme.colorScheme.onSurfaceVariant,
-                    selectedIndex: _selectedWeekdayIndex,
-                    showGrid: _config.showGridLines,
-                  ),
-                ),
+              subtitle:
+                  'Weekday vs weekend spending distribution (Mon – Sun) • Zoomable',
+              child: InteractiveChartViewport(
+                controller: _weekdayZoom,
+                itemCount: report.weekdaySpend.length,
+                minVisibleItems: math.min(2, report.weekdaySpend.length),
+                height: 175,
+                leftPlotInset: 48,
+                rightPlotInset: 6,
+                tooltipBuilder: (context, window, visIdx, anchorX) {
+                  final visible = report.weekdaySpend.sublist(
+                    window.startIndex,
+                    window.endIndex + 1,
+                  );
+                  final d = visible[visIdx];
+                  return ChartFloatingTooltip(
+                    title: d.dayName,
+                    anchorFractionX: anchorX,
+                    rows: [
+                      (
+                        label: 'Spend',
+                        value: '₹${d.totalExpense.toStringAsFixed(0)}',
+                        color: widget.accentColor,
+                      ),
+                      (
+                        label: 'Debits',
+                        value: '${d.count}',
+                        color: null,
+                      ),
+                    ],
+                  );
+                },
+                builder: (context, window, hoveredVisIdx) {
+                  final visible = report.weekdaySpend.sublist(
+                    window.startIndex,
+                    window.endIndex + 1,
+                  );
+                  return CustomPaint(
+                    painter: _WeekdayBarPainter(
+                      days: visible,
+                      startDayOffset: window.startIndex,
+                      weekdayColor: widget.accentColor,
+                      weekendColor: const Color(0xFFF39C35),
+                      gridColor: theme.dividerColor,
+                      labelColor: theme.colorScheme.onSurfaceVariant,
+                      selectedIndex: hoveredVisIdx,
+                      showGrid: _config.showGridLines,
+                    ),
+                    child: const SizedBox.expand(),
+                  );
+                },
               ),
             ),
           if (_sections.contains(StatementReportSection.topMerchantsTable))
@@ -1134,47 +1395,6 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
   }
 }
 
-class _InteractivePaint extends StatelessWidget {
-  final int itemCount;
-  final double leftInset;
-  final ValueChanged<int?> onIndex;
-  final CustomPainter painter;
-
-  const _InteractivePaint({
-    required this.itemCount,
-    this.leftInset = 0,
-    required this.onIndex,
-    required this.painter,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final plotWidth = math.max(1.0, constraints.maxWidth - leftInset);
-        int indexAt(Offset p) => itemCount <= 1 || plotWidth <= 0
-            ? 0
-            : (((p.dx - leftInset) / plotWidth).clamp(0.0, 0.9999) * itemCount)
-                  .floor();
-        return MouseRegion(
-          cursor: SystemMouseCursors.precise,
-          onExit: (_) => onIndex(null),
-          onHover: (e) => onIndex(indexAt(e.localPosition)),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: (d) => onIndex(indexAt(d.localPosition)),
-            onPanUpdate: (d) => onIndex(indexAt(d.localPosition)),
-            child: CustomPaint(
-              painter: painter,
-              child: const SizedBox.expand(),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
 void _drawMiniText(
   Canvas canvas,
   String text,
@@ -1273,6 +1493,7 @@ class _PeriodBarChartPainter extends CustomPainter {
 
     final slot = rect.width / buckets.length;
     final barW = math.max(4.0, math.min(20.0, slot * 0.3));
+    final ticks = ChartMath.pickTickIndices(buckets.length, maxTicks: 6).toSet();
     for (var i = 0; i < buckets.length; i++) {
       final b = buckets[i];
       final cx = rect.left + slot * i + slot / 2;
@@ -1297,10 +1518,7 @@ class _PeriodBarChartPainter extends CustomPainter {
           ..color = const Color(0xFFE16D55)
               .withValues(alpha: selected ? 1.0 : 0.85),
       );
-      if (buckets.length <= 10 ||
-          i == 0 ||
-          i == buckets.length ~/ 2 ||
-          i == buckets.length - 1) {
+      if (ticks.contains(i) || selected) {
         _drawMiniText(
           canvas,
           b.label,
@@ -1415,7 +1633,7 @@ class _CumulativeCashflowLinePainter extends CustomPainter {
         ..strokeWidth = 2.4,
     );
 
-    for (final idx in {0, points.length ~/ 2, points.length - 1}) {
+    for (final idx in ChartMath.pickTickIndices(points.length, maxTicks: 6)) {
       final pt = ptAt(idx);
       _drawMiniText(
         canvas,
@@ -1667,6 +1885,7 @@ class _AmountHistogramPainter extends CustomPainter {
 
 class _WeekdayBarPainter extends CustomPainter {
   final List<WeekdaySpendBucket> days;
+  final int startDayOffset;
   final Color weekdayColor;
   final Color weekendColor;
   final Color gridColor;
@@ -1676,6 +1895,7 @@ class _WeekdayBarPainter extends CustomPainter {
 
   const _WeekdayBarPainter({
     required this.days,
+    this.startDayOffset = 0,
     required this.weekdayColor,
     required this.weekendColor,
     required this.gridColor,
@@ -1715,13 +1935,13 @@ class _WeekdayBarPainter extends CustomPainter {
     }
 
     final slot = rect.width / days.length;
-    final barW = math.max(14.0, slot * 0.48);
+    final barW = math.min(34.0, math.max(14.0, slot * 0.48));
     for (var i = 0; i < days.length; i++) {
       final d = days[i];
       final bh = (d.totalExpense / maxExp) * rect.height;
       final cx = rect.left + slot * i + slot / 2;
       final selected = selectedIndex == i;
-      final color = i >= 5 ? weekendColor : weekdayColor;
+      final color = (i + startDayOffset) >= 5 ? weekendColor : weekdayColor;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(cx - barW / 2, rect.bottom - bh, barW, math.max(2, bh)),

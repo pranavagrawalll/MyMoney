@@ -30,7 +30,7 @@ void main() {
     AppDatabase.setDatabasePathForTesting(null);
   });
 
-  test('Upgrading from schema v1 to v8 preserves all existing user data', () async {
+  test('Upgrading from schema v1 to v9 preserves all existing user data', () async {
     final dbPath = p.join(testDir.path, 'legacy_v1.db');
     final legacyDb = await databaseFactory.openDatabase(
       dbPath,
@@ -167,7 +167,7 @@ void main() {
     AppDatabase.setDatabasePathForTesting(dbPath);
     final upgraded = await AppDatabase.instance.database;
 
-    expect(await upgraded.getVersion(), 8);
+    expect(await upgraded.getVersion(), 9);
 
     final accounts = await upgraded.query('accounts');
     expect(accounts.length, 1);
@@ -204,6 +204,9 @@ void main() {
         'investment_transactions',
         'investment_price_cache',
         'investment_price_history',
+        'refund_trackers',
+        'autopay_mandates',
+        'detected_notifications',
       ]),
     );
 

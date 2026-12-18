@@ -1,0 +1,175 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/theme/app_theme.dart';
+
+class MoreScreen extends StatelessWidget {
+  final ThemePalette palette;
+  final VoidCallback onOpenStatementImport;
+  final VoidCallback onOpenManageAccounts;
+  final VoidCallback onOpenRefunds;
+  final VoidCallback onOpenAutopay;
+  final VoidCallback onOpenAutoDetect;
+  final VoidCallback onOpenBudget;
+  final VoidCallback onOpenEmergency;
+  final VoidCallback onOpenCalendar;
+  final VoidCallback onOpenTrash;
+  final VoidCallback onOpenThemeSettings;
+  final VoidCallback onConfirmExit;
+
+  const MoreScreen({
+    super.key,
+    required this.palette,
+    required this.onOpenStatementImport,
+    required this.onOpenManageAccounts,
+    required this.onOpenRefunds,
+    required this.onOpenAutopay,
+    required this.onOpenAutoDetect,
+    required this.onOpenBudget,
+    required this.onOpenEmergency,
+    required this.onOpenCalendar,
+    required this.onOpenTrash,
+    required this.onOpenThemeSettings,
+    required this.onConfirmExit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final items = [
+      (
+        title: 'Cards & Accounts Manager',
+        subtitle: 'Create & manage named Cash, Cards, and Bank/UPI accounts',
+        icon: Icons.credit_card_rounded,
+        onTap: onOpenManageAccounts,
+      ),
+      (
+        title: 'Refund Tracker & Interest',
+        subtitle: 'Track blocked refunds, days held & opportunity interest',
+        icon: Icons.receipt_long_outlined,
+        onTap: onOpenRefunds,
+      ),
+      (
+        title: 'Auto-Debit Alerts (Autopay)',
+        subtitle: 'Manage recurring debits & minimum balance reminders',
+        icon: Icons.notifications_active_outlined,
+        onTap: onOpenAutopay,
+      ),
+      (
+        title: 'SMS & Notification Auto-Detect',
+        subtitle: 'Configure Android SMS/app listeners & detection rules',
+        icon: Icons.sms_outlined,
+        onTap: onOpenAutoDetect,
+      ),
+      (
+        title: 'Bank Statement Import & PDF Analysis',
+        subtitle: 'Smart-sort CSV, Excel (.xlsx) or PDF statements & export reports',
+        icon: Icons.upload_file_rounded,
+        onTap: onOpenStatementImport,
+      ),
+      (
+        title: 'Budget Planner',
+        subtitle: 'Create and monitor spending limits (emergency-excluded)',
+        icon: Icons.account_balance_wallet_outlined,
+        onTap: onOpenBudget,
+      ),
+      (
+        title: 'Emergency Payments',
+        subtitle: 'View & record urgent expenses with mandatory reasons',
+        icon: Icons.emergency_outlined,
+        onTap: onOpenEmergency,
+      ),
+      (
+        title: 'Calendar View',
+        subtitle: 'Inspect daily net movement and scheduled cashflows',
+        icon: Icons.calendar_month_rounded,
+        onTap: onOpenCalendar,
+      ),
+      (
+        title: 'Trash & Recovery',
+        subtitle: 'Restore or permanently erase deleted records',
+        icon: Icons.delete_outline,
+        onTap: onOpenTrash,
+      ),
+      (
+        title: 'Appearance & Themes',
+        subtitle: 'Light, Dark, System modes and custom colour palettes',
+        icon: Icons.palette_outlined,
+        onTap: onOpenThemeSettings,
+      ),
+      (
+        title: 'Exit My Money',
+        subtitle: 'Close the application safely (data stays local)',
+        icon: Icons.logout,
+        onTap: onConfirmExit,
+      ),
+    ];
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(22, 12, 22, 100),
+      children: [
+        Text(
+          'More Tools',
+          style: TextStyle(
+            fontSize: 27,
+            fontWeight: FontWeight.bold,
+            color: palette.accent,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Utilities, imports, budgets, and preferences.',
+          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 18),
+        ...items.map(
+          (item) => Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Material(
+              color: palette.card,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(
+                  color: theme.colorScheme.outline.withValues(alpha: 0.35),
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                leading: CircleAvatar(
+                  backgroundColor: palette.accent.withValues(alpha: 0.12),
+                  child: Icon(item.icon, color: palette.accent, size: 20),
+                ),
+                title: Text(
+                  item.title,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  item.subtitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: item.onTap,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Center(
+          child: Text(
+            'My Money • Educational Purpose Only\nDeveloper: MyMoney Contributor',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontSize: 11.5,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

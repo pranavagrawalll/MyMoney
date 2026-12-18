@@ -1,0 +1,346 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/models/ui_transaction.dart';
+import 'package:mymoney/theme/app_theme.dart';
+import 'package:mymoney/utils/currency_formatter.dart';
+
+class TransactionTile extends StatelessWidget {
+  final Transaction transaction;
+  final ThemePalette palette;
+  final String currency;
+  final bool selectable;
+  final bool selectionMode;
+  final bool isSelected;
+  final bool isCollapsed;
+  final VoidCallback? onToggleSelect;
+  final VoidCallback? onEditEmergency;
+  final VoidCallback? onDelete;
+
+  const TransactionTile({
+    super.key,
+    required this.transaction,
+    required this.palette,
+    this.currency = '₹',
+    this.selectable = true,
+    this.selectionMode = false,
+    this.isSelected = false,
+    this.isCollapsed = false,
+    this.onToggleSelect,
+    this.onEditEmergency,
+    this.onDelete,
+  });
+
+  static String formatTime(DateTime date) {
+    final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+    final minute = date.minute.toString().padLeft(2, '0');
+    final period = date.hour >= 12 ? 'PM' : 'AM';
+    return '$hour:$minute $period';
+  }
+
+  static String formatDateHeading(DateTime date) {
+    const months = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(date.year, date.month, date.day);
+    if (day == today) return 'TODAY';
+    if (day == today.subtract(const Duration(days: 1))) return 'YESTERDAY';
+    return '${date.day} ${months[date.month - 1].toUpperCase()} ${date.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final incomeColor =
+        isDark ? const Color(0xFF4CD995) : const Color(0xFF159B70);
+    final expenseColor =
+        isDark ? const Color(0xFFFF7A6B) : const Color(0xFFE16D55);
+    final color = transaction.isTransfer
+        ? palette.chart
+        : (transaction.isIncome ? incomeColor : expenseColor);
+
+    const icons = {
+      'Food': Icons.restaurant_rounded,
+      'Groceries': Icons.local_grocery_store_outlined,
+      'Fuel': Icons.local_gas_station_outlined,
+      'Travel': Icons.directions_bus_rounded,
+      'Personal': Icons.account_circle_outlined,
+      'Work': Icons.work_outline_rounded,
+      'Salary': Icons.payments_outlined,
+      'Business': Icons.business_center_outlined,
+      'Shopping': Icons.shopping_bag_outlined,
+      'Bills': Icons.receipt_outlined,
+      'Subscriptions': Icons.subscriptions_outlined,
+      'Entertainment': Icons.movie_outlined,
+      'Health': Icons.medical_services_outlined,
+      'Education': Icons.school_outlined,
+    };
+
+    final metaLabel = transaction.isTransfer
+        ? '${transaction.method} • ${formatTime(transaction.date)}'
+        : '${transaction.category} • ${transaction.accountName ?? transaction.method} • ${formatTime(transaction.date)}';
+
+    final formattedAmount = transaction.isTransfer
+        ? CurrencyFormatter.format(transaction.amount, currency: currency)
+        : CurrencyFormatter.formatSigned(
+            transaction.amount,
+            isIncome: transaction.isIncome,
+            currency: currency,
+          );
+
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+      child: isCollapsed
+          ? const SizedBox.shrink()
+          : Container(
+              margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: theme.colorScheme.outline.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Row(
+        children: [
+          if (selectable && selectionMode)
+            Checkbox(
+              value: isSelected,
+              onChanged: (_) => onToggleSelect?.call(),
+            )
+          else
+            GestureDetector(
+              onLongPress: selectable ? onToggleSelect : null,
+              child: CircleAvatar(
+                backgroundColor: color.withValues(alpha: 0.14),
+                child: Icon(
+                  transaction.isTransfer
+                      ? Icons.sync_alt_rounded
+                      : transaction.isEmergency
+                      ? Icons.emergency_rounded
+                      : transaction.isInvestment
+                      ? Icons.trending_up_rounded
+                      : (icons[transaction.category] ?? Icons.receipt_long),
+                  color: color,
+                  size: 20,
+                ),
+              ),
+            ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onLongPress: selectable ? onToggleSelect : null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    transaction.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        metaLabel,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      if (transaction.isTransfer)
+                        _Badge(label: 'TRANSFER', color: palette.chart),
+                      if (transaction.isEmergency)
+                        _Badge(label: 'EMERGENCY', color: expenseColor),
+                      if (transaction.isInvestment)
+                        _Badge(label: 'INVESTMENT', color: palette.accent),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            formattedAmount,
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 14.5,
+              color: color,
+            ),
+          ),
+          if (!transaction.isInvestment && !(selectionMode && selectable))
+            PopupMenuButton<String>(
+              tooltip: 'Transaction options',
+              onSelected: (value) {
+                if (value == 'edit' && transaction.isEmergency) {
+                  onEditEmergency?.call();
+                } else if (value == 'delete') {
+                  onDelete?.call();
+                }
+              },
+              itemBuilder: (context) => [
+                if (transaction.isEmergency)
+                  const PopupMenuItem<String>(
+                    value: 'edit',
+                    child: Row(
+                      children: [
+                        Icon(Icons.edit_outlined),
+                        SizedBox(width: 10),
+                        Text('Edit emergency payment'),
+                      ],
+                    ),
+                  ),
+                const PopupMenuItem<String>(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(Icons.delete_outline),
+                      SizedBox(width: 10),
+                      Text('Move to Trash'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    ),
+    );
+  }
+}
+
+class _Badge extends StatelessWidget {
+  final String label;
+  final Color color;
+
+  const _Badge({required this.label, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 9.5,
+          fontWeight: FontWeight.w800,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
+class TransactionDateHeader extends StatelessWidget {
+  final DateTime date;
+  final List<Transaction> dayTransactions;
+  final ThemePalette palette;
+  final String currency;
+
+  const TransactionDateHeader({
+    super.key,
+    required this.date,
+    required this.dayTransactions,
+    required this.palette,
+    this.currency = '₹',
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final incomeColor =
+        isDark ? const Color(0xFF4CD995) : const Color(0xFF159B70);
+    final expenseColor =
+        isDark ? const Color(0xFFFF7A6B) : const Color(0xFFE16D55);
+
+    final income = dayTransactions
+        .where((t) => t.isIncome && !t.isInvestment && !t.isTransfer)
+        .fold<double>(0, (sum, t) => sum + t.amount);
+    final expense = dayTransactions
+        .where((t) => !t.isIncome && !t.isTransfer)
+        .fold<double>(0, (sum, t) => sum + t.amount);
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  TransactionTile.formatDateHeading(date),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                    color: palette.accent,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${dayTransactions.length} transaction${dayTransactions.length == 1 ? '' : 's'}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (income > 0)
+            Text(
+              CurrencyFormatter.format(
+                income,
+                currency: currency,
+                showPositiveSign: true,
+              ),
+              style: TextStyle(
+                color: incomeColor,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          if (income > 0 && expense > 0) const SizedBox(width: 10),
+          if (expense > 0)
+            Text(
+              CurrencyFormatter.formatSigned(
+                expense,
+                isIncome: false,
+                currency: currency,
+              ),
+              style: TextStyle(
+                color: expenseColor,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

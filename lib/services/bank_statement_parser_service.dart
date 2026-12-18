@@ -97,10 +97,18 @@ class BankStatementParserService {
 
   static const List<String> supportedCategories = [
     'Food',
+    'Groceries',
     'Travel',
+    'Fuel',
     'Shopping',
     'Bills',
+    'Subscriptions',
+    'Entertainment',
     'Health',
+    'Education',
+    'Investment',
+    'Salary',
+    'Refund',
     'Work',
     'Transfer',
     'Personal',
@@ -1098,38 +1106,76 @@ class BankStatementParserService {
   }
 
   static String inferCategory(String desc, {required bool isIncome}) {
-    final d = desc.toLowerCase();
+    final d = desc.toLowerCase().replaceAll(RegExp(r'[/_\-|.,]+'), ' ');
     if (isIncome) {
-      if (RegExp(r'\b(salary|payroll|stipend|wage|bonus)\b').hasMatch(d)) {
-        return 'Work';
+      if (RegExp(r'\b(salary|payroll|stipend|wage|bonus|ctc)\b').hasMatch(d)) {
+        return 'Salary';
       }
-      if (RegExp(r'\b(refund|reversal|cashback)\b').hasMatch(d)) {
-        return 'Shopping';
+      if (RegExp(r'\b(refund|reversal|cashback|chargeback)\b').hasMatch(d)) {
+        return 'Refund';
+      }
+      if (RegExp(r'\b(dividend|interest|yield|redemption|payout|mf)\b')
+          .hasMatch(d)) {
+        return 'Investment';
+      }
+      if (RegExp(r'\b(transfer|neft|rtgs|imps|self)\b').hasMatch(d)) {
+        return 'Transfer';
       }
       return 'Work';
     }
+
     if (RegExp(
-      r'\b(swiggy|zomato|cafe|coffee|starbucks|mcdonald|domino|pizza|restaurant|dining|bakery|grocer|blinkit|zepto|instamart|bigbasket|dmart)\b',
+      r'\b(blinkit|zepto|instamart|bigbasket|dmart|jiomart|grocer|grocery|supermarket|kirana|fresh|vegetables|dairy|milk)\b',
+    ).hasMatch(d)) {
+      return 'Groceries';
+    }
+    if (RegExp(
+      r'\b(petrol|diesel|fuel|hpcl|bpcl|iocl|indianoil|indian oil|shell|cng|bunk|pump)\b',
+    ).hasMatch(d)) {
+      return 'Fuel';
+    }
+    if (RegExp(
+      r'\b(swiggy|zomato|cafe|coffee|starbucks|mcdonald|domino|pizza|kfc|burger|restaurant|dining|bakery|chai|tea|canteen|mess|food)\b',
     ).hasMatch(d)) {
       return 'Food';
     }
     if (RegExp(
-      r'\b(uber|ola|rapido|metro|irctc|railway|flight|indigo|airlines|petrol|diesel|fuel|hpcl|bpcl|iocl|fastag|toll|parking|cab)\b',
+      r'\b(netflix|spotify|prime video|hotstar|jiohotstar|youtube|icloud|google one|adobe|chatgpt|openai|subscription|membership)\b',
+    ).hasMatch(d)) {
+      return 'Subscriptions';
+    }
+    if (RegExp(
+      r'\b(bookmyshow|pvr|inox|cinema|movie|concert|steam|playstation|xbox|gaming)\b',
+    ).hasMatch(d)) {
+      return 'Entertainment';
+    }
+    if (RegExp(
+      r'\b(uber|ola|rapido|metro|irctc|railway|flight|indigo|vistara|air india|makemytrip|goibibo|redbus|fastag|toll|parking|cab|hotel|oyo|airbnb)\b',
     ).hasMatch(d)) {
       return 'Travel';
     }
     if (RegExp(
-      r'\b(amazon|flipkart|myntra|ajio|nykaa|retail|store|mall|mart|decathlon|apple store|croma)\b',
+      r'\b(zerodha|groww|upstox|angel|kuvera|coin|sip|mutual fund|nse|bse|stock|sgb|ppf|nps)\b',
+    ).hasMatch(d)) {
+      return 'Investment';
+    }
+    if (RegExp(
+      r'\b(udemy|coursera|school|college|tuition|university|fees|exam|book|books|unacademy|stationery)\b',
+    ).hasMatch(d)) {
+      return 'Education';
+    }
+    if (RegExp(
+      r'\b(amazon|flipkart|myntra|ajio|nykaa|meesho|retail|store|mall|mart|decathlon|apple store|croma|reliance digital|tata cliq|ikea|zudio|westside)\b',
     ).hasMatch(d)) {
       return 'Shopping';
     }
     if (RegExp(
-      r'\b(electricity|water|gas|jio|airtel|vodafone|vi\b|broadband|fiber|recharge|bill|rent|maintenance|emi|loan|insurance|lic)\b',
+      r'\b(electricity|water|gas|bescom|msedcl|tata power|adani|jio|airtel|vodafone|vi|broadband|fiber|recharge|bill|rent|maintenance|emi|loan|insurance|lic)\b',
     ).hasMatch(d)) {
       return 'Bills';
     }
     if (RegExp(
-      r'\b(pharma|apollo|medplus|hospital|clinic|doctor|diagnostic|1mg|netmeds|health)\b',
+      r'\b(pharma|pharmacy|apollo|medplus|pharmeasy|1mg|netmeds|hospital|clinic|doctor|diagnostic|lab|health|dental|medical)\b',
     ).hasMatch(d)) {
       return 'Health';
     }

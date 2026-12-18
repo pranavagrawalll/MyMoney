@@ -1,0 +1,274 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/utils/currency_formatter.dart';
+import 'package:mymoney/widgets/dashboard_layouts/dashboard_shared_widgets.dart';
+
+/// Preset 1: Clean Bento Light/Dark (V22 / V63)
+/// Airy bento card grid, stat tiles, horizontal cashflow comparison bars & account share donut.
+class CleanBentoDashboardLayout extends StatelessWidget {
+  final DashboardViewData data;
+  final bool wide;
+
+  const CleanBentoDashboardLayout({
+    super.key,
+    required this.data,
+    required this.wide,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final incomeColor =
+        isDark ? const Color(0xFF4CD995) : const Color(0xFF159B70);
+    final expenseColor =
+        isDark ? const Color(0xFFFF7A6B) : const Color(0xFFE16D55);
+    final palette = data.palette;
+
+    final hero = DashboardHeroBalanceCard(data: data);
+    final kpis = Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: DashboardSummaryKpiCard(
+                title: 'Monthly Income',
+                amount: data.monthlyIncome,
+                currency: data.currency,
+                icon: Icons.trending_up_rounded,
+                color: incomeColor,
+                cardColor: palette.card,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: DashboardSummaryKpiCard(
+                title: 'Monthly Expenses',
+                amount: data.monthlyExpense,
+                currency: data.currency,
+                icon: Icons.trending_down_rounded,
+                color: expenseColor,
+                cardColor: palette.card,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: data.onOpenInvestment,
+          child: DashboardSummaryKpiCard(
+            title: 'Invested Capital (Separate Portfolio)',
+            amount: data.totalInvestedAmount,
+            currency: data.currency,
+            icon: Icons.account_balance_wallet_outlined,
+            color: palette.accent,
+            cardColor: palette.card,
+            trailingHint: 'Open Portfolio →',
+          ),
+        ),
+      ],
+    );
+
+    final shareDonutCard = _AccountShareDonutCard(
+      data: data,
+      incomeColor: incomeColor,
+      expenseColor: expenseColor,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (wide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 6, child: hero),
+              const SizedBox(width: 16),
+              Expanded(flex: 6, child: kpis),
+            ],
+          )
+        else ...[
+          hero,
+          const SizedBox(height: 16),
+          DashboardQuickActionsBar(data: data),
+          const SizedBox(height: 18),
+          kpis,
+        ],
+        if (wide) ...[
+          const SizedBox(height: 18),
+          DashboardQuickActionsBar(data: data),
+        ],
+        const SizedBox(height: 18),
+        if (wide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 7, child: shareDonutCard),
+              const SizedBox(width: 16),
+              Expanded(flex: 5, child: DashboardBudgetCard(data: data)),
+            ],
+          )
+        else ...[
+          shareDonutCard,
+          const SizedBox(height: 16),
+          DashboardBudgetCard(data: data),
+        ],
+        const SizedBox(height: 24),
+        DashboardAccountsSection(data: data),
+        const SizedBox(height: 24),
+        DashboardRecentSection(data: data),
+      ],
+    );
+  }
+}
+
+class _AccountShareDonutCard extends StatelessWidget {
+  final DashboardViewData data;
+  final Color incomeColor;
+  final Color expenseColor;
+
+  const _AccountShareDonutCard({
+    required this.data,
+    required this.incomeColor,
+    required this.expenseColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = data.palette;
+    final maxBar = [
+      data.monthlyIncome,
+      data.monthlyExpense,
+      data.totalInvestedAmount,
+      1.0,
+    ].reduce((a, b) => a > b ? a : b);
+
+    final slices = [
+      (value: data.cashBalance.clamp(0.0, double.infinity), color: const Color(0xFFE89B1E)),
+      (value: data.cardBalance.clamp(0.0, double.infinity), color: palette.accent),
+      (value: data.upiBalance.clamp(0.0, double.infinity), color: palette.chart),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: theme.colorScheme.outline.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 84,
+            height: 84,
+            child: CustomPaint(
+              painter: MultiSliceDonutPainter(
+                slices: slices,
+                emptyTrackColor: palette.chart.withValues(alpha: 0.14),
+              ),
+              child: Center(
+                child: Text(
+                  'Mix',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: palette.accent,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Cashflow & Portfolio Mix',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14.5,
+                    color: palette.accent,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _HorizBar(
+                  label: 'Income',
+                  value: data.monthlyIncome,
+                  max: maxBar,
+                  color: incomeColor,
+                  currency: data.currency,
+                ),
+                const SizedBox(height: 7),
+                _HorizBar(
+                  label: 'Expense',
+                  value: data.monthlyExpense,
+                  max: maxBar,
+                  color: expenseColor,
+                  currency: data.currency,
+                ),
+                const SizedBox(height: 7),
+                _HorizBar(
+                  label: 'Invested',
+                  value: data.totalInvestedAmount,
+                  max: maxBar,
+                  color: palette.chart,
+                  currency: data.currency,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HorizBar extends StatelessWidget {
+  final String label;
+  final double value;
+  final double max;
+  final Color color;
+  final String currency;
+
+  const _HorizBar({
+    required this.label,
+    required this.value,
+    required this.max,
+    required this.color,
+    required this.currency,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(label, style: const TextStyle(fontSize: 11.5)),
+            ),
+            Text(
+              CurrencyFormatter.format(value, currency: currency),
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+        const SizedBox(height: 3),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: max <= 0 ? 0 : (value / max).clamp(0.0, 1.0),
+            minHeight: 6,
+            color: color,
+            backgroundColor: color.withValues(alpha: 0.14),
+          ),
+        ),
+      ],
+    );
+  }
+}

@@ -10,8 +10,9 @@ import 'package:mymoney/repositories/transaction_repository.dart';
 import 'package:mymoney/services/bank_statement_parser_service.dart';
 import 'package:mymoney/services/statement_analysis_service.dart';
 import 'package:mymoney/widgets/statement_analysis_screen.dart';
+import 'package:mymoney/widgets/statement_drop_zone_dialog.dart';
 
-enum StatementImportMode { autoFeed, analyse }
+enum StatementImportMode { autoFeed, analyse, doNothing }
 
 const MethodChannel _nativeFileDialogChannel = MethodChannel(
   'mymoney/native_file_dialog',
@@ -58,7 +59,11 @@ Future<void> startBankStatementImportFlow({
   final navigator = Navigator.of(context);
 
   try {
-    final pickedFile = await _pickStatementFile();
+    final pickedFile = await showAnimatedStatementDropZoneDialog(
+      context: context,
+      onPickFile: _pickStatementFile,
+      accentColor: accentColor,
+    );
     if (pickedFile == null) return;
 
     final fileName = pickedFile.name;
@@ -97,17 +102,32 @@ Future<void> startBankStatementImportFlow({
     }
 
     final mode = await showStatementImportModeDialog(context, parsed);
-    if (!context.mounted || mode == null) return;
+    if (!context.mounted ||
+        mode == null ||
+        mode == StatementImportMode.doNothing) {
+      return;
+    }
 
     if (mode == StatementImportMode.analyse) {
+      final reviewedParsed = await navigator.push<ParsedStatementResult>(
+        MaterialPageRoute(
+          builder: (_) => StatementCategoryReviewScreen(
+            parsed: parsed,
+            accentColor: accentColor,
+            cardColor: cardColor,
+          ),
+        ),
+      );
+      if (!context.mounted || reviewedParsed == null) return;
+
       final sections = await showStatementReportSectionPicker(context);
       if (!context.mounted || sections == null || sections.isEmpty) return;
-      final report = StatementAnalysisReport.fromParsed(parsed);
+      final report = StatementAnalysisReport.fromParsed(reviewedParsed);
       await navigator.push(
         MaterialPageRoute(
           builder: (_) => StatementAnalysisScreen(
             report: report,
-            parsedSource: parsed,
+            parsedSource: reviewedParsed,
             initialSections: sections,
             accentColor: accentColor,
             cardColor: cardColor,
@@ -187,9 +207,9 @@ Future<StatementImportMode?> showStatementImportModeDialog(
             _ModeOptionCard(
               icon: Icons.playlist_add_check_rounded,
               color: const Color(0xFF159B70),
-              title: 'Auto Feed',
+              title: 'Auto feed',
               subtitle:
-                  'Review duplicates, pick Cash / Card / UPI, and import directly into My Money & account balances.',
+                  'Smart-sort categories, review duplicates, pick Cash / Card / UPI, and import directly into My Money.',
               onTap: () => Navigator.of(
                 dialogContext,
               ).pop(StatementImportMode.autoFeed),
@@ -198,24 +218,215 @@ Future<StatementImportMode?> showStatementImportModeDialog(
             _ModeOptionCard(
               icon: Icons.analytics_outlined,
               color: const Color(0xFF2878B5),
-              title: 'Analyse (Standalone Report)',
+              title: 'Analyse',
               subtitle:
-                  'Generate custom visual charts & export a PDF report without changing any account balances.',
+                  'Review smart-sorted categories, generate visual charts & export PDF without changing any balances.',
               onTap: () => Navigator.of(
                 dialogContext,
               ).pop(StatementImportMode.analyse),
             ),
+            const SizedBox(height: 10),
+            _ModeOptionCard(
+              icon: Icons.close_rounded,
+              color: const Color(0xFF6B7280),
+              title: 'Do nothing',
+              subtitle:
+                  'Close this file without importing transactions or running analysis.',
+              onTap: () => Navigator.of(
+                dialogContext,
+              ).pop(StatementImportMode.doNothing),
+            ),
           ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(),
-          child: const Text('Cancel'),
-        ),
-      ],
     ),
   );
+}
+
+class StatementCategoryReviewScreen extends StatefulWidget {
+  final ParsedStatementResult parsed;
+  final Color accentColor;
+  final Color cardColor;
+
+  const StatementCategoryReviewScreen({
+    super.key,
+    required this.parsed,
+    required this.accentColor,
+    required this.cardColor,
+  });
+
+  @override
+  State<StatementCategoryReviewScreen> createState() =>
+      _StatementCategoryReviewScreenState();
+}
+
+class _StatementCategoryReviewScreenState
+    extends State<StatementCategoryReviewScreen> {
+  late final List<ParsedStatementTransaction> _rows;
+  bool _onlyUncategorized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _rows = List<ParsedStatementTransaction>.from(widget.parsed.transactions);
+  }
+
+  String _fmtDate(DateTime dt) =>
+      '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final autoSortedCount = _rows.where((r) => r.category != 'Other').length;
+    final otherCount = _rows.length - autoSortedCount;
+    final visibleIndices = <int>[
+      for (var i = 0; i < _rows.length; i++)
+        if (!_onlyUncategorized || _rows[i].category == 'Other') i,
+    ];
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Review Smart Categories')),
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            decoration: BoxDecoration(
+              color: widget.cardColor,
+              border: Border(
+                bottom: BorderSide(
+                  color: theme.dividerColor.withValues(alpha: 0.45),
+                ),
+              ),
+            ),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Chip(label: Text('$autoSortedCount Auto-sorted')),
+                if (otherCount > 0) Chip(label: Text('$otherCount Other')),
+                FilterChip(
+                  label: const Text("Show Only 'Other'"),
+                  selected: _onlyUncategorized,
+                  onSelected: otherCount == 0
+                      ? null
+                      : (v) => setState(() => _onlyUncategorized = v),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: visibleIndices.isEmpty
+                ? const Center(
+                    child: Text('Every transaction has a specific category!'),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.all(14),
+                    itemCount: visibleIndices.length,
+                    itemBuilder: (ctx, pos) {
+                      final idx = visibleIndices[pos];
+                      final tx = _rows[idx];
+                      final cats = <String>{
+                        ...BankStatementParserService.supportedCategories,
+                        tx.category,
+                      }.toList();
+                      return Card(
+                        color: widget.cardColor,
+                        elevation: 0,
+                        margin: const EdgeInsets.only(bottom: 10),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      tx.title,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14.5,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${_fmtDate(tx.date)} • ${tx.isIncome ? '+' : '-'}₹${tx.amount.toStringAsFixed(0)}',
+                                      style: theme.textTheme.bodySmall,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              DropdownButton<String>(
+                                value: tx.category,
+                                isDense: true,
+                                items: cats
+                                    .map(
+                                      (c) => DropdownMenuItem(
+                                        value: c,
+                                        child: Text(c),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (val) {
+                                  if (val != null) {
+                                    setState(() {
+                                      _rows[idx] = tx.copyWith(category: val);
+                                    });
+                                  }
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          SafeArea(
+            top: false,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              decoration: BoxDecoration(
+                color: widget.cardColor,
+                border: Border(
+                  top: BorderSide(
+                    color: theme.dividerColor.withValues(alpha: 0.45),
+                  ),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${_rows.length} transactions ready for analysis',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  FilledButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).pop(
+                        ParsedStatementResult(
+                          fileName: widget.parsed.fileName,
+                          fileType: widget.parsed.fileType,
+                          transactions: _rows,
+                          warnings: widget.parsed.warnings,
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.analytics_outlined),
+                    label: const Text('Continue to Analyse'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ModeOptionCard extends StatelessWidget {
@@ -324,6 +535,7 @@ class _StatementAutoFeedReviewScreenState
   late final List<_ReviewRowItem> _items;
   late String _defaultAccountId;
   bool _saving = false;
+  bool _onlyOtherCategories = false;
 
   List<FinanceAccount> get _selectableAccounts => widget.accounts
       .where(
@@ -519,6 +731,12 @@ class _StatementAutoFeedReviewScreenState
       }
     }
 
+    final visibleItems = _onlyOtherCategories
+        ? _items.where((i) => i.category == 'Other').toList()
+        : _items;
+    final autoSortedCount = _items.where((i) => i.category != 'Other').length;
+    final otherCategoryCount = _items.length - autoSortedCount;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Review Statement Import'),
@@ -571,6 +789,19 @@ class _StatementAutoFeedReviewScreenState
                     ),
                     Chip(label: Text('${_items.length} Parsed')),
                     Chip(
+                      label: Text('$autoSortedCount Auto-sorted'),
+                      backgroundColor: widget.accentColor.withValues(
+                        alpha: 0.12,
+                      ),
+                    ),
+                    if (otherCategoryCount > 0)
+                      FilterChip(
+                        label: Text("Review 'Other' ($otherCategoryCount)"),
+                        selected: _onlyOtherCategories,
+                        onSelected: (v) =>
+                            setState(() => _onlyOtherCategories = v),
+                      ),
+                    Chip(
                       label: Text('$_readyInsertCount New'),
                       backgroundColor: const Color(0xFF159B70).withValues(alpha: 0.14),
                     ),
@@ -620,9 +851,9 @@ class _StatementAutoFeedReviewScreenState
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.all(14),
-              itemCount: _items.length,
+              itemCount: visibleItems.length,
               itemBuilder: (context, index) {
-                final item = _items[index];
+                final item = visibleItems[index];
                 final parsed = item.parsed;
                 final categories = <String>{
                   ...BankStatementParserService.supportedCategories,

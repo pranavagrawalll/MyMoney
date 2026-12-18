@@ -1,0 +1,362 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/main.dart';
+import 'package:mymoney/models/finance_account.dart';
+import 'package:mymoney/repositories/account_repository.dart';
+import 'package:mymoney/theme/app_theme.dart';
+import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
+import 'package:mymoney/widgets/charts/chart_zoom_controller.dart';
+import 'package:mymoney/widgets/charts/interactive_chart_viewport.dart';
+import 'package:mymoney/widgets/financial_analysis_charts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('ChartZoomController & ChartMath edge cases', () {
+    test('handles empty, single-item, flat, and extreme outlier bounds safely', () {
+      final ctrl = ChartZoomController();
+
+      final empty = ctrl.slice(0);
+      expect(empty.isEmpty, isTrue);
+      expect(empty.visibleCount, 0);
+
+      final single = ctrl.slice(1);
+      expect(single.isSinglePoint, isTrue);
+      expect(single.visibleCount, 1);
+
+      ctrl.zoomBy(double.nan, totalCount: 10);
+      ctrl.zoomBy(-5, totalCount: 10);
+      ctrl.zoomBy(500, totalCount: 10, minVisibleItems: 3);
+      final clamped = ctrl.slice(10, minVisibleItems: 3);
+      expect(clamped.visibleCount, greaterThanOrEqualTo(3));
+
+      ctrl.reset();
+      expect(ctrl.isZoomed, isFalse);
+
+      final emptyBounds = ChartMath.safeBounds(const []);
+      expect(emptyBounds.min, 0);
+      expect(emptyBounds.max, 100);
+
+      final flatBounds = ChartMath.safeBounds(const [500.0, 500.0, double.nan]);
+      expect(flatBounds.max > flatBounds.min, isTrue);
+
+      final outlierBounds = ChartMath.safeBounds(const [10.0, 15.0, 1000000.0]);
+      expect(outlierBounds.min.isFinite, isTrue);
+      expect(outlierBounds.max > 1000000.0, isTrue);
+
+      expect(ChartMath.pickTickIndices(0), isEmpty);
+      expect(ChartMath.pickTickIndices(1), [0]);
+      expect(ChartMath.pickTickIndices(100, maxTicks: 5).length, lessThanOrEqualTo(6));
+    });
+
+    test('zoomIn, panByFraction, showLastItems, and reset stay in [0, 1]', () {
+      final ctrl = ChartZoomController();
+      ctrl.zoomIn(focalFraction: 0.75, totalCount: 60, minVisibleItems: 4);
+      expect(ctrl.isZoomed, isTrue);
+      expect(ctrl.zoomLevel, greaterThan(1.2));
+
+      ctrl.panByFraction(-10.0);
+      expect(ctrl.startFraction, closeTo(0.0, 1e-6));
+
+      ctrl.panByFraction(10.0);
+      expect(ctrl.endFraction, closeTo(1.0, 1e-6));
+
+      ctrl.showLastItems(15, 60);
+      final w = ctrl.slice(60);
+      expect(w.endIndex, 59);
+      expect(w.visibleCount, 15);
+
+      ctrl.reset();
+      expect(ctrl.isZoomed, isFalse);
+      expect(ctrl.slice(60).visibleCount, 60);
+    });
+  });
+
+  group('InteractiveChartViewport interactions', () {
+    testWidgets('supports button zoom (+/-/Reset), scroll wheel zoom, and synced controllers', (
+      WidgetTester tester,
+    ) async {
+      final shared = ChartZoomController();
+      addTearDown(shared.dispose);
+      int? lastVisibleCountA;
+      int? lastVisibleCountB;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                InteractiveChartViewport(
+                  controller: shared,
+                  itemCount: 40,
+                  minVisibleItems: 4,
+                  height: 180,
+                  title: 'Synced Main',
+                  builder: (context, window, _) {
+                    lastVisibleCountA = window.visibleCount;
+                    return const ColoredBox(color: Colors.blueGrey);
+                  },
+                ),
+                InteractiveChartViewport(
+                  controller: shared,
+                  itemCount: 40,
+                  minVisibleItems: 4,
+                  height: 90,
+                  showZoomControls: false,
+                  builder: (context, window, _) {
+                    lastVisibleCountB = window.visibleCount;
+                    return const ColoredBox(color: Colors.teal);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(lastVisibleCountA, 40);
+      expect(lastVisibleCountB, 40);
+      expect(find.text('1.0x'), findsOneWidget);
+
+      // Zoom in via + button
+      await tester.tap(find.byIcon(Icons.add_rounded));
+      await tester.pump();
+      expect(shared.isZoomed, isTrue);
+      expect(lastVisibleCountA, lessThan(40));
+      expect(lastVisibleCountB, lastVisibleCountA);
+      expect(find.byIcon(Icons.fit_screen_rounded), findsOneWidget);
+
+      // Mouse wheel scroll up zooms in further
+      final center = tester.getCenter(find.byType(InteractiveChartViewport).first);
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      tester.binding.handlePointerEvent(pointer.hover(center));
+      tester.binding.handlePointerEvent(pointer.scroll(const Offset(0, -120)));
+      await tester.pump();
+      final afterWheelCount = lastVisibleCountA!;
+      expect(afterWheelCount, lessThanOrEqualTo(30));
+
+      // Reset zoom restores 1.0x and full 40 items across both synced panes
+      await tester.tap(find.byIcon(Icons.fit_screen_rounded));
+      await tester.pump();
+      expect(shared.isZoomed, isFalse);
+      expect(lastVisibleCountA, 40);
+      expect(lastVisibleCountB, 40);
+      expect(find.text('1.0x'), findsOneWidget);
+    });
+  });
+
+  group('Consolidated 5-section My Money shell', () {
+    late Directory testDbDir;
+
+    setUpAll(() async {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+      testDbDir = await Directory.systemTemp.createTemp('mymoney_nav_test_');
+      AppDatabase.setDatabasePathForTesting('${testDbDir.path}/mymoney.db');
+    });
+
+    tearDownAll(() async {
+      await AppDatabase.instance.close();
+      AppDatabase.setDatabasePathForTesting(null);
+      if (await testDbDir.exists()) {
+        await testDbDir.delete(recursive: true);
+      }
+    });
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      await AppDatabase.instance.close();
+      final db = await AppDatabase.instance.database;
+      await db.delete('finance_transactions');
+      await db.delete('transfers');
+      await db.delete('accounts');
+      final repo = AccountRepository();
+      await repo.addAccount(
+        const FinanceAccount(id: 'c1', name: 'Cash', type: 'Cash', balance: 5000),
+      );
+      await repo.addAccount(
+        const FinanceAccount(id: 'c2', name: 'Card', type: 'Card', balance: 10000),
+      );
+      await repo.addAccount(
+        const FinanceAccount(id: 'c3', name: 'UPI', type: 'UPI', balance: 3000),
+      );
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    tearDown(() async {
+      await AppDatabase.instance.close();
+    });
+
+    testWidgets('uses 5 top-level sections, exposes Quick Actions & Market Watch inside Investment', (
+      WidgetTester tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 820));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(const MyMoneyApp());
+      for (var i = 0; i < 30; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump();
+        if (find.text('Good day! 👋').evaluate().isNotEmpty) break;
+      }
+
+      // 5 sidebar sections cleanly present; standalone Market Watch tab consolidated inside Investment
+      expect(find.text('My Money'), findsOneWidget);
+      expect(find.text('Home'), findsAtLeastNWidgets(1));
+      expect(find.text('Transactions'), findsOneWidget);
+      expect(find.text('Analysis'), findsOneWidget);
+      expect(find.text('Investment'), findsOneWidget);
+      expect(find.text('More'), findsOneWidget);
+      expect(find.text('Market Watch'), findsNothing);
+
+      // Quick Actions on Home
+      expect(find.text('Transfer'), findsAtLeastNWidgets(1));
+      expect(find.text('Emergency'), findsOneWidget);
+
+      // Switch to Investment -> reveals Portfolio + Market Watch switcher
+      await tester.tap(find.text('Investment'));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 120)));
+      await tester.pump();
+      expect(find.text('Portfolio'), findsOneWidget);
+      expect(find.text('Market Watch'), findsOneWidget);
+
+      // Switch to Transactions -> reveals List / Calendar switcher
+      await tester.tap(find.text('Transactions'));
+      await tester.pump();
+      expect(find.text('List'), findsOneWidget);
+      expect(find.text('Calendar'), findsOneWidget);
+
+      // Switch to Analysis -> reveals Analytics / Budgets / Emergency switchers
+      await tester.tap(find.text('Analysis'));
+      await tester.pump();
+      expect(find.text('Analytics'), findsOneWidget);
+      expect(find.text('Budgets'), findsOneWidget);
+      expect(find.text('Emergency'), findsOneWidget);
+
+      // Return to Home and verify Transfer sheet opens from Quick Action without error
+      await tester.tap(find.text('Home').first);
+      await tester.pump();
+      await tester.tap(find.text('Transfer').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Transfer Between Accounts'), findsOneWidget);
+      await tester.ensureVisible(find.byIcon(Icons.close).last);
+      await tester.tap(find.byIcon(Icons.close).last);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 250)));
+      await tester.pump(const Duration(seconds: 12));
+    });
+
+    testWidgets('renders cleanly across all 5 tabs on compact mobile layout (< 750 px)', (
+      WidgetTester tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(const MyMoneyApp());
+      for (var i = 0; i < 30; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump();
+        if (find.text('Good day! 👋').evaluate().isNotEmpty) break;
+      }
+
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(NavigationDestination), findsNWidgets(5));
+
+      for (final tab in ['Transactions', 'Analysis', 'Investment', 'More', 'Home']) {
+        await tester.tap(find.widgetWithText(NavigationDestination, tab));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+        await tester.pump();
+      }
+
+      // Verify Analysis -> Budgets and Emergency sub-tabs + Transactions -> Calendar on 390px mobile
+      await tester.tap(find.widgetWithText(NavigationDestination, 'Analysis'));
+      await tester.pump();
+      await tester.tap(find.text('Budgets'));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+      await tester.pump();
+      await tester.tap(find.text('Emergency').first);
+      await tester.pump();
+
+      await tester.tap(find.widgetWithText(NavigationDestination, 'Transactions'));
+      await tester.pump();
+      await tester.tap(find.text('Calendar'));
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pump(const Duration(seconds: 12));
+    });
+
+    testWidgets('FinancialAnalysisCharts handles dark mode, empty data, and single data point without error', (
+      WidgetTester tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final midnightPalette = ThemeController.builtInPresets['Midnight']!;
+
+      // Empty state check in dark mode
+      await tester.pumpWidget(
+        MaterialApp(
+          themeMode: ThemeMode.dark,
+          darkTheme: buildAppTheme(midnightPalette, Brightness.dark),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: FinancialAnalysisCharts(
+                transactions: const [],
+                accentColor: midnightPalette.accent,
+                cardColor: midnightPalette.card,
+                chartColor: midnightPalette.chart,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.textContaining('Add transactions'), findsWidgets);
+
+      // Single data point check in dark mode + zoom viewport present
+      await tester.pumpWidget(
+        MaterialApp(
+          themeMode: ThemeMode.dark,
+          darkTheme: buildAppTheme(midnightPalette, Brightness.dark),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: FinancialAnalysisCharts(
+                transactions: [
+                  (
+                    date: DateTime(2026, 12, 18),
+                    amount: 1500,
+                    isIncome: false,
+                    category: 'Food',
+                    isEmergency: false,
+                    isInvestment: false,
+                  ),
+                ],
+                accentColor: midnightPalette.accent,
+                cardColor: midnightPalette.card,
+                chartColor: midnightPalette.chart,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(InteractiveChartViewport), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+  });
+}

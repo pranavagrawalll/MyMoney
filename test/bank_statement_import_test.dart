@@ -84,7 +84,7 @@ Date,Narration,Withdrawal Amt,Deposit Amt,Closing Balance
       expect(result.transactions.length, 3);
       expect(result.transactions[0].isIncome, isTrue);
       expect(result.transactions[0].amount, 50000.0);
-      expect(result.transactions[0].category, 'Work');
+      expect(result.transactions[0].category, 'Salary');
 
       expect(result.transactions[1].isIncome, isFalse);
       expect(result.transactions[1].amount, 450.50);
@@ -659,9 +659,10 @@ This is a system generated statement
 
       await tester.tap(find.text('Open Mode'));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Auto Feed'), findsOneWidget);
-      expect(find.text('Analyse (Standalone Report)'), findsOneWidget);
-      await tester.tap(find.text('Analyse (Standalone Report)'));
+      expect(find.text('Auto feed'), findsOneWidget);
+      expect(find.text('Analyse'), findsOneWidget);
+      expect(find.text('Do nothing'), findsOneWidget);
+      await tester.tap(find.text('Analyse'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(pickedMode, StatementImportMode.analyse);
 
@@ -755,6 +756,11 @@ This is a system generated statement
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text(StatementReportSection.topMerchantsTable.title), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.textContaining('Largest Transactions'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       // Unselected sections should not render.
       expect(find.text(StatementReportSection.amountHistogram.title), findsNothing);
       expect(find.text('BLINKIT'), findsNothing);

@@ -1,0 +1,213 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/models/finance_account.dart';
+import 'package:mymoney/models/ui_transaction.dart';
+import 'package:mymoney/repositories/budget_repository.dart';
+import 'package:mymoney/theme/app_theme.dart';
+import 'package:mymoney/widgets/dashboard_layouts/analytics_suite_layout.dart';
+import 'package:mymoney/widgets/dashboard_layouts/clean_bento_layout.dart';
+import 'package:mymoney/widgets/dashboard_layouts/dashboard_shared_widgets.dart';
+import 'package:mymoney/widgets/dashboard_layouts/portal_glass_layout.dart';
+import 'package:mymoney/widgets/dashboard_layouts/split_summary_layout.dart';
+
+class OverviewScreen extends StatelessWidget {
+  final ThemePalette palette;
+  final DashboardLayoutPreset layoutPreset;
+  final String currency;
+  final bool isLoading;
+  final String? loadError;
+  final double totalBalance;
+  final double monthlyIncome;
+  final double monthlyExpense;
+  final double totalInvestedAmount;
+  final double cashBalance;
+  final double cardBalance;
+  final double upiBalance;
+  final List<FinanceAccount> accounts;
+  final BudgetRecord? homeBudget;
+  final bool budgetOverviewLoading;
+  final List<Transaction> recentTransactions;
+  final VoidCallback onRetry;
+  final VoidCallback onAddTransaction;
+  final VoidCallback onAddEmergency;
+  final VoidCallback onTransfer;
+  final VoidCallback onManageAccounts;
+  final VoidCallback onImportStatement;
+  final VoidCallback onOpenBudget;
+  final VoidCallback onOpenRefunds;
+  final VoidCallback onOpenAutopay;
+  final VoidCallback onViewAllTransactions;
+  final VoidCallback onOpenInvestment;
+  final VoidCallback? onOpenCustomizeLayout;
+  final Future<void> Function(Transaction) onEditEmergency;
+  final Future<void> Function(Transaction) onDeleteTransaction;
+
+  const OverviewScreen({
+    super.key,
+    required this.palette,
+    this.layoutPreset = DashboardLayoutPreset.cleanBento,
+    required this.currency,
+    required this.isLoading,
+    required this.loadError,
+    required this.totalBalance,
+    required this.monthlyIncome,
+    required this.monthlyExpense,
+    required this.totalInvestedAmount,
+    required this.cashBalance,
+    required this.cardBalance,
+    required this.upiBalance,
+    this.accounts = const [],
+    required this.homeBudget,
+    required this.budgetOverviewLoading,
+    required this.recentTransactions,
+    required this.onRetry,
+    required this.onAddTransaction,
+    required this.onAddEmergency,
+    required this.onTransfer,
+    required this.onManageAccounts,
+    required this.onImportStatement,
+    required this.onOpenBudget,
+    required this.onOpenRefunds,
+    required this.onOpenAutopay,
+    required this.onViewAllTransactions,
+    required this.onOpenInvestment,
+    this.onOpenCustomizeLayout,
+    required this.onEditEmergency,
+    required this.onDeleteTransaction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    if (isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (loadError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.error_outline, size: 42),
+              const SizedBox(height: 12),
+              const Text('Could not load your financial data.'),
+              const SizedBox(height: 8),
+              Text(loadError!, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              FilledButton(onPressed: onRetry, child: const Text('Retry')),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final viewData = DashboardViewData(
+      palette: palette,
+      currency: currency,
+      totalBalance: totalBalance,
+      monthlyIncome: monthlyIncome,
+      monthlyExpense: monthlyExpense,
+      totalInvestedAmount: totalInvestedAmount,
+      cashBalance: cashBalance,
+      cardBalance: cardBalance,
+      upiBalance: upiBalance,
+      accounts: accounts,
+      homeBudget: homeBudget,
+      budgetOverviewLoading: budgetOverviewLoading,
+      recentTransactions: recentTransactions,
+      onAddTransaction: onAddTransaction,
+      onAddEmergency: onAddEmergency,
+      onTransfer: onTransfer,
+      onManageAccounts: onManageAccounts,
+      onImportStatement: onImportStatement,
+      onOpenBudget: onOpenBudget,
+      onOpenRefunds: onOpenRefunds,
+      onOpenAutopay: onOpenAutopay,
+      onViewAllTransactions: onViewAllTransactions,
+      onOpenInvestment: onOpenInvestment,
+      onEditEmergency: onEditEmergency,
+      onDeleteTransaction: onDeleteTransaction,
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 780;
+        final splitWide = constraints.maxWidth >= 860;
+
+        final layoutWidget = switch (layoutPreset) {
+          DashboardLayoutPreset.cleanBento => CleanBentoDashboardLayout(
+            data: viewData,
+            wide: wide,
+          ),
+          DashboardLayoutPreset.portalGlass => PortalGlassDashboardLayout(
+            data: viewData,
+            wide: wide,
+          ),
+          DashboardLayoutPreset.analyticsSuite => AnalyticsSuiteDashboardLayout(
+            data: viewData,
+            wide: wide,
+          ),
+          DashboardLayoutPreset.splitSummary => SplitSummaryDashboardLayout(
+            data: viewData,
+            wide: splitWide,
+          ),
+        };
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(22, 12, 22, 108),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Good day! 👋',
+                          style: TextStyle(
+                            fontSize: 27,
+                            fontWeight: FontWeight.bold,
+                            color: palette.accent,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Here is your financial overview.',
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (onOpenCustomizeLayout != null)
+                    Tooltip(
+                      message: 'Switch dashboard layout & colours',
+                      child: ActionChip(
+                        avatar: Icon(
+                          layoutPreset.icon,
+                          size: 16,
+                          color: palette.accent,
+                        ),
+                        label: Text(
+                          layoutPreset.label,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        onPressed: onOpenCustomizeLayout,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              layoutWidget,
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

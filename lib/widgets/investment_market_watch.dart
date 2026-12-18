@@ -1,13 +1,18 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mymoney/models/investment_market_price.dart';
+import 'package:mymoney/services/investment_historical_price_service.dart';
 import 'package:mymoney/services/investment_price_refresh_manager.dart';
 import 'package:mymoney/widgets/investment_price_history_section.dart';
 import 'package:mymoney/widgets/copper_scrap_market_section.dart';
 import 'package:mymoney/widgets/physical_copper_benchmark_section.dart';
 
 class InvestmentMarketWatch extends StatefulWidget {
-  const InvestmentMarketWatch({super.key});
+  final String? initialSearchQuery;
+
+  const InvestmentMarketWatch({super.key, this.initialSearchQuery});
 
   @override
   State<InvestmentMarketWatch> createState() => _InvestmentMarketWatchState();
@@ -15,6 +20,17 @@ class InvestmentMarketWatch extends StatefulWidget {
 
 class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
   late final InvestmentPriceRefreshManager _manager;
+  final InvestmentHistoricalPriceService _searchService =
+      InvestmentHistoricalPriceService();
+  final TextEditingController _searchController = TextEditingController();
+  final GlobalKey _historyKey = GlobalKey();
+  Timer? _searchDebounce;
+  String _searchQuery = '';
+  bool _searchingSymbols = false;
+  List<StockSearchResult> _symbolMatches = [];
+  String? _selectedChartAsset;
+  String? _selectedChartSymbol;
+  int _selectionToken = 0;
   int _historyReloadKey = 0;
   DateTime? _observedLastUpdate;
 
@@ -24,6 +40,83 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
     _manager = InvestmentPriceRefreshManager();
     _manager.addListener(_onChanged);
     _manager.start();
+    final initial = widget.initialSearchQuery?.trim() ?? '';
+    if (initial.isNotEmpty) {
+      _searchQuery = initial;
+      _searchController.text = initial;
+      _applyQuickMatch(initial);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant InvestmentMarketWatch oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialSearchQuery != null &&
+        widget.initialSearchQuery != oldWidget.initialSearchQuery) {
+      final initial = widget.initialSearchQuery!.trim();
+      _searchQuery = initial;
+      _searchController.text = initial;
+      if (initial.isNotEmpty) {
+        _applyQuickMatch(initial);
+      }
+    }
+  }
+
+  void _applyQuickMatch(String raw) {
+    final q = raw.trim().toLowerCase();
+    if (q == 'gold') {
+      _jumpToChart('Gold');
+    } else if (q == 'silver') {
+      _jumpToChart('Silver');
+    } else if (q == 'copper') {
+      _jumpToChart('Copper');
+    } else if (q == 'stocks') {
+      _jumpToChart('Stocks');
+    } else if (q.isNotEmpty) {
+      _triggerSymbolLookup(raw);
+    }
+  }
+
+  void _triggerSymbolLookup(String query) {
+    _searchDebounce?.cancel();
+    final clean = query.trim();
+    if (clean.length < 2) {
+      setState(() {
+        _symbolMatches = [];
+        _searchingSymbols = false;
+      });
+      return;
+    }
+    setState(() => _searchingSymbols = true);
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () async {
+      try {
+        final results = await _searchService.searchStocks(clean);
+        if (!mounted) return;
+        setState(() {
+          _symbolMatches = results.take(8).toList();
+          _searchingSymbols = false;
+        });
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _searchingSymbols = false);
+      }
+    });
+  }
+
+  void _jumpToChart(String asset, {String? symbol}) {
+    setState(() {
+      _selectedChartAsset = asset;
+      _selectedChartSymbol = symbol;
+      _selectionToken++;
+    });
+    final ctx = _historyKey.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
   void _onChanged() {
@@ -39,6 +132,9 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
+    _searchService.close();
     _manager.removeListener(_onChanged);
     _manager.dispose();
     super.dispose();
@@ -101,12 +197,153 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
     final silverSell = _find('Silver', 'SELL');
     final latest = _manager.lastUpdated;
 
+    final q = _searchQuery.trim().toLowerCase();
+    final builtinHits = <({String label, String sub, String asset, String? symbol})>[
+      if (q.isEmpty || 'gold 24k 22k bullion'.contains(q))
+        (
+          label: 'Gold (24K / 22K)',
+          sub: 'Live Indian bullion rate & chart',
+          asset: 'Gold',
+          symbol: null,
+        ),
+      if (q.isEmpty || 'silver bullion'.contains(q))
+        (
+          label: 'Silver',
+          sub: 'Live Indian silver rate & chart',
+          asset: 'Silver',
+          symbol: null,
+        ),
+      if (q.isEmpty || 'copper physical lme'.contains(q))
+        (
+          label: 'Physical Copper',
+          sub: 'LME/INR copper benchmark & chart',
+          asset: 'Copper',
+          symbol: null,
+        ),
+      if (q.isEmpty || 'niftybees etf goldbees silverbees'.contains(q))
+        (
+          label: 'NIFTYBEES (ETF)',
+          sub: 'Groww live ETF rate & candles',
+          asset: 'ETFs',
+          symbol: 'NIFTYBEES.NS',
+        ),
+    ];
+
     return SingleChildScrollView(
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Market Watch Universal Asset & Stock Search Bar
+            Card(
+              elevation: 0,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextField(
+                      controller: _searchController,
+                      onChanged: (value) {
+                        setState(() => _searchQuery = value);
+                        _triggerSymbolLookup(value);
+                      },
+                      onSubmitted: (value) {
+                        if (_symbolMatches.isNotEmpty) {
+                          final first = _symbolMatches.first;
+                          final isEtf = first.title.toUpperCase().contains('ETF') ||
+                              first.symbol.toUpperCase().contains('BEES');
+                          _jumpToChart(
+                            isEtf ? 'ETFs' : 'Stocks',
+                            symbol: first.symbol,
+                          );
+                        } else if (builtinHits.isNotEmpty) {
+                          final hit = builtinHits.first;
+                          _jumpToChart(hit.asset, symbol: hit.symbol);
+                        } else if (value.trim().isNotEmpty) {
+                          _jumpToChart('Stocks', symbol: value.trim());
+                        }
+                      },
+                      decoration: InputDecoration(
+                        isDense: true,
+                        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                        hintText:
+                            'Search stocks, ETFs, Gold, Silver, Copper for live rates & graphs...',
+                        suffixIcon: _searchQuery.isNotEmpty
+                            ? IconButton(
+                                tooltip: 'Clear search',
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() {
+                                    _searchQuery = '';
+                                    _symbolMatches = [];
+                                  });
+                                },
+                                icon: const Icon(Icons.close, size: 18),
+                              )
+                            : null,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                    if (_searchingSymbols) ...[
+                      const SizedBox(height: 8),
+                      const LinearProgressIndicator(minHeight: 2),
+                    ],
+                    if (_searchQuery.trim().isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          ...builtinHits.map(
+                            (b) => ActionChip(
+                              avatar: const Icon(Icons.show_chart, size: 16),
+                              label: Text('${b.label} • View Graph'),
+                              onPressed: () =>
+                                  _jumpToChart(b.asset, symbol: b.symbol),
+                            ),
+                          ),
+                          ..._symbolMatches.map((m) {
+                            final isEtf =
+                                m.title.toUpperCase().contains('ETF') ||
+                                m.symbol.toUpperCase().contains('BEES');
+                            return ActionChip(
+                              avatar: const Icon(
+                                Icons.candlestick_chart_rounded,
+                                size: 16,
+                              ),
+                              label: Text('${m.symbol} (${m.title})'),
+                              onPressed: () => _jumpToChart(
+                                isEtf ? 'ETFs' : 'Stocks',
+                                symbol: m.symbol,
+                              ),
+                            );
+                          }),
+                          if (!_searchingSymbols && _symbolMatches.isEmpty)
+                            ActionChip(
+                              avatar: const Icon(
+                                Icons.add_chart_rounded,
+                                size: 16,
+                              ),
+                              label: Text(
+                                'Load "${_searchQuery.trim().toUpperCase()}" chart',
+                              ),
+                              onPressed: () => _jumpToChart(
+                                'Stocks',
+                                symbol: _searchQuery.trim().toUpperCase(),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
             Card(
               elevation: 0,
               child: Padding(
@@ -161,21 +398,28 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                           'Auto refresh',
                           style: TextStyle(fontWeight: FontWeight.w600),
                         ),
-                        DropdownButton<MarketRefreshInterval>(
-                          value: _manager.interval,
-                          underline: const SizedBox.shrink(),
-                          isDense: true,
-                          items: MarketRefreshInterval.values
-                              .map(
-                                (item) => DropdownMenuItem(
-                                  value: item,
-                                  child: Text(item.label),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (value) {
-                            if (value != null) _manager.setInterval(value);
-                          },
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 210),
+                          child: DropdownButton<MarketRefreshInterval>(
+                            value: _manager.interval,
+                            isExpanded: true,
+                            underline: const SizedBox.shrink(),
+                            isDense: true,
+                            items: MarketRefreshInterval.values
+                                .map(
+                                  (item) => DropdownMenuItem(
+                                    value: item,
+                                    child: Text(
+                                      item.label,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (value) {
+                              if (value != null) _manager.setInterval(value);
+                            },
+                          ),
                         ),
                       ],
                     ),
@@ -238,8 +482,10 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
             const CopperScrapMarketSection(),
             const SizedBox(height: 16),
             Card(
+              key: _historyKey,
               elevation: 0,
               child: ExpansionTile(
+                initiallyExpanded: true,
                 tilePadding: const EdgeInsets.symmetric(horizontal: 16),
                 childrenPadding: const EdgeInsets.only(bottom: 8),
                 title: const Text(
@@ -250,6 +496,9 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                 children: [
                   InvestmentPriceHistorySection(
                     reloadToken: _historyReloadKey,
+                    externalAsset: _selectedChartAsset,
+                    externalSymbol: _selectedChartSymbol,
+                    externalSelectionToken: _selectionToken,
                   ),
                 ],
               ),

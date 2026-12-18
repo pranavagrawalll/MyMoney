@@ -1,0 +1,902 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/models/finance_account.dart';
+import 'package:mymoney/models/ui_transaction.dart';
+import 'package:mymoney/screens/calendar_screen.dart';
+import 'package:mymoney/theme/app_theme.dart';
+import 'package:mymoney/widgets/transaction_tile.dart';
+
+class TransactionsScreen extends StatefulWidget {
+  final List<Transaction> allTransactions;
+  final List<FinanceAccount> accounts;
+  final ThemePalette palette;
+  final String currency;
+  final bool isLoading;
+  final String? loadError;
+  final VoidCallback onRetry;
+  final VoidCallback onImportStatement;
+  final VoidCallback onTransfer;
+  final VoidCallback onAddTransaction;
+  final Future<void> Function(Transaction) onEditEmergency;
+  final Future<void> Function(Transaction) onDeleteTransaction;
+  final Future<void> Function(List<String> ids) onDeleteManyTransactions;
+  final String? initialSearchQuery;
+
+  const TransactionsScreen({
+    super.key,
+    required this.allTransactions,
+    this.accounts = const [],
+    required this.palette,
+    this.currency = '₹',
+    required this.isLoading,
+    required this.loadError,
+    required this.onRetry,
+    required this.onImportStatement,
+    required this.onTransfer,
+    required this.onAddTransaction,
+    required this.onEditEmergency,
+    required this.onDeleteTransaction,
+    required this.onDeleteManyTransactions,
+    this.initialSearchQuery,
+  });
+
+  @override
+  State<TransactionsScreen> createState() => _TransactionsScreenState();
+}
+
+class _TransactionsScreenState extends State<TransactionsScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String _viewMode = 'List'; // 'List' | 'Calendar'
+  String _typeFilter = 'All';
+  String? _categoryFilter;
+  String? _accountFilterId;
+  DateTimeRange? _dateRangeFilter;
+  double? _minAmountFilter;
+  double? _maxAmountFilter;
+  String? _amountPresetLabel;
+  bool _selectionMode = false;
+  final Set<String> _selectedIds = {};
+
+  @override
+  void initState() {
+    super.initState();
+    final q = widget.initialSearchQuery?.trim() ?? '';
+    if (q.isNotEmpty) {
+      _searchQuery = q;
+      _searchController.text = q;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant TransactionsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialSearchQuery != null &&
+        widget.initialSearchQuery != oldWidget.initialSearchQuery) {
+      final q = widget.initialSearchQuery!.trim();
+      _searchQuery = q;
+      _searchController.text = q;
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  static const List<({String label, double? min, double? max})> _amountPresets = [
+    (label: 'Under ₹100', min: null, max: 100),
+    (label: 'Under ₹500', min: null, max: 500),
+    (label: 'Above ₹100', min: 100, max: null),
+    (label: 'Above ₹500', min: 500, max: null),
+    (label: '₹500 – ₹2,000', min: 500, max: 2000),
+    (label: 'Above ₹5,000', min: 5000, max: null),
+  ];
+
+  String _formatFilterDate(DateTime date) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
+  }
+
+  List<String> _availableCategories() {
+    final set = <String>{};
+    for (final tx in widget.allTransactions) {
+      if (tx.category.trim().isNotEmpty) set.add(tx.category.trim());
+    }
+    final list = set.toList()..sort();
+    return list;
+  }
+
+  String _accountName(String id) {
+    for (final a in widget.accounts) {
+      if (a.id == id) return a.name;
+    }
+    return 'Account';
+  }
+
+  String get _activeAmountChipLabel {
+    if (_amountPresetLabel != null) return 'Amount: $_amountPresetLabel';
+    if (_minAmountFilter != null && _maxAmountFilter != null) {
+      return 'Amount: ₹${_minAmountFilter!.toStringAsFixed(0)}–₹${_maxAmountFilter!.toStringAsFixed(0)}';
+    }
+    if (_minAmountFilter != null) {
+      return 'Amount: ≥ ₹${_minAmountFilter!.toStringAsFixed(0)}';
+    }
+    if (_maxAmountFilter != null) {
+      return 'Amount: ≤ ₹${_maxAmountFilter!.toStringAsFixed(0)}';
+    }
+    return '';
+  }
+
+  List<Transaction> _filtered() {
+    final q = _searchQuery.trim().toLowerCase();
+    final items = widget.allTransactions.where((tx) {
+      if (q.isNotEmpty) {
+        final hay =
+            '${tx.title} ${tx.category} ${tx.method} ${tx.accountName ?? ''} ${tx.amount.toStringAsFixed(2)} ${tx.emergencyReason ?? ''}'
+                .toLowerCase();
+        if (!hay.contains(q)) return false;
+      }
+      if (_dateRangeFilter != null) {
+        final day = DateTime(tx.date.year, tx.date.month, tx.date.day);
+        if (day.isBefore(_dateRangeFilter!.start) ||
+            day.isAfter(_dateRangeFilter!.end)) {
+          return false;
+        }
+      }
+      if (_categoryFilter != null && tx.category != _categoryFilter) {
+        return false;
+      }
+      if (_accountFilterId != null) {
+        final matchesDirect = tx.accountId == _accountFilterId;
+        final matchesTransfer =
+            tx.fromAccountId == _accountFilterId ||
+            tx.toAccountId == _accountFilterId;
+        if (!matchesDirect && !matchesTransfer) return false;
+      }
+      if (_minAmountFilter != null && tx.amount < _minAmountFilter!) {
+        return false;
+      }
+      if (_maxAmountFilter != null && tx.amount > _maxAmountFilter!) {
+        return false;
+      }
+      switch (_typeFilter) {
+        case 'Income':
+          return tx.isIncome && !tx.isEmergency && !tx.isTransfer;
+        case 'Expense':
+          return !tx.isIncome && !tx.isEmergency && !tx.isTransfer;
+        case 'Transfer':
+          return tx.isTransfer;
+        case 'Emergency':
+          return tx.isEmergency;
+        case 'Investment':
+          return tx.isInvestment;
+        default:
+          return true;
+      }
+    }).toList();
+    items.sort((a, b) => b.date.compareTo(a.date));
+    return items;
+  }
+
+  void _toggleSelect(Transaction tx) {
+    setState(() {
+      _selectionMode = true;
+      if (_selectedIds.contains(tx.id)) {
+        _selectedIds.remove(tx.id);
+      } else {
+        _selectedIds.add(tx.id);
+      }
+      if (_selectedIds.isEmpty) _selectionMode = false;
+    });
+  }
+
+  void _clearSelection() {
+    setState(() {
+      _selectedIds.clear();
+      _selectionMode = false;
+    });
+  }
+
+  void _selectAllVisible(List<Transaction> visible) {
+    setState(() {
+      _selectionMode = true;
+      _selectedIds
+        ..clear()
+        ..addAll(
+          visible
+              .where((t) => !t.isInvestment && !t.isTransfer)
+              .map((t) => t.id),
+        );
+      if (_selectedIds.isEmpty) _selectionMode = false;
+    });
+  }
+
+  Future<void> _openFilterModal() async {
+    var tempType = _typeFilter;
+    var tempCat = _categoryFilter;
+    var tempAcctId = _accountFilterId;
+    var tempRange = _dateRangeFilter;
+    double? tempMin = _minAmountFilter;
+    double? tempMax = _maxAmountFilter;
+    String? tempPreset = _amountPresetLabel;
+
+    final minCtrl = TextEditingController(
+      text: tempMin == null ? '' : tempMin.toStringAsFixed(0),
+    );
+    final maxCtrl = TextEditingController(
+      text: tempMax == null ? '' : tempMax.toStringAsFixed(0),
+    );
+    final categories = _availableCategories();
+    final now = DateTime.now();
+
+    final applied = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setModalState) {
+          return AlertDialog(
+            title: const Text('Filter Transactions'),
+            content: SizedBox(
+              width: 420,
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Transaction Type',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final type in const [
+                          'All',
+                          'Income',
+                          'Expense',
+                          'Transfer',
+                          'Emergency',
+                          'Investment',
+                        ])
+                          ChoiceChip(
+                            label: Text(type),
+                            selected: tempType == type,
+                            onSelected: (_) =>
+                                setModalState(() => tempType = type),
+                          ),
+                      ],
+                    ),
+                    if (widget.accounts.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Card / Account',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<String?>(
+                        initialValue: widget.accounts.any((a) => a.id == tempAcctId)
+                            ? tempAcctId
+                            : null,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'All Accounts & Cards',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('All accounts & cards'),
+                          ),
+                          ...widget.accounts.map(
+                            (a) => DropdownMenuItem<String?>(
+                              value: a.id,
+                              child: Text(
+                                '${a.name} (${a.type})',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                        onChanged: (value) =>
+                            setModalState(() => tempAcctId = value),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Amount Filter',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Any'),
+                          selected: tempMin == null && tempMax == null,
+                          onSelected: (_) => setModalState(() {
+                            tempMin = null;
+                            tempMax = null;
+                            tempPreset = null;
+                            minCtrl.clear();
+                            maxCtrl.clear();
+                          }),
+                        ),
+                        for (final p in _amountPresets)
+                          ChoiceChip(
+                            label: Text(p.label),
+                            selected: tempPreset == p.label,
+                            onSelected: (_) => setModalState(() {
+                              tempPreset = p.label;
+                              tempMin = p.min;
+                              tempMax = p.max;
+                              minCtrl.text =
+                                  p.min == null ? '' : p.min!.toStringAsFixed(0);
+                              maxCtrl.text =
+                                  p.max == null ? '' : p.max!.toStringAsFixed(0);
+                            }),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: minCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: const InputDecoration(
+                              labelText: 'Min Amount',
+                              prefixText: '₹ ',
+                              border: OutlineInputBorder(),
+                            ),
+                            onChanged: (v) => setModalState(() {
+                              tempPreset = null;
+                              tempMin = double.tryParse(v.trim());
+                            }),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: maxCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: const InputDecoration(
+                              labelText: 'Max Amount',
+                              prefixText: '₹ ',
+                              border: OutlineInputBorder(),
+                            ),
+                            onChanged: (v) => setModalState(() {
+                              tempPreset = null;
+                              tempMax = double.tryParse(v.trim());
+                            }),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Category',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String?>(
+                      initialValue: categories.contains(tempCat) ? tempCat : null,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'All Categories',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('All categories'),
+                        ),
+                        ...categories.map(
+                          (c) => DropdownMenuItem<String?>(
+                            value: c,
+                            child: Text(c),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) =>
+                          setModalState(() => tempCat = value),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Date Range',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            icon: const Icon(
+                              Icons.calendar_today_outlined,
+                              size: 16,
+                            ),
+                            label: Text(
+                              tempRange == null
+                                  ? 'From date'
+                                  : _formatFilterDate(tempRange!.start),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            onPressed: () async {
+                              final date = await showDatePicker(
+                                context: dialogContext,
+                                initialDate: tempRange?.start ?? now,
+                                firstDate: DateTime(2000),
+                                lastDate: DateTime(now.year + 5),
+                              );
+                              if (date == null) return;
+                              setModalState(() {
+                                final s = DateTime(
+                                  date.year,
+                                  date.month,
+                                  date.day,
+                                );
+                                final e = tempRange?.end ?? s;
+                                tempRange = DateTimeRange(
+                                  start: s,
+                                  end: e.isBefore(s) ? s : e,
+                                );
+                              });
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.event_outlined, size: 16),
+                            label: Text(
+                              tempRange == null
+                                  ? 'To date'
+                                  : _formatFilterDate(tempRange!.end),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            onPressed: () async {
+                              final date = await showDatePicker(
+                                context: dialogContext,
+                                initialDate:
+                                    tempRange?.end ?? tempRange?.start ?? now,
+                                firstDate: DateTime(2000),
+                                lastDate: DateTime(now.year + 5),
+                              );
+                              if (date == null) return;
+                              setModalState(() {
+                                final e = DateTime(
+                                  date.year,
+                                  date.month,
+                                  date.day,
+                                );
+                                final s = tempRange?.start ?? e;
+                                tempRange = DateTimeRange(
+                                  start: s.isAfter(e) ? e : s,
+                                  end: e,
+                                );
+                              });
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (tempRange != null)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: () =>
+                              setModalState(() => tempRange = null),
+                          child: const Text('Clear dates'),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  setModalState(() {
+                    tempType = 'All';
+                    tempCat = null;
+                    tempAcctId = null;
+                    tempRange = null;
+                    tempMin = null;
+                    tempMax = null;
+                    tempPreset = null;
+                    minCtrl.clear();
+                    maxCtrl.clear();
+                  });
+                },
+                child: const Text('Reset All'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  if (tempMin != null &&
+                      tempMax != null &&
+                      tempMin! > tempMax!) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Minimum amount cannot exceed maximum amount.',
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+                  Navigator.pop(dialogContext, true);
+                },
+                child: const Text('Apply'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    minCtrl.dispose();
+    maxCtrl.dispose();
+
+    if (applied == true && mounted) {
+      setState(() {
+        _typeFilter = tempType;
+        _categoryFilter = tempCat;
+        _accountFilterId = tempAcctId;
+        _dateRangeFilter = tempRange;
+        _minAmountFilter = tempMin;
+        _maxAmountFilter = tempMax;
+        _amountPresetLabel = tempPreset;
+      });
+      _clearSelection();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final visible = _filtered();
+    final hasAmountFilter =
+        _minAmountFilter != null || _maxAmountFilter != null;
+    final hasFilter =
+        _typeFilter != 'All' ||
+        _categoryFilter != null ||
+        _accountFilterId != null ||
+        _dateRangeFilter != null ||
+        hasAmountFilter;
+
+    final grouped = <DateTime, List<Transaction>>{};
+    for (final tx in visible) {
+      final date = DateTime(tx.date.year, tx.date.month, tx.date.day);
+      grouped.putIfAbsent(date, () => []).add(tx);
+    }
+    final dates = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
+
+    return SizedBox.expand(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(22, 10, 22, 108),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  _selectionMode
+                      ? '${_selectedIds.length} selected'
+                      : 'Transactions',
+                  style: TextStyle(
+                    fontSize: 27,
+                    fontWeight: FontWeight.bold,
+                    color: widget.palette.accent,
+                  ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_selectionMode) ...[
+                      TextButton(
+                        onPressed: () => _selectAllVisible(visible),
+                        child: const Text('Select all'),
+                      ),
+                      IconButton(
+                        tooltip: 'Cancel selection',
+                        onPressed: _clearSelection,
+                        icon: const Icon(Icons.close),
+                      ),
+                      IconButton(
+                        tooltip: 'Move selected to Trash',
+                        onPressed: () async {
+                          final ids = _selectedIds.toList();
+                          await widget.onDeleteManyTransactions(ids);
+                          _clearSelection();
+                        },
+                        icon: const Icon(Icons.delete_outline),
+                      ),
+                    ] else ...[
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Transfer between accounts',
+                        onPressed: widget.onTransfer,
+                        icon: Icon(
+                          Icons.sync_alt_rounded,
+                          color: widget.palette.accent,
+                        ),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Import bank statement (PDF, Excel, CSV)',
+                        onPressed: widget.onImportStatement,
+                        icon: Icon(
+                          Icons.upload_file_rounded,
+                          color: widget.palette.accent,
+                        ),
+                      ),
+                      if (_viewMode == 'List') ...[
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: 'Filter transactions',
+                          onPressed: _openFilterModal,
+                          icon: Icon(
+                            Icons.tune_rounded,
+                            color: hasFilter ? widget.palette.accent : null,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: visible.isEmpty
+                              ? null
+                              : () => _selectAllVisible(visible),
+                          child: const Text('Select'),
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _searchController,
+              onChanged: (value) => setState(() => _searchQuery = value),
+              decoration: InputDecoration(
+                isDense: true,
+                filled: true,
+                fillColor: widget.palette.card,
+                prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                hintText:
+                    'Search transactions by title, category, card, or amount...',
+                suffixIcon: _searchQuery.isNotEmpty
+                    ? IconButton(
+                        tooltip: 'Clear transaction search',
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _searchQuery = '');
+                        },
+                        icon: const Icon(Icons.close, size: 18),
+                      )
+                    : null,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(
+                      value: 'List',
+                      icon: Icon(Icons.view_list_rounded, size: 17),
+                      label: Text('List'),
+                    ),
+                    ButtonSegment(
+                      value: 'Calendar',
+                      icon: Icon(Icons.calendar_month_rounded, size: 17),
+                      label: Text('Calendar'),
+                    ),
+                  ],
+                  selected: {_viewMode},
+                  onSelectionChanged: (value) {
+                    setState(() => _viewMode = value.first);
+                    _clearSelection();
+                  },
+                ),
+                if (_viewMode == 'List')
+                  Text(
+                    '${visible.length} entries',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            if (_viewMode == 'Calendar')
+              CalendarViewSection(
+                transactions: widget.allTransactions,
+                palette: widget.palette,
+                currency: widget.currency,
+                embedded: true,
+              )
+            else ...[
+              if (hasFilter) ...[
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    if (_typeFilter != 'All')
+                      InputChip(
+                        label: Text(_typeFilter),
+                        onDeleted: () => setState(() => _typeFilter = 'All'),
+                        deleteIcon: const Icon(Icons.close, size: 16),
+                      ),
+                    if (_accountFilterId != null)
+                      InputChip(
+                        avatar: const Icon(Icons.credit_card_outlined, size: 15),
+                        label: Text(_accountName(_accountFilterId!)),
+                        onDeleted: () =>
+                            setState(() => _accountFilterId = null),
+                        deleteIcon: const Icon(Icons.close, size: 16),
+                      ),
+                    if (hasAmountFilter)
+                      InputChip(
+                        avatar: const Icon(Icons.currency_rupee, size: 15),
+                        label: Text(_activeAmountChipLabel),
+                        onDeleted: () => setState(() {
+                          _minAmountFilter = null;
+                          _maxAmountFilter = null;
+                          _amountPresetLabel = null;
+                        }),
+                        deleteIcon: const Icon(Icons.close, size: 16),
+                      ),
+                    if (_categoryFilter != null)
+                      InputChip(
+                        label: Text(_categoryFilter!),
+                        onDeleted: () => setState(() => _categoryFilter = null),
+                        deleteIcon: const Icon(Icons.close, size: 16),
+                      ),
+                    if (_dateRangeFilter != null)
+                      InputChip(
+                        avatar: const Icon(Icons.date_range, size: 15),
+                        label: Text(
+                          '${_formatFilterDate(_dateRangeFilter!.start)} – ${_formatFilterDate(_dateRangeFilter!.end)}',
+                        ),
+                        onDeleted: () =>
+                            setState(() => _dateRangeFilter = null),
+                        deleteIcon: const Icon(Icons.close, size: 16),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+              ],
+              if (widget.isLoading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 48),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (widget.loadError != null)
+                Center(
+                  child: Column(
+                    children: [
+                      const Text('Could not load transactions.'),
+                      const SizedBox(height: 8),
+                      FilledButton(
+                        onPressed: widget.onRetry,
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                )
+              else if (visible.isEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 34,
+                    horizontal: 20,
+                  ),
+                  decoration: BoxDecoration(
+                    color: widget.palette.card,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: theme.colorScheme.outline.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.receipt_long_outlined,
+                        size: 38,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        widget.allTransactions.isEmpty
+                            ? 'No transactions yet.'
+                            : 'No transactions match the active filter.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 10),
+                      if (hasFilter)
+                        TextButton(
+                          onPressed: () => setState(() {
+                            _typeFilter = 'All';
+                            _categoryFilter = null;
+                            _accountFilterId = null;
+                            _dateRangeFilter = null;
+                            _minAmountFilter = null;
+                            _maxAmountFilter = null;
+                            _amountPresetLabel = null;
+                          }),
+                          child: const Text('Clear filters'),
+                        )
+                      else
+                        FilledButton.icon(
+                          onPressed: widget.onAddTransaction,
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add Transaction'),
+                        ),
+                    ],
+                  ),
+                )
+              else
+                for (final date in dates) ...[
+                  TransactionDateHeader(
+                    date: date,
+                    dayTransactions: grouped[date]!,
+                    palette: widget.palette,
+                    currency: widget.currency,
+                  ),
+                  ...grouped[date]!.map(
+                    (tx) => TransactionTile(
+                      transaction: tx,
+                      palette: widget.palette,
+                      currency: widget.currency,
+                      selectable: !tx.isInvestment && !tx.isTransfer,
+                      selectionMode: _selectionMode,
+                      isSelected: _selectedIds.contains(tx.id),
+                      onToggleSelect: () => _toggleSelect(tx),
+                      onEditEmergency: () => widget.onEditEmergency(tx),
+                      onDelete: () => widget.onDeleteTransaction(tx),
+                    ),
+                  ),
+                ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

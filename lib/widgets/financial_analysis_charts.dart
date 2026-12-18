@@ -1,6 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/utils/currency_formatter.dart';
+import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
+import 'package:mymoney/widgets/charts/chart_zoom_controller.dart';
+import 'package:mymoney/widgets/charts/interactive_chart_viewport.dart';
 
 typedef AnalysisTransactionData = ({
   DateTime date,
@@ -53,11 +57,40 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
   bool _showHistogram = true;
   bool _showWeekday = true;
 
-  int? _selectedBarMonth;
-  int? _selectedLineMonth;
   int? _selectedPieSlice;
-  int? _selectedHistogramBin;
-  int? _selectedWeekdayIndex;
+
+  final ChartZoomController _barZoom = ChartZoomController();
+  final ChartZoomController _lineZoom = ChartZoomController();
+  final ChartZoomController _histZoom = ChartZoomController();
+  final ChartZoomController _weekdayZoom = ChartZoomController();
+  final TransformationController _pieTransform = TransformationController();
+  double _pieScale = 1.0;
+
+  @override
+  void dispose() {
+    _barZoom.dispose();
+    _lineZoom.dispose();
+    _histZoom.dispose();
+    _weekdayZoom.dispose();
+    _pieTransform.dispose();
+    super.dispose();
+  }
+
+  void _setPieScale(double targetScale) {
+    final clamped = targetScale.clamp(1.0, 2.8);
+    if ((clamped - 1.0).abs() < 0.02) {
+      _pieTransform.value = Matrix4.identity();
+      setState(() => _pieScale = 1.0);
+      return;
+    }
+    const cx = 102.5;
+    const cy = 102.5;
+    _pieTransform.value = Matrix4.identity()
+      ..translateByDouble(cx, cy, 0.0, 1.0)
+      ..scaleByDouble(clamped, clamped, 1.0, 1.0)
+      ..translateByDouble(-cx, -cy, 0.0, 1.0);
+    setState(() => _pieScale = clamped);
+  }
 
   static const List<Color> _piePalette = [
     Color(0xFF2878B5),
@@ -411,6 +444,10 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
             ),
             FilledButton(
               onPressed: () {
+                _barZoom.reset();
+                _lineZoom.reset();
+                _histZoom.reset();
+                _weekdayZoom.reset();
                 setState(() {
                   _granularity = gran;
                   _histogramBinCount = bins;
@@ -424,11 +461,7 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                   _showPie = sPie;
                   _showHistogram = sHist;
                   _showWeekday = sWeek;
-                  _selectedBarMonth = null;
-                  _selectedLineMonth = null;
                   _selectedPieSlice = null;
-                  _selectedHistogramBin = null;
-                  _selectedWeekdayIndex = null;
                 });
                 Navigator.of(ctx).pop();
               },
@@ -487,14 +520,16 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                     ButtonSegment(value: 'Overall', label: Text('Overall')),
                   ],
                   selected: {_scope},
-                  onSelectionChanged: (v) => setState(() {
-                    _scope = v.first;
-                    _selectedBarMonth = null;
-                    _selectedLineMonth = null;
-                    _selectedPieSlice = null;
-                    _selectedHistogramBin = null;
-                    _selectedWeekdayIndex = null;
-                  }),
+                  onSelectionChanged: (v) {
+                    _barZoom.reset();
+                    _lineZoom.reset();
+                    _histZoom.reset();
+                    _weekdayZoom.reset();
+                    setState(() {
+                      _scope = v.first;
+                      _selectedPieSlice = null;
+                    });
+                  },
                 ),
                 OutlinedButton.icon(
                   onPressed: _openCustomizeDialog,
@@ -519,74 +554,74 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                 ? const _EmptyChartNote(
                     'Add transactions to render the bar graph.',
                   )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        height: 190,
-                        width: double.infinity,
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            const leftAxis = 48.0;
-                            final plotW = math.max(
-                              1.0,
-                              constraints.maxWidth - leftAxis,
-                            );
-                            int idxAt(Offset pos) =>
-                                (periods.isEmpty || plotW <= 0)
-                                ? 0
-                                : (((pos.dx - leftAxis) / plotW)
-                                              .clamp(0.0, 0.9999) *
-                                          periods.length)
-                                      .floor();
-                            return MouseRegion(
-                              cursor: SystemMouseCursors.click,
-                              onExit: (_) =>
-                                  setState(() => _selectedBarMonth = null),
-                              onHover: (e) => setState(
-                                () => _selectedBarMonth = idxAt(
-                                  e.localPosition,
-                                ),
-                              ),
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTapDown: (e) => setState(
-                                  () => _selectedBarMonth = idxAt(
-                                    e.localPosition,
-                                  ),
-                                ),
-                                child: CustomPaint(
-                                  painter: _GroupedBarPainter(
-                                    series: periods,
-                                    gridColor: theme.dividerColor,
-                                    labelColor:
-                                        theme.colorScheme.onSurfaceVariant,
-                                    currency: widget.currency,
-                                    showAverageLine: _showAverageLine,
-                                    selectedIndex: _selectedBarMonth,
-                                  ),
-                                  child: const SizedBox.expand(),
-                                ),
-                              ),
-                            );
-                          },
+                : InteractiveChartViewport(
+                    controller: _barZoom,
+                    itemCount: periods.length,
+                    minVisibleItems: math.min(2, periods.length),
+                    height: 205,
+                    leftPlotInset: 48,
+                    rightPlotInset: 6,
+                    tooltipBuilder: (context, window, visIdx, anchorX) {
+                      final visible = periods.sublist(
+                        window.startIndex,
+                        window.endIndex + 1,
+                      );
+                      final m = visible[visIdx];
+                      final isDark = theme.brightness == Brightness.dark;
+                      final up = isDark
+                          ? const Color(0xFF4CD995)
+                          : const Color(0xFF159B70);
+                      final down = isDark
+                          ? const Color(0xFFFF7A6B)
+                          : const Color(0xFFE16D55);
+                      final marginPct = m.income > 0
+                          ? ((m.net / m.income) * 100)
+                          : null;
+                      return ChartFloatingTooltip(
+                        title: m.label,
+                        anchorFractionX: anchorX,
+                        deltaPercent: marginPct,
+                        deltaLabel: marginPct == null ? null : 'margin',
+                        rows: [
+                          (
+                            label: 'Income',
+                            value: '${widget.currency}${m.income.toStringAsFixed(0)}',
+                            color: up,
+                          ),
+                          (
+                            label: 'Expense',
+                            value: '${widget.currency}${m.expense.toStringAsFixed(0)}',
+                            color: down,
+                          ),
+                          (
+                            label: 'Net',
+                            value: CurrencyFormatter.format(
+                              m.net,
+                              currency: widget.currency,
+                              showPositiveSign: true,
+                            ),
+                            color: m.net >= 0 ? up : down,
+                          ),
+                        ],
+                      );
+                    },
+                    builder: (context, window, hoveredVisIdx) {
+                      final visible = periods.sublist(
+                        window.startIndex,
+                        window.endIndex + 1,
+                      );
+                      return CustomPaint(
+                        painter: _GroupedBarPainter(
+                          series: visible,
+                          gridColor: theme.dividerColor,
+                          labelColor: theme.colorScheme.onSurfaceVariant,
+                          currency: widget.currency,
+                          showAverageLine: _showAverageLine,
+                          selectedIndex: hoveredVisIdx,
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        () {
-                          final idx = (_selectedBarMonth != null &&
-                                  _selectedBarMonth! < periods.length)
-                              ? _selectedBarMonth!
-                              : periods.length - 1;
-                          final m = periods[idx];
-                          return '${m.label}  •  Income: ${widget.currency}${m.income.toStringAsFixed(0)}  •  Expenses: ${widget.currency}${m.expense.toStringAsFixed(0)}  •  Net: ${m.net >= 0 ? '+' : '-'}${widget.currency}${m.net.abs().toStringAsFixed(0)}';
-                        }(),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
+                        child: const SizedBox.expand(),
+                      );
+                    },
                   ),
           ),
           const SizedBox(height: 14),
@@ -613,79 +648,72 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                 ? const _EmptyChartNote(
                     'Add transactions to render the line graph.',
                   )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        height: 185,
-                        width: double.infinity,
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            const leftAxis = 48.0;
-                            final plotW = math.max(
-                              1.0,
-                              constraints.maxWidth - leftAxis - 8,
-                            );
-                            int idxAt(Offset pos) =>
-                                (lineSeries.length <= 1 || plotW <= 0)
-                                ? 0
-                                : (((pos.dx - leftAxis) / plotW).clamp(
-                                            0.0,
-                                            0.9999,
-                                          ) *
-                                          lineSeries.length)
-                                      .floor();
-                            return MouseRegion(
-                              cursor: SystemMouseCursors.precise,
-                              onExit: (_) =>
-                                  setState(() => _selectedLineMonth = null),
-                              onHover: (e) => setState(
-                                () => _selectedLineMonth = idxAt(
-                                  e.localPosition,
-                                ),
-                              ),
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTapDown: (e) => setState(
-                                  () => _selectedLineMonth = idxAt(
-                                    e.localPosition,
-                                  ),
-                                ),
-                                child: CustomPaint(
-                                  painter: _SavingsLinePainter(
-                                    values: lineSeries,
-                                    labels: periods.map((p) => p.label).toList(),
-                                    lineColor: widget.chartColor,
-                                    gridColor: theme.dividerColor,
-                                    labelColor:
-                                        theme.colorScheme.onSurfaceVariant,
-                                    currency: widget.currency,
-                                    showAreaFill: _showAreaFill,
-                                    selectedIndex: _selectedLineMonth,
-                                  ),
-                                  child: const SizedBox.expand(),
-                                ),
-                              ),
-                            );
-                          },
+                : InteractiveChartViewport(
+                    controller: _lineZoom,
+                    itemCount: periods.length,
+                    minVisibleItems: math.min(2, periods.length),
+                    height: 205,
+                    leftPlotInset: 48,
+                    rightPlotInset: 8,
+                    tooltipBuilder: (context, window, visIdx, anchorX) {
+                      final globalIdx = window.startIndex + visIdx;
+                      final p = periods[globalIdx];
+                      final cum = cumulativeSavings[globalIdx];
+                      final isDark = theme.brightness == Brightness.dark;
+                      final up = isDark
+                          ? const Color(0xFF4CD995)
+                          : const Color(0xFF159B70);
+                      final down = isDark
+                          ? const Color(0xFFFF7A6B)
+                          : const Color(0xFFE16D55);
+                      return ChartFloatingTooltip(
+                        title: p.label,
+                        anchorFractionX: anchorX,
+                        rows: [
+                          (
+                            label: 'Period Net',
+                            value: CurrencyFormatter.format(
+                              p.net,
+                              currency: widget.currency,
+                              showPositiveSign: true,
+                            ),
+                            color: p.net >= 0 ? up : down,
+                          ),
+                          (
+                            label: 'Cumulative',
+                            value: CurrencyFormatter.format(
+                              cum,
+                              currency: widget.currency,
+                              showPositiveSign: true,
+                            ),
+                            color: widget.chartColor,
+                          ),
+                        ],
+                      );
+                    },
+                    builder: (context, window, hoveredVisIdx) {
+                      final visibleValues = lineSeries.sublist(
+                        window.startIndex,
+                        window.endIndex + 1,
+                      );
+                      final visibleLabels = periods
+                          .sublist(window.startIndex, window.endIndex + 1)
+                          .map((p) => p.label)
+                          .toList();
+                      return CustomPaint(
+                        painter: _SavingsLinePainter(
+                          values: visibleValues,
+                          labels: visibleLabels,
+                          lineColor: widget.chartColor,
+                          gridColor: theme.dividerColor,
+                          labelColor: theme.colorScheme.onSurfaceVariant,
+                          currency: widget.currency,
+                          showAreaFill: _showAreaFill,
+                          selectedIndex: hoveredVisIdx,
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        () {
-                          final idx = (_selectedLineMonth != null &&
-                                  _selectedLineMonth! < periods.length)
-                              ? _selectedLineMonth!
-                              : periods.length - 1;
-                          final cum = cumulativeSavings[idx];
-                          final periodNet = periods[idx].net;
-                          return '${periods[idx].label}  •  Period Net: ${periodNet >= 0 ? '+' : '-'}${widget.currency}${periodNet.abs().toStringAsFixed(0)}  •  Cumulative Overall Savings: ${cum >= 0 ? '+' : '-'}${widget.currency}${cum.abs().toStringAsFixed(0)}';
-                        }(),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
+                        child: const SizedBox.expand(),
+                      );
+                    },
                   ),
           ),
           const SizedBox(height: 14),
@@ -704,7 +732,7 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                 'Pie Chart • Income Sources ($_scope)',
             },
             subtitle:
-                'Tap/hover any slice or row to inspect share, ticket avg, and min–max range',
+                'Pinch/scroll/tap slices to zoom or inspect share & ticket averages',
             trailing: SegmentedButton<_PieBreakdownMode>(
               segments: const [
                 ButtonSegment(
@@ -735,54 +763,153 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: theme.colorScheme.outline.withValues(
+                                alpha: 0.28,
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              InkWell(
+                                borderRadius: BorderRadius.circular(6),
+                                onTap: _pieScale > 1.02
+                                    ? () => _setPieScale(_pieScale / 1.3)
+                                    : null,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: Icon(
+                                    Icons.remove_rounded,
+                                    size: 16,
+                                    color: _pieScale > 1.02
+                                        ? theme.colorScheme.onSurface
+                                        : theme.disabledColor,
+                                  ),
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                child: Text(
+                                  '${_pieScale.toStringAsFixed(1)}x',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: _pieScale > 1.02
+                                        ? theme.colorScheme.primary
+                                        : theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(6),
+                                onTap: _pieScale < 2.75
+                                    ? () => _setPieScale(_pieScale * 1.3)
+                                    : null,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: Icon(
+                                    Icons.add_rounded,
+                                    size: 16,
+                                    color: _pieScale < 2.75
+                                        ? theme.colorScheme.onSurface
+                                        : theme.disabledColor,
+                                  ),
+                                ),
+                              ),
+                              if (_pieScale > 1.02)
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(6),
+                                  onTap: () => _setPieScale(1.0),
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(4),
+                                    child: Icon(
+                                      Icons.fit_screen_rounded,
+                                      size: 16,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
                       LayoutBuilder(
                         builder: (context, constraints) {
                           const chartSize = Size(205, 205);
-                          final chart = SizedBox(
-                            width: chartSize.width,
-                            height: chartSize.height,
-                            child: MouseRegion(
-                              cursor: SystemMouseCursors.click,
-                              onHover: (e) {
-                                final hit = _hitTestPieSlice(
-                                  e.localPosition,
-                                  chartSize,
-                                  pie,
-                                  totalPie,
-                                );
-                                if (hit != _selectedPieSlice) {
-                                  setState(() => _selectedPieSlice = hit);
-                                }
-                              },
-                              onExit: (_) =>
-                                  setState(() => _selectedPieSlice = null),
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTapDown: (d) {
-                                  final hit = _hitTestPieSlice(
-                                    d.localPosition,
-                                    chartSize,
-                                    pie,
-                                    totalPie,
-                                  );
-                                  setState(() {
-                                    _selectedPieSlice =
-                                        (hit != null && hit == _selectedPieSlice)
-                                        ? null
-                                        : hit;
-                                  });
+                          final chart = ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: SizedBox(
+                              width: chartSize.width,
+                              height: chartSize.height,
+                              child: InteractiveViewer(
+                                transformationController: _pieTransform,
+                                minScale: 1.0,
+                                maxScale: 2.8,
+                                panEnabled: _pieScale > 1.02,
+                                onInteractionEnd: (_) {
+                                  final scale = _pieTransform.value
+                                      .getMaxScaleOnAxis();
+                                  if ((scale - _pieScale).abs() > 0.02) {
+                                    setState(() => _pieScale = scale);
+                                  }
                                 },
-                                child: CustomPaint(
-                                  painter: _PieChartPainter(
-                                    slices: pie,
-                                    total: totalPie,
-                                    selectedIndex: _selectedPieSlice,
-                                    donutStyle: _donutStyle,
-                                    centerColor: widget.cardColor,
-                                    textColor: theme.colorScheme.onSurface,
-                                    subTextColor:
-                                        theme.colorScheme.onSurfaceVariant,
-                                    currency: widget.currency,
+                                child: MouseRegion(
+                                  cursor: SystemMouseCursors.click,
+                                  onHover: (e) {
+                                    final hit = _hitTestPieSlice(
+                                      e.localPosition,
+                                      chartSize,
+                                      pie,
+                                      totalPie,
+                                    );
+                                    if (hit != _selectedPieSlice) {
+                                      setState(() => _selectedPieSlice = hit);
+                                    }
+                                  },
+                                  onExit: (_) =>
+                                      setState(() => _selectedPieSlice = null),
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTapDown: (d) {
+                                      final hit = _hitTestPieSlice(
+                                        d.localPosition,
+                                        chartSize,
+                                        pie,
+                                        totalPie,
+                                      );
+                                      setState(() {
+                                        _selectedPieSlice = (hit != null &&
+                                                hit == _selectedPieSlice)
+                                            ? null
+                                            : hit;
+                                      });
+                                    },
+                                    child: CustomPaint(
+                                      painter: _PieChartPainter(
+                                        slices: pie,
+                                        total: totalPie,
+                                        selectedIndex: _selectedPieSlice,
+                                        donutStyle: _donutStyle,
+                                        centerColor: widget.cardColor,
+                                        textColor: theme.colorScheme.onSurface,
+                                        subTextColor:
+                                            theme.colorScheme.onSurfaceVariant,
+                                        currency: widget.currency,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -932,76 +1059,56 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                 ? const _EmptyChartNote(
                     'No expense transactions for histogram.',
                   )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        height: 170,
-                        width: double.infinity,
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            const leftAxis = 34.0;
-                            final plotW = math.max(
-                              1.0,
-                              constraints.maxWidth - leftAxis,
-                            );
-                            int idxAt(Offset pos) =>
-                                (hist.isEmpty || plotW <= 0)
-                                ? 0
-                                : (((pos.dx - leftAxis) / plotW).clamp(
-                                            0.0,
-                                            0.9999,
-                                          ) *
-                                          hist.length)
-                                      .floor();
-                            return MouseRegion(
-                              cursor: SystemMouseCursors.click,
-                              onExit: (_) =>
-                                  setState(() => _selectedHistogramBin = null),
-                              onHover: (e) => setState(
-                                () => _selectedHistogramBin = idxAt(
-                                  e.localPosition,
-                                ),
-                              ),
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTapDown: (e) => setState(
-                                  () => _selectedHistogramBin = idxAt(
-                                    e.localPosition,
-                                  ),
-                                ),
-                                child: CustomPaint(
-                                  painter: _HistogramPainter(
-                                    buckets: hist,
-                                    barColor: widget.chartColor,
-                                    gridColor: theme.dividerColor,
-                                    labelColor:
-                                        theme.colorScheme.onSurfaceVariant,
-                                    currency: widget.currency,
-                                    selectedIndex: _selectedHistogramBin,
-                                  ),
-                                  child: const SizedBox.expand(),
-                                ),
-                              ),
-                            );
-                          },
+                : InteractiveChartViewport(
+                    controller: _histZoom,
+                    itemCount: hist.length,
+                    minVisibleItems: math.min(2, hist.length),
+                    height: 185,
+                    leftPlotInset: 34,
+                    rightPlotInset: 6,
+                    tooltipBuilder: (context, window, visIdx, anchorX) {
+                      final visible = hist.sublist(
+                        window.startIndex,
+                        window.endIndex + 1,
+                      );
+                      final b = visible[visIdx];
+                      final globalIdx = window.startIndex + visIdx;
+                      return ChartFloatingTooltip(
+                        title: 'Band ${globalIdx + 1}',
+                        anchorFractionX: anchorX,
+                        rows: [
+                          (
+                            label: 'Range',
+                            value:
+                                '${widget.currency}${b.low.toStringAsFixed(0)} – ${widget.currency}${b.high.toStringAsFixed(0)}',
+                            color: widget.chartColor,
+                          ),
+                          (
+                            label: 'Transactions',
+                            value:
+                                '${b.count} debit${b.count == 1 ? '' : 's'}',
+                            color: null,
+                          ),
+                        ],
+                      );
+                    },
+                    builder: (context, window, hoveredVisIdx) {
+                      final visible = hist.sublist(
+                        window.startIndex,
+                        window.endIndex + 1,
+                      );
+                      return CustomPaint(
+                        painter: _HistogramPainter(
+                          buckets: visible,
+                          barColor: widget.chartColor,
+                          gridColor: theme.dividerColor,
+                          labelColor: theme.colorScheme.onSurfaceVariant,
+                          currency: widget.currency,
+                          selectedIndex: hoveredVisIdx,
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        () {
-                          final idx = (_selectedHistogramBin != null &&
-                                  _selectedHistogramBin! < hist.length)
-                              ? _selectedHistogramBin!
-                              : 0;
-                          final b = hist[idx];
-                          return 'Band ${idx + 1}: ${widget.currency}${b.low.toStringAsFixed(0)} – ${widget.currency}${b.high.toStringAsFixed(0)}  •  ${b.count} transaction${b.count == 1 ? '' : 's'}';
-                        }(),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
+                        child: const SizedBox.expand(),
+                      );
+                    },
                   ),
           ),
           const SizedBox(height: 14),
@@ -1014,65 +1121,56 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
             title: 'Weekday Pattern • Spending by Day ($_scope)',
             subtitle:
                 'Mon–Fri vs weekend (Sat–Sun) outflow intensity across active days',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  height: 155,
-                  width: double.infinity,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      const leftAxis = 48.0;
-                      final plotW = math.max(
-                        1.0,
-                        constraints.maxWidth - leftAxis,
-                      );
-                      int idxAt(Offset pos) =>
-                          (((pos.dx - leftAxis) / plotW).clamp(0.0, 0.9999) * 7)
-                              .floor();
-                      return MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        onExit: (_) =>
-                            setState(() => _selectedWeekdayIndex = null),
-                        onHover: (e) => setState(
-                          () => _selectedWeekdayIndex = idxAt(e.localPosition),
-                        ),
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTapDown: (e) => setState(
-                            () => _selectedWeekdayIndex = idxAt(
-                              e.localPosition,
-                            ),
-                          ),
-                          child: CustomPaint(
-                            painter: _AnalysisWeekdayPainter(
-                              days: weekday,
-                              weekdayColor: widget.accentColor,
-                              weekendColor: const Color(0xFFF39C35),
-                              gridColor: theme.dividerColor,
-                              labelColor: theme.colorScheme.onSurfaceVariant,
-                              currency: widget.currency,
-                              selectedIndex: _selectedWeekdayIndex,
-                            ),
-                            child: const SizedBox.expand(),
-                          ),
-                        ),
-                      );
-                    },
+            child: InteractiveChartViewport(
+              controller: _weekdayZoom,
+              itemCount: weekday.length,
+              minVisibleItems: math.min(2, weekday.length),
+              height: 175,
+              leftPlotInset: 48,
+              rightPlotInset: 6,
+              tooltipBuilder: (context, window, visIdx, anchorX) {
+                final visible = weekday.sublist(
+                  window.startIndex,
+                  window.endIndex + 1,
+                );
+                final d = visible[visIdx];
+                return ChartFloatingTooltip(
+                  title: d.day,
+                  anchorFractionX: anchorX,
+                  rows: [
+                    (
+                      label: 'Spend',
+                      value: '${widget.currency}${d.total.toStringAsFixed(0)}',
+                      color: widget.accentColor,
+                    ),
+                    (
+                      label: 'Count',
+                      value: '${d.count} debit${d.count == 1 ? '' : 's'}',
+                      color: null,
+                    ),
+                  ],
+                );
+              },
+              builder: (context, window, hoveredVisIdx) {
+                final visible = weekday.sublist(
+                  window.startIndex,
+                  window.endIndex + 1,
+                );
+                final visStart = window.startIndex;
+                return CustomPaint(
+                  painter: _AnalysisWeekdayPainter(
+                    days: visible,
+                    startDayOffset: visStart,
+                    weekdayColor: widget.accentColor,
+                    weekendColor: const Color(0xFFF39C35),
+                    gridColor: theme.dividerColor,
+                    labelColor: theme.colorScheme.onSurfaceVariant,
+                    currency: widget.currency,
+                    selectedIndex: hoveredVisIdx,
                   ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  () {
-                    final idx = _selectedWeekdayIndex ?? 0;
-                    final d = weekday[idx];
-                    return '${d.day}: ${widget.currency}${d.total.toStringAsFixed(0)} across ${d.count} debit${d.count == 1 ? '' : 's'}';
-                  }(),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
+                  child: const SizedBox.expand(),
+                );
+              },
             ),
           ),
       ],
@@ -1283,6 +1381,7 @@ class _GroupedBarPainter extends CustomPainter {
     final slot = rect.width / series.length;
     final barW = math.max(4.0, math.min(20.0, slot * 0.34));
 
+    final ticks = ChartMath.pickTickIndices(series.length, maxTicks: 6).toSet();
     for (var i = 0; i < series.length; i++) {
       final m = series[i];
       final cx = rect.left + slot * i + slot / 2;
@@ -1307,10 +1406,7 @@ class _GroupedBarPainter extends CustomPainter {
           ..color = const Color(0xFFE16D55).withValues(alpha: isSel ? 1.0 : 0.8),
       );
 
-      if (i == 0 ||
-          i == series.length - 1 ||
-          i == series.length ~/ 2 ||
-          isSel) {
+      if (ticks.contains(i) || isSel) {
         final lbl = m.label.length > 5 ? m.label.substring(2) : m.label;
         _paintAxisLabel(
           canvas,
@@ -1424,6 +1520,7 @@ class _SavingsLinePainter extends CustomPainter {
       );
     }
 
+    final lineTicks = ChartMath.pickTickIndices(values.length, maxTicks: 6).toSet();
     for (var i = 0; i < values.length; i++) {
       final pt = at(i);
       final isSel = selectedIndex == i;
@@ -1442,7 +1539,7 @@ class _SavingsLinePainter extends CustomPainter {
               ? const Color(0xFF159B70)
               : const Color(0xFFE16D55),
       );
-      if (i == 0 || i == values.length ~/ 2 || i == values.length - 1) {
+      if (lineTicks.contains(i) || isSel) {
         final raw = i < labels.length ? labels[i] : '';
         final lbl = raw.length > 5 ? raw.substring(2) : raw;
         _paintAxisLabel(
@@ -1450,6 +1547,7 @@ class _SavingsLinePainter extends CustomPainter {
           lbl,
           Offset((pt.dx - 12).clamp(rect.left, rect.right - 34), size.height - 14),
           labelColor,
+          bold: isSel,
         );
       }
     }
@@ -1690,6 +1788,7 @@ class _HistogramPainter extends CustomPainter {
 
 class _AnalysisWeekdayPainter extends CustomPainter {
   final List<({String day, double total, int count})> days;
+  final int startDayOffset;
   final Color weekdayColor;
   final Color weekendColor;
   final Color gridColor;
@@ -1699,6 +1798,7 @@ class _AnalysisWeekdayPainter extends CustomPainter {
 
   const _AnalysisWeekdayPainter({
     required this.days,
+    this.startDayOffset = 0,
     required this.weekdayColor,
     required this.weekendColor,
     required this.gridColor,
@@ -1739,9 +1839,10 @@ class _AnalysisWeekdayPainter extends CustomPainter {
     }
 
     final slot = rect.width / days.length;
-    final barW = math.max(14.0, slot * 0.48);
+    final barW = math.min(34.0, math.max(14.0, slot * 0.48));
     for (var i = 0; i < days.length; i++) {
       final d = days[i];
+      final globalDay = i + startDayOffset;
       final h = (d.total / maxExp) * rect.height;
       final cx = rect.left + slot * i + slot / 2;
       final isSel = selectedIndex == i;
@@ -1751,7 +1852,7 @@ class _AnalysisWeekdayPainter extends CustomPainter {
           const Radius.circular(4),
         ),
         Paint()
-          ..color = (i >= 5 ? weekendColor : weekdayColor)
+          ..color = (globalDay >= 5 ? weekendColor : weekdayColor)
               .withValues(alpha: isSel ? 1.0 : 0.84),
       );
       _paintAxisLabel(

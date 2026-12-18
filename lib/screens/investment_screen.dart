@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -12,11 +13,24 @@ import 'package:mymoney/repositories/investment_repository.dart';
 import 'package:mymoney/services/investment_price_refresh_manager.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
 import 'package:mymoney/services/market_price_service.dart';
+import 'package:mymoney/utils/currency_formatter.dart';
+import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
+import 'package:mymoney/widgets/charts/chart_zoom_controller.dart';
+import 'package:mymoney/widgets/charts/interactive_chart_viewport.dart';
+import 'package:mymoney/widgets/investment_market_watch.dart';
+import 'package:mymoney/widgets/undo_delete_toast.dart';
 
 class InvestmentScreen extends StatefulWidget {
   final Future<void> Function()? onChanged;
+  final String? initialSectionMode;
+  final String? initialSearchQuery;
 
-  const InvestmentScreen({super.key, this.onChanged});
+  const InvestmentScreen({
+    super.key,
+    this.onChanged,
+    this.initialSectionMode,
+    this.initialSearchQuery,
+  });
 
   @override
   State<InvestmentScreen> createState() => _InvestmentScreenState();
@@ -29,7 +43,13 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
       InvestmentPriceRefreshManager();
   final InvestmentHistoricalPriceService _historicalService =
       InvestmentHistoricalPriceService();
+  final ChartZoomController _portfolioZoom = ChartZoomController();
+  final TextEditingController _searchController = TextEditingController();
+  String _portfolioQuery = '';
   bool _refreshingPrices = false;
+  late String _sectionMode; // 'Portfolio' | 'Market Watch'
+  InvestmentTransaction? _pendingDeleteEntry;
+  int _undoToken = 0;
 
   bool _loading = true;
   String? _error;
@@ -50,7 +70,28 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
   @override
   void initState() {
     super.initState();
+    _sectionMode = widget.initialSectionMode ?? 'Portfolio';
+    final q = widget.initialSearchQuery?.trim() ?? '';
+    if (q.isNotEmpty) {
+      _portfolioQuery = q;
+      _searchController.text = q;
+    }
     _initialize();
+  }
+
+  @override
+  void didUpdateWidget(covariant InvestmentScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialSectionMode != null &&
+        widget.initialSectionMode != oldWidget.initialSectionMode) {
+      _sectionMode = widget.initialSectionMode!;
+    }
+    if (widget.initialSearchQuery != null &&
+        widget.initialSearchQuery != oldWidget.initialSearchQuery) {
+      final q = widget.initialSearchQuery!.trim();
+      _portfolioQuery = q;
+      _searchController.text = q;
+    }
   }
 
   Future<void> _initialize() async {
@@ -275,42 +316,39 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
     }
   }
 
-  Future<void> _deleteEntry(InvestmentTransaction item) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Move investment entry to Trash?'),
-        content: Text(
-          'This will reverse the linked account balance movement for '
-          '${item.assetName}. If other sales depend on this purchase, it cannot be deleted.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Move to Trash'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-
+  Future<void> _commitPendingEntryDelete(
+    InvestmentTransaction item, {
+    bool reload = true,
+  }) async {
     try {
       await _repository.deleteActivity(item.id);
-      await _load();
-      await widget.onChanged?.call();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Investment entry moved to Trash.')),
-      );
+      if (reload && mounted) {
+        await _load();
+        await widget.onChanged?.call();
+      }
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.toString())));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
     }
+  }
+
+  Future<void> _deleteEntry(InvestmentTransaction item) async {
+    final prev = _pendingDeleteEntry;
+    if (prev != null && prev.id != item.id) {
+      await _commitPendingEntryDelete(prev, reload: false);
+    }
+    if (!mounted) return;
+    setState(() {
+      _pendingDeleteEntry = item;
+      _undoToken++;
+    });
+  }
+
+  void _undoPendingEntry() {
+    if (_pendingDeleteEntry == null) return;
+    setState(() => _pendingDeleteEntry = null);
   }
 
   @override
@@ -318,150 +356,347 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
     final theme = Theme.of(context);
     final accent = theme.colorScheme.primary;
 
-    if (_loading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (_error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(22, 12, 22, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Icon(Icons.error_outline_rounded, size: 42),
-              const SizedBox(height: 12),
-              const Text('Could not load investment data.'),
-              const SizedBox(height: 8),
-              Text(_error!, textAlign: TextAlign.center),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: _load,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Retry'),
+              Text(
+                'Investment',
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  color: accent,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(
+                    value: 'Portfolio',
+                    icon: Icon(Icons.pie_chart_outline_rounded, size: 17),
+                    label: Text('Portfolio'),
+                  ),
+                  ButtonSegment(
+                    value: 'Market Watch',
+                    icon: Icon(Icons.show_chart_rounded, size: 17),
+                    label: Text('Market Watch'),
+                  ),
+                ],
+                selected: {_sectionMode},
+                onSelectionChanged: (sel) =>
+                    setState(() => _sectionMode = sel.first),
               ),
             ],
           ),
-        ),
-      );
-    }
-
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(22, 12, 22, 100),
-        children: [
+          const SizedBox(height: 4),
           Text(
-            'Investment',
-            style: theme.textTheme.headlineMedium?.copyWith(
-              color: accent,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            'Only assets you have invested in, with your holdings and transaction history.',
-            style: theme.textTheme.bodyMedium?.copyWith(
+            _sectionMode == 'Portfolio'
+                ? 'Holdings, allocation, and transaction history (separate from Total Balance).'
+                : 'Live gold, silver, copper, scrap & Groww equity/ETF charts.',
+            style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          const SizedBox(height: 20),
-          _PortfolioSummary(
-            totalInvested: _totalInvested,
-            holdingsCount: _holdings.length,
-            currentValue: _pricedPortfolioValue,
-            pricedCost: _pricedPortfolioCost,
-            hasPricedHoldings: _holdings.any(
-              (holding) => _currentValueFor(holding) != null,
+        ],
+      ),
+    );
+
+    if (_sectionMode == 'Market Watch') {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          header,
+          Expanded(
+            child: InvestmentMarketWatch(
+              initialSearchQuery: _portfolioQuery.trim().isEmpty
+                  ? widget.initialSearchQuery
+                  : _portfolioQuery.trim(),
             ),
           ),
-          if (_holdings.any(
-            (holding) =>
-                holding.quantity > 0 &&
-                (holding.assetType.toLowerCase() == 'gold' ||
-                    holding.assetType.toLowerCase() == 'silver'),
-          )) ...[
-            const SizedBox(height: 16),
-            _HeldAssetMarketCard(
-              holdings: _holdings,
-              priceFor: _priceFor,
-              onRefresh: _refreshMarketPrices,
-              refreshing: _refreshingPrices,
+        ],
+      );
+    }
+
+    if (_loading) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          header,
+          const Expanded(child: Center(child: CircularProgressIndicator())),
+        ],
+      );
+    }
+    if (_error != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          header,
+          Expanded(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.error_outline_rounded, size: 42),
+                    const SizedBox(height: 12),
+                    const Text('Could not load investment data.'),
+                    const SizedBox(height: 8),
+                    Text(_error!, textAlign: TextAlign.center),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: _load,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            const SizedBox(height: 16),
-          ],
-          const SizedBox(height: 16),
-          Row(
+          ),
+        ],
+      );
+    }
+
+    final query = _portfolioQuery.trim().toLowerCase();
+    final filteredHoldings = query.isEmpty
+        ? _holdings
+        : _holdings
+              .where(
+                (h) =>
+                    h.assetName.toLowerCase().contains(query) ||
+                    h.assetType.toLowerCase().contains(query) ||
+                    (h.symbol?.toLowerCase().contains(query) ?? false) ||
+                    h.quantityUnit.toLowerCase().contains(query),
+              )
+              .toList();
+    final filteredActivity = query.isEmpty
+        ? _activity
+        : _activity
+              .where(
+                (a) =>
+                    a.assetName.toLowerCase().contains(query) ||
+                    a.assetType.toLowerCase().contains(query) ||
+                    (a.notes?.toLowerCase().contains(query) ?? false) ||
+                    a.paymentMethod.toLowerCase().contains(query),
+              )
+              .toList();
+
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyZ, meta: true):
+            _undoPendingEntry,
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
+            _undoPendingEntry,
+      },
+      child: Stack(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              header,
               Expanded(
-                child: FilledButton.icon(
-                  onPressed: () => _openEntryForm(isBuy: true),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Buy'),
+                child: RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(22, 6, 22, 100),
+                    children: [
+                TextField(
+                  controller: _searchController,
+                  onChanged: (v) => setState(() => _portfolioQuery = v),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                    hintText:
+                        'Search investments (Gold, Silver, Stocks, Mutual Funds)...',
+                    suffixIcon: _portfolioQuery.isNotEmpty
+                        ? IconButton(
+                            tooltip: 'Clear investment search',
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _portfolioQuery = '');
+                            },
+                            icon: const Icon(Icons.close, size: 18),
+                          )
+                        : null,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _openEntryForm(isBuy: false),
-                  icon: const Icon(Icons.sell_outlined),
-                  label: const Text('Sell'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 26),
-          _sectionTitle('My Holdings', '${_holdings.length} assets'),
-          const SizedBox(height: 10),
-          if (_holdings.isEmpty)
-            const _EmptyInvestmentCard(
-              icon: Icons.account_balance_wallet_outlined,
-              title: 'Your portfolio is empty',
-              message: 'Add your first investment using the Buy button.',
-            )
-          else
-            ..._holdings.map(
-              (holding) => _HoldingTile(
-                holding: holding,
-                currentValue: _currentValueFor(holding),
-                profitLoss: _profitFor(holding),
-              ),
-            ),
-          const SizedBox(height: 24),
-          _sectionTitle('Investment Activity', '${_activity.length} entries'),
-          const SizedBox(height: 10),
-          if (_activity.isEmpty)
-            const _EmptyInvestmentCard(
-              icon: Icons.receipt_long_outlined,
-              title: 'No investment activity yet',
-              message: 'Your purchases and sales will appear here.',
-            )
-          else
-            ..._activity.map(
-              (item) =>
-                  _ActivityTile(item: item, onDelete: () => _deleteEntry(item)),
-            ),
-          const SizedBox(height: 18),
-          Card(
-            elevation: 0,
-            color: theme.colorScheme.surfaceContainerHighest.withValues(
-              alpha: 0.55,
-            ),
-            child: const Padding(
-              padding: EdgeInsets.all(14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.info_outline_rounded),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Current value and unrealized profit/loss use the latest saved SELL quote for supported assets. Values are indicative and depend on quote freshness; unsupported assets remain unvalued until a price source is connected.',
+                if (query.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: ActionChip(
+                      avatar: const Icon(Icons.show_chart_rounded, size: 16),
+                      label: Text(
+                        'Search "${_portfolioQuery.trim()}" rates & graph in Market Watch',
+                      ),
+                      onPressed: () =>
+                          setState(() => _sectionMode = 'Market Watch'),
                     ),
                   ),
                 ],
-              ),
+                const SizedBox(height: 12),
+                _PortfolioSummary(
+                  totalInvested: _totalInvested,
+                  holdingsCount: _holdings.length,
+                  currentValue: _pricedPortfolioValue,
+                  pricedCost: _pricedPortfolioCost,
+                  hasPricedHoldings: _holdings.any(
+                    (holding) => _currentValueFor(holding) != null,
+                  ),
+                ),
+                if (_holdings.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  _PortfolioAllocationChart(
+                    holdings: _holdings,
+                    currentValueFor: _currentValueFor,
+                    zoomController: _portfolioZoom,
+                  ),
+                ],
+                if (_holdings.any(
+                  (holding) =>
+                      holding.quantity > 0 &&
+                      (holding.assetType.toLowerCase() == 'gold' ||
+                          holding.assetType.toLowerCase() == 'silver'),
+                )) ...[
+                  const SizedBox(height: 16),
+                  _HeldAssetMarketCard(
+                    holdings: _holdings,
+                    priceFor: _priceFor,
+                    onRefresh: _refreshMarketPrices,
+                    refreshing: _refreshingPrices,
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () => _openEntryForm(isBuy: true),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Buy'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _openEntryForm(isBuy: false),
+                        icon: const Icon(Icons.sell_outlined),
+                        label: const Text('Sell'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                _sectionTitle(
+                  'My Holdings',
+                  query.isEmpty
+                      ? '${_holdings.length} assets'
+                      : '${filteredHoldings.length} of ${_holdings.length} matching',
+                ),
+                const SizedBox(height: 10),
+                if (filteredHoldings.isEmpty)
+                  _EmptyInvestmentCard(
+                    icon: Icons.account_balance_wallet_outlined,
+                    title: query.isEmpty
+                        ? 'Your portfolio is empty'
+                        : 'No matching holdings',
+                    message: query.isEmpty
+                        ? 'Add your first investment using the Buy button.'
+                        : 'Try another search term or check Market Watch.',
+                  )
+                else
+                  ...filteredHoldings.map(
+                    (holding) => _HoldingTile(
+                      holding: holding,
+                      currentValue: _currentValueFor(holding),
+                      profitLoss: _profitFor(holding),
+                    ),
+                  ),
+                const SizedBox(height: 24),
+                _sectionTitle(
+                  'Investment Activity',
+                  query.isEmpty
+                      ? '${_activity.length} entries'
+                      : '${filteredActivity.length} matching',
+                ),
+                const SizedBox(height: 10),
+                if (filteredActivity.isEmpty)
+                  _EmptyInvestmentCard(
+                    icon: Icons.receipt_long_outlined,
+                    title: query.isEmpty
+                        ? 'No investment activity yet'
+                        : 'No matching investment activity',
+                    message: query.isEmpty
+                        ? 'Your purchases and sales will appear here.'
+                        : 'Clear or adjust your search query.',
+                  )
+                else
+                  ...filteredActivity.map(
+                    (item) => _ActivityTile(
+                      item: item,
+                      isCollapsed: _pendingDeleteEntry?.id == item.id,
+                      onDelete: () => _deleteEntry(item),
+                    ),
+                  ),
+                const SizedBox(height: 18),
+                Card(
+                  elevation: 0,
+                  color: theme.colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.55,
+                  ),
+                  child: const Padding(
+                    padding: EdgeInsets.all(14),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.info_outline_rounded),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Current value and unrealized profit/loss use the latest saved SELL quote for supported assets. Values are indicative and depend on quote freshness; unsupported assets remain unvalued until a price source is connected.',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
+        ),
+      ],
+    ),
+          if (_pendingDeleteEntry != null)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 18,
+              child: Center(
+                child: UndoDeleteBanner(
+                  key: ValueKey('inv_undo_$_undoToken'),
+                  message: '"${_pendingDeleteEntry!.assetName}" deleted',
+                  accentColor: accent,
+                  onUndo: _undoPendingEntry,
+                  onTimeout: () {
+                    final entry = _pendingDeleteEntry;
+                    if (entry != null) {
+                      setState(() => _pendingDeleteEntry = null);
+                      unawaited(_commitPendingEntryDelete(entry));
+                    }
+                  },
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -469,6 +704,13 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
 
   @override
   void dispose() {
+    if (_pendingDeleteEntry != null) {
+      unawaited(
+        _commitPendingEntryDelete(_pendingDeleteEntry!, reload: false),
+      );
+    }
+    _searchController.dispose();
+    _portfolioZoom.dispose();
     _priceManager.dispose();
     _historicalService.close();
     super.dispose();
@@ -696,6 +938,249 @@ class _HeldAssetPriceRow extends StatelessWidget {
   }
 }
 
+class _PortfolioAllocationChart extends StatelessWidget {
+  final List<InvestmentHolding> holdings;
+  final double? Function(InvestmentHolding) currentValueFor;
+  final ChartZoomController zoomController;
+
+  const _PortfolioAllocationChart({
+    required this.holdings,
+    required this.currentValueFor,
+    required this.zoomController,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final costColor = theme.colorScheme.primary;
+    final valColor = isDark ? const Color(0xFF4CD995) : const Color(0xFF159B70);
+
+    final sorted = [...holdings]
+      ..sort((a, b) => b.investedAmount.compareTo(a.investedAmount));
+
+    return Card(
+      elevation: 0,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: InteractiveChartViewport(
+          controller: zoomController,
+          itemCount: sorted.length,
+          minVisibleItems: math.min(2, sorted.length),
+          height: 205,
+          leftPlotInset: 48,
+          rightPlotInset: 10,
+          title: 'Portfolio Cost vs Value',
+          subtitle: 'Compare invested cost and latest value per asset • Zoomable',
+          headerTrailing: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _legendDot('Cost', costColor),
+                const SizedBox(width: 10),
+                _legendDot('Current', valColor),
+              ],
+            ),
+          ],
+          tooltipBuilder: (context, window, visIdx, anchorX) {
+            final slice = sorted.sublist(window.startIndex, window.endIndex + 1);
+            final h = slice[visIdx];
+            final current = currentValueFor(h);
+            final diff = current == null ? null : current - h.investedAmount;
+            final pct = (diff != null && h.investedAmount > 0)
+                ? (diff / h.investedAmount) * 100
+                : null;
+            return ChartFloatingTooltip(
+              title: '${h.assetName} (${h.assetType})',
+              anchorFractionX: anchorX,
+              deltaPercent: pct,
+              rows: [
+                (
+                  label: 'Invested',
+                  value: '₹${h.investedAmount.toStringAsFixed(0)}',
+                  color: costColor,
+                ),
+                (
+                  label: 'Current',
+                  value: current == null
+                      ? 'Unvalued'
+                      : '₹${current.toStringAsFixed(0)}',
+                  color: valColor,
+                ),
+              ],
+            );
+          },
+          builder: (context, window, hoveredVisIdx) {
+            final visible = sorted.sublist(
+              window.startIndex,
+              window.endIndex + 1,
+            );
+            return CustomPaint(
+              painter: _PortfolioAllocationPainter(
+                holdings: visible,
+                currentValues: visible.map(currentValueFor).toList(),
+                costColor: costColor,
+                valueColor: valColor,
+                gridColor: theme.dividerColor,
+                labelColor: theme.colorScheme.onSurfaceVariant,
+                selectedIndex: hoveredVisIdx,
+              ),
+              child: const SizedBox.expand(),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _legendDot(String label, Color color) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(label, style: const TextStyle(fontSize: 11)),
+      ],
+    );
+  }
+}
+
+class _PortfolioAllocationPainter extends CustomPainter {
+  final List<InvestmentHolding> holdings;
+  final List<double?> currentValues;
+  final Color costColor;
+  final Color valueColor;
+  final Color gridColor;
+  final Color labelColor;
+  final int? selectedIndex;
+
+  _PortfolioAllocationPainter({
+    required this.holdings,
+    required this.currentValues,
+    required this.costColor,
+    required this.valueColor,
+    required this.gridColor,
+    required this.labelColor,
+    required this.selectedIndex,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (holdings.isEmpty) return;
+    const left = 48.0;
+    const top = 12.0;
+    const bottom = 26.0;
+    const right = 10.0;
+    final w = math.max(1.0, size.width - left - right);
+    final h = math.max(1.0, size.height - top - bottom);
+
+    final allNums = <double>[
+      ...holdings.map((e) => e.investedAmount),
+      ...currentValues.whereType<double>(),
+    ];
+    final bounds = ChartMath.safeBounds(
+      allNums,
+      fallbackMin: 0,
+      fallbackMax: 1000,
+      includeZero: true,
+    );
+    final maxVal = math.max(1.0, bounds.max);
+    final gridPaint = Paint()
+      ..color = gridColor.withValues(alpha: 0.35)
+      ..strokeWidth = 1;
+
+    for (var i = 0; i <= 3; i++) {
+      final frac = i / 3;
+      final y = top + h * (1 - frac);
+      canvas.drawLine(Offset(left, y), Offset(left + w, y), gridPaint);
+      _paintText(
+        canvas,
+        ChartMath.compactAmount(maxVal * frac),
+        Offset(2, y - 6),
+        labelColor,
+      );
+    }
+
+    final slot = w / holdings.length;
+    final barW = math.min(20.0, math.max(5.0, slot * 0.28));
+    final ticks =
+        ChartMath.pickTickIndices(holdings.length, maxTicks: 6).toSet();
+
+    for (var i = 0; i < holdings.length; i++) {
+      final cost = holdings[i].investedAmount;
+      final current = currentValues[i];
+      final cx = left + slot * i + slot / 2;
+      final selected = selectedIndex == i;
+
+      final costH = (cost / maxVal).clamp(0.0, 1.0) * h;
+      final costX = current == null ? cx - barW / 2 : cx - barW - 2;
+      canvas.drawRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTWH(costX, top + h - costH, barW, math.max(2.0, costH)),
+          topLeft: const Radius.circular(5),
+          topRight: const Radius.circular(5),
+        ),
+        Paint()..color = selected ? costColor : costColor.withValues(alpha: 0.8),
+      );
+
+      if (current != null) {
+        final valH = (current / maxVal).clamp(0.0, 1.0) * h;
+        canvas.drawRRect(
+          RRect.fromRectAndCorners(
+            Rect.fromLTWH(cx + 2, top + h - valH, barW, math.max(2.0, valH)),
+            topLeft: const Radius.circular(5),
+            topRight: const Radius.circular(5),
+          ),
+          Paint()..color = selected ? valueColor : valueColor.withValues(alpha: 0.8),
+        );
+      }
+
+      if (ticks.contains(i)) {
+        final raw = holdings[i].assetName;
+        final label = raw.length > 9 ? '${raw.substring(0, 8)}…' : raw;
+        _paintText(
+          canvas,
+          label,
+          Offset(cx - 18, top + h + 6),
+          labelColor,
+          bold: selected,
+        );
+      }
+    }
+  }
+
+  void _paintText(
+    Canvas canvas,
+    String text,
+    Offset offset,
+    Color color, {
+    bool bold = false,
+  }) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontSize: 10,
+          color: color,
+          fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, offset);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PortfolioAllocationPainter old) =>
+      old.holdings != holdings ||
+      old.currentValues != currentValues ||
+      old.selectedIndex != selectedIndex;
+}
+
 class _PortfolioSummary extends StatelessWidget {
   final double totalInvested;
   final int holdingsCount;
@@ -770,7 +1255,7 @@ class _PortfolioSummary extends StatelessWidget {
           const SizedBox(height: 14),
           Text(
             hasPricedHoldings
-                ? 'Current market value (priced holdings): ₹${currentValue.toStringAsFixed(2)}'
+                ? 'Current market value (priced holdings): ${CurrencyFormatter.format(currentValue, decimals: 2)}'
                 : 'Current market value: Waiting for a supported quote',
             style: const TextStyle(
               color: Colors.white,
@@ -780,7 +1265,7 @@ class _PortfolioSummary extends StatelessWidget {
           if (hasPricedHoldings) ...[
             const SizedBox(height: 4),
             Text(
-              'Unrealized P/L: ${currentValue - pricedCost >= 0 ? '+' : ''}₹${(currentValue - pricedCost).toStringAsFixed(2)}'
+              'Unrealized P/L: ${CurrencyFormatter.format(currentValue - pricedCost, decimals: 2, showPositiveSign: true)}'
               ' (${pricedCost > 0 ? (((currentValue - pricedCost) / pricedCost) * 100).toStringAsFixed(2) : '0.00'}%)',
               style: TextStyle(
                 color: currentValue - pricedCost >= 0
@@ -911,15 +1396,25 @@ class _HoldingTile extends StatelessWidget {
 
 class _ActivityTile extends StatelessWidget {
   final InvestmentTransaction item;
+  final bool isCollapsed;
   final VoidCallback onDelete;
 
-  const _ActivityTile({required this.item, required this.onDelete});
+  const _ActivityTile({
+    required this.item,
+    this.isCollapsed = false,
+    required this.onDelete,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isBuy = item.isBuy;
-    return Card(
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+      child: isCollapsed
+          ? const SizedBox.shrink()
+          : Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
@@ -949,7 +1444,11 @@ class _ActivityTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '${isBuy ? '-' : '+'}₹${item.totalAmount.toStringAsFixed(2)}',
+                CurrencyFormatter.formatSigned(
+                  item.totalAmount,
+                  isIncome: !isBuy,
+                  decimals: 2,
+                ),
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   color: isBuy
@@ -967,6 +1466,7 @@ class _ActivityTile extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

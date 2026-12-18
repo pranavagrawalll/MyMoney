@@ -122,7 +122,7 @@ void main() {
       fail('Dashboard loading failed:\n${visibleTexts.join('\n')}');
     }
 
-    expect(find.text('MyMoney'), findsWidgets);
+    expect(find.text('My Money'), findsWidgets);
     expect(greeting, findsOneWidget);
     expect(find.text('TOTAL BALANCE'), findsOneWidget);
     expect(find.text('Add Transaction'), findsOneWidget);

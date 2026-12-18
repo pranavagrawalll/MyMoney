@@ -1,8 +1,16 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/repositories/budget_repository.dart';
+import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
+import 'package:mymoney/widgets/charts/chart_zoom_controller.dart';
+import 'package:mymoney/widgets/charts/interactive_chart_viewport.dart';
 
 class BudgetScreen extends StatefulWidget {
-  const BudgetScreen({super.key});
+  final bool embedded;
+  final VoidCallback? onChanged;
+
+  const BudgetScreen({super.key, this.embedded = false, this.onChanged});
 
   @override
   State<BudgetScreen> createState() => _BudgetScreenState();
@@ -10,8 +18,10 @@ class BudgetScreen extends StatefulWidget {
 
 class _BudgetScreenState extends State<BudgetScreen> {
   final BudgetRepository _repository = BudgetRepository();
+  final ChartZoomController _zoomController = ChartZoomController();
   List<BudgetRecord> _budgets = [];
   BudgetAnalytics? _analytics;
+  int _monthsLookback = 6;
   bool _loading = true;
   String? _error;
 
@@ -21,10 +31,16 @@ class _BudgetScreenState extends State<BudgetScreen> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _zoomController.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     try {
       final now = DateTime.now();
-      final rangeStart = DateTime(now.year, now.month - 5, 1);
+      final rangeStart = DateTime(now.year, now.month - (_monthsLookback - 1), 1);
       final rangeEnd = DateTime(now.year, now.month + 1, 0);
       final results = await Future.wait([
         _repository.getBudgets(),
@@ -59,7 +75,10 @@ class _BudgetScreenState extends State<BudgetScreen> {
       showDragHandle: true,
       builder: (_) => _BudgetForm(budget: budget),
     );
-    if (saved == true) await _load();
+    if (saved == true) {
+      await _load();
+      widget.onChanged?.call();
+    }
   }
 
   Future<void> _delete(BudgetRecord item) async {
@@ -85,12 +104,104 @@ class _BudgetScreenState extends State<BudgetScreen> {
     if (confirm == true) {
       await _repository.deleteBudget(item.id);
       await _load();
+      widget.onChanged?.call();
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final body = _loading
+        ? const Center(child: CircularProgressIndicator())
+        : _error != null
+        ? Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text('Could not load budgets: $_error'),
+            ),
+          )
+        : RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(
+              padding: widget.embedded
+                  ? const EdgeInsets.only(bottom: 100)
+                  : const EdgeInsets.fromLTRB(18, 12, 18, 100),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primaryContainer.withValues(
+                      alpha: 0.45,
+                    ),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Plan your spending',
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Track overall and category limits. Emergency payments are excluded.',
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (widget.embedded) ...[
+                        const SizedBox(width: 12),
+                        FilledButton.icon(
+                          onPressed: () => _openForm(),
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add Budget'),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                if (_analytics != null) _analyticsSection(_analytics!),
+                const SizedBox(height: 18),
+                if (_budgets.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.all(28),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Column(
+                      children: [
+                        Icon(Icons.account_balance_wallet_outlined, size: 44),
+                        SizedBox(height: 12),
+                        Text(
+                          'No budgets created yet',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        SizedBox(height: 6),
+                        Text(
+                          'Tap Add Budget to set your first spending limit.',
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  ..._budgets.map(_budgetCard),
+              ],
+            ),
+          );
+
+    if (widget.embedded) return body;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Budget'),
@@ -107,83 +218,13 @@ class _BudgetScreenState extends State<BudgetScreen> {
         icon: const Icon(Icons.add),
         label: const Text('Add Budget'),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text('Could not load budgets: $_error'),
-              ),
-            )
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(18, 12, 18, 100),
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Plan your spending',
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          'Track overall and category-wise limits. Emergency payments are excluded from budget usage.',
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  if (_analytics != null) _analyticsSection(_analytics!),
-                  const SizedBox(height: 18),
-                  if (_budgets.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(28),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: const Column(
-                        children: [
-                          Icon(Icons.account_balance_wallet_outlined, size: 44),
-                          SizedBox(height: 12),
-                          Text(
-                            'No budgets created yet',
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          SizedBox(height: 6),
-                          Text(
-                            'Tap Add Budget to set your first spending limit.',
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    ..._budgets.map(_budgetCard),
-                ],
-              ),
-            ),
+      body: body,
     );
   }
 
   Widget _analyticsSection(BudgetAnalytics data) {
     final theme = Theme.of(context);
-    final months = _lastSixMonths(data.monthlyTotals);
-    final maxMonth = months.fold<double>(
-      0,
-      (largest, item) => item.value > largest ? item.value : largest,
-    );
+    final months = _recentMonths(data.monthlyTotals, _monthsLookback);
     final categories = data.categoryTotals.entries.take(6).toList();
     final maxCategory = categories.fold<double>(
       0,
@@ -193,16 +234,40 @@ class _BudgetScreenState extends State<BudgetScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Budget Analytics',
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Last 6 months • Budget-eligible spending only',
-          style: theme.textTheme.bodySmall,
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Budget Analytics',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Last $_monthsLookback months • Budget-eligible spending only',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            SegmentedButton<int>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: 6, label: Text('6M')),
+                ButtonSegment(value: 12, label: Text('1Y')),
+              ],
+              selected: {_monthsLookback},
+              onSelectionChanged: (selection) {
+                setState(() => _monthsLookback = selection.first);
+                _zoomController.reset();
+                _load();
+              },
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         Card(
@@ -222,59 +287,50 @@ class _BudgetScreenState extends State<BudgetScreen> {
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 18),
-                Text(
-                  'Monthly spending trend',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  height: 150,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: months.map((entry) {
-                      final ratio = maxMonth <= 0
-                          ? 0.0
-                          : entry.value / maxMonth;
-                      return Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              Text(
-                                _compactMoney(entry.value),
-                                style: theme.textTheme.labelSmall,
-                                maxLines: 1,
-                              ),
-                              const SizedBox(height: 5),
-                              Expanded(
-                                child: Align(
-                                  alignment: Alignment.bottomCenter,
-                                  child: FractionallySizedBox(
-                                    heightFactor: ratio == 0 ? 0.015 : ratio,
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color: theme.colorScheme.primary,
-                                        borderRadius: BorderRadius.circular(7),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 7),
-                              Text(
-                                entry.label,
-                                style: theme.textTheme.labelSmall,
-                              ),
-                            ],
-                          ),
+                const SizedBox(height: 16),
+                InteractiveChartViewport(
+                  controller: _zoomController,
+                  itemCount: months.length,
+                  minVisibleItems: math.min(2, months.length),
+                  height: 195,
+                  leftPlotInset: 48,
+                  rightPlotInset: 10,
+                  title: 'Monthly spending trend',
+                  subtitle: 'Pinch, wheel or use + / − to zoom across months',
+                  tooltipBuilder: (context, window, visIdx, anchorX) {
+                    final visible = months.sublist(
+                      window.startIndex,
+                      window.endIndex + 1,
+                    );
+                    final item = visible[visIdx];
+                    return ChartFloatingTooltip(
+                      title: item.label,
+                      anchorFractionX: anchorX,
+                      rows: [
+                        (
+                          label: 'Spent',
+                          value: _money(item.value),
+                          color: theme.colorScheme.primary,
                         ),
-                      );
-                    }).toList(),
-                  ),
+                      ],
+                    );
+                  },
+                  builder: (context, window, hoveredVisIdx) {
+                    final visible = months.sublist(
+                      window.startIndex,
+                      window.endIndex + 1,
+                    );
+                    return CustomPaint(
+                      painter: _BudgetTrendPainter(
+                        months: visible,
+                        barColor: theme.colorScheme.primary,
+                        gridColor: theme.dividerColor,
+                        labelColor: theme.colorScheme.onSurfaceVariant,
+                        selectedIndex: hoveredVisIdx,
+                      ),
+                      child: const SizedBox.expand(),
+                    );
+                  },
                 ),
               ],
             ),
@@ -355,7 +411,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
     );
   }
 
-  List<_MonthValue> _lastSixMonths(Map<String, double> totals) {
+  List<_MonthValue> _recentMonths(Map<String, double> totals, int count) {
     final now = DateTime.now();
     const labels = [
       'Jan',
@@ -371,18 +427,13 @@ class _BudgetScreenState extends State<BudgetScreen> {
       'Nov',
       'Dec',
     ];
-    return List.generate(6, (index) {
-      final month = DateTime(now.year, now.month - 5 + index, 1);
+    return List.generate(count, (index) {
+      final month = DateTime(now.year, now.month - (count - 1) + index, 1);
       final key =
           '${month.year.toString().padLeft(4, '0')}-${month.month.toString().padLeft(2, '0')}';
-      return _MonthValue(labels[month.month - 1], totals[key] ?? 0);
+      final suffix = count > 6 ? " '${(month.year % 100).toString().padLeft(2, '0')}" : '';
+      return _MonthValue('${labels[month.month - 1]}$suffix', totals[key] ?? 0);
     });
-  }
-
-  String _compactMoney(double value) {
-    if (value >= 100000) return '₹${(value / 100000).toStringAsFixed(1)}L';
-    if (value >= 1000) return '₹${(value / 1000).toStringAsFixed(1)}k';
-    return '₹${value.toStringAsFixed(0)}';
   }
 
   Widget _budgetCard(BudgetRecord item) {
@@ -504,6 +555,109 @@ class _BudgetScreenState extends State<BudgetScreen> {
       ),
     );
   }
+}
+
+class _BudgetTrendPainter extends CustomPainter {
+  final List<_MonthValue> months;
+  final Color barColor;
+  final Color gridColor;
+  final Color labelColor;
+  final int? selectedIndex;
+
+  _BudgetTrendPainter({
+    required this.months,
+    required this.barColor,
+    required this.gridColor,
+    required this.labelColor,
+    required this.selectedIndex,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (months.isEmpty) return;
+    const left = 48.0;
+    const top = 12.0;
+    const bottom = 26.0;
+    const right = 10.0;
+    final w = math.max(1.0, size.width - left - right);
+    final h = math.max(1.0, size.height - top - bottom);
+
+    final bounds = ChartMath.safeBounds(
+      months.map((m) => m.value),
+      fallbackMin: 0,
+      fallbackMax: 1000,
+      includeZero: true,
+    );
+    final maxVal = math.max(1.0, bounds.max);
+    final gridPaint = Paint()
+      ..color = gridColor.withValues(alpha: 0.35)
+      ..strokeWidth = 1;
+
+    for (var i = 0; i <= 3; i++) {
+      final frac = i / 3;
+      final y = top + h * (1 - frac);
+      canvas.drawLine(Offset(left, y), Offset(left + w, y), gridPaint);
+      _paintText(
+        canvas,
+        ChartMath.compactAmount(maxVal * frac),
+        Offset(2, y - 6),
+        labelColor,
+      );
+    }
+
+    final slot = w / months.length;
+    final barW = math.min(34.0, math.max(8.0, slot * 0.56));
+    final ticks = ChartMath.pickTickIndices(months.length, maxTicks: 6).toSet();
+
+    for (var i = 0; i < months.length; i++) {
+      final item = months[i];
+      final cx = left + slot * i + slot / 2;
+      final bh = (item.value / maxVal).clamp(0.0, 1.0) * h;
+      final selected = selectedIndex == i;
+      canvas.drawRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTWH(cx - barW / 2, top + h - bh, barW, math.max(2.0, bh)),
+          topLeft: const Radius.circular(6),
+          topRight: const Radius.circular(6),
+        ),
+        Paint()..color = selected ? barColor : barColor.withValues(alpha: 0.78),
+      );
+      if (ticks.contains(i)) {
+        _paintText(
+          canvas,
+          item.label,
+          Offset(cx - 14, top + h + 6),
+          labelColor,
+          bold: selected,
+        );
+      }
+    }
+  }
+
+  void _paintText(
+    Canvas canvas,
+    String text,
+    Offset offset,
+    Color color, {
+    bool bold = false,
+  }) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontSize: 10,
+          color: color,
+          fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, offset);
+  }
+
+  @override
+  bool shouldRepaint(covariant _BudgetTrendPainter old) =>
+      old.months != months || old.selectedIndex != selectedIndex;
 }
 
 class _MonthValue {
