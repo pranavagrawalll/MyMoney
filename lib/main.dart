@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/features/account/widgets/account_screen.dart';
 import 'package:mymoney/features/account/widgets/global_account_avatar.dart';
 import 'package:mymoney/features/auth/services/account_storage_service.dart';
@@ -73,6 +74,7 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
   }
 
   Future<void> _bootstrap() async {
+    AppDatabase.setEnforceAccountScope(true);
     if (!_authService.isInitialized) {
       await _authService.initialize();
     }
@@ -125,6 +127,24 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
           theme: buildAppTheme(palette, Brightness.light),
           darkTheme: buildAppTheme(palette, Brightness.dark),
           themeMode: controller.mode,
+          onGenerateRoute: (_) => MaterialPageRoute(
+            builder: (_) => _authService.currentAccount == null
+                ? WelcomeAuthScreen(
+                    key: const ValueKey('welcome_auth_screen_route_guard'),
+                    authService: _authService,
+                  )
+                : MainScreen(
+                    key: ValueKey('main_${_authService.currentAccount!.id}'),
+                    controller: controller,
+                    authService: _authService,
+                  ),
+          ),
+          onUnknownRoute: (_) => MaterialPageRoute(
+            builder: (_) => WelcomeAuthScreen(
+              key: const ValueKey('welcome_auth_screen_unknown_guard'),
+              authService: _authService,
+            ),
+          ),
           home: homeWidget,
         );
       },
@@ -1546,6 +1566,12 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_authService.currentAccount == null) {
+      return WelcomeAuthScreen(
+        key: const ValueKey('main_screen_auth_guard'),
+        authService: _authService,
+      );
+    }
     final activeTransactions = visibleTransactions;
     final pages = [
       OverviewScreen(

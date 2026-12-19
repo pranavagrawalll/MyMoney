@@ -1,6 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/features/account/widgets/account_screen.dart';
@@ -10,6 +13,8 @@ import 'package:mymoney/features/auth/services/otp_delivery_service.dart';
 import 'package:mymoney/features/auth/services/password_hasher.dart';
 import 'package:mymoney/features/auth/widgets/key_lock_otp_screen.dart';
 import 'package:mymoney/features/auth/widgets/welcome_auth_screen.dart';
+import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/main.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/finance_transaction.dart';
@@ -267,9 +272,67 @@ void main() {
   });
 
   group('OTP Delivery & Animated Key-Lock Widget', () {
+    test('UnconfiguredOtpGateway fails cleanly without exposing any OTP secret', () async {
+      const gateway = UnconfiguredOtpGateway();
+      await expectLater(
+        () => gateway.sendCode(
+          mode: OtpChannelMode.verifyEmail,
+          destination: 'user@example.com',
+        ),
+        throwsA(isA<OtpConfigurationException>()),
+      );
+    });
+
+    test('SupabaseOtpGateway calls real /auth/v1/otp & /auth/v1/verify REST APIs', () async {
+      String? lastPath;
+      Map<String, dynamic>? lastPayload;
+      final client = MockClient((req) async {
+        lastPath = req.url.path;
+        lastPayload = jsonDecode(req.body) as Map<String, dynamic>;
+        if (req.url.path.endsWith('/otp')) {
+          return http.Response('{}', 200);
+        }
+        if (req.url.path.endsWith('/verify')) {
+          if (lastPayload?['token'] == '482916') {
+            return http.Response('{"access_token":"tok"}', 200);
+          }
+          return http.Response('{"msg":"Token has expired or is invalid"}', 401);
+        }
+        return http.Response('Not found', 404);
+      });
+
+      final gateway = SupabaseOtpGateway(
+        supabaseUrl: 'https://demo.supabase.co',
+        anonKey: 'anon_key_test',
+        resendCooldown: Duration.zero,
+        client: client,
+      );
+
+      final challenge = await gateway.sendCode(
+        mode: OtpChannelMode.verifyPhone,
+        destination: '+910000000000',
+      );
+      expect(lastPath, '/auth/v1/otp');
+      expect(lastPayload?['phone'], '+910000000000');
+
+      final bad = await gateway.verifyCode(
+        challenge: challenge,
+        enteredCode: '111111',
+      );
+      expect(bad.success, isFalse);
+      expect(bad.attemptsRemaining, 2);
+
+      final ok = await gateway.verifyCode(
+        challenge: challenge.copyWith(attemptsRemaining: 2),
+        enteredCode: '482916',
+      );
+      expect(ok.success, isTrue);
+      expect(lastPayload?['type'], 'sms');
+    });
+
     test('OtpDeliveryGateway enforces attempts countdown and resend reset', () async {
       var callCount = 0;
-      final gateway = LocalDemoOtpGateway(
+      final gateway = InMemoryTestOtpGateway(
         maxAttempts: 3,
         resendCooldown: Duration.zero,
         codeGenerator: () {
@@ -282,7 +345,7 @@ void main() {
         mode: OtpChannelMode.verifyPhone,
         destination: '+91 0000000000',
       );
-      expect(challenge.code, '482916');
+      expect(gateway.secretForChallenge(challenge.challengeId), '482916');
       expect(challenge.attemptsRemaining, 3);
 
       final wrong1 = await gateway.verifyCode(
@@ -308,7 +371,7 @@ void main() {
       expect(wrong3.lockedOut, isTrue);
 
       challenge = await gateway.resendCode(challenge);
-      expect(challenge.code, '918273');
+      expect(gateway.secretForChallenge(challenge.challengeId), '918273');
       expect(challenge.attemptsRemaining, 3);
 
       final success = await gateway.verifyCode(
@@ -318,13 +381,13 @@ void main() {
       expect(success.success, isTrue);
     });
 
-    testWidgets('KeyLockOtpScreen handles wrong attempt error state and valid verification', (
+    testWidgets('KeyLockOtpScreen removes on-screen OTP banner, shows error & verifies cleanly', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(430, 860));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      final gateway = LocalDemoOtpGateway(
+      final gateway = InMemoryTestOtpGateway(
         maxAttempts: 3,
         codeGenerator: () => '482916',
       );
@@ -366,7 +429,9 @@ void main() {
       expect(find.text('Two-step sign-in'), findsOneWidget);
       expect(find.text('Enter your code'), findsOneWidget);
       expect(find.text('Every digit cuts your key'), findsOneWidget);
-      expect(find.text('Fill'), findsOneWidget);
+      // Security requirement 3: fake banner and Fill button must NEVER appear.
+      expect(find.text('Fill'), findsNothing);
+      expect(find.textContaining('is your My Money sign-in code'), findsNothing);
 
       // Enter wrong code -> shows "That key didn't fit" & attempts left.
       await tester.enterText(
@@ -381,8 +446,11 @@ void main() {
       expect(find.textContaining('2 attempts left'), findsOneWidget);
       expect(find.text("✕ Didn't fit"), findsOneWidget);
 
-      // Tap Fill from simulated notification banner -> populates 482916 -> verify -> You're in!
-      await tester.tap(find.text('Fill'));
+      // Enter real OTP code -> verifies via padlock -> You're in!
+      await tester.enterText(
+        find.byKey(const ValueKey('otp_hidden_input')),
+        '482916',
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('otp_verify_btn')));
       await tester.pumpAndSettle();
@@ -453,9 +521,13 @@ void main() {
       await tester.pumpWidget(MyMoneyApp(authService: auth));
       await tester.pumpAndSettle();
 
-      // Welcome landing screen is shown when signed out.
+      // Welcome landing screen is shown when signed out, remembering the last user.
       expect(find.byType(WelcomeAuthScreen), findsOneWidget);
-      expect(find.text('Log in to an existing account'), findsOneWidget);
+      expect(find.text('Unlock @demo_owner with Password'), findsOneWidget);
+      expect(
+        find.text('Switch account / Sign in as another user'),
+        findsOneWidget,
+      );
       expect(find.text('Create a new account'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('welcome_login_btn')));
@@ -531,6 +603,12 @@ void main() {
       expect(find.text('24 yrs'), findsOneWidget);
       expect(find.text('Builder'), findsOneWidget);
       expect(find.text('member@example.com'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('account_add_another_tile')),
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       expect(find.text('Add another account'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('account_logout_tile')),
@@ -572,6 +650,314 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(auth.currentAccount, isNull);
+    });
+
+    testWidgets('WelcomeAuthScreen Create Account renders cleanly without diagonal clipping on desktop', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 860));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WelcomeAuthScreen(
+            authService: auth,
+            initialMode: AuthInitialMode.register,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('NEW MEMBERSHIP'), findsOneWidget);
+      expect(find.text('Create Account'), findsAtLeastNWidgets(2));
+      expect(find.byKey(const ValueKey('reg_submit_btn')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('AccountScreen Delete Account requires confirmation + password and removes only that user', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(430, 860));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      late String bobId;
+      await tester.runAsync(() async {
+        final bob = await auth.signUp(
+          username: 'bob_keep',
+          password: 'BobPassword1',
+          email: 'bob@example.com',
+          fullName: 'Bob Keep',
+          occupation: 'Designer',
+        );
+        bobId = bob.id;
+        await AccountRepository().addAccount(
+          const FinanceAccount(id: 'bob_cash', name: 'Cash', type: 'Cash', balance: 7500),
+        );
+
+        await auth.signUp(
+          username: 'victim_user',
+          password: 'DeletePass1',
+          email: 'victim@example.com',
+          fullName: 'Victim User',
+          occupation: 'Analyst',
+        );
+      });
+
+      final deletedId = auth.currentAccount!.id;
+      late final VaultDirectoryRef deletedVault;
+      late final VaultDirectoryRef bobVault;
+      await tester.runAsync(() async {
+        deletedVault =
+            await AccountStorageService.instance.accountDirectory(deletedId);
+        bobVault =
+            await AccountStorageService.instance.accountDirectory(bobId);
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AccountScreen(
+            authService: auth,
+            palette: ThemeController.builtInPresets['Navy']!,
+          ),
+        ),
+      );
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
+      }
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('account_delete_tile')),
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.byKey(const ValueKey('account_delete_tile')));
+      await tester.pumpAndSettle();
+
+      // Wrong password must fail safely without deleting.
+      await tester.enterText(
+        find.byKey(const ValueKey('delete_account_confirm_field')),
+        'DELETE',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('delete_account_password_field')),
+        'WrongPass9',
+      );
+      await tester.tap(find.byKey(const ValueKey('confirm_delete_account_btn')));
+      for (var i = 0; i < 15; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+      }
+      expect(find.textContaining('Incorrect password'), findsOneWidget);
+      expect(auth.currentAccount?.id, deletedId);
+
+      // Correct password removes ONLY victim_user and keeps bob_keep intact!
+      await tester.enterText(
+        find.byKey(const ValueKey('delete_account_password_field')),
+        'DeletePass1',
+      );
+      await tester.tap(find.byKey(const ValueKey('confirm_delete_account_btn')));
+      for (var i = 0; i < 80; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+        if (auth.currentAccount == null) break;
+      }
+      await tester.pumpAndSettle();
+
+      if (auth.currentAccount != null) {
+        final texts = find
+            .byType(Text)
+            .evaluate()
+            .map((e) => (e.widget as Text).data ?? '')
+            .where((s) => s.isNotEmpty)
+            .toList();
+        fail('Delete did not complete; currentAccount=${auth.currentAccount?.id}, texts=$texts');
+      }
+
+      expect(auth.currentAccount, isNull);
+      late bool deletedExists;
+      late bool bobExists;
+      await tester.runAsync(() async {
+        deletedExists = await deletedVault.exists();
+        bobExists = await bobVault.exists();
+      });
+      expect(
+        deletedExists,
+        isFalse,
+        reason:
+            'deletedId=$deletedId, accounts=${auth.allRegisteredAccounts.map((a) => a.id).toList()}, '
+            'remaining=${deletedExists ? Directory(deletedVault.path).listSync().map((e) => e.path).toList() : []}',
+      );
+      expect(bobExists, isTrue);
+      expect(
+        auth.allRegisteredAccounts.any((a) => a.username == 'bob_keep'),
+        isTrue,
+      );
+    });
+  });
+
+  group('Security No-Bypass, Launch Lock & Cross-Platform Cloud Sync', () {
+    late Directory tempRoot;
+
+    setUpAll(() {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    });
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      tempRoot = await Directory.systemTemp.createTemp('mymoney_sec_sync_');
+      AccountStorageService.setRootDirectoryForTesting(tempRoot.path);
+      AppDatabase.setDatabasePathForTesting(null);
+      AppDatabase.setEnforceAccountScope(false);
+      await AppDatabase.instance.close();
+      await databaseFactoryFfi.setDatabasesPath(p.join(tempRoot.path, 'db_root'));
+    });
+
+    tearDown(() async {
+      AppDatabase.setEnforceAccountScope(false);
+      await AppDatabase.instance.close();
+      AccountStorageService.setRootDirectoryForTesting(null);
+      if (await tempRoot.exists()) {
+        await tempRoot.delete(recursive: true);
+      }
+    });
+
+    test('remembers last signed-in user on restart, never auto-logs in, & blocks DB bypass', () async {
+      final auth1 = AuthService(hashIterations: 300);
+      await auth1.initialize();
+      await auth1.signUp(
+        username: 'last_user',
+        password: 'StrongPassword1',
+        email: 'last@example.com',
+        fullName: 'Last User',
+        occupation: 'Founder',
+      );
+      expect(auth1.currentAccount?.username, 'last_user');
+
+      // Simulate app restart with strict DB scope guard enabled.
+      AppDatabase.setEnforceAccountScope(true);
+      final auth2 = AuthService(hashIterations: 300);
+      await auth2.initialize();
+
+      expect(auth2.currentAccount, isNull);
+      expect(auth2.rememberedAccount?.username, 'last_user');
+      await expectLater(
+        () => AppDatabase.instance.database,
+        throwsA(isA<StateError>()),
+      );
+
+      // Account switch / unlock without valid password must fail.
+      await expectLater(
+        () => auth2.switchToAccount(auth2.rememberedAccount!.id),
+        throwsA(isA<AuthException>()),
+      );
+      await expectLater(
+        () => auth2.switchToAccountWithPassword(
+          accountId: auth2.rememberedAccount!.id,
+          password: 'WrongPassword',
+        ),
+        throwsA(isA<AuthException>()),
+      );
+
+      // Valid password unlocks and permits DB access.
+      await auth2.signIn(username: 'last_user', password: 'StrongPassword1');
+      expect(auth2.currentAccount?.username, 'last_user');
+      final db = await AppDatabase.instance.database;
+      expect(db.isOpen, isTrue);
+    });
+
+    test('CloudSyncService pushes owner-scoped records & pulls remote delta updates', () async {
+      final auth = AuthService(hashIterations: 300);
+      await auth.initialize();
+      final user = await auth.signUp(
+        username: 'sync_user',
+        password: 'SyncPassword1',
+        email: 'sync@example.com',
+        fullName: 'Sync User',
+        occupation: 'Engineer',
+      );
+
+      await AccountRepository().addAccount(
+        const FinanceAccount(id: 'sync_cash', name: 'Cash', type: 'Cash', balance: 5000),
+      );
+      await TransactionRepository().addTransactionWithBalance(
+        FinanceTransaction(
+          id: 'sync_tx_1',
+          accountId: 'sync_cash',
+          title: 'Local Lunch',
+          category: 'Food',
+          paymentMethod: 'Cash',
+          amount: 250,
+          isIncome: false,
+          date: DateTime(2026, 12, 19),
+        ),
+        4750,
+      );
+
+      final pushedTables = <String>[];
+      final mockClient = MockClient((req) async {
+        final table = req.url.pathSegments.last;
+        if (req.method == 'POST') {
+          pushedTables.add(table);
+          final bodyList = jsonDecode(req.body) as List<dynamic>;
+          for (final item in bodyList.cast<Map<String, dynamic>>()) {
+            expect(item['owner_account_id'], user.id);
+          }
+          return http.Response('', 201);
+        }
+        if (req.method == 'GET') {
+          expect(req.url.queryParameters['owner_account_id'], 'eq.${user.id}');
+          if (table == 'finance_transactions') {
+            return http.Response(
+              jsonEncode([
+                {
+                  'id': 'remote_tx_phone',
+                  'owner_account_id': user.id,
+                  'account_id': 'sync_cash',
+                  'title': 'Synced From Android',
+                  'category': 'Shopping',
+                  'payment_method': 'Cash',
+                  'amount': 500.0,
+                  'is_income': 0,
+                  'transaction_date': DateTime(2026, 12, 19).toIso8601String(),
+                  'is_emergency': 0,
+                  'created_at': DateTime.now().toUtc().toIso8601String(),
+                  'updated_at': DateTime.now().toUtc().toIso8601String(),
+                },
+              ]),
+              200,
+            );
+          }
+          return http.Response('[]', 200);
+        }
+        return http.Response('Not found', 404);
+      });
+
+      final syncService = CloudSyncService(client: mockClient);
+      final result = await syncService.syncNow(
+        account: user,
+        configOverride: const CloudSyncConfig(
+          supabaseUrl: 'https://demo.supabase.co',
+          supabaseAnonKey: 'anon_key_test',
+        ),
+      );
+
+      expect(result.success, isTrue);
+      expect(pushedTables, containsAll(['accounts', 'finance_transactions']));
+      expect(result.pulledCount, 1);
+
+      final txs = await TransactionRepository().getTransactions();
+      expect(txs.any((t) => t.title == 'Local Lunch'), isTrue);
+      expect(txs.any((t) => t.title == 'Synced From Android'), isTrue);
     });
   });
 }

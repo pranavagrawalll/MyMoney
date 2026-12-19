@@ -1,30 +1,40 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:mymoney/features/auth/services/local_fs.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Stores session tokens and active account metadata using
-/// [FlutterSecureStorage] on supported devices, with a graceful local fallback
-/// for unsigned macOS dev builds (-34018 Keychain entitlement) and unit tests.
+/// Stores session tokens, remembered user ID (metadata only — never skips
+/// password authentication), and secure cleanup using [FlutterSecureStorage],
+/// with a safe local fallback for unsigned macOS dev builds, Web, and tests.
 class SecureSessionStorage {
   SecureSessionStorage({
     FlutterSecureStorage? secureStorage,
     this.fallbackDirectoryResolver,
-  }) : _secureStorage =
-           secureStorage ?? const FlutterSecureStorage();
+  }) : _secureStorage = secureStorage ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _secureStorage;
   final String? Function()? fallbackDirectoryResolver;
 
   static const String _activeAccountKey = 'mymoney_secure_active_account_id';
+  static const String _lastSignedInKey = 'mymoney_secure_last_account_id';
   static const String _signedInAccountsKey =
       'mymoney_secure_signed_in_account_ids';
   static const String _sessionTokenPrefix = 'mymoney_secure_token_';
   static const String _fallbackPrefsPrefix = 'mymoney_secure_fallback_';
+
+  Future<String?> readLastSignedInAccountId() => _read(_lastSignedInKey);
+
+  Future<void> writeLastSignedInAccountId(String? accountId) async {
+    if (accountId == null || accountId.isEmpty) {
+      await _delete(_lastSignedInKey);
+    } else {
+      await _write(_lastSignedInKey, accountId);
+    }
+  }
 
   Future<String?> readActiveAccountId() => _read(_activeAccountKey);
 
@@ -115,11 +125,10 @@ class SecureSessionStorage {
 
     final dirPath = fallbackDirectoryResolver?.call();
     if (dirPath != null) {
-      final file = File(p.join(dirPath, '.session_vault.json'));
-      if (await file.exists()) {
+      final raw = await LocalVaultFs.readFile(p.join(dirPath, '.session_vault.json'));
+      if (raw != null) {
         try {
-          final map =
-              jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+          final map = jsonDecode(raw) as Map<String, dynamic>;
           return map[key] as String?;
         } catch (_) {
           return null;
@@ -135,18 +144,18 @@ class SecureSessionStorage {
 
     final dirPath = fallbackDirectoryResolver?.call();
     if (dirPath != null) {
-      final file = File(p.join(dirPath, '.session_vault.json'));
-      await file.parent.create(recursive: true);
+      final vaultPath = p.join(dirPath, '.session_vault.json');
+      final existingRaw = await LocalVaultFs.readFile(vaultPath);
       Map<String, dynamic> map = {};
-      if (await file.exists()) {
+      if (existingRaw != null) {
         try {
-          map = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+          map = jsonDecode(existingRaw) as Map<String, dynamic>;
         } catch (_) {
           map = {};
         }
       }
       map[key] = value;
-      await file.writeAsString(jsonEncode(map));
+      await LocalVaultFs.writeFile(vaultPath, jsonEncode(map));
     }
   }
 
@@ -156,13 +165,13 @@ class SecureSessionStorage {
 
     final dirPath = fallbackDirectoryResolver?.call();
     if (dirPath != null) {
-      final file = File(p.join(dirPath, '.session_vault.json'));
-      if (await file.exists()) {
+      final vaultPath = p.join(dirPath, '.session_vault.json');
+      final existingRaw = await LocalVaultFs.readFile(vaultPath);
+      if (existingRaw != null) {
         try {
-          final map =
-              jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+          final map = jsonDecode(existingRaw) as Map<String, dynamic>;
           map.remove(key);
-          await file.writeAsString(jsonEncode(map));
+          await LocalVaultFs.writeFile(vaultPath, jsonEncode(map));
         } catch (_) {
           // Ignore malformed fallback vault during delete.
         }

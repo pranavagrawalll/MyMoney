@@ -163,7 +163,14 @@ Future<bool> confirmAndLogOut({
   );
 
   if (action == 'switch') {
-    await authService.logOutCurrentAccount(switchToAnotherIfAvailable: true);
+    if (context.mounted && otherSignedIn.isNotEmpty) {
+      await showSwitchAccountPasswordDialog(
+        context: context,
+        authService: authService,
+        targetUsername: otherSignedIn.first.username,
+        targetAccountId: otherSignedIn.first.id,
+      );
+    }
     return true;
   }
   if (action == 'welcome') {
@@ -171,4 +178,215 @@ Future<bool> confirmAndLogOut({
     return true;
   }
   return false;
+}
+
+/// Requires valid password entry before switching active accounts so no profile
+/// can ever be accessed without credential verification.
+Future<bool> showSwitchAccountPasswordDialog({
+  required BuildContext context,
+  required AuthService authService,
+  required String targetAccountId,
+  required String targetUsername,
+}) async {
+  final pwCtrl = TextEditingController();
+  var hidePw = true;
+  String? errorMsg;
+  var busy = false;
+
+  final switched = await showDialog<bool>(
+    context: context,
+    builder: (dialogCtx) => StatefulBuilder(
+      builder: (context, setModalState) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Text('Unlock @$targetUsername'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Enter the password for this account to switch safely.',
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('switch_account_password_field'),
+              controller: pwCtrl,
+              obscureText: hidePw,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: 'Password',
+                errorText: errorMsg,
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  onPressed: () => setModalState(() => hidePw = !hidePw),
+                  icon: Icon(
+                    hidePw ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: busy ? null : () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('switch_account_unlock_btn'),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF064E3B),
+              foregroundColor: const Color(0xFFF6E6B4),
+            ),
+            onPressed: busy
+                ? null
+                : () async {
+                    setModalState(() {
+                      busy = true;
+                      errorMsg = null;
+                    });
+                    try {
+                      await authService.switchToAccountWithPassword(
+                        accountId: targetAccountId,
+                        password: pwCtrl.text,
+                      );
+                      if (dialogCtx.mounted) {
+                        Navigator.of(dialogCtx).pop(true);
+                      }
+                    } on AuthException catch (e) {
+                      setModalState(() {
+                        busy = false;
+                        errorMsg = e.message;
+                      });
+                    }
+                  },
+            child: Text(busy ? 'Unlocking...' : 'Unlock Account'),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  pwCtrl.dispose();
+  return switched == true;
+}
+
+/// Password-verified permanent deletion of ONLY the active user's profile and
+/// dedicated disk vault (`<appSupportDir>/accounts/<accountId>/`).
+Future<bool> confirmAndDeleteAccount({
+  required BuildContext context,
+  required AuthService authService,
+}) async {
+  final current = authService.currentAccount;
+  if (current == null) return false;
+
+  final confirmCtrl = TextEditingController();
+  final passwordCtrl = TextEditingController();
+  var hidePw = true;
+  var deleting = false;
+  String? errorMsg;
+
+  final deleted = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogCtx) => StatefulBuilder(
+      builder: (context, setModalState) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Row(
+          children: [
+            const Icon(Icons.delete_forever_rounded, color: Color(0xFFB91C1C)),
+            const SizedBox(width: 8),
+            Expanded(child: Text('Delete @${current.username}?')),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'This permanently deletes ONLY this user profile, saved preferences, '
+                'and dedicated account vault folder. Other accounts on this device '
+                'will not be affected. This cannot be undone.',
+                style: TextStyle(fontSize: 13),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                key: const ValueKey('delete_account_confirm_field'),
+                controller: confirmCtrl,
+                decoration: InputDecoration(
+                  labelText: 'Type DELETE or ${current.username}',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                key: const ValueKey('delete_account_password_field'),
+                controller: passwordCtrl,
+                obscureText: hidePw,
+                decoration: InputDecoration(
+                  labelText: 'Re-enter your Password',
+                  errorText: errorMsg,
+                  border: const OutlineInputBorder(),
+                  suffixIcon: IconButton(
+                    onPressed: () => setModalState(() => hidePw = !hidePw),
+                    icon: Icon(
+                      hidePw
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: deleting ? null : () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm_delete_account_btn'),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFB91C1C),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: deleting
+                ? null
+                : () async {
+                    setModalState(() {
+                      deleting = true;
+                      errorMsg = null;
+                    });
+                    try {
+                      await authService.deleteCurrentAccount(
+                        password: passwordCtrl.text,
+                        confirmationText: confirmCtrl.text,
+                      );
+                      if (dialogCtx.mounted) {
+                        Navigator.of(dialogCtx).pop(true);
+                      }
+                    } on AuthException catch (e) {
+                      setModalState(() {
+                        deleting = false;
+                        errorMsg = e.message;
+                      });
+                    } catch (e) {
+                      setModalState(() {
+                        deleting = false;
+                        errorMsg = 'Could not delete account: $e';
+                      });
+                    }
+                  },
+            child: Text(deleting ? 'Deleting...' : 'Delete Permanently'),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  confirmCtrl.dispose();
+  passwordCtrl.dispose();
+  return deleted == true;
 }

@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/core/motion/motion_tokens.dart';
+import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/auth/services/auth_service.dart';
 import 'package:mymoney/features/auth/services/otp_delivery_service.dart';
 import 'package:mymoney/features/auth/widgets/phone_link_dialog.dart';
@@ -49,9 +52,9 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
   late bool _isRegister;
   late final AnimationController _curtainController;
 
-  // Sign In fields
-  final _loginUsernameCtrl = TextEditingController();
-  final _loginPasswordCtrl = TextEditingController();
+  final TextEditingController _loginUsernameCtrl = TextEditingController();
+  final TextEditingController _loginPasswordCtrl = TextEditingController();
+  final FocusNode _loginPasswordFocus = FocusNode();
   bool _hideLoginPw = true;
 
   // Sign Up fields
@@ -75,6 +78,11 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
     super.initState();
     _showWelcomeHero = widget.initialMode == AuthInitialMode.welcome;
     _isRegister = widget.initialMode == AuthInitialMode.register;
+    if (!widget.isAddingAccountModal &&
+        _loginUsernameCtrl.text.isEmpty &&
+        widget.authService.rememberedAccount != null) {
+      _loginUsernameCtrl.text = widget.authService.rememberedAccount!.username;
+    }
     _curtainController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 680),
@@ -87,6 +95,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
     _curtainController.dispose();
     _loginUsernameCtrl.dispose();
     _loginPasswordCtrl.dispose();
+    _loginPasswordFocus.dispose();
     _regUsernameCtrl.dispose();
     _regEmailCtrl.dispose();
     _regFullNameCtrl.dispose();
@@ -301,7 +310,9 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
     final inkColor = isDark ? const Color(0xFFE7EFEA) : _inkLight;
     final mutedColor = isDark ? const Color(0xFF9FB4AB) : _mutedLight;
 
-    return Scaffold(
+    return PopScope(
+      canPop: widget.isAddingAccountModal,
+      child: Scaffold(
       backgroundColor: canvasBg,
       appBar: widget.isAddingAccountModal
           ? AppBar(
@@ -365,6 +376,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
           ),
         ),
       ),
+    ),
     );
   }
 
@@ -518,12 +530,62 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                     style: TextStyle(fontSize: 13.5, color: mutedColor),
                   ),
                   const SizedBox(height: 24),
-                  _emeraldGradientButton(
-                    key: const ValueKey('welcome_login_btn'),
-                    label: 'Log in to an existing account',
-                    icon: Icons.login_rounded,
-                    onPressed: () => _openAuthMode(false),
-                  ),
+                  if (widget.authService.rememberedAccount != null &&
+                      !widget.isAddingAccountModal) ...[
+                    _buildRememberedUserBanner(
+                      remembered: widget.authService.rememberedAccount!,
+                      isDark: isDark,
+                      inkColor: inkColor,
+                      mutedColor: mutedColor,
+                    ),
+                    const SizedBox(height: 14),
+                    _emeraldGradientButton(
+                      key: const ValueKey('welcome_login_btn'),
+                      label:
+                          'Unlock @${widget.authService.rememberedAccount!.username} with Password',
+                      icon: Icons.lock_open_rounded,
+                      onPressed: () {
+                        _loginUsernameCtrl.text =
+                            widget.authService.rememberedAccount!.username;
+                        _openAuthMode(false);
+                        _loginPasswordFocus.requestFocus();
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      key: const ValueKey('welcome_switch_account_btn'),
+                      onPressed: () {
+                        _loginUsernameCtrl.clear();
+                        _openAuthMode(false);
+                      },
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        foregroundColor: isDark ? _goldLight : _emerald900,
+                        side: BorderSide(
+                          color: isDark
+                              ? _goldMid.withValues(alpha: 0.45)
+                              : _emerald700.withValues(alpha: 0.35),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: const Icon(Icons.swap_horiz_rounded, size: 19),
+                      label: const Text(
+                        'Switch account / Sign in as another user',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                    ),
+                  ] else
+                    _emeraldGradientButton(
+                      key: const ValueKey('welcome_login_btn'),
+                      label: 'Log in to an existing account',
+                      icon: Icons.login_rounded,
+                      onPressed: () => _openAuthMode(false),
+                    ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     key: const ValueKey('welcome_signup_btn'),
@@ -609,6 +671,68 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
     );
   }
 
+  Widget _buildRememberedUserBanner({
+    required UserAccount remembered,
+    required bool isDark,
+    required Color inkColor,
+    required Color mutedColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : _emerald900.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isDark
+              ? _goldMid.withValues(alpha: 0.35)
+              : _emerald700.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 19,
+            backgroundColor: _emerald900,
+            child: Text(
+              remembered.initials,
+              style: const TextStyle(
+                color: _goldLight,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Last signed in · ${remembered.fullName}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: inkColor,
+                  ),
+                ),
+                Text(
+                  '@${remembered.username} · Password required on launch',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, color: mutedColor),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _heroChip(IconData icon, String label) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -645,11 +769,20 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
     return LayoutBuilder(
       builder: (context, constraints) {
         final isDesktopCard = constraints.maxWidth >= 720;
-        final cardHeight = isDesktopCard ? 580.0 : null;
+        final maxAvailableHeight = math.max(
+          540.0,
+          MediaQuery.sizeOf(context).height - 48,
+        );
+        final desiredHeight = _isRegister ? 700.0 : 550.0;
+        final cardHeight = isDesktopCard
+            ? math.min(desiredHeight, maxAvailableHeight)
+            : null;
 
         return _buildGoldBorderShell(
           isDark: isDark,
-          child: Container(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 340),
+            curve: MotionTokens.smoothInOut,
             height: cardHeight,
             decoration: BoxDecoration(
               color: cardSurface,
@@ -692,12 +825,12 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                               ),
                             ),
 
-                          // Login form (left 50%)
+                          // Login form (left 51% — strictly clear of diagonal >= 0.54*W)
                           Positioned(
                             left: 0,
                             top: 0,
                             bottom: 0,
-                            width: constraints.maxWidth * 0.5,
+                            width: constraints.maxWidth * 0.51,
                             child: IgnorePointer(
                               ignoring: showRegisterSide,
                               child: Opacity(
@@ -715,12 +848,12 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                             ),
                           ),
 
-                          // Welcome Back! curtain panel (right 44%)
+                          // Welcome Back! curtain panel (right 37% — inside emerald >= 0.62*W)
                           Positioned(
                             right: 0,
                             top: 0,
                             bottom: 0,
-                            width: constraints.maxWidth * 0.44,
+                            width: constraints.maxWidth * 0.37,
                             child: IgnorePointer(
                               child: Opacity(
                                 opacity: (1.0 - t * 2).clamp(0.0, 1.0),
@@ -731,19 +864,19 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                                     badge: 'MY MONEY VAULT',
                                     title: 'Welcome\nBack!',
                                     copy:
-                                        'Sign in to reopen your isolated financial ledger, balances, and investments right where you left off.',
+                                        'Enter your password to reopen your isolated financial ledger, balances, and investments.',
                                   ),
                                 ),
                               ),
                             ),
                           ),
 
-                          // Welcome! curtain panel (left 44% in Register mode)
+                          // Welcome! curtain panel (left 35% in Register mode — inside emerald <= 0.36*W)
                           Positioned(
                             left: 0,
                             top: 0,
                             bottom: 0,
-                            width: constraints.maxWidth * 0.44,
+                            width: constraints.maxWidth * 0.35,
                             child: IgnorePointer(
                               child: Opacity(
                                 opacity: ((t - 0.5) * 2).clamp(0.0, 1.0),
@@ -761,12 +894,12 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                             ),
                           ),
 
-                          // Register form (right 50%)
+                          // Register form (right 53% — starts at 0.47*W, strictly clear of diagonal <= 0.44*W)
                           Positioned(
                             right: 0,
                             top: 0,
                             bottom: 0,
-                            width: constraints.maxWidth * 0.5,
+                            width: constraints.maxWidth * 0.53,
                             child: IgnorePointer(
                               ignoring: !showRegisterSide,
                               child: Opacity(
@@ -943,6 +1076,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
             _underlinedField(
               fieldKey: const ValueKey('login_password_field'),
               controller: _loginPasswordCtrl,
+              focusNode: _loginPasswordFocus,
               label: 'Password',
               icon: Icons.lock_outline_rounded,
               obscure: _hideLoginPw,
@@ -1002,7 +1136,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
         : '${_regDob!.day.toString().padLeft(2, '0')}/${_regDob!.month.toString().padLeft(2, '0')}/${_regDob!.year}';
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 22),
+      padding: const EdgeInsets.fromLTRB(32, 22, 32, 26),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1026,7 +1160,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
               color: headingColor,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           _underlinedField(
             fieldKey: const ValueKey('reg_username_field'),
             controller: _regUsernameCtrl,
@@ -1036,7 +1170,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
             mutedColor: mutedColor,
             isDark: isDark,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           _underlinedField(
             fieldKey: const ValueKey('reg_fullname_field'),
             controller: _regFullNameCtrl,
@@ -1046,7 +1180,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
             mutedColor: mutedColor,
             isDark: isDark,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           _underlinedField(
             fieldKey: const ValueKey('reg_email_field'),
             controller: _regEmailCtrl,
@@ -1057,11 +1191,11 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
             mutedColor: mutedColor,
             isDark: isDark,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Row(
             children: [
               SizedBox(
-                width: 90,
+                width: 86,
                 child: _underlinedField(
                   fieldKey: const ValueKey('reg_age_field'),
                   controller: _regAgeCtrl,
@@ -1080,6 +1214,8 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                   onTap: _pickDob,
                   child: InputDecorator(
                     decoration: InputDecoration(
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 6),
                       labelText: 'Date of Birth',
                       labelStyle: TextStyle(fontSize: 12.5, color: mutedColor),
                       enabledBorder: UnderlineInputBorder(
@@ -1096,8 +1232,10 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                     ),
                     child: Text(
                       dobLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 13.5,
+                        fontSize: 13.2,
                         color: _regDob == null ? mutedColor : inkColor,
                       ),
                     ),
@@ -1106,7 +1244,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           _underlinedField(
             fieldKey: const ValueKey('reg_occupation_field'),
             controller: _regOccupationCtrl,
@@ -1116,7 +1254,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
             mutedColor: mutedColor,
             isDark: isDark,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           _underlinedField(
             fieldKey: const ValueKey('reg_password_field'),
             controller: _regPasswordCtrl,
@@ -1128,7 +1266,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
             mutedColor: mutedColor,
             isDark: isDark,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           _underlinedField(
             fieldKey: const ValueKey('reg_confirm_password_field'),
             controller: _regConfirmPasswordCtrl,
@@ -1141,7 +1279,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
             mutedColor: mutedColor,
             isDark: isDark,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           _underlinedField(
             fieldKey: const ValueKey('reg_bio_field'),
             controller: _regBioCtrl,
@@ -1152,16 +1290,16 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
             isDark: isDark,
           ),
           if (_errorMessage != null) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             _errorPill(_errorMessage!),
           ],
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
           _emeraldGradientButton(
             key: const ValueKey('reg_submit_btn'),
             label: _submitting ? 'Creating Account...' : 'Create Account',
             onPressed: _submitting ? null : _handleRegister,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Wrap(
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -1191,6 +1329,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
   Widget _underlinedField({
     required Key fieldKey,
     required TextEditingController controller,
+    FocusNode? focusNode,
     required String label,
     required IconData icon,
     required Color inkColor,
@@ -1204,11 +1343,14 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
     return TextField(
       key: fieldKey,
       controller: controller,
+      focusNode: focusNode,
       obscureText: obscure,
       keyboardType: keyboardType,
       onSubmitted: onSubmitted,
-      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: inkColor),
+      style: TextStyle(fontSize: 13.8, fontWeight: FontWeight.w500, color: inkColor),
       decoration: InputDecoration(
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: 6),
         labelText: label,
         labelStyle: TextStyle(fontSize: 13.5, color: mutedColor),
         floatingLabelStyle: TextStyle(
@@ -1352,9 +1494,9 @@ class _ImperialCurtainPainter extends CustomPainter {
 
     final emeraldPath = Path();
     if (p < 0.5) {
-      // Right-anchored emerald curtain sweeping left then settling
-      final sweepXTop = _lerp(size.width * 0.44, -size.width * 0.2, p * 2);
-      final sweepXBottom = _lerp(size.width * 0.72, -size.width * 0.05, p * 2);
+      // Right-anchored emerald curtain sweeping cleanly clear of left 51% Login box
+      final sweepXTop = _lerp(size.width * 0.54, -size.width * 0.15, p * 2);
+      final sweepXBottom = _lerp(size.width * 0.62, -size.width * 0.05, p * 2);
       emeraldPath
         ..moveTo(sweepXTop, 0)
         ..lineTo(size.width, 0)
@@ -1362,9 +1504,10 @@ class _ImperialCurtainPainter extends CustomPainter {
         ..lineTo(sweepXBottom, size.height)
         ..close();
     } else {
+      // Left-anchored emerald curtain sweeping back cleanly clear of right 53% Register box
       final t2 = (p - 0.5) * 2;
-      final rightTop = _lerp(size.width * 1.1, size.width * 0.56, t2);
-      final rightBottom = _lerp(size.width * 1.25, size.width * 0.28, t2);
+      final rightTop = _lerp(size.width * 1.15, size.width * 0.45, t2);
+      final rightBottom = _lerp(size.width * 1.25, size.width * 0.36, t2);
       emeraldPath
         ..moveTo(0, 0)
         ..lineTo(rightTop, 0)

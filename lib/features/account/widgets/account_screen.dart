@@ -5,6 +5,9 @@ import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/features/auth/services/auth_service.dart';
 import 'package:mymoney/features/auth/services/otp_delivery_service.dart';
 import 'package:mymoney/features/auth/widgets/phone_link_dialog.dart';
+import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
+import 'package:mymoney/features/sync/widgets/cloud_sync_sheet.dart';
 import 'package:mymoney/theme/app_theme.dart';
 
 /// Account profile, verification badges, multi-account switcher,
@@ -27,18 +30,32 @@ class AccountScreen extends StatefulWidget {
 
 class _AccountScreenState extends State<AccountScreen> {
   String? _vaultPath;
+  CloudSyncConfig _syncConfig = const CloudSyncConfig();
 
   @override
   void initState() {
     super.initState();
     widget.authService.addListener(_onAuthChanged);
+    CloudSyncService.instance.addListener(_onSyncChanged);
     _loadVaultPath();
+    _loadSyncConfig();
   }
 
   @override
   void dispose() {
     widget.authService.removeListener(_onAuthChanged);
+    CloudSyncService.instance.removeListener(_onSyncChanged);
     super.dispose();
+  }
+
+  void _onSyncChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _loadSyncConfig() async {
+    final cfg = await CloudSyncConfig.load();
+    await CloudSyncService.instance.countPendingRecords();
+    if (mounted) setState(() => _syncConfig = cfg);
   }
 
   void _onAuthChanged() {
@@ -386,74 +403,191 @@ class _AccountScreenState extends State<AccountScreen> {
 
           if (signedIn.length > 1) ...[
             const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: palette.card,
+            Material(
+              color: palette.card,
+              shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(
+                side: BorderSide(
                   color: theme.colorScheme.outline.withValues(alpha: 0.25),
                 ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'SWITCH SIGNED-IN ACCOUNT',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.1,
-                      color: theme.colorScheme.onSurfaceVariant,
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'SWITCH SIGNED-IN ACCOUNT',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.1,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  ...signedIn.map((item) {
-                    final isCurrent = item.id == account.id;
-                    return ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: CircleAvatar(
-                        backgroundColor: isCurrent
-                            ? palette.accent
-                            : palette.accent.withValues(alpha: 0.14),
-                        child: Text(
-                          item.initials,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: isCurrent
-                                ? theme.colorScheme.onPrimary
-                                : palette.accent,
+                    const SizedBox(height: 8),
+                    ...signedIn.map((item) {
+                      final isCurrent = item.id == account.id;
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: CircleAvatar(
+                          backgroundColor: isCurrent
+                              ? palette.accent
+                              : palette.accent.withValues(alpha: 0.14),
+                          child: Text(
+                            item.initials,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: isCurrent
+                                  ? theme.colorScheme.onPrimary
+                                  : palette.accent,
+                            ),
                           ),
                         ),
-                      ),
-                      title: Text(
-                        item.fullName,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      subtitle: Text('@${item.username}'),
-                      trailing: isCurrent
-                          ? Chip(
-                              label: const Text('Active'),
-                              backgroundColor: palette.accent.withValues(alpha: 0.14),
-                            )
-                          : const Icon(Icons.swap_horiz_rounded),
-                      onTap: isCurrent
-                          ? null
-                          : () async {
-                              await widget.authService.switchToAccount(item.id);
-                              if (context.mounted) {
-                                Navigator.of(context).pop();
-                              }
-                            },
-                    );
-                  }),
-                ],
+                        title: Text(
+                          item.fullName,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text('@${item.username}'),
+                        trailing: isCurrent
+                            ? Chip(
+                                label: const Text('Active'),
+                                backgroundColor:
+                                    palette.accent.withValues(alpha: 0.14),
+                              )
+                            : const Icon(Icons.swap_horiz_rounded),
+                        onTap: isCurrent
+                            ? null
+                            : () async {
+                                final switched =
+                                    await showSwitchAccountPasswordDialog(
+                                      context: context,
+                                      authService: widget.authService,
+                                      targetAccountId: item.id,
+                                      targetUsername: item.username,
+                                    );
+                                if (switched && context.mounted) {
+                                  await Navigator.of(context).maybePop();
+                                }
+                              },
+                      );
+                    }),
+                  ],
+                ),
               ),
             ),
           ],
 
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
+
+          // Cross-Platform Sync Card (macOS, Android, Web)
+          Card(
+            color: palette.card,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(
+                color: theme.colorScheme.outline.withValues(alpha: 0.25),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: palette.accent.withValues(alpha: 0.14),
+                        child: Icon(
+                          Icons.cloud_sync_rounded,
+                          color: palette.accent,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Cross-Platform Cloud Sync',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            Text(
+                              _syncConfig.hasSupabase
+                                  ? (CloudSyncService.instance.lastStatusMessage ??
+                                        'Connected · macOS, Android & Web (${CloudSyncService.instance.pendingCount} pending)')
+                                  : 'Local vault mode · Connect free Supabase for multi-device sync',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        key: const ValueKey('account_sync_now_btn'),
+                        onPressed: CloudSyncService.instance.isSyncing
+                            ? null
+                            : () async {
+                                final result = await CloudSyncService.instance
+                                    .syncNow(account: account);
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(result.message)),
+                                  );
+                                }
+                              },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: palette.accent,
+                          foregroundColor: theme.colorScheme.onPrimary,
+                        ),
+                        icon: CloudSyncService.instance.isSyncing
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.sync_rounded, size: 17),
+                        label: Text(
+                          CloudSyncService.instance.isSyncing
+                              ? 'Syncing...'
+                              : 'Sync Now',
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        key: const ValueKey('account_configure_sync_btn'),
+                        onPressed: () async {
+                          final updated = await showCloudAndOtpConfigDialog(
+                            context: context,
+                          );
+                          if (updated != null && mounted) {
+                            setState(() => _syncConfig = updated);
+                          }
+                        },
+                        icon: const Icon(Icons.tune_rounded, size: 17),
+                        label: const Text('Configure Sync & OTP'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 14),
 
           // Required Sub-Option 1: Add another account
           Card(
@@ -485,7 +619,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   otpGateway: widget.otpGateway,
                 );
                 if (added && context.mounted) {
-                  Navigator.of(context).pop();
+                  await Navigator.of(context).maybePop();
                 }
               },
             ),
@@ -524,7 +658,49 @@ class _AccountScreenState extends State<AccountScreen> {
                   authService: widget.authService,
                 );
                 if (loggedOut && context.mounted) {
-                  Navigator.of(context).pop();
+                  await Navigator.of(context).maybePop();
+                }
+              },
+            ),
+          ),
+
+          const SizedBox(height: 10),
+
+          // Required Sub-Option 3: Delete Account (password + explicit confirmation)
+          Card(
+            color: palette.card,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(
+                color: const Color(0xFFB91C1C).withValues(alpha: 0.45),
+              ),
+            ),
+            child: ListTile(
+              key: const ValueKey('account_delete_tile'),
+              leading: const CircleAvatar(
+                backgroundColor: Color(0xFFFEE2E2),
+                child: Icon(
+                  Icons.delete_forever_rounded,
+                  color: Color(0xFF991B1B),
+                ),
+              ),
+              title: const Text(
+                'Delete Account',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF991B1B),
+                ),
+              ),
+              subtitle: const Text(
+                'Permanently delete this profile, credentials & account vault folder',
+              ),
+              onTap: () async {
+                final deleted = await confirmAndDeleteAccount(
+                  context: context,
+                  authService: widget.authService,
+                );
+                if (deleted && context.mounted) {
+                  await Navigator.of(context).maybePop();
                 }
               },
             ),

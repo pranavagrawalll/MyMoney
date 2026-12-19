@@ -52,9 +52,24 @@ class GlobalAccountAvatar extends StatelessWidget {
               context: context,
               authService: authService,
             );
+          } else if (value == 'delete_account') {
+            await confirmAndDeleteAccount(
+              context: context,
+              authService: authService,
+            );
           } else if (value.startsWith('switch:')) {
             final targetId = value.substring('switch:'.length);
-            await authService.switchToAccount(targetId);
+            final target = authService.allRegisteredAccounts
+                .where((a) => a.id == targetId)
+                .firstOrNull;
+            if (target != null && context.mounted) {
+              await showSwitchAccountPasswordDialog(
+                context: context,
+                authService: authService,
+                targetAccountId: target.id,
+                targetUsername: target.username,
+              );
+            }
           }
         },
         itemBuilder: (menuCtx) {
@@ -171,6 +186,27 @@ class GlobalAccountAvatar extends StatelessWidget {
                   'Log out',
                   style: TextStyle(
                     color: Color(0xFFB91C1C),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          );
+          items.add(
+            const PopupMenuItem<String>(
+              value: 'delete_account',
+              child: ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  Icons.delete_forever_rounded,
+                  size: 20,
+                  color: Color(0xFF991B1B),
+                ),
+                title: Text(
+                  'Delete Account',
+                  style: TextStyle(
+                    color: Color(0xFF991B1B),
                     fontWeight: FontWeight.w600,
                   ),
                 ),

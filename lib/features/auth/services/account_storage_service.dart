@@ -1,15 +1,32 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/features/auth/services/local_fs.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Manages per-user physical data isolation on disk:
+class VaultDirectoryRef {
+  final String path;
+  const VaultDirectoryRef(this.path);
+
+  Future<bool> exists() => LocalVaultFs.dirExists(path);
+}
+
+class VaultFileRef {
+  final String path;
+  const VaultFileRef(this.path);
+
+  Future<bool> exists() => LocalVaultFs.fileExists(path);
+  Future<String> readAsString() async => (await LocalVaultFs.readFile(path)) ?? '';
+  Future<void> writeAsString(String contents) =>
+      LocalVaultFs.writeFile(path, contents);
+}
+
+/// Manages per-user physical data isolation across macOS, Android, and Web:
 /// `<root>/accounts/<accountId>/` holds the user's dedicated SQLite database
 /// (`mymoney_<accountId>.db`), `settings.json`, `attachments/`, and `cache/`.
 class AccountStorageService {
@@ -41,13 +58,16 @@ class AccountStorageService {
 
   Future<String> getRootDirectoryPath() async {
     if (_rootDirectoryOverride != null) {
-      await Directory(_rootDirectoryOverride!).create(recursive: true);
+      await LocalVaultFs.ensureDir(_rootDirectoryOverride!);
       return _rootDirectoryOverride!;
+    }
+    if (kIsWeb) {
+      return 'mymoney_storage';
     }
     try {
       final supportDir = await getApplicationSupportDirectory();
       final root = p.join(supportDir.path, 'mymoney_storage');
-      await Directory(root).create(recursive: true);
+      await LocalVaultFs.ensureDir(root);
       return root;
     } on MissingPluginException {
       return _fallbackDatabaseRootPath();
@@ -57,53 +77,56 @@ class AccountStorageService {
   }
 
   Future<String> _fallbackDatabaseRootPath() async {
-    if (defaultTargetPlatform == TargetPlatform.macOS) {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
     }
     final dbRoot = await getDatabasesPath();
     final root = p.join(dbRoot, 'mymoney_storage');
-    await Directory(root).create(recursive: true);
+    await LocalVaultFs.ensureDir(root);
     return root;
   }
 
-  Future<Directory> accountDirectory(String accountId) async {
+  Future<VaultDirectoryRef> accountDirectory(String accountId) async {
     final root = await getRootDirectoryPath();
-    final dir = Directory(p.join(root, 'accounts', accountId));
-    await dir.create(recursive: true);
-    return dir;
+    final dirPath = p.join(root, 'accounts', accountId);
+    await LocalVaultFs.ensureDir(dirPath);
+    return VaultDirectoryRef(dirPath);
   }
 
-  Future<Directory> attachmentsDirectory(String accountId) async {
+  Future<VaultDirectoryRef> attachmentsDirectory(String accountId) async {
     final accDir = await accountDirectory(accountId);
-    final dir = Directory(p.join(accDir.path, 'attachments'));
-    await dir.create(recursive: true);
-    return dir;
+    final dirPath = p.join(accDir.path, 'attachments');
+    await LocalVaultFs.ensureDir(dirPath);
+    return VaultDirectoryRef(dirPath);
   }
 
-  Future<Directory> cacheDirectory(String accountId) async {
+  Future<VaultDirectoryRef> cacheDirectory(String accountId) async {
     final accDir = await accountDirectory(accountId);
-    final dir = Directory(p.join(accDir.path, 'cache'));
-    await dir.create(recursive: true);
-    return dir;
+    final dirPath = p.join(accDir.path, 'cache');
+    await LocalVaultFs.ensureDir(dirPath);
+    return VaultDirectoryRef(dirPath);
   }
 
   Future<String> databasePathForAccount(String accountId) async {
+    if (kIsWeb) {
+      return 'mymoney_$accountId.db';
+    }
     final accDir = await accountDirectory(accountId);
     return p.join(accDir.path, 'mymoney_$accountId.db');
   }
 
-  Future<File> registryFile() async {
+  Future<VaultFileRef> registryFile() async {
     final root = await getRootDirectoryPath();
-    return File(p.join(root, 'accounts_registry.json'));
+    return VaultFileRef(p.join(root, 'accounts_registry.json'));
   }
 
   Future<Map<String, dynamic>> readAccountSettings(String accountId) async {
     final accDir = await accountDirectory(accountId);
-    final file = File(p.join(accDir.path, 'settings.json'));
-    if (!await file.exists()) return {};
+    final raw = await LocalVaultFs.readFile(p.join(accDir.path, 'settings.json'));
+    if (raw == null) return {};
     try {
-      return jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      return jsonDecode(raw) as Map<String, dynamic>;
     } catch (_) {
       return {};
     }
@@ -114,11 +137,33 @@ class AccountStorageService {
     Map<String, dynamic> settings,
   ) async {
     final accDir = await accountDirectory(accountId);
-    final file = File(p.join(accDir.path, 'settings.json'));
-    await file.writeAsString(jsonEncode(settings));
+    await LocalVaultFs.writeFile(
+      p.join(accDir.path, 'settings.json'),
+      jsonEncode(settings),
+    );
+  }
+
+  /// Permanently removes ONLY [accountId]'s dedicated data directory and its
+  /// scoped SharedPreferences keys, leaving all other accounts untouched.
+  Future<void> deleteAccountVault(String accountId) async {
+    final root = await getRootDirectoryPath();
+    final dirPath = p.join(root, 'accounts', accountId);
+    await LocalVaultFs.deleteDir(dirPath);
+
+    final prefs = await SharedPreferences.getInstance();
+    final scopedPrefix = 'acc_${accountId}_';
+    final syncKey = 'mymoney_last_cloud_sync_$accountId';
+    final keys = prefs
+        .getKeys()
+        .where((k) => k.startsWith(scopedPrefix) || k == syncKey)
+        .toList();
+    for (final key in keys) {
+      await prefs.remove(key);
+    }
   }
 
   Future<String> legacyDatabasePath() async {
+    if (kIsWeb) return 'mymoney.db';
     if (defaultTargetPlatform == TargetPlatform.macOS) {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
@@ -130,15 +175,15 @@ class AccountStorageService {
   /// Checks whether a pre-existing un-scoped `mymoney.db` has user data and
   /// hasn't been attached to a user account yet.
   Future<bool> hasPendingLegacyDatabase() async {
+    if (kIsWeb) return false;
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getBool('mymoney_legacy_db_migrated') == true) {
       return false;
     }
     try {
       final legacyPath = await legacyDatabasePath();
-      final legacyFile = File(legacyPath);
-      if (!await legacyFile.exists()) return false;
-      final size = await legacyFile.length();
+      if (!await LocalVaultFs.fileExists(legacyPath)) return false;
+      final size = await LocalVaultFs.fileLength(legacyPath);
       return size > 0;
     } catch (_) {
       return false;
@@ -149,28 +194,26 @@ class AccountStorageService {
   /// SharedPreferences settings) into [accountId]'s dedicated folder while
   /// keeping a `.legacy_backup` copy untouched so zero user data can be lost.
   Future<bool> migrateLegacyDatabaseToAccount(String accountId) async {
+    if (kIsWeb) return false;
     final legacyPath = await legacyDatabasePath();
-    final legacyFile = File(legacyPath);
-    if (!await legacyFile.exists()) return false;
+    if (!await LocalVaultFs.fileExists(legacyPath)) return false;
 
     await AppDatabase.instance.close();
 
     final targetDbPath = await databasePathForAccount(accountId);
-    final targetDbFile = File(targetDbPath);
-    if (!await targetDbFile.exists()) {
-      await legacyFile.copy(targetDbPath);
+    if (!await LocalVaultFs.fileExists(targetDbPath)) {
+      await LocalVaultFs.copyFile(legacyPath, targetDbPath);
       for (final suffix in ['-wal', '-shm']) {
-        final aux = File('$legacyPath$suffix');
-        if (await aux.exists()) {
-          await aux.copy('$targetDbPath$suffix');
+        final auxPath = '$legacyPath$suffix';
+        if (await LocalVaultFs.fileExists(auxPath)) {
+          await LocalVaultFs.copyFile(auxPath, '$targetDbPath$suffix');
         }
       }
     }
 
-    // Preserve a safety backup of the legacy file before clearing/marking done.
-    final backupFile = File('$legacyPath.legacy_backup');
-    if (!await backupFile.exists()) {
-      await legacyFile.copy(backupFile.path);
+    final backupPath = '$legacyPath.legacy_backup';
+    if (!await LocalVaultFs.fileExists(backupPath)) {
+      await LocalVaultFs.copyFile(legacyPath, backupPath);
     }
 
     // Copy un-scoped theme/sidebar/trash prefs into the new account scope.

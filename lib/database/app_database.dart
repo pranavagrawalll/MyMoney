@@ -11,6 +11,13 @@ class AppDatabase {
   static Future<Database>? _databaseOpening;
   static String? _databasePathOverride;
   static String? _activeAccountDatabasePath;
+  static bool _enforceAccountScope = false;
+
+  /// Enables runtime strict guard blocking un-scoped SQLite access unless an
+  /// authenticated user account vault (or explicit test path) is active.
+  static void setEnforceAccountScope(bool enforce) {
+    _enforceAccountScope = enforce;
+  }
 
   /// Switches the active SQLite database file to the signed-in account's
   /// isolated directory (or `null` when signed out), closing any open handle.
@@ -37,6 +44,14 @@ class AppDatabase {
   static const String defaultRetentionDays = '7';
 
   Future<Database> get database async {
+    if (_enforceAccountScope &&
+        _databasePathOverride == null &&
+        _activeAccountDatabasePath == null) {
+      throw StateError(
+        'Unauthenticated SQLite access blocked: sign in before accessing My Money data.',
+      );
+    }
+
     final current = _database;
     if (current != null && current.isOpen) return current;
 
@@ -58,7 +73,7 @@ class AppDatabase {
 
   Future<Database> _initDatabase() async {
     // Initialize SQLite FFI for macOS.
-    if (defaultTargetPlatform == TargetPlatform.macOS) {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
     }

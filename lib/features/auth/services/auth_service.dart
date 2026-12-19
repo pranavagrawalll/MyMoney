@@ -16,8 +16,8 @@ class AuthException implements Exception {
   String toString() => message;
 }
 
-/// Coordinates user registration, cryptographic login, multi-account switching,
-/// logout (preserving user folders intact), and per-account SQLite scoping.
+/// Coordinates user registration, cryptographic login, password-enforced launch
+/// unlock, multi-account switching, account deletion, and per-account DB scoping.
 class AuthService extends ChangeNotifier {
   AuthService({
     AccountStorageService? storage,
@@ -43,10 +43,23 @@ class AuthService extends ChangeNotifier {
   List<UserAccount> _accounts = [];
   List<String> _signedInAccountIds = [];
   String? _activeAccountId;
+  String? _lastSignedInAccountId;
 
   bool get isInitialized => _initialized;
   List<UserAccount> get allRegisteredAccounts => List.unmodifiable(_accounts);
   String? get activeAccountId => _activeAccountId;
+  String? get lastSignedInAccountId => _lastSignedInAccountId;
+
+  /// Remembered user from previous launch — used ONLY to pre-select/display
+  /// the last user on the Welcome/Login screen. Password is ALWAYS required.
+  UserAccount? get rememberedAccount {
+    final targetId = _lastSignedInAccountId;
+    if (targetId == null) return null;
+    for (final a in _accounts) {
+      if (a.id == targetId) return a;
+    }
+    return null;
+  }
 
   UserAccount? get currentAccount {
     if (_activeAccountId == null) return null;
@@ -64,34 +77,34 @@ class AuthService extends ChangeNotifier {
         .toList();
   }
 
+  /// Initializes account metadata cleanly while enforcing password-gated entry:
+  /// - Never auto-logs in from cached session tokens or active IDs.
+  /// - Remembers [rememberedAccount] so the Welcome screen can pre-select it.
+  /// - Keeps SQLite locked (`_activeAccountId = null`) until credentials pass.
   Future<void> initialize() async {
     _cachedRootPath = await _storage.getRootDirectoryPath();
     await _loadRegistry();
 
+    final lastId = await _sessionStorage.readLastSignedInAccountId();
     final savedActiveId = await _sessionStorage.readActiveAccountId();
-    final savedSignedIn = await _sessionStorage.readSignedInAccountIds();
+    final candidateId = (lastId != null && _accounts.any((a) => a.id == lastId))
+        ? lastId
+        : (savedActiveId != null && _accounts.any((a) => a.id == savedActiveId)
+              ? savedActiveId
+              : null);
 
-    final validSignedIn = <String>[];
-    for (final id in savedSignedIn) {
-      if (_accounts.any((a) => a.id == id) &&
-          await _sessionStorage.hasSessionToken(id)) {
-        validSignedIn.add(id);
-      }
+    _lastSignedInAccountId = candidateId;
+    if (candidateId != null) {
+      await _sessionStorage.writeLastSignedInAccountId(candidateId);
     }
 
-    String? resolvedActiveId;
-    if (savedActiveId != null &&
-        _accounts.any((a) => a.id == savedActiveId) &&
-        await _sessionStorage.hasSessionToken(savedActiveId)) {
-      resolvedActiveId = savedActiveId;
-      if (!validSignedIn.contains(resolvedActiveId)) {
-        validSignedIn.add(resolvedActiveId);
-      }
-    }
-
-    _signedInAccountIds = validSignedIn;
-    _activeAccountId = resolvedActiveId;
-    await _activateAccountScope(_activeAccountId);
+    // Security policy: NEVER auto-login on cold launch / restart. Clear any
+    // previously active token pointer so password entry is always required.
+    _signedInAccountIds = [];
+    _activeAccountId = null;
+    await _sessionStorage.writeActiveAccountId(null);
+    await _sessionStorage.writeSignedInAccountIds(const []);
+    await _activateAccountScope(null);
     _initialized = true;
     notifyListeners();
   }
@@ -104,6 +117,10 @@ class AuthService extends ChangeNotifier {
     }
     try {
       final raw = await file.readAsString();
+      if (raw.trim().isEmpty) {
+        _accounts = [];
+        return;
+      }
       final decoded = jsonDecode(raw) as List<dynamic>;
       _accounts = decoded
           .whereType<Map<String, dynamic>>()
@@ -116,7 +133,6 @@ class AuthService extends ChangeNotifier {
 
   Future<void> _saveRegistry() async {
     final file = await _storage.registryFile();
-    await file.parent.create(recursive: true);
     await file.writeAsString(
       jsonEncode(_accounts.map((a) => a.toMap()).toList()),
     );
@@ -249,6 +265,8 @@ class AuthService extends ChangeNotifier {
       _signedInAccountIds = [..._signedInAccountIds, account.id];
     }
     _activeAccountId = account.id;
+    _lastSignedInAccountId = account.id;
+    await _sessionStorage.writeLastSignedInAccountId(account.id);
     await _sessionStorage.writeSignedInAccountIds(_signedInAccountIds);
     await _sessionStorage.writeActiveAccountId(_activeAccountId);
     await _activateAccountScope(_activeAccountId);
@@ -266,6 +284,10 @@ class AuthService extends ChangeNotifier {
   }) async {
     _cachedRootPath ??= await _storage.getRootDirectoryPath();
     final key = username.trim().toLowerCase();
+    if (key.isEmpty || password.isEmpty) {
+      throw const AuthException('Enter both username and password.');
+    }
+
     UserAccount? match;
     for (final a in _accounts) {
       if (a.username.toLowerCase() == key || a.email.toLowerCase() == key) {
@@ -291,6 +313,8 @@ class AuthService extends ChangeNotifier {
       _signedInAccountIds = [..._signedInAccountIds, match.id];
     }
     _activeAccountId = match.id;
+    _lastSignedInAccountId = match.id;
+    await _sessionStorage.writeLastSignedInAccountId(match.id);
     await _sessionStorage.writeSignedInAccountIds(_signedInAccountIds);
     await _sessionStorage.writeActiveAccountId(_activeAccountId);
     await _activateAccountScope(_activeAccountId);
@@ -303,19 +327,35 @@ class AuthService extends ChangeNotifier {
 
   void notifyAuthListeners() => notifyListeners();
 
+  /// Password-verified switch to another local profile (closes bypass loophole).
+  Future<UserAccount> switchToAccountWithPassword({
+    required String accountId,
+    required String password,
+  }) async {
+    final target = _accounts.where((a) => a.id == accountId).firstOrNull;
+    if (target == null) {
+      throw const AuthException('Account not found.');
+    }
+    return signIn(username: target.username, password: password);
+  }
+
+  /// Internal helper allowing switch only among accounts authenticated with
+  /// their password during this unlocked session.
   Future<void> switchToAccount(String accountId) async {
     if (_activeAccountId == accountId) return;
     if (!_accounts.any((a) => a.id == accountId)) {
       throw const AuthException('Account not found.');
     }
-    final hasToken = await _sessionStorage.hasSessionToken(accountId);
-    if (!hasToken) {
+    if (!_signedInAccountIds.contains(accountId) ||
+        !await _sessionStorage.hasSessionToken(accountId)) {
       throw const AuthException(
-        'Session expired for that account. Please sign in again.',
+        'Password verification is required before switching to that account.',
       );
     }
 
     _activeAccountId = accountId;
+    _lastSignedInAccountId = accountId;
+    await _sessionStorage.writeLastSignedInAccountId(accountId);
     await _sessionStorage.writeActiveAccountId(_activeAccountId);
     await _activateAccountScope(_activeAccountId);
     notifyListeners();
@@ -340,7 +380,8 @@ class AuthService extends ChangeNotifier {
     final nextEmail = email?.trim() ?? active.email;
     final emailChanged = nextEmail.toLowerCase() != active.email.toLowerCase();
 
-    final nextPhone = clearPhone ? null : (phoneNumber?.trim() ?? active.phoneNumber);
+    final nextPhone =
+        clearPhone ? null : (phoneNumber?.trim() ?? active.phoneNumber);
     final phoneChanged = nextPhone != active.phoneNumber;
 
     final updated = active.copyWith(
@@ -413,8 +454,8 @@ class AuthService extends ChangeNotifier {
   }
 
   /// Signs out of the active account ONLY: closes its DB handle, revokes its
-  /// session token, NEVER deletes its account folder, and either switches to
-  /// [switchToAccountIdIfAvailable] (optional) or returns to Welcome/Login.
+  /// session token, preserves its vault folder intact, and returns cleanly
+  /// to the password-gated Welcome/Login screen while remembering last user.
   Future<void> logOutCurrentAccount({
     bool switchToAnotherIfAvailable = false,
   }) async {
@@ -428,6 +469,8 @@ class AuthService extends ChangeNotifier {
 
     if (switchToAnotherIfAvailable && _signedInAccountIds.isNotEmpty) {
       _activeAccountId = _signedInAccountIds.first;
+      _lastSignedInAccountId = _activeAccountId;
+      await _sessionStorage.writeLastSignedInAccountId(_activeAccountId);
     } else {
       _activeAccountId = null;
     }
@@ -436,12 +479,73 @@ class AuthService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Permanently deletes ONLY the currently authenticated user's profile,
+  /// credentials, session token, and dedicated vault directory after
+  /// verifying their current password & explicit confirmation (`DELETE` or
+  /// matching username). All other local accounts remain untouched.
+  Future<void> deleteCurrentAccount({
+    required String password,
+    required String confirmationText,
+  }) async {
+    final target = currentAccount;
+    if (target == null) {
+      throw const AuthException('No active account is currently signed in.');
+    }
+
+    final confirm = confirmationText.trim();
+    if (confirm.toUpperCase() != 'DELETE' &&
+        confirm.toLowerCase() != target.username.toLowerCase()) {
+      throw AuthException(
+        'Type DELETE or your username (${target.username}) to confirm.',
+      );
+    }
+
+    final validPassword = PasswordHasher.verifyPassword(
+      password: password,
+      storedHash: target.passwordHash,
+      storedSalt: target.passwordSalt,
+    );
+    if (!validPassword) {
+      throw const AuthException(
+        'Incorrect password. Account deletion aborted.',
+      );
+    }
+
+    final deletedId = target.id;
+    await _activateAccountScope(null);
+    await _storage.deleteAccountVault(deletedId);
+
+    final remainingSignedIn =
+        _signedInAccountIds.where((id) => id != deletedId).toList();
+    final nextAccounts = _accounts.where((a) => a.id != deletedId).toList();
+    final nextLastId = _lastSignedInAccountId == deletedId
+        ? (nextAccounts.isNotEmpty ? nextAccounts.first.id : null)
+        : _lastSignedInAccountId;
+
+    await _sessionStorage.revokeSessionToken(deletedId);
+    await _sessionStorage.writeSignedInAccountIds(remainingSignedIn);
+    await _sessionStorage.writeActiveAccountId(null);
+    if (_lastSignedInAccountId == deletedId) {
+      await _sessionStorage.writeLastSignedInAccountId(nextLastId);
+    }
+
+    _accounts = nextAccounts;
+    _signedInAccountIds = remainingSignedIn;
+    _lastSignedInAccountId = nextLastId;
+    await _saveRegistry();
+
+    _activeAccountId = null;
+    notifyListeners();
+  }
+
   @visibleForTesting
   Future<void> resetForTesting() async {
+    AppDatabase.setEnforceAccountScope(false);
     await AppDatabase.instance.close();
     _accounts = [];
     _signedInAccountIds = [];
     _activeAccountId = null;
+    _lastSignedInAccountId = null;
     _initialized = false;
     _cachedRootPath = null;
     _storage.setActiveAccountId(null);

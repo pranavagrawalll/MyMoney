@@ -188,7 +188,7 @@ Future<bool> showPhoneLinkingPrompt({
     context: context,
     account: updated,
     mode: OtpChannelMode.verifyPhone,
-    gateway: otpGateway ?? LocalDemoOtpGateway(),
+    gateway: otpGateway,
   );
   if (verified) {
     await authService.markPhoneVerified();
@@ -216,7 +216,7 @@ Future<bool> launchPhoneOrEmailOtpScreen({
         mode: mode,
         destination: dest,
         maskedDestination: masked,
-        gateway: gateway ?? LocalDemoOtpGateway(),
+        gateway: gateway,
       ),
     ),
   );

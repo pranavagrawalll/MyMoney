@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/core/motion/motion_tokens.dart';
 import 'package:mymoney/features/auth/services/otp_delivery_service.dart';
 import 'package:mymoney/features/auth/widgets/key_lock_painters.dart';
+import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
+import 'package:mymoney/features/sync/widgets/cloud_sync_sheet.dart';
 
 enum _OtpVisualPhase {
   entering,
@@ -20,7 +22,7 @@ class KeyLockOtpScreen extends StatefulWidget {
   final OtpChannelMode mode;
   final String destination;
   final String maskedDestination;
-  final OtpDeliveryGateway gateway;
+  final OtpDeliveryGateway? gateway;
   final bool autoSubmitOnSixthDigit;
   final String? titleOverride;
 
@@ -29,7 +31,7 @@ class KeyLockOtpScreen extends StatefulWidget {
     required this.mode,
     required this.destination,
     required this.maskedDestination,
-    required this.gateway,
+    this.gateway,
     this.autoSubmitOnSixthDigit = true,
     this.titleOverride,
   });
@@ -45,15 +47,16 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
   final TextEditingController _inputController = TextEditingController();
   final FocusNode _inputFocusNode = FocusNode();
 
+  OtpDeliveryGateway? _resolvedGateway;
   OtpChallenge? _challenge;
   _OtpVisualPhase _phase = _OtpVisualPhase.entering;
   String? _statusMessage;
+  String? _deliveryError;
+  bool _sendingChallenge = true;
   int _resendRemainingSeconds = 0;
   bool _isResending = false;
-  bool _showDemoBanner = true;
 
   Timer? _resendTimer;
-  Timer? _autoFillTimer;
   Timer? _retryResetTimer;
   Timer? _verifyStepTimer;
 
@@ -134,7 +137,6 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
   @override
   void dispose() {
     _resendTimer?.cancel();
-    _autoFillTimer?.cancel();
     _retryResetTimer?.cancel();
     _verifyStepTimer?.cancel();
     _inputController.dispose();
@@ -148,17 +150,57 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
     super.dispose();
   }
 
+  Future<OtpDeliveryGateway> _ensureGateway() async {
+    if (widget.gateway != null) return widget.gateway!;
+    if (_resolvedGateway != null) return _resolvedGateway!;
+    final config = await CloudSyncConfig.load();
+    _resolvedGateway = OtpGatewayFactory.resolve(config);
+    return _resolvedGateway!;
+  }
+
   Future<void> _sendInitialChallenge() async {
-    final challenge = await widget.gateway.sendCode(
-      mode: widget.mode,
-      destination: widget.destination,
-    );
-    if (!mounted) return;
     setState(() {
-      _challenge = challenge;
-      _showDemoBanner = true;
-      _startResendCooldown(challenge.nextResendAt);
+      _sendingChallenge = true;
+      _deliveryError = null;
     });
+    try {
+      final gw = await _ensureGateway();
+      final challenge = await gw.sendCode(
+        mode: widget.mode,
+        destination: widget.destination,
+      );
+      if (!mounted) return;
+      setState(() {
+        _challenge = challenge;
+        _sendingChallenge = false;
+        _startResendCooldown(challenge.nextResendAt);
+      });
+    } on OtpConfigurationException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _sendingChallenge = false;
+        _deliveryError = e.message;
+      });
+    } on OtpDeliveryException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _sendingChallenge = false;
+        _deliveryError = e.message;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _sendingChallenge = false;
+        _deliveryError = 'Could not send OTP right now: $e';
+      });
+    }
+  }
+
+  Future<void> _openProviderConfig() async {
+    final saved = await showCloudAndOtpConfigDialog(context: context);
+    if (saved == null || !mounted) return;
+    _resolvedGateway = OtpGatewayFactory.resolve(saved);
+    await _sendInitialChallenge();
   }
 
   void _startResendCooldown(DateTime nextResendAt) {
@@ -238,44 +280,6 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
     }
   }
 
-  void _fillFromDemoBanner() {
-    final code = _challenge?.code;
-    if (code == null ||
-        code.length != 6 ||
-        _phase == _OtpVisualPhase.verifying ||
-        _phase == _OtpVisualPhase.success) {
-      return;
-    }
-    _autoFillTimer?.cancel();
-    _retryResetTimer?.cancel();
-    _inputController.clear();
-    _prevCode = '';
-    for (var i = 0; i < 6; i++) {
-      _notchTargets[i] = 0.0;
-    }
-    setState(() {
-      _phase = _OtpVisualPhase.entering;
-    });
-
-    if (MotionTokens.reducedMotion(context)) {
-      _onCodeChanged(code);
-      return;
-    }
-
-    var idx = 0;
-    _autoFillTimer = Timer.periodic(const Duration(milliseconds: 95), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      idx++;
-      _onCodeChanged(code.substring(0, idx));
-      if (idx >= 6) {
-        timer.cancel();
-      }
-    });
-  }
-
   Future<void> _submitCode() async {
     final challenge = _challenge;
     final entered = _inputController.text.trim();
@@ -302,7 +306,8 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
       _pinTestController.value = 1.0;
     }
 
-    final result = await widget.gateway.verifyCode(
+    final gw = await _ensureGateway();
+    final result = await gw.verifyCode(
       challenge: challenge,
       enteredCode: entered,
     );
@@ -324,7 +329,6 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
       }
       setState(() {
         _phase = _OtpVisualPhase.success;
-        _showDemoBanner = false;
       });
       if (!reduced) {
         unawaited(_sealController.forward(from: 0.0));
@@ -361,9 +365,13 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
 
   Future<void> _handleResend() async {
     if (_resendRemainingSeconds > 0 || _isResending || _challenge == null) return;
-    setState(() => _isResending = true);
+    setState(() {
+      _isResending = true;
+      _deliveryError = null;
+    });
     try {
-      final refreshed = await widget.gateway.resendCode(_challenge!);
+      final gw = await _ensureGateway();
+      final refreshed = await gw.resendCode(_challenge!);
       if (!mounted) return;
       _retryResetTimer?.cancel();
       _inputController.clear();
@@ -376,10 +384,13 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
         _challenge = refreshed;
         _phase = _OtpVisualPhase.entering;
         _statusMessage = 'A fresh 6-digit code was sent.';
-        _showDemoBanner = true;
       });
       _startResendCooldown(refreshed.nextResendAt);
       _inputFocusNode.requestFocus();
+    } on OtpConfigurationException catch (e) {
+      if (mounted) setState(() => _deliveryError = e.message);
+    } on OtpDeliveryException catch (e) {
+      if (mounted) setState(() => _deliveryError = e.message);
     } finally {
       if (mounted) setState(() => _isResending = false);
     }
@@ -410,7 +421,7 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
           children: [
             Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 76, 16, 24),
+                padding: const EdgeInsets.fromLTRB(16, 28, 16, 24),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 430),
                   child: AnimatedContainer(
@@ -499,7 +510,72 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        const SizedBox(height: 24),
+                        if (_deliveryError != null) ...[
+                          const SizedBox(height: 16),
+                          Container(
+                            key: const ValueKey('otp_provider_error_box'),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: const Color(0xFFF59E0B),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Icon(
+                                      Icons.mark_email_unread_outlined,
+                                      color: Color(0xFFB45309),
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        _deliveryError!,
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF78350F),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    FilledButton.icon(
+                                      onPressed: _openProviderConfig,
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: const Color(0xFF064E3B),
+                                        foregroundColor: const Color(0xFFF6E6B4),
+                                      ),
+                                      icon: const Icon(
+                                        Icons.settings_outlined,
+                                        size: 16,
+                                      ),
+                                      label: const Text('Configure OTP Provider'),
+                                    ),
+                                    OutlinedButton(
+                                      onPressed: _sendingChallenge
+                                          ? null
+                                          : _sendInitialChallenge,
+                                      child: const Text('Retry Send'),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 20),
 
                         // Interactive stage: Boxes + Key OR Padlock OR Verified Seal
                         Transform.translate(
@@ -592,123 +668,6 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
                 ),
               ),
             ),
-
-            // Slide-down simulated SMS / Email notification banner with Fill CTA
-            if (_challenge != null)
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 380),
-                curve: MotionTokens.easeOut,
-                top: _showDemoBanner ? 10 : -120,
-                left: 16,
-                right: 16,
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 440),
-                    child: Material(
-                      color: isDark ? const Color(0xFF1E2430) : Colors.white,
-                      elevation: 10,
-                      shadowColor: Colors.black.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(20),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 11,
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Color(0xFF0A0F14),
-                              ),
-                              child: const Icon(
-                                Icons.account_balance_wallet_rounded,
-                                color: Color(0xFFF6E6B4),
-                                size: 18,
-                              ),
-                            ),
-                            const SizedBox(width: 11),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Text(
-                                        widget.mode == OtpChannelMode.verifyPhone
-                                            ? 'MESSAGE'
-                                            : 'EMAIL',
-                                        style: TextStyle(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w700,
-                                          letterSpacing: 0.7,
-                                          color:
-                                              theme.colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                      const Spacer(),
-                                      Text(
-                                        'now',
-                                        style: TextStyle(
-                                          fontSize: 10.5,
-                                          color:
-                                              theme.colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text.rich(
-                                    TextSpan(
-                                      children: [
-                                        TextSpan(
-                                          text: _challenge!.code,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                        const TextSpan(
-                                          text:
-                                              ' is your My Money sign-in code. Don’t share it.',
-                                        ),
-                                      ],
-                                    ),
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      color: theme.colorScheme.onSurface,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            FilledButton(
-                              onPressed: _fillFromDemoBanner,
-                              style: FilledButton.styleFrom(
-                                backgroundColor: primaryAccent,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 8,
-                                ),
-                                minimumSize: const Size(0, 34),
-                                shape: const StadiumBorder(),
-                              ),
-                              child: const Text(
-                                'Fill',
-                                style: TextStyle(fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
           ],
         ),
       ),
