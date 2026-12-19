@@ -9,6 +9,7 @@ import 'package:mymoney/models/finance_transaction.dart';
 import 'package:mymoney/repositories/transaction_repository.dart';
 import 'package:mymoney/services/bank_statement_parser_service.dart';
 import 'package:mymoney/services/statement_analysis_service.dart';
+import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/statement_analysis_screen.dart';
 import 'package:mymoney/widgets/statement_drop_zone_dialog.dart';
 
@@ -110,7 +111,7 @@ Future<void> startBankStatementImportFlow({
 
     if (mode == StatementImportMode.analyse) {
       final reviewedParsed = await navigator.push<ParsedStatementResult>(
-        MaterialPageRoute(
+        AnimatedScreenRoute(
           builder: (_) => StatementCategoryReviewScreen(
             parsed: parsed,
             accentColor: accentColor,
@@ -124,7 +125,7 @@ Future<void> startBankStatementImportFlow({
       if (!context.mounted || sections == null || sections.isEmpty) return;
       final report = StatementAnalysisReport.fromParsed(reviewedParsed);
       await navigator.push(
-        MaterialPageRoute(
+        AnimatedScreenRoute(
           builder: (_) => StatementAnalysisScreen(
             report: report,
             parsedSource: reviewedParsed,
@@ -140,7 +141,7 @@ Future<void> startBankStatementImportFlow({
 
     // Mode 1: Auto Feed
     final imported = await navigator.push<bool>(
-      MaterialPageRoute(
+      AnimatedScreenRoute(
         builder: (_) => StatementAutoFeedReviewScreen(
           parsed: parsed,
           accounts: accounts,
@@ -331,11 +332,13 @@ class _StatementCategoryReviewScreenState
                         ...BankStatementParserService.supportedCategories,
                         tx.category,
                       }.toList();
-                      return Card(
-                        color: widget.cardColor,
-                        elevation: 0,
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: Padding(
+                      return ScrollReveal(
+                        index: pos,
+                        child: Card(
+                          color: widget.cardColor,
+                          elevation: 0,
+                          margin: const EdgeInsets.only(bottom: 10),
+                          child: Padding(
                           padding: const EdgeInsets.all(12),
                           child: Row(
                             children: [
@@ -381,6 +384,7 @@ class _StatementCategoryReviewScreenState
                             ],
                           ),
                         ),
+                      ),
                       );
                     },
                   ),
@@ -863,14 +867,16 @@ class _StatementAutoFeedReviewScreenState
                     item.accountOverrideId ?? _defaultAccountId;
                 final isSkipped = item.resolution == DuplicateResolution.skip;
 
-                return Card(
-                  color: widget.cardColor,
-                  elevation: 0,
-                  margin: const EdgeInsets.only(bottom: 10),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(
-                      color: item.isFlaggedDuplicate
+                return ScrollReveal(
+                  index: index,
+                  child: Card(
+                    color: widget.cardColor,
+                    elevation: 0,
+                    margin: const EdgeInsets.only(bottom: 10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(
+                        color: item.isFlaggedDuplicate
                           ? Colors.amber.shade700.withValues(alpha: 0.55)
                           : theme.dividerColor.withValues(alpha: 0.35),
                     ),
@@ -1039,6 +1045,7 @@ class _StatementAutoFeedReviewScreenState
                       ],
                     ),
                   ),
+                ),
                 );
               },
             ),

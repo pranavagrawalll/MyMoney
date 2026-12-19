@@ -10,6 +10,15 @@ class AppDatabase {
   static Database? _database;
   static Future<Database>? _databaseOpening;
   static String? _databasePathOverride;
+  static String? _activeAccountDatabasePath;
+
+  /// Switches the active SQLite database file to the signed-in account's
+  /// isolated directory (or `null` when signed out), closing any open handle.
+  Future<void> switchAccountDatabasePath(String? path) async {
+    if (_activeAccountDatabasePath == path) return;
+    await close();
+    _activeAccountDatabasePath = path;
+  }
 
   /// Allows tests to use an isolated SQLite file without touching user data.
   @visibleForTesting
@@ -55,7 +64,10 @@ class AppDatabase {
     }
 
     final databasePath = await getDatabasesPath();
-    final path = _databasePathOverride ?? join(databasePath, _databaseName);
+    final path =
+        _databasePathOverride ??
+        _activeAccountDatabasePath ??
+        join(databasePath, _databaseName);
 
     return openDatabase(
       path,

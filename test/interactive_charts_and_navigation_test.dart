@@ -5,6 +5,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/features/auth/services/account_storage_service.dart';
+import 'package:mymoney/features/auth/services/auth_service.dart';
 import 'package:mymoney/main.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/repositories/account_repository.dart';
@@ -160,10 +162,13 @@ void main() {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
       testDbDir = await Directory.systemTemp.createTemp('mymoney_nav_test_');
+      AccountStorageService.setRootDirectoryForTesting(testDbDir.path);
       AppDatabase.setDatabasePathForTesting('${testDbDir.path}/mymoney.db');
     });
 
     tearDownAll(() async {
+      await AuthService.instance.resetForTesting();
+      AccountStorageService.setRootDirectoryForTesting(null);
       await AppDatabase.instance.close();
       AppDatabase.setDatabasePathForTesting(null);
       if (await testDbDir.exists()) {
@@ -174,7 +179,19 @@ void main() {
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-      await AppDatabase.instance.close();
+      await AuthService.instance.resetForTesting();
+      final regFile = File('${testDbDir.path}/accounts_registry.json');
+      if (await regFile.exists()) await regFile.delete();
+      final accDir = Directory('${testDbDir.path}/accounts');
+      if (await accDir.exists()) await accDir.delete(recursive: true);
+      await AuthService.instance.initialize();
+      await AuthService.instance.signUp(
+        username: 'nav_tester',
+        password: 'password123',
+        email: 'nav@example.com',
+        fullName: 'Nav Tester',
+        occupation: 'Engineer',
+      );
       final db = await AppDatabase.instance.database;
       await db.delete('finance_transactions');
       await db.delete('transfers');

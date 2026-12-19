@@ -3,6 +3,11 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mymoney/features/account/widgets/account_screen.dart';
+import 'package:mymoney/features/account/widgets/global_account_avatar.dart';
+import 'package:mymoney/features/auth/services/account_storage_service.dart';
+import 'package:mymoney/features/auth/services/auth_service.dart';
+import 'package:mymoney/features/auth/widgets/welcome_auth_screen.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/finance_transaction.dart';
 import 'package:mymoney/models/finance_transfer.dart';
@@ -31,6 +36,7 @@ import 'package:mymoney/services/autopay_alert_service.dart';
 import 'package:mymoney/services/budget_alert_service.dart';
 import 'package:mymoney/services/notification_transaction_parser.dart';
 import 'package:mymoney/theme/app_theme.dart';
+import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/app_global_search.dart';
 import 'package:mymoney/widgets/detected_transaction_dialog.dart';
 import 'package:mymoney/widgets/statement_import_flow.dart';
@@ -46,7 +52,8 @@ void main() {
 }
 
 class MyMoneyApp extends StatefulWidget {
-  const MyMoneyApp({super.key});
+  final AuthService? authService;
+  const MyMoneyApp({super.key, this.authService});
 
   @override
   State<MyMoneyApp> createState() => _MyMoneyAppState();
@@ -54,19 +61,62 @@ class MyMoneyApp extends StatefulWidget {
 
 class _MyMoneyAppState extends State<MyMoneyApp> {
   final ThemeController controller = ThemeController();
+  late final AuthService _authService =
+      widget.authService ?? AuthService.instance;
+  String? _loadedScopeAccountId;
 
   @override
   void initState() {
     super.initState();
-    controller.load();
+    _authService.addListener(_onAuthChanged);
+    _bootstrap();
+  }
+
+  Future<void> _bootstrap() async {
+    if (!_authService.isInitialized) {
+      await _authService.initialize();
+    }
+    _loadedScopeAccountId = _authService.activeAccountId;
+    await controller.load(accountId: _loadedScopeAccountId);
+  }
+
+  void _onAuthChanged() {
+    final nextId = _authService.activeAccountId;
+    if (nextId != _loadedScopeAccountId) {
+      _loadedScopeAccountId = nextId;
+      unawaited(controller.load(accountId: nextId));
+    }
+    if (mounted) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: controller,
+      animation: Listenable.merge([controller, _authService]),
       builder: (context, _) {
         final palette = controller.paletteFor(0);
+        final activeAccount = _authService.currentAccount;
+        Widget homeWidget;
+        if (!_authService.isInitialized) {
+          homeWidget = Scaffold(
+            backgroundColor: palette.background,
+            body: Center(
+              child: CircularProgressIndicator(color: palette.accent),
+            ),
+          );
+        } else if (activeAccount == null) {
+          homeWidget = WelcomeAuthScreen(
+            key: const ValueKey('welcome_auth_screen'),
+            authService: _authService,
+          );
+        } else {
+          homeWidget = MainScreen(
+            key: ValueKey('main_${activeAccount.id}'),
+            controller: controller,
+            authService: _authService,
+          );
+        }
+
         return MaterialApp(
           debugShowCheckedModeBanner: false,
           title: 'My Money',
@@ -75,7 +125,7 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
           theme: buildAppTheme(palette, Brightness.light),
           darkTheme: buildAppTheme(palette, Brightness.dark),
           themeMode: controller.mode,
-          home: MainScreen(controller: controller),
+          home: homeWidget,
         );
       },
     );
@@ -83,6 +133,7 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
 
   @override
   void dispose() {
+    _authService.removeListener(_onAuthChanged);
     controller.dispose();
     super.dispose();
   }
@@ -90,13 +141,19 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
 
 class MainScreen extends StatefulWidget {
   final ThemeController controller;
-  const MainScreen({super.key, required this.controller});
+  final AuthService? authService;
+  const MainScreen({
+    super.key,
+    required this.controller,
+    this.authService,
+  });
 
   @override
   State<MainScreen> createState() => _MainScreenState();
 }
 
 class _MainScreenState extends State<MainScreen> {
+  AuthService get _authService => widget.authService ?? AuthService.instance;
   int selectedIndex = 0;
   double _sidebarWidth = 242;
   bool _sidebarCollapsed = false;
@@ -120,6 +177,7 @@ class _MainScreenState extends State<MainScreen> {
   bool _showingAutopayAlert = false;
   bool _showingDetectedTxPrompt = false;
   Transaction? _pendingDeleteTx;
+  List<String>? _pendingBulkDeleteIds;
   int _undoToastToken = 0;
   StreamSubscription<DetectedTransactionCandidate>? _txDetectorSub;
   BudgetRecord? _homeBudget;
@@ -181,8 +239,10 @@ class _MainScreenState extends State<MainScreen> {
 
   Future<void> _loadSeenBadges() async {
     final prefs = await SharedPreferences.getInstance();
-    final txIds = prefs.getStringList(_prefSeenTxKey) ?? const <String>[];
-    final invKeys = prefs.getStringList(_prefSeenInvKey) ?? const <String>[];
+    final txKey = AccountStorageService.instance.scopedPrefKey(_prefSeenTxKey);
+    final invKey = AccountStorageService.instance.scopedPrefKey(_prefSeenInvKey);
+    final txIds = prefs.getStringList(txKey) ?? const <String>[];
+    final invKeys = prefs.getStringList(invKey) ?? const <String>[];
     if (!mounted) return;
     setState(() {
       _seenTxIds
@@ -197,12 +257,14 @@ class _MainScreenState extends State<MainScreen> {
 
   Future<void> _persistSeenTxIds() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_prefSeenTxKey, _seenTxIds.toList());
+    final txKey = AccountStorageService.instance.scopedPrefKey(_prefSeenTxKey);
+    await prefs.setStringList(txKey, _seenTxIds.toList());
   }
 
   Future<void> _persistSeenInvKeys() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_prefSeenInvKey, _seenInvKeys.toList());
+    final invKey = AccountStorageService.instance.scopedPrefKey(_prefSeenInvKey);
+    await prefs.setStringList(invKey, _seenInvKeys.toList());
   }
 
   void _markTransactionsSeen() {
@@ -233,6 +295,11 @@ class _MainScreenState extends State<MainScreen> {
   void dispose() {
     if (_pendingDeleteTx != null) {
       unawaited(_commitPendingDelete(_pendingDeleteTx!, reload: false));
+    }
+    if (_pendingBulkDeleteIds != null && _pendingBulkDeleteIds!.isNotEmpty) {
+      unawaited(
+        _commitPendingBulkDelete(_pendingBulkDeleteIds!, reload: false),
+      );
     }
     _txDetectorSub?.cancel();
     super.dispose();
@@ -276,7 +343,9 @@ class _MainScreenState extends State<MainScreen> {
 
   Future<void> _loadSidebarWidth() async {
     final prefs = await SharedPreferences.getInstance();
-    final savedWidth = prefs.getDouble('mymoney_sidebar_width');
+    final widthKey =
+        AccountStorageService.instance.scopedPrefKey('mymoney_sidebar_width');
+    final savedWidth = prefs.getDouble(widthKey);
     if (!mounted || savedWidth == null) return;
     setState(() {
       _sidebarWidth = savedWidth
@@ -287,7 +356,9 @@ class _MainScreenState extends State<MainScreen> {
 
   Future<void> _saveSidebarWidth() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble('mymoney_sidebar_width', _sidebarWidth);
+    final widthKey =
+        AccountStorageService.instance.scopedPrefKey('mymoney_sidebar_width');
+    await prefs.setDouble(widthKey, _sidebarWidth);
   }
 
   Future<void> _loadFinanceData() async {
@@ -819,6 +890,24 @@ class _MainScreenState extends State<MainScreen> {
         accounts: _accounts,
         onSave: addTransaction,
         onSaveTransfer: _addTransfer,
+        onSaveEmergency:
+            ({
+              required String title,
+              required String category,
+              required String method,
+              required double amount,
+              required String reason,
+              String? accountId,
+            }) => addTransaction(
+              title: title,
+              category: category,
+              method: method,
+              amount: amount,
+              isIncome: false,
+              accountId: accountId,
+              isEmergency: true,
+              emergencyReason: reason,
+            ),
       ),
     );
   }
@@ -954,59 +1043,67 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
+  Future<void> _commitPendingBulkDelete(
+    List<String> ids, {
+    bool reload = true,
+  }) async {
+    if (ids.isEmpty) return;
+    try {
+      await _transactionRepository.deleteTransactions(ids);
+      if (reload && mounted) {
+        await _loadFinanceData();
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not move selected transactions: $error')),
+        );
+      }
+    }
+  }
+
   Future<void> _deleteTransaction(Transaction transaction) async {
-    final previous = _pendingDeleteTx;
-    if (previous != null && previous.id != transaction.id) {
-      await _commitPendingDelete(previous, reload: false);
+    final previousSingle = _pendingDeleteTx;
+    final previousBulk = _pendingBulkDeleteIds;
+    if (previousSingle != null && previousSingle.id != transaction.id) {
+      await _commitPendingDelete(previousSingle, reload: false);
+    }
+    if (previousBulk != null && previousBulk.isNotEmpty) {
+      await _commitPendingBulkDelete(previousBulk, reload: false);
     }
     if (!mounted) return;
     setState(() {
+      _pendingBulkDeleteIds = null;
       _pendingDeleteTx = transaction;
       _undoToastToken++;
     });
   }
 
   void _undoPendingDelete() {
-    if (_pendingDeleteTx == null) return;
-    setState(() => _pendingDeleteTx = null);
+    if (_pendingDeleteTx == null && _pendingBulkDeleteIds == null) return;
+    setState(() {
+      _pendingDeleteTx = null;
+      _pendingBulkDeleteIds = null;
+    });
   }
 
   Future<void> _deleteSelectedTransactions(List<String> ids) async {
     final count = ids.length;
     if (count == 0) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('Move $count transactions to Trash?'),
-        content: Text(
-          'All $count selected transactions will be moved to Trash. You can restore them during the retention period.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Move to Trash'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    try {
-      await _transactionRepository.deleteTransactions(ids);
-      await _loadFinanceData();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$count transactions moved to Trash.')),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not move selected transactions: $error')),
-      );
+    final previousSingle = _pendingDeleteTx;
+    final previousBulk = _pendingBulkDeleteIds;
+    if (previousSingle != null) {
+      await _commitPendingDelete(previousSingle, reload: false);
     }
+    if (previousBulk != null && previousBulk.isNotEmpty) {
+      await _commitPendingBulkDelete(previousBulk, reload: false);
+    }
+    if (!mounted) return;
+    setState(() {
+      _pendingDeleteTx = null;
+      _pendingBulkDeleteIds = List<String>.from(ids);
+      _undoToastToken++;
+    });
   }
 
   void showThemeSettings() {
@@ -1024,7 +1121,7 @@ class _MainScreenState extends State<MainScreen> {
 
   Future<void> _openBudget() async {
     await Navigator.of(context).push(
-      MaterialPageRoute(
+      AnimatedScreenRoute(
         builder: (_) => BudgetScreen(onChanged: _loadFinanceData),
       ),
     );
@@ -1076,7 +1173,7 @@ class _MainScreenState extends State<MainScreen> {
 
   Future<void> _openRefunds() async {
     await Navigator.of(context).push(
-      MaterialPageRoute(
+      AnimatedScreenRoute(
         builder: (_) => RefundTrackerScreen(
           palette: palette,
           currency: currency,
@@ -1092,7 +1189,7 @@ class _MainScreenState extends State<MainScreen> {
 
   Future<void> _openAutopay() async {
     await Navigator.of(context).push(
-      MaterialPageRoute(
+      AnimatedScreenRoute(
         builder: (_) => AutopayScreen(
           palette: palette,
           currency: currency,
@@ -1104,7 +1201,7 @@ class _MainScreenState extends State<MainScreen> {
 
   Future<void> _openAutoDetect() async {
     await Navigator.of(context).push(
-      MaterialPageRoute(
+      AnimatedScreenRoute(
         builder: (_) => TxDetectorSettingsScreen(
           palette: palette,
           accounts: _accounts,
@@ -1120,7 +1217,7 @@ class _MainScreenState extends State<MainScreen> {
 
   Future<void> _openCalendar() async {
     await Navigator.of(context).push(
-      MaterialPageRoute(
+      AnimatedScreenRoute(
         builder: (_) => CalendarViewSection(
           transactions: transactions,
           palette: palette,
@@ -1132,14 +1229,14 @@ class _MainScreenState extends State<MainScreen> {
 
   Future<void> _openEmergency() async {
     await Navigator.of(context).push(
-      MaterialPageRoute(
+      AnimatedScreenRoute(
         builder: (_) => EmergencyScreen(
           allTransactions: transactions,
           palette: palette,
           currency: currency,
           onAddEmergency: showAddEmergencyTransaction,
           onEditEmergency: _editEmergencyTransaction,
-          onDeleteTransaction: _deleteTransaction,
+          onDeleteTransaction: _commitPendingDelete,
         ),
       ),
     );
@@ -1174,6 +1271,17 @@ class _MainScreenState extends State<MainScreen> {
         SnackBar(content: Text('Could not open statement importer: $error')),
       );
     }
+  }
+
+  Future<void> _openAccountScreen() async {
+    await Navigator.of(context).push(
+      AnimatedScreenRoute(
+        builder: (_) => AccountScreen(
+          authService: _authService,
+          palette: palette,
+        ),
+      ),
+    );
   }
 
   Future<void> _confirmExit() async {
@@ -1283,6 +1391,10 @@ class _MainScreenState extends State<MainScreen> {
               onPressed: showThemeSettings,
               icon: const Icon(Icons.palette_outlined, size: 20),
             ),
+          ),
+          GlobalAccountAvatar(
+            authService: _authService,
+            palette: palette,
           ),
         ],
       ),
@@ -1416,9 +1528,21 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  List<Transaction> get visibleTransactions => _pendingDeleteTx == null
-      ? transactions
-      : transactions.where((t) => t.id != _pendingDeleteTx!.id).toList();
+  List<Transaction> get visibleTransactions {
+    final pendingIds = _pendingBulkDeleteIds?.toSet();
+    if (_pendingDeleteTx == null && (pendingIds == null || pendingIds.isEmpty)) {
+      return transactions;
+    }
+    return transactions.where((t) {
+      if (_pendingDeleteTx != null && t.id == _pendingDeleteTx!.id) {
+        return false;
+      }
+      if (pendingIds != null && pendingIds.contains(t.id)) {
+        return false;
+      }
+      return true;
+    }).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1496,6 +1620,8 @@ class _MainScreenState extends State<MainScreen> {
       ),
       MoreScreen(
         palette: palette,
+        currentAccount: _authService.currentAccount,
+        onOpenAccount: _openAccountScreen,
         onOpenStatementImport: _openStatementImport,
         onOpenManageAccounts: _openManageAccounts,
         onOpenRefunds: _openRefunds,
@@ -1547,7 +1673,10 @@ class _MainScreenState extends State<MainScreen> {
                                   ),
                                   child: SizedBox(
                                     width: double.infinity,
-                                    child: pages[selectedIndex],
+                                    child: AnimatedTabStage(
+                                      activeKey: ValueKey<int>(selectedIndex),
+                                      child: pages[selectedIndex],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1557,7 +1686,9 @@ class _MainScreenState extends State<MainScreen> {
                       ),
                     ],
                   ),
-                  if (_pendingDeleteTx != null)
+                  if (_pendingDeleteTx != null ||
+                      (_pendingBulkDeleteIds != null &&
+                          _pendingBulkDeleteIds!.isNotEmpty))
                     Positioned(
                       left: 16,
                       right: 16,
@@ -1565,14 +1696,24 @@ class _MainScreenState extends State<MainScreen> {
                       child: Center(
                         child: UndoDeleteBanner(
                           key: ValueKey('undo_$_undoToastToken'),
-                          message: '"${_pendingDeleteTx!.title}" deleted',
+                          duration: const Duration(seconds: 4),
+                          message: _pendingDeleteTx != null
+                              ? '"${_pendingDeleteTx!.title}" deleted'
+                              : '${_pendingBulkDeleteIds!.length} transactions deleted',
                           accentColor: palette.accent,
                           onUndo: _undoPendingDelete,
                           onTimeout: () {
                             final tx = _pendingDeleteTx;
+                            final bulk = _pendingBulkDeleteIds;
+                            setState(() {
+                              _pendingDeleteTx = null;
+                              _pendingBulkDeleteIds = null;
+                            });
                             if (tx != null) {
-                              setState(() => _pendingDeleteTx = null);
                               unawaited(_commitPendingDelete(tx));
+                            }
+                            if (bulk != null && bulk.isNotEmpty) {
+                              unawaited(_commitPendingBulkDelete(bulk));
                             }
                           },
                         ),
@@ -1585,6 +1726,7 @@ class _MainScreenState extends State<MainScreen> {
                 ? null
                 : NavigationBar(
                     selectedIndex: selectedIndex,
+                    animationDuration: const Duration(milliseconds: 360),
                     onDestinationSelected: _selectTab,
                     backgroundColor: palette.card,
                     indicatorColor: palette.accent.withValues(alpha: 0.14),

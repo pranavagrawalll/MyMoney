@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/services/bank_statement_parser_service.dart';
 import 'package:mymoney/services/statement_analysis_service.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
+import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
 import 'package:mymoney/widgets/charts/chart_zoom_controller.dart';
 import 'package:mymoney/widgets/charts/interactive_chart_viewport.dart';
@@ -699,67 +700,71 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                   : 'Pinch, scroll wheel or use + / − to zoom; hover or tap any bar for exact breakdown',
               child: report.periodBuckets.isEmpty
                   ? const Text('No transactions to plot.')
-                  : InteractiveChartViewport(
-                      controller: _barZoom,
-                      itemCount: report.periodBuckets.length,
-                      minVisibleItems: math.min(2, report.periodBuckets.length),
-                      height: 225,
-                      leftPlotInset: 50,
-                      rightPlotInset: 6,
-                      tooltipBuilder: (context, window, visIdx, anchorX) {
-                        final visible = report.periodBuckets.sublist(
-                          window.startIndex,
-                          window.endIndex + 1,
-                        );
-                        final b = visible[visIdx];
-                        final margin =
-                            b.income > 0 ? (b.net / b.income) * 100 : null;
-                        return ChartFloatingTooltip(
-                          title: b.label,
-                          anchorFractionX: anchorX,
-                          deltaPercent: margin,
-                          deltaLabel: margin == null ? null : 'margin',
-                          rows: [
-                            (
-                              label: 'In',
-                              value: '₹${b.income.toStringAsFixed(0)}',
-                              color: const Color(0xFF159B70),
-                            ),
-                            (
-                              label: 'Out',
-                              value: '₹${b.expense.toStringAsFixed(0)}',
-                              color: const Color(0xFFE16D55),
-                            ),
-                            (
-                              label: 'Net',
-                              value: CurrencyFormatter.format(
-                                b.net,
-                                showPositiveSign: true,
+                  : AnimatedChartReveal(
+                      revealKey: 'stmt_bar_${report.periodBuckets.length}_${_config.granularity.name}',
+                      builder: (context, progress) => InteractiveChartViewport(
+                        controller: _barZoom,
+                        itemCount: report.periodBuckets.length,
+                        minVisibleItems: math.min(2, report.periodBuckets.length),
+                        height: 225,
+                        leftPlotInset: 50,
+                        rightPlotInset: 6,
+                        tooltipBuilder: (context, window, visIdx, anchorX) {
+                          final visible = report.periodBuckets.sublist(
+                            window.startIndex,
+                            window.endIndex + 1,
+                          );
+                          final b = visible[visIdx];
+                          final margin =
+                              b.income > 0 ? (b.net / b.income) * 100 : null;
+                          return ChartFloatingTooltip(
+                            title: b.label,
+                            anchorFractionX: anchorX,
+                            deltaPercent: margin,
+                            deltaLabel: margin == null ? null : 'margin',
+                            rows: [
+                              (
+                                label: 'In',
+                                value: '₹${b.income.toStringAsFixed(0)}',
+                                color: const Color(0xFF159B70),
                               ),
-                              color: b.net >= 0
-                                  ? const Color(0xFF159B70)
-                                  : const Color(0xFFE16D55),
+                              (
+                                label: 'Out',
+                                value: '₹${b.expense.toStringAsFixed(0)}',
+                                color: const Color(0xFFE16D55),
+                              ),
+                              (
+                                label: 'Net',
+                                value: CurrencyFormatter.format(
+                                  b.net,
+                                  showPositiveSign: true,
+                                ),
+                                color: b.net >= 0
+                                    ? const Color(0xFF159B70)
+                                    : const Color(0xFFE16D55),
+                              ),
+                            ],
+                          );
+                        },
+                        builder: (context, window, hoveredVisIdx) {
+                          final visible = report.periodBuckets.sublist(
+                            window.startIndex,
+                            window.endIndex + 1,
+                          );
+                          return CustomPaint(
+                            painter: _PeriodBarChartPainter(
+                              buckets: visible,
+                              gridColor: theme.dividerColor,
+                              labelColor: theme.colorScheme.onSurfaceVariant,
+                              selectedIndex: hoveredVisIdx,
+                              showGrid: _config.showGridLines,
+                              showAverage: _config.showAverageLine,
+                              revealProgress: progress,
                             ),
-                          ],
-                        );
-                      },
-                      builder: (context, window, hoveredVisIdx) {
-                        final visible = report.periodBuckets.sublist(
-                          window.startIndex,
-                          window.endIndex + 1,
-                        );
-                        return CustomPaint(
-                          painter: _PeriodBarChartPainter(
-                            buckets: visible,
-                            gridColor: theme.dividerColor,
-                            labelColor: theme.colorScheme.onSurfaceVariant,
-                            selectedIndex: hoveredVisIdx,
-                            showGrid: _config.showGridLines,
-                            showAverage: _config.showAverageLine,
-                          ),
-                          child: const SizedBox.expand(),
-                        );
-                      },
+                            child: const SizedBox.expand(),
+                          );
+                        },
+                      ),
                     ),
             ),
           if (_sections.contains(
@@ -772,61 +777,65 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                   : 'Peak ${report.peakCashflow != null ? '₹${report.peakCashflow!.toStringAsFixed(0)}' : '—'} • Low ${report.troughCashflow != null ? '₹${report.troughCashflow!.toStringAsFixed(0)}' : '—'}',
               child: report.cumulativeCashflow.isEmpty
                   ? const Text('No data to plot.')
-                  : InteractiveChartViewport(
-                      controller: _lineZoom,
-                      itemCount: report.cumulativeCashflow.length,
-                      minVisibleItems: math.min(
-                        2,
-                        report.cumulativeCashflow.length,
-                      ),
-                      height: 215,
-                      leftPlotInset: 50,
-                      rightPlotInset: 8,
-                      tooltipBuilder: (context, window, visIdx, anchorX) {
-                        final visible = report.cumulativeCashflow.sublist(
-                          window.startIndex,
-                          window.endIndex + 1,
-                        );
-                        final pt = visible[visIdx];
-                        return ChartFloatingTooltip(
-                          title: pt.label,
-                          anchorFractionX: anchorX,
-                          rows: [
-                            (
-                              label: 'Day Net',
-                              value: CurrencyFormatter.format(
-                                pt.dailyNet,
-                                showPositiveSign: true,
+                  : AnimatedChartReveal(
+                      revealKey: 'stmt_line_${report.cumulativeCashflow.length}',
+                      builder: (context, progress) => InteractiveChartViewport(
+                        controller: _lineZoom,
+                        itemCount: report.cumulativeCashflow.length,
+                        minVisibleItems: math.min(
+                          2,
+                          report.cumulativeCashflow.length,
+                        ),
+                        height: 215,
+                        leftPlotInset: 50,
+                        rightPlotInset: 8,
+                        tooltipBuilder: (context, window, visIdx, anchorX) {
+                          final visible = report.cumulativeCashflow.sublist(
+                            window.startIndex,
+                            window.endIndex + 1,
+                          );
+                          final pt = visible[visIdx];
+                          return ChartFloatingTooltip(
+                            title: pt.label,
+                            anchorFractionX: anchorX,
+                            rows: [
+                              (
+                                label: 'Day Net',
+                                value: CurrencyFormatter.format(
+                                  pt.dailyNet,
+                                  showPositiveSign: true,
+                                ),
+                                color: pt.dailyNet >= 0
+                                    ? const Color(0xFF159B70)
+                                    : const Color(0xFFE16D55),
                               ),
-                              color: pt.dailyNet >= 0
-                                  ? const Color(0xFF159B70)
-                                  : const Color(0xFFE16D55),
+                              (
+                                label: 'Cumulative',
+                                value: '₹${pt.cumulative.toStringAsFixed(0)}',
+                                color: widget.chartColor,
+                              ),
+                            ],
+                          );
+                        },
+                        builder: (context, window, hoveredVisIdx) {
+                          final visible = report.cumulativeCashflow.sublist(
+                            window.startIndex,
+                            window.endIndex + 1,
+                          );
+                          return CustomPaint(
+                            painter: _CumulativeCashflowLinePainter(
+                              points: visible,
+                              lineColor: widget.chartColor,
+                              gridColor: theme.dividerColor,
+                              labelColor: theme.colorScheme.onSurfaceVariant,
+                              selectedIndex: hoveredVisIdx,
+                              showGrid: _config.showGridLines,
+                              revealProgress: progress,
                             ),
-                            (
-                              label: 'Cumulative',
-                              value: '₹${pt.cumulative.toStringAsFixed(0)}',
-                              color: widget.chartColor,
-                            ),
-                          ],
-                        );
-                      },
-                      builder: (context, window, hoveredVisIdx) {
-                        final visible = report.cumulativeCashflow.sublist(
-                          window.startIndex,
-                          window.endIndex + 1,
-                        );
-                        return CustomPaint(
-                          painter: _CumulativeCashflowLinePainter(
-                            points: visible,
-                            lineColor: widget.chartColor,
-                            gridColor: theme.dividerColor,
-                            labelColor: theme.colorScheme.onSurfaceVariant,
-                            selectedIndex: hoveredVisIdx,
-                            showGrid: _config.showGridLines,
-                          ),
-                          child: const SizedBox.expand(),
-                        );
-                      },
+                            child: const SizedBox.expand(),
+                          );
+                        },
+                      ),
                     ),
             ),
           if (_sections.contains(StatementReportSection.categoryDonutPie))
@@ -976,22 +985,26 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                                               : hit;
                                         });
                                       },
-                                      child: CustomPaint(
-                                        painter: _CategoryDonutPainter(
-                                          slices: report.categoryBreakdown,
-                                          palette: _piePalette,
-                                          selectedIndex:
-                                              _selectedPieSliceOrDefault(
-                                                _selectedPieIndex,
-                                                report.categoryBreakdown.length,
-                                              ),
-                                          donutStyle: _config.donutStyle,
-                                          separatorColor: widget.cardColor,
-                                          textColor: theme.colorScheme.onSurface,
-                                          subTextColor:
-                                              theme.colorScheme.onSurfaceVariant,
-                                          totalAmount: report.totalExpense,
-                                          totalCount: report.expenseCount,
+                                      child: AnimatedChartReveal(
+                                        revealKey: 'stmt_pie_${report.categoryBreakdown.length}_${_config.donutStyle}',
+                                        builder: (context, progress) => CustomPaint(
+                                          painter: _CategoryDonutPainter(
+                                            slices: report.categoryBreakdown,
+                                            palette: _piePalette,
+                                            selectedIndex:
+                                                _selectedPieSliceOrDefault(
+                                                  _selectedPieIndex,
+                                                  report.categoryBreakdown.length,
+                                                ),
+                                            donutStyle: _config.donutStyle,
+                                            separatorColor: widget.cardColor,
+                                            textColor: theme.colorScheme.onSurface,
+                                            subTextColor:
+                                                theme.colorScheme.onSurfaceVariant,
+                                            totalAmount: report.totalExpense,
+                                            totalCount: report.expenseCount,
+                                            revealProgress: progress,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -1066,19 +1079,14 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                                           ],
                                         ),
                                         const SizedBox(height: 3),
-                                        ClipRRect(
-                                          borderRadius: BorderRadius.circular(
-                                            4,
+                                        AnimatedFractionBar(
+                                          fraction: (slice.sharePercent / 100)
+                                              .clamp(0.0, 1.0),
+                                          color: color,
+                                          trackColor: color.withValues(
+                                            alpha: 0.14,
                                           ),
-                                          child: LinearProgressIndicator(
-                                            value: (slice.sharePercent / 100)
-                                                .clamp(0.0, 1.0),
-                                            minHeight: 4,
-                                            color: color,
-                                            backgroundColor: color.withValues(
-                                              alpha: 0.14,
-                                            ),
-                                          ),
+                                          height: 4,
                                         ),
                                       ],
                                     ),
@@ -1115,48 +1123,52 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                   : '${report.histogramBins.length}-bracket transaction size distribution • Zoomable',
               child: report.histogramBins.isEmpty
                   ? const Text('No data available.')
-                  : InteractiveChartViewport(
-                      controller: _histZoom,
-                      itemCount: report.histogramBins.length,
-                      minVisibleItems: math.min(2, report.histogramBins.length),
-                      height: 190,
-                      leftPlotInset: 34,
-                      rightPlotInset: 6,
-                      tooltipBuilder: (context, window, visIdx, anchorX) {
-                        final visible = report.histogramBins.sublist(
-                          window.startIndex,
-                          window.endIndex + 1,
-                        );
-                        final b = visible[visIdx];
-                        return ChartFloatingTooltip(
-                          title: 'Bracket ₹${b.label}',
-                          anchorFractionX: anchorX,
-                          rows: [
-                            (
-                              label: 'Transactions',
-                              value: '${b.count}',
-                              color: widget.accentColor,
+                  : AnimatedChartReveal(
+                      revealKey: 'stmt_hist_${report.histogramBins.length}',
+                      builder: (context, progress) => InteractiveChartViewport(
+                        controller: _histZoom,
+                        itemCount: report.histogramBins.length,
+                        minVisibleItems: math.min(2, report.histogramBins.length),
+                        height: 190,
+                        leftPlotInset: 34,
+                        rightPlotInset: 6,
+                        tooltipBuilder: (context, window, visIdx, anchorX) {
+                          final visible = report.histogramBins.sublist(
+                            window.startIndex,
+                            window.endIndex + 1,
+                          );
+                          final b = visible[visIdx];
+                          return ChartFloatingTooltip(
+                            title: 'Bracket ₹${b.label}',
+                            anchorFractionX: anchorX,
+                            rows: [
+                              (
+                                label: 'Transactions',
+                                value: '${b.count}',
+                                color: widget.accentColor,
+                              ),
+                            ],
+                          );
+                        },
+                        builder: (context, window, hoveredVisIdx) {
+                          final visible = report.histogramBins.sublist(
+                            window.startIndex,
+                            window.endIndex + 1,
+                          );
+                          return CustomPaint(
+                            painter: _AmountHistogramPainter(
+                              bins: visible,
+                              barColor: widget.accentColor,
+                              gridColor: theme.dividerColor,
+                              labelColor: theme.colorScheme.onSurfaceVariant,
+                              selectedIndex: hoveredVisIdx,
+                              showGrid: _config.showGridLines,
+                              revealProgress: progress,
                             ),
-                          ],
-                        );
-                      },
-                      builder: (context, window, hoveredVisIdx) {
-                        final visible = report.histogramBins.sublist(
-                          window.startIndex,
-                          window.endIndex + 1,
-                        );
-                        return CustomPaint(
-                          painter: _AmountHistogramPainter(
-                            bins: visible,
-                            barColor: widget.accentColor,
-                            gridColor: theme.dividerColor,
-                            labelColor: theme.colorScheme.onSurfaceVariant,
-                            selectedIndex: hoveredVisIdx,
-                            showGrid: _config.showGridLines,
-                          ),
-                          child: const SizedBox.expand(),
-                        );
-                      },
+                            child: const SizedBox.expand(),
+                          );
+                        },
+                      ),
                     ),
             ),
           if (_config.includeWeekdayBreakdown && report.weekdaySpend.isNotEmpty)
@@ -1164,55 +1176,59 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
               title: 'Day-of-Week Outflow Pattern',
               subtitle:
                   'Weekday vs weekend spending distribution (Mon – Sun) • Zoomable',
-              child: InteractiveChartViewport(
-                controller: _weekdayZoom,
-                itemCount: report.weekdaySpend.length,
-                minVisibleItems: math.min(2, report.weekdaySpend.length),
-                height: 175,
-                leftPlotInset: 48,
-                rightPlotInset: 6,
-                tooltipBuilder: (context, window, visIdx, anchorX) {
-                  final visible = report.weekdaySpend.sublist(
-                    window.startIndex,
-                    window.endIndex + 1,
-                  );
-                  final d = visible[visIdx];
-                  return ChartFloatingTooltip(
-                    title: d.dayName,
-                    anchorFractionX: anchorX,
-                    rows: [
-                      (
-                        label: 'Spend',
-                        value: '₹${d.totalExpense.toStringAsFixed(0)}',
-                        color: widget.accentColor,
+              child: AnimatedChartReveal(
+                revealKey: 'stmt_weekday_${report.weekdaySpend.length}',
+                builder: (context, progress) => InteractiveChartViewport(
+                  controller: _weekdayZoom,
+                  itemCount: report.weekdaySpend.length,
+                  minVisibleItems: math.min(2, report.weekdaySpend.length),
+                  height: 175,
+                  leftPlotInset: 48,
+                  rightPlotInset: 6,
+                  tooltipBuilder: (context, window, visIdx, anchorX) {
+                    final visible = report.weekdaySpend.sublist(
+                      window.startIndex,
+                      window.endIndex + 1,
+                    );
+                    final d = visible[visIdx];
+                    return ChartFloatingTooltip(
+                      title: d.dayName,
+                      anchorFractionX: anchorX,
+                      rows: [
+                        (
+                          label: 'Spend',
+                          value: '₹${d.totalExpense.toStringAsFixed(0)}',
+                          color: widget.accentColor,
+                        ),
+                        (
+                          label: 'Debits',
+                          value: '${d.count}',
+                          color: null,
+                        ),
+                      ],
+                    );
+                  },
+                  builder: (context, window, hoveredVisIdx) {
+                    final visible = report.weekdaySpend.sublist(
+                      window.startIndex,
+                      window.endIndex + 1,
+                    );
+                    return CustomPaint(
+                      painter: _WeekdayBarPainter(
+                        days: visible,
+                        startDayOffset: window.startIndex,
+                        weekdayColor: widget.accentColor,
+                        weekendColor: const Color(0xFFF39C35),
+                        gridColor: theme.dividerColor,
+                        labelColor: theme.colorScheme.onSurfaceVariant,
+                        selectedIndex: hoveredVisIdx,
+                        showGrid: _config.showGridLines,
+                        revealProgress: progress,
                       ),
-                      (
-                        label: 'Debits',
-                        value: '${d.count}',
-                        color: null,
-                      ),
-                    ],
-                  );
-                },
-                builder: (context, window, hoveredVisIdx) {
-                  final visible = report.weekdaySpend.sublist(
-                    window.startIndex,
-                    window.endIndex + 1,
-                  );
-                  return CustomPaint(
-                    painter: _WeekdayBarPainter(
-                      days: visible,
-                      startDayOffset: window.startIndex,
-                      weekdayColor: widget.accentColor,
-                      weekendColor: const Color(0xFFF39C35),
-                      gridColor: theme.dividerColor,
-                      labelColor: theme.colorScheme.onSurfaceVariant,
-                      selectedIndex: hoveredVisIdx,
-                      showGrid: _config.showGridLines,
-                    ),
-                    child: const SizedBox.expand(),
-                  );
-                },
+                      child: const SizedBox.expand(),
+                    );
+                  },
+                ),
               ),
             ),
           if (_sections.contains(StatementReportSection.topMerchantsTable))
@@ -1361,10 +1377,11 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
     required String subtitle,
     required Widget child,
   }) {
-    return Card(
-      color: widget.cardColor,
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 14),
+    return ScrollReveal(
+      child: Card(
+        color: widget.cardColor,
+        elevation: 0,
+        margin: const EdgeInsets.only(bottom: 14),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -1391,6 +1408,7 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 }
@@ -1431,6 +1449,7 @@ class _PeriodBarChartPainter extends CustomPainter {
   final int? selectedIndex;
   final bool showGrid;
   final bool showAverage;
+  final double revealProgress;
 
   const _PeriodBarChartPainter({
     required this.buckets,
@@ -1439,6 +1458,7 @@ class _PeriodBarChartPainter extends CustomPainter {
     this.selectedIndex,
     this.showGrid = true,
     this.showAverage = true,
+    this.revealProgress = 1.0,
   });
 
   @override
@@ -1494,11 +1514,14 @@ class _PeriodBarChartPainter extends CustomPainter {
     final slot = rect.width / buckets.length;
     final barW = math.max(4.0, math.min(20.0, slot * 0.3));
     final ticks = ChartMath.pickTickIndices(buckets.length, maxTicks: 6).toSet();
+    final prog = revealProgress.clamp(0.0, 1.0);
+    var lastLabelRight = -1000.0;
     for (var i = 0; i < buckets.length; i++) {
       final b = buckets[i];
+      final barProg = ChartMath.staggeredBarProgress(prog, i, buckets.length);
       final cx = rect.left + slot * i + slot / 2;
-      final incH = (b.income / maxVal) * rect.height;
-      final expH = (b.expense / maxVal) * rect.height;
+      final incH = (b.income / maxVal) * rect.height * barProg;
+      final expH = (b.expense / maxVal) * rect.height * barProg;
       final selected = selectedIndex == i;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
@@ -1518,12 +1541,16 @@ class _PeriodBarChartPainter extends CustomPainter {
           ..color = const Color(0xFFE16D55)
               .withValues(alpha: selected ? 1.0 : 0.85),
       );
-      if (ticks.contains(i) || selected) {
-        _drawMiniText(
+      if (ticks.contains(i)) {
+        lastLabelRight = ChartMath.paintCenteredXLabel(
           canvas,
-          b.label,
-          Offset((cx - 14).clamp(rect.left, rect.right - 36), size.height - 15),
-          labelColor,
+          text: b.label,
+          centerX: cx,
+          y: size.height - 15,
+          minLeft: rect.left,
+          maxRight: rect.right,
+          color: labelColor,
+          lastRight: lastLabelRight,
           bold: selected,
         );
       }
@@ -1535,7 +1562,8 @@ class _PeriodBarChartPainter extends CustomPainter {
       oldDelegate.buckets != buckets ||
       oldDelegate.selectedIndex != selectedIndex ||
       oldDelegate.showGrid != showGrid ||
-      oldDelegate.showAverage != showAverage;
+      oldDelegate.showAverage != showAverage ||
+      oldDelegate.revealProgress != revealProgress;
 }
 
 class _CumulativeCashflowLinePainter extends CustomPainter {
@@ -1545,6 +1573,7 @@ class _CumulativeCashflowLinePainter extends CustomPainter {
   final Color labelColor;
   final int? selectedIndex;
   final bool showGrid;
+  final double revealProgress;
 
   const _CumulativeCashflowLinePainter({
     required this.points,
@@ -1553,6 +1582,7 @@ class _CumulativeCashflowLinePainter extends CustomPainter {
     required this.labelColor,
     this.selectedIndex,
     this.showGrid = true,
+    this.revealProgress = 1.0,
   });
 
   @override
@@ -1602,6 +1632,13 @@ class _CumulativeCashflowLinePainter extends CustomPainter {
       yFor(points[i].cumulative),
     );
 
+    final prog = revealProgress.clamp(0.0, 1.0);
+    canvas.save();
+    if (prog < 1.0) {
+      canvas.clipRect(
+        Rect.fromLTWH(rect.left, 0, rect.width * prog, size.height),
+      );
+    }
     if (points.length >= 2) {
       final fill = Path()..moveTo(ptAt(0).dx, zeroY);
       for (var i = 0; i < points.length; i++) {
@@ -1632,14 +1669,20 @@ class _CumulativeCashflowLinePainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.4,
     );
+    canvas.restore();
 
+    var lastLabelRight = -1000.0;
     for (final idx in ChartMath.pickTickIndices(points.length, maxTicks: 6)) {
       final pt = ptAt(idx);
-      _drawMiniText(
+      lastLabelRight = ChartMath.paintCenteredXLabel(
         canvas,
-        points[idx].label,
-        Offset((pt.dx - 14).clamp(rect.left, rect.right - 34), size.height - 15),
-        labelColor,
+        text: points[idx].label,
+        centerX: pt.dx,
+        y: size.height - 15,
+        minLeft: rect.left,
+        maxRight: rect.right,
+        color: labelColor,
+        lastRight: lastLabelRight,
       );
     }
 
@@ -1658,7 +1701,8 @@ class _CumulativeCashflowLinePainter extends CustomPainter {
   bool shouldRepaint(covariant _CumulativeCashflowLinePainter oldDelegate) =>
       oldDelegate.points != points ||
       oldDelegate.selectedIndex != selectedIndex ||
-      oldDelegate.showGrid != showGrid;
+      oldDelegate.showGrid != showGrid ||
+      oldDelegate.revealProgress != revealProgress;
 }
 
 int? _selectedPieSliceOrDefault(int? idx, int len) =>
@@ -1674,6 +1718,7 @@ class _CategoryDonutPainter extends CustomPainter {
   final Color subTextColor;
   final double totalAmount;
   final int totalCount;
+  final double revealProgress;
 
   const _CategoryDonutPainter({
     required this.slices,
@@ -1685,6 +1730,7 @@ class _CategoryDonutPainter extends CustomPainter {
     required this.totalCount,
     this.donutStyle = true,
     this.selectedIndex,
+    this.revealProgress = 1.0,
   });
 
   @override
@@ -1693,10 +1739,11 @@ class _CategoryDonutPainter extends CustomPainter {
     if (total <= 0) return;
     final center = Offset(size.width / 2, size.height / 2);
     final radius = math.min(size.width, size.height) / 2 - 12;
+    final prog = revealProgress.clamp(0.0, 1.0);
     var startAngle = -math.pi / 2;
 
     for (var i = 0; i < slices.length; i++) {
-      final sweep = (slices[i].amount / total) * math.pi * 2;
+      final sweep = (slices[i].amount / total) * math.pi * 2 * prog;
       final selected = selectedIndex == i;
       final color = palette[i % palette.length];
       final r = selected ? radius + 6 : radius;
@@ -1719,9 +1766,9 @@ class _CategoryDonutPainter extends CustomPainter {
             ..strokeWidth = 1.8,
         );
       }
-      if (slices[i].sharePercent >= 6.0) {
+      final labelR = donutStyle ? r * 0.77 : r * 0.65;
+      if (slices[i].sharePercent >= 6.0 && (sweep * labelR) >= 20.0) {
         final mid = startAngle + sweep / 2;
-        final labelR = donutStyle ? r * 0.77 : r * 0.65;
         final pt = Offset(
           center.dx + labelR * math.cos(mid),
           center.dy + labelR * math.sin(mid),
@@ -1794,7 +1841,8 @@ class _CategoryDonutPainter extends CustomPainter {
       oldDelegate.slices != slices ||
       oldDelegate.selectedIndex != selectedIndex ||
       oldDelegate.donutStyle != donutStyle ||
-      oldDelegate.separatorColor != separatorColor;
+      oldDelegate.separatorColor != separatorColor ||
+      oldDelegate.revealProgress != revealProgress;
 }
 
 class _AmountHistogramPainter extends CustomPainter {
@@ -1804,6 +1852,7 @@ class _AmountHistogramPainter extends CustomPainter {
   final Color labelColor;
   final int? selectedIndex;
   final bool showGrid;
+  final double revealProgress;
 
   const _AmountHistogramPainter({
     required this.bins,
@@ -1812,6 +1861,7 @@ class _AmountHistogramPainter extends CustomPainter {
     required this.labelColor,
     this.selectedIndex,
     this.showGrid = true,
+    this.revealProgress = 1.0,
   });
 
   @override
@@ -1847,10 +1897,13 @@ class _AmountHistogramPainter extends CustomPainter {
 
     final slot = rect.width / bins.length;
     final barW = math.max(10.0, slot * 0.62);
+    final prog = revealProgress.clamp(0.0, 1.0);
+    var lastLabelRight = -1000.0;
 
     for (var i = 0; i < bins.length; i++) {
       final b = bins[i];
-      final bh = (b.count / maxCount) * rect.height;
+      final barProg = ChartMath.staggeredBarProgress(prog, i, bins.length);
+      final bh = (b.count / maxCount) * rect.height * barProg;
       final cx = rect.left + slot * i + slot / 2;
       final selected = selectedIndex == i;
       canvas.drawRRect(
@@ -1860,18 +1913,38 @@ class _AmountHistogramPainter extends CustomPainter {
         ),
         Paint()..color = barColor.withValues(alpha: selected ? 1.0 : 0.78),
       );
-      _drawMiniText(
+      if (slot >= 18.0) {
+        final tp = TextPainter(
+          text: TextSpan(
+            text: '${b.count}',
+            style: TextStyle(
+              fontSize: 10,
+              color: labelColor,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(
+          canvas,
+          Offset(
+            (cx - tp.width / 2)
+                .clamp(rect.left, math.max(rect.left, rect.right - tp.width))
+                .toDouble(),
+            math.max(0.0, rect.bottom - bh - 14),
+          ),
+        );
+      }
+      lastLabelRight = ChartMath.paintCenteredXLabel(
         canvas,
-        '${b.count}',
-        Offset(cx - 5, math.max(0, rect.bottom - bh - 14)),
-        labelColor,
-        bold: true,
-      );
-      _drawMiniText(
-        canvas,
-        b.label,
-        Offset((cx - 18).clamp(rect.left, rect.right - 44), size.height - 15),
-        labelColor,
+        text: b.label,
+        centerX: cx,
+        y: size.height - 15,
+        minLeft: rect.left,
+        maxRight: rect.right,
+        color: labelColor,
+        lastRight: lastLabelRight,
+        bold: selected,
       );
     }
   }
@@ -1880,7 +1953,8 @@ class _AmountHistogramPainter extends CustomPainter {
   bool shouldRepaint(covariant _AmountHistogramPainter oldDelegate) =>
       oldDelegate.bins != bins ||
       oldDelegate.selectedIndex != selectedIndex ||
-      oldDelegate.showGrid != showGrid;
+      oldDelegate.showGrid != showGrid ||
+      oldDelegate.revealProgress != revealProgress;
 }
 
 class _WeekdayBarPainter extends CustomPainter {
@@ -1892,6 +1966,7 @@ class _WeekdayBarPainter extends CustomPainter {
   final Color labelColor;
   final int? selectedIndex;
   final bool showGrid;
+  final double revealProgress;
 
   const _WeekdayBarPainter({
     required this.days,
@@ -1902,6 +1977,7 @@ class _WeekdayBarPainter extends CustomPainter {
     required this.labelColor,
     this.selectedIndex,
     this.showGrid = true,
+    this.revealProgress = 1.0,
   });
 
   @override
@@ -1936,9 +2012,12 @@ class _WeekdayBarPainter extends CustomPainter {
 
     final slot = rect.width / days.length;
     final barW = math.min(34.0, math.max(14.0, slot * 0.48));
+    final prog = revealProgress.clamp(0.0, 1.0);
+    var lastLabelRight = -1000.0;
     for (var i = 0; i < days.length; i++) {
       final d = days[i];
-      final bh = (d.totalExpense / maxExp) * rect.height;
+      final barProg = ChartMath.staggeredBarProgress(prog, i, days.length);
+      final bh = (d.totalExpense / maxExp) * rect.height * barProg;
       final cx = rect.left + slot * i + slot / 2;
       final selected = selectedIndex == i;
       final color = (i + startDayOffset) >= 5 ? weekendColor : weekdayColor;
@@ -1949,11 +2028,15 @@ class _WeekdayBarPainter extends CustomPainter {
         ),
         Paint()..color = color.withValues(alpha: selected ? 1.0 : 0.85),
       );
-      _drawMiniText(
+      lastLabelRight = ChartMath.paintCenteredXLabel(
         canvas,
-        d.dayName,
-        Offset(cx - 11, size.height - 15),
-        labelColor,
+        text: d.dayName,
+        centerX: cx,
+        y: size.height - 15,
+        minLeft: rect.left,
+        maxRight: rect.right,
+        color: labelColor,
+        lastRight: lastLabelRight,
         bold: selected,
       );
     }
@@ -1963,5 +2046,6 @@ class _WeekdayBarPainter extends CustomPainter {
   bool shouldRepaint(covariant _WeekdayBarPainter oldDelegate) =>
       oldDelegate.days != days ||
       oldDelegate.selectedIndex != selectedIndex ||
-      oldDelegate.showGrid != showGrid;
+      oldDelegate.showGrid != showGrid ||
+      oldDelegate.revealProgress != revealProgress;
 }

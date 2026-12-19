@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
+import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/dashboard_layouts/dashboard_shared_widgets.dart';
 
 /// Preset 1: Clean Bento Light/Dark (V22 / V63)
@@ -114,9 +115,15 @@ class CleanBentoDashboardLayout extends StatelessWidget {
           DashboardBudgetCard(data: data),
         ],
         const SizedBox(height: 24),
-        DashboardAccountsSection(data: data),
+        ScrollReveal(
+          index: 2,
+          child: DashboardAccountsSection(data: data),
+        ),
         const SizedBox(height: 24),
-        DashboardRecentSection(data: data),
+        ScrollReveal(
+          index: 3,
+          child: DashboardRecentSection(data: data),
+        ),
       ],
     );
   }
@@ -164,18 +171,22 @@ class _AccountShareDonutCard extends StatelessWidget {
           SizedBox(
             width: 84,
             height: 84,
-            child: CustomPaint(
-              painter: MultiSliceDonutPainter(
-                slices: slices,
-                emptyTrackColor: palette.chart.withValues(alpha: 0.14),
-              ),
-              child: Center(
-                child: Text(
-                  'Mix',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: palette.accent,
+            child: AnimatedChartReveal(
+              revealKey: slices.map((s) => s.value.round()).join('_'),
+              builder: (context, progress) => CustomPaint(
+                painter: MultiSliceDonutPainter(
+                  slices: slices,
+                  emptyTrackColor: palette.chart.withValues(alpha: 0.14),
+                  revealProgress: progress,
+                ),
+                child: Center(
+                  child: Text(
+                    'Mix',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: palette.accent,
+                    ),
                   ),
                 ),
               ),
@@ -259,14 +270,11 @@ class _HorizBar extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 3),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: LinearProgressIndicator(
-            value: max <= 0 ? 0 : (value / max).clamp(0.0, 1.0),
-            minHeight: 6,
-            color: color,
-            backgroundColor: color.withValues(alpha: 0.14),
-          ),
+        AnimatedFractionBar(
+          fraction: max <= 0 ? 0 : (value / max).clamp(0.0, 1.0),
+          color: color,
+          trackColor: color.withValues(alpha: 0.14),
+          height: 6,
         ),
       ],
     );

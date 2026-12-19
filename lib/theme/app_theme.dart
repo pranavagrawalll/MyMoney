@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/widgets/color_picker_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -434,22 +435,36 @@ class ThemeController extends ChangeNotifier {
     };
   }
 
-  Future<void> load() async {
+  String _k(String baseKey, {String? accountId}) =>
+      AccountStorageService.instance.scopedPrefKey(
+        baseKey,
+        accountId: accountId,
+      );
+
+  Future<void> load({String? accountId}) async {
+    mode = ThemeMode.system;
+    dashboardLayout = DashboardLayoutPreset.cleanBento;
+    sidebarStyle = SidebarStyle.collapsibleFlyOut;
+    globalPalette = ThemeController.builtInPresets['Navy']!;
+    tabOverrides.clear();
+    customPresets.clear();
+    activePreset = 'Navy';
+
     final prefs = await SharedPreferences.getInstance();
-    final savedMode = prefs.getString('mymoney_theme_mode');
+    final savedMode = prefs.getString(_k('mymoney_theme_mode', accountId: accountId));
     if (savedMode != null) {
       mode = ThemeMode.values.firstWhere(
         (e) => e.name == savedMode,
         orElse: () => ThemeMode.system,
       );
     }
-    final global = prefs.getString('mymoney_global_palette');
+    final global = prefs.getString(_k('mymoney_global_palette', accountId: accountId));
     if (global != null) {
       globalPalette = ThemePalette.fromMap(
         jsonDecode(global) as Map<String, dynamic>,
       );
     }
-    final overrides = prefs.getString('mymoney_tab_overrides');
+    final overrides = prefs.getString(_k('mymoney_tab_overrides', accountId: accountId));
     if (overrides != null) {
       final decoded = jsonDecode(overrides) as Map<String, dynamic>;
       for (final entry in decoded.entries) {
@@ -460,7 +475,7 @@ class ThemeController extends ChangeNotifier {
         );
       }
     }
-    final customs = prefs.getString('mymoney_custom_presets');
+    final customs = prefs.getString(_k('mymoney_custom_presets', accountId: accountId));
     if (customs != null) {
       final decoded = jsonDecode(customs) as Map<String, dynamic>;
       for (final entry in decoded.entries) {
@@ -469,15 +484,16 @@ class ThemeController extends ChangeNotifier {
         );
       }
     }
-    activePreset = prefs.getString('mymoney_active_preset') ?? 'Navy';
-    final savedLayout = prefs.getString('mymoney_dashboard_layout');
+    activePreset =
+        prefs.getString(_k('mymoney_active_preset', accountId: accountId)) ?? 'Navy';
+    final savedLayout = prefs.getString(_k('mymoney_dashboard_layout', accountId: accountId));
     if (savedLayout != null) {
       dashboardLayout = DashboardLayoutPreset.values.firstWhere(
         (e) => e.name == savedLayout,
         orElse: () => DashboardLayoutPreset.cleanBento,
       );
     }
-    final savedSidebar = prefs.getString('mymoney_sidebar_style');
+    final savedSidebar = prefs.getString(_k('mymoney_sidebar_style', accountId: accountId));
     if (savedSidebar != null) {
       sidebarStyle = SidebarStyle.values.firstWhere(
         (e) => e.name == savedSidebar,
@@ -489,28 +505,28 @@ class ThemeController extends ChangeNotifier {
 
   Future<void> _persist() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('mymoney_theme_mode', mode.name);
-    await prefs.setString('mymoney_dashboard_layout', dashboardLayout.name);
-    await prefs.setString('mymoney_sidebar_style', sidebarStyle.name);
+    await prefs.setString(_k('mymoney_theme_mode'), mode.name);
+    await prefs.setString(_k('mymoney_dashboard_layout'), dashboardLayout.name);
+    await prefs.setString(_k('mymoney_sidebar_style'), sidebarStyle.name);
     await prefs.setString(
-      'mymoney_global_palette',
+      _k('mymoney_global_palette'),
       jsonEncode(globalPalette.toMap()),
     );
     await prefs.setString(
-      'mymoney_tab_overrides',
+      _k('mymoney_tab_overrides'),
       jsonEncode({
         for (final entry in tabOverrides.entries)
           entry.key.toString(): entry.value.toMap(),
       }),
     );
     await prefs.setString(
-      'mymoney_custom_presets',
+      _k('mymoney_custom_presets'),
       jsonEncode({
         for (final entry in customPresets.entries)
           entry.key: entry.value.toMap(),
       }),
     );
-    await prefs.setString('mymoney_active_preset', activePreset);
+    await prefs.setString(_k('mymoney_active_preset'), activePreset);
   }
 
   void setMode(ThemeMode value) {

@@ -385,7 +385,13 @@ class _InteractiveChartViewportState extends State<InteractiveChartViewport> {
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            widget.builder(context, window, activeVisibleIdx),
+                            RepaintBoundary(
+                              child: widget.builder(
+                                context,
+                                window,
+                                activeVisibleIdx,
+                              ),
+                            ),
                             if (activeVisibleIdx != null &&
                                 widget.tooltipBuilder != null &&
                                 window.visibleCount > 0)

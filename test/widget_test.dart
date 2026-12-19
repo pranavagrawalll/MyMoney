@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/features/auth/services/account_storage_service.dart';
+import 'package:mymoney/features/auth/services/auth_service.dart';
 import 'package:mymoney/main.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/repositories/account_repository.dart';
@@ -28,6 +30,8 @@ void main() {
   });
 
   tearDownAll(() async {
+    await AuthService.instance.resetForTesting();
+    AccountStorageService.setRootDirectoryForTesting(null);
     await AppDatabase.instance.close();
     if (await testDatabaseDirectory.exists()) {
       await testDatabaseDirectory.delete(recursive: true);
@@ -41,7 +45,16 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
 
     try {
-      await AppDatabase.instance.close();
+      await AuthService.instance.resetForTesting();
+      AccountStorageService.setRootDirectoryForTesting(testDatabaseDirectory.path);
+      await AuthService.instance.initialize();
+      await AuthService.instance.signUp(
+        username: 'widget_tester',
+        password: 'password123',
+        email: 'widget@example.com',
+        fullName: 'Widget Tester',
+        occupation: 'QA',
+      );
 
       final db = await AppDatabase.instance.database;
 

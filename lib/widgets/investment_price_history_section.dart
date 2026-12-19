@@ -4,11 +4,13 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
 import 'package:mymoney/services/technical_indicators.dart';
+import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
 import 'package:mymoney/widgets/charts/chart_zoom_controller.dart';
 import 'package:mymoney/widgets/charts/interactive_chart_viewport.dart';
 import 'package:mymoney/widgets/market_charts/groww_instrument_dialog.dart';
 import 'package:mymoney/widgets/market_charts/market_price_painters.dart';
+import 'package:mymoney/widgets/undo_delete_toast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Historical & live intraday market analysis for Gold, Silver, Physical Copper,
@@ -61,6 +63,8 @@ class _InvestmentPriceHistorySectionState
   List<String> _customStocks = [];
   String _selectedEtfSymbol = 'GOLDBEES.NS';
   List<String> _etfList = List<String>.from(_defaultEtfs);
+  String? _pendingDeletedStock;
+  int _stockUndoToken = 0;
   String _range = '90D';
   String _chartType = 'Candles';
   int _intradayIntervalMinutes = 1;
@@ -68,7 +72,7 @@ class _InvestmentPriceHistorySectionState
   bool _showVolumeBars = true;
   bool _showGridLines = true;
   bool _hollowBullish = false;
-  bool _showCanvasTooltip = true;
+  bool _showCanvasTooltip = false;
   bool _showAverageLine = false;
   bool _showAreaFill = true;
   final Set<TechnicalIndicator> _enabledIndicators = {};
@@ -542,17 +546,49 @@ class _InvestmentPriceHistorySectionState
     }
   }
 
-  Future<void> _removeSelectedStock() async {
-    final selected = _selectedStockSymbol;
-    if (selected == null) return;
-    final updated = _customStocks.where((item) => item != selected).toList();
+  Future<void> _commitPendingStockDelete(String symbol) async {
+    final updated = _customStocks.where((item) => item != symbol).toList();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_stockPrefsKey, updated);
     if (!mounted) return;
     setState(() {
       _customStocks = updated;
-      _selectedStockSymbol = updated.isEmpty ? null : updated.first;
-      if (updated.isEmpty) _asset = 'Gold';
+      if (_selectedStockSymbol == symbol) {
+        _selectedStockSymbol = updated.isEmpty ? null : updated.first;
+        if (updated.isEmpty) _asset = 'Gold';
+      }
+    });
+  }
+
+  Future<void> _removeSelectedStock() async {
+    final selected = _selectedStockSymbol;
+    if (selected == null) return;
+    final prev = _pendingDeletedStock;
+    if (prev != null && prev != selected) {
+      await _commitPendingStockDelete(prev);
+    }
+    if (!mounted) return;
+    setState(() {
+      _pendingDeletedStock = selected;
+      _stockUndoToken++;
+      final remaining = _customStocks
+          .where((s) => s != selected)
+          .toList();
+      _selectedStockSymbol = remaining.isEmpty ? null : remaining.first;
+    });
+    _configureLiveTimer();
+    _load();
+  }
+
+  void _undoRemoveStock() {
+    final pending = _pendingDeletedStock;
+    if (pending == null) return;
+    setState(() {
+      _pendingDeletedStock = null;
+      if (_customStocks.contains(pending)) {
+        _selectedStockSymbol = pending;
+        _asset = 'Stocks';
+      }
     });
     _configureLiveTimer();
     _load();
@@ -564,6 +600,9 @@ class _InvestmentPriceHistorySectionState
     _loadGeneration++;
     _liveTimer?.cancel();
     _clockTimer?.cancel();
+    if (_pendingDeletedStock != null) {
+      unawaited(_commitPendingStockDelete(_pendingDeletedStock!));
+    }
     _mainZoom.dispose();
     _monthlyZoom.dispose();
     _moveZoom.dispose();
@@ -1243,11 +1282,14 @@ class _InvestmentPriceHistorySectionState
                 ],
                 if (_asset == 'Stocks') ...[
                   DropdownButton<String>(
-                    value: _customStocks.contains(_selectedStockSymbol)
+                    value: _customStocks
+                            .where((s) => s != _pendingDeletedStock)
+                            .contains(_selectedStockSymbol)
                         ? _selectedStockSymbol
                         : null,
                     hint: const Text('Select stock'),
                     items: _customStocks
+                        .where((s) => s != _pendingDeletedStock)
                         .map(
                           (ticker) => DropdownMenuItem(
                             value: ticker,
@@ -1255,7 +1297,9 @@ class _InvestmentPriceHistorySectionState
                           ),
                         )
                         .toList(),
-                    onChanged: _customStocks.isEmpty
+                    onChanged: _customStocks
+                            .where((s) => s != _pendingDeletedStock)
+                            .isEmpty
                         ? null
                         : (value) {
                             if (value == null) return;
@@ -1574,114 +1618,120 @@ class _InvestmentPriceHistorySectionState
                   ),
                 ),
               const SizedBox(height: 10),
-              InteractiveChartViewport(
-                controller: _mainZoom,
-                itemCount: fullPoints.length,
-                minVisibleItems: math.min(5, fullPoints.length),
-                height: 270,
-                leftPlotInset: 6,
-                rightPlotInset: 64,
-                onGlobalIndexChanged: (globalIdx) {
-                  if (globalIdx != _selectedIndex) {
-                    setState(() => _selectedIndex = globalIdx);
-                  }
-                },
-                tooltipBuilder: (context, window, visIdx, anchorX) {
-                  final globalIdx = window.startIndex + visIdx;
-                  if (globalIdx < 0 || globalIdx >= fullPoints.length) {
-                    return const SizedBox.shrink();
-                  }
-                  final p = fullPoints[globalIdx];
-                  final prev = globalIdx > 0
-                      ? fullPoints[globalIdx - 1].price
-                      : (p.open ?? p.price);
-                  final deltaPct = prev > 0 ? ((p.price - prev) / prev) * 100 : null;
-                  return ChartFloatingTooltip(
-                    title: _date(p.date, includeTime: p.isIntraday),
-                    anchorFractionX: anchorX,
-                    deltaPercent: deltaPct,
-                    rows: [
-                      if (p.hasOhlc) ...[
-                        (
-                          label: 'O / H',
-                          value:
-                              '₹${p.open!.toStringAsFixed(2)} / ₹${p.high!.toStringAsFixed(2)}',
-                          color: null,
-                        ),
-                        (
-                          label: 'L / C',
-                          value:
-                              '₹${p.low!.toStringAsFixed(2)} / ₹${p.price.toStringAsFixed(2)}',
-                          color: p.price >= p.open!
-                              ? Colors.green.shade700
-                              : Colors.red.shade700,
-                        ),
-                      ] else
-                        (
-                          label: 'Price',
-                          value: '₹${p.price.toStringAsFixed(2)} / $_unitLabel',
-                          color: theme.colorScheme.primary,
-                        ),
-                    ],
-                  );
-                },
-                builder: (context, window, _) {
-                  final s = window.startIndex;
-                  final e = window.endIndex;
-                  final visiblePoints = fullPoints.sublist(s, e + 1);
-                  final visibleOverlays = fullOverlays
-                      .map(
-                        (o) => MarketOverlaySeries(
-                          label: o.label,
-                          color: o.color,
-                          values: o.values.sublist(s, e + 1),
-                        ),
-                      )
-                      .toList();
-                  final visibleBollinger = fullBollinger == null
-                      ? null
-                      : BollingerBandsResult(
-                          upper: fullBollinger.upper.sublist(s, e + 1),
-                          middle: fullBollinger.middle.sublist(s, e + 1),
-                          lower: fullBollinger.lower.sublist(s, e + 1),
-                        );
-                  final visSelected = _selectedIndex != null &&
-                          _selectedIndex! >= s &&
-                          _selectedIndex! <= e
-                      ? _selectedIndex! - s
-                      : null;
-                  return CustomPaint(
-                    painter: _chartType == 'Candles'
-                        ? MarketCandlestickChartPainter(
-                            points: visiblePoints,
-                            gridColor: theme.dividerColor,
-                            labelColor: theme.colorScheme.onSurfaceVariant,
-                            selectedIndex: visSelected,
-                            isIntraday: _range == '1D' && _isGrowwAsset,
-                            overlays: visibleOverlays,
-                            bollinger: visibleBollinger,
-                            showVolume: _showVolumeBars,
-                            showGrid: _showGridLines,
-                            hollowBullish: _hollowBullish,
-                            showTooltip: _showCanvasTooltip,
-                          )
-                        : MarketLineChartPainter(
-                            points: visiblePoints,
-                            average: average,
-                            gridColor: theme.dividerColor,
-                            labelColor: theme.colorScheme.onSurfaceVariant,
-                            selectedIndex: visSelected,
-                            isIntraday: _range == '1D' && _isGrowwAsset,
-                            overlays: visibleOverlays,
-                            bollinger: visibleBollinger,
-                            showGrid: _showGridLines,
-                            showAverageLine: _showAverageLine,
-                            showAreaFill: _showAreaFill,
-                            showTooltip: _showCanvasTooltip,
+              AnimatedChartReveal(
+                revealKey:
+                    'main_${_asset}_${_selectedEtfSymbol}_${_selectedStockSymbol}_${_purity}_${_range}_$_chartType',
+                builder: (context, progress) => InteractiveChartViewport(
+                  controller: _mainZoom,
+                  itemCount: fullPoints.length,
+                  minVisibleItems: math.min(5, fullPoints.length),
+                  height: 270,
+                  leftPlotInset: 6,
+                  rightPlotInset: 64,
+                  onGlobalIndexChanged: (globalIdx) {
+                    if (globalIdx != _selectedIndex) {
+                      setState(() => _selectedIndex = globalIdx);
+                    }
+                  },
+                  tooltipBuilder: (context, window, visIdx, anchorX) {
+                    final globalIdx = window.startIndex + visIdx;
+                    if (globalIdx < 0 || globalIdx >= fullPoints.length) {
+                      return const SizedBox.shrink();
+                    }
+                    final p = fullPoints[globalIdx];
+                    final prev = globalIdx > 0
+                        ? fullPoints[globalIdx - 1].price
+                        : (p.open ?? p.price);
+                    final deltaPct = prev > 0 ? ((p.price - prev) / prev) * 100 : null;
+                    return ChartFloatingTooltip(
+                      title: _date(p.date, includeTime: p.isIntraday),
+                      anchorFractionX: anchorX,
+                      deltaPercent: deltaPct,
+                      rows: [
+                        if (p.hasOhlc) ...[
+                          (
+                            label: 'O / H',
+                            value:
+                                '₹${p.open!.toStringAsFixed(2)} / ₹${p.high!.toStringAsFixed(2)}',
+                            color: null,
                           ),
-                    child: const SizedBox.expand(),
-                  );
-                },
+                          (
+                            label: 'L / C',
+                            value:
+                                '₹${p.low!.toStringAsFixed(2)} / ₹${p.price.toStringAsFixed(2)}',
+                            color: p.price >= p.open!
+                                ? Colors.green.shade700
+                                : Colors.red.shade700,
+                          ),
+                        ] else
+                          (
+                            label: 'Price',
+                            value: '₹${p.price.toStringAsFixed(2)} / $_unitLabel',
+                            color: theme.colorScheme.primary,
+                          ),
+                      ],
+                    );
+                  },
+                  builder: (context, window, _) {
+                    final s = window.startIndex;
+                    final e = window.endIndex;
+                    final visiblePoints = fullPoints.sublist(s, e + 1);
+                    final visibleOverlays = fullOverlays
+                        .map(
+                          (o) => MarketOverlaySeries(
+                            label: o.label,
+                            color: o.color,
+                            values: o.values.sublist(s, e + 1),
+                          ),
+                        )
+                        .toList();
+                    final visibleBollinger = fullBollinger == null
+                        ? null
+                        : BollingerBandsResult(
+                            upper: fullBollinger.upper.sublist(s, e + 1),
+                            middle: fullBollinger.middle.sublist(s, e + 1),
+                            lower: fullBollinger.lower.sublist(s, e + 1),
+                          );
+                    final visSelected = _selectedIndex != null &&
+                            _selectedIndex! >= s &&
+                            _selectedIndex! <= e
+                        ? _selectedIndex! - s
+                        : null;
+                    return CustomPaint(
+                      painter: _chartType == 'Candles'
+                          ? MarketCandlestickChartPainter(
+                              points: visiblePoints,
+                              gridColor: theme.dividerColor,
+                              labelColor: theme.colorScheme.onSurfaceVariant,
+                              selectedIndex: visSelected,
+                              isIntraday: _range == '1D' && _isGrowwAsset,
+                              overlays: visibleOverlays,
+                              bollinger: visibleBollinger,
+                              showVolume: _showVolumeBars,
+                              showGrid: _showGridLines,
+                              hollowBullish: _hollowBullish,
+                              showTooltip: _showCanvasTooltip,
+                              revealProgress: progress,
+                            )
+                          : MarketLineChartPainter(
+                              points: visiblePoints,
+                              average: average,
+                              gridColor: theme.dividerColor,
+                              labelColor: theme.colorScheme.onSurfaceVariant,
+                              selectedIndex: visSelected,
+                              isIntraday: _range == '1D' && _isGrowwAsset,
+                              overlays: visibleOverlays,
+                              bollinger: visibleBollinger,
+                              showGrid: _showGridLines,
+                              showAverageLine: _showAverageLine,
+                              showAreaFill: _showAreaFill,
+                              showTooltip: _showCanvasTooltip,
+                              revealProgress: progress,
+                            ),
+                      child: const SizedBox.expand(),
+                    );
+                  },
+                ),
               ),
               if (fullRsi != null) ...[
                 const SizedBox(height: 10),
@@ -1800,56 +1850,60 @@ class _InvestmentPriceHistorySectionState
                   style: theme.textTheme.bodySmall,
                 ),
               ] else
-                InteractiveChartViewport(
-                  controller: _monthlyZoom,
-                  itemCount: months.length,
-                  minVisibleItems: math.min(2, months.length),
-                  height: 155,
-                  leftPlotInset: 4,
-                  rightPlotInset: 4,
-                  title: 'Monthly average',
-                  subtitle: 'Green ≥ avg • Red < avg • Pinch or wheel to zoom',
-                  tooltipBuilder: (context, window, visIdx, anchorX) {
-                    final m = months.sublist(
-                      window.startIndex,
-                      window.endIndex + 1,
-                    )[visIdx];
-                    final avgAll =
-                        months.map((e) => e.average).reduce((a, b) => a + b) /
-                        months.length;
-                    return ChartFloatingTooltip(
-                      title: m.month,
-                      anchorFractionX: anchorX,
-                      rows: [
-                        (
-                          label: 'Monthly Avg',
-                          value: '₹${m.average.toStringAsFixed(2)}',
-                          color: m.average >= avgAll
-                              ? Colors.green.shade700
-                              : Colors.red.shade700,
+                AnimatedChartReveal(
+                  revealKey: 'mkt_monthly_${_asset}_${_range}_${months.length}',
+                  builder: (context, progress) => InteractiveChartViewport(
+                    controller: _monthlyZoom,
+                    itemCount: months.length,
+                    minVisibleItems: math.min(2, months.length),
+                    height: 155,
+                    leftPlotInset: 4,
+                    rightPlotInset: 4,
+                    title: 'Monthly average',
+                    subtitle: 'Green ≥ avg • Red < avg • Pinch or wheel to zoom',
+                    tooltipBuilder: (context, window, visIdx, anchorX) {
+                      final m = months.sublist(
+                        window.startIndex,
+                        window.endIndex + 1,
+                      )[visIdx];
+                      final avgAll =
+                          months.map((e) => e.average).reduce((a, b) => a + b) /
+                          months.length;
+                      return ChartFloatingTooltip(
+                        title: m.month,
+                        anchorFractionX: anchorX,
+                        rows: [
+                          (
+                            label: 'Monthly Avg',
+                            value: '₹${m.average.toStringAsFixed(2)}',
+                            color: m.average >= avgAll
+                                ? Colors.green.shade700
+                                : Colors.red.shade700,
+                          ),
+                          (label: 'Records', value: '${m.count}', color: null),
+                        ],
+                      );
+                    },
+                    builder: (context, window, hoveredVisIdx) {
+                      final vis = months
+                          .sublist(window.startIndex, window.endIndex + 1)
+                          .map((m) => m.average)
+                          .toList();
+                      final avgAll =
+                          months.map((m) => m.average).reduce((a, b) => a + b) /
+                          months.length;
+                      return CustomPaint(
+                        painter: MarketBarChartPainter(
+                          values: vis,
+                          average: avgAll,
+                          gridColor: theme.dividerColor,
+                          selectedIndex: hoveredVisIdx,
+                          revealProgress: progress,
                         ),
-                        (label: 'Records', value: '${m.count}', color: null),
-                      ],
-                    );
-                  },
-                  builder: (context, window, hoveredVisIdx) {
-                    final vis = months
-                        .sublist(window.startIndex, window.endIndex + 1)
-                        .map((m) => m.average)
-                        .toList();
-                    final avgAll =
-                        months.map((m) => m.average).reduce((a, b) => a + b) /
-                        months.length;
-                    return CustomPaint(
-                      painter: MarketBarChartPainter(
-                        values: vis,
-                        average: avgAll,
-                        gridColor: theme.dividerColor,
-                        selectedIndex: hoveredVisIdx,
-                      ),
-                      child: const SizedBox.expand(),
-                    );
-                  },
+                        child: const SizedBox.expand(),
+                      );
+                    },
+                  ),
                 ),
               const Divider(height: 28),
               if (moves.isEmpty) ...[
@@ -1865,56 +1919,60 @@ class _InvestmentPriceHistorySectionState
                   style: theme.textTheme.bodySmall,
                 ),
               ] else
-                InteractiveChartViewport(
-                  controller: _moveZoom,
-                  itemCount: moves.length,
-                  minVisibleItems: math.min(3, moves.length),
-                  height: 130,
-                  leftPlotInset: 4,
-                  rightPlotInset: 4,
-                  title: _range == '1D'
-                      ? 'Intraday / step percentage movement'
-                      : 'Daily percentage movement',
-                  subtitle:
-                      'Avg ${averageDailyMove! >= 0 ? '+' : ''}${averageDailyMove.toStringAsFixed(2)}% • Best +${bestDailyMove!.toStringAsFixed(2)}% • Worst ${worstDailyMove!.toStringAsFixed(2)}%',
-                  tooltipBuilder: (context, window, visIdx, anchorX) {
-                    final m = moves.sublist(
-                      window.startIndex,
-                      window.endIndex + 1,
-                    )[visIdx];
-                    return ChartFloatingTooltip(
-                      title: _date(
-                        m.date,
-                        includeTime: _range == '1D' && _isGrowwAsset,
-                      ),
-                      anchorFractionX: anchorX,
-                      deltaPercent: m.change,
-                      rows: [
-                        (
-                          label: 'Move',
-                          value:
-                              '${m.change >= 0 ? '+' : ''}${m.change.toStringAsFixed(2)}%',
-                          color: m.change >= 0
-                              ? Colors.green.shade700
-                              : Colors.red.shade700,
+                AnimatedChartReveal(
+                  revealKey: 'mkt_moves_${_asset}_${_range}_${moves.length}',
+                  builder: (context, progress) => InteractiveChartViewport(
+                    controller: _moveZoom,
+                    itemCount: moves.length,
+                    minVisibleItems: math.min(3, moves.length),
+                    height: 130,
+                    leftPlotInset: 4,
+                    rightPlotInset: 4,
+                    title: _range == '1D'
+                        ? 'Intraday / step percentage movement'
+                        : 'Daily percentage movement',
+                    subtitle:
+                        'Avg ${averageDailyMove! >= 0 ? '+' : ''}${averageDailyMove.toStringAsFixed(2)}% • Best +${bestDailyMove!.toStringAsFixed(2)}% • Worst ${worstDailyMove!.toStringAsFixed(2)}%',
+                    tooltipBuilder: (context, window, visIdx, anchorX) {
+                      final m = moves.sublist(
+                        window.startIndex,
+                        window.endIndex + 1,
+                      )[visIdx];
+                      return ChartFloatingTooltip(
+                        title: _date(
+                          m.date,
+                          includeTime: _range == '1D' && _isGrowwAsset,
                         ),
-                      ],
-                    );
-                  },
-                  builder: (context, window, hoveredVisIdx) {
-                    final vis = moves
-                        .sublist(window.startIndex, window.endIndex + 1)
-                        .map((m) => m.change)
-                        .toList();
-                    return CustomPaint(
-                      painter: MarketMovementChartPainter(
-                        values: vis,
-                        gridColor: theme.dividerColor,
-                        selectedIndex: hoveredVisIdx,
-                      ),
-                      child: const SizedBox.expand(),
-                    );
-                  },
+                        anchorFractionX: anchorX,
+                        deltaPercent: m.change,
+                        rows: [
+                          (
+                            label: 'Move',
+                            value:
+                                '${m.change >= 0 ? '+' : ''}${m.change.toStringAsFixed(2)}%',
+                            color: m.change >= 0
+                                ? Colors.green.shade700
+                                : Colors.red.shade700,
+                          ),
+                        ],
+                      );
+                    },
+                    builder: (context, window, hoveredVisIdx) {
+                      final vis = moves
+                          .sublist(window.startIndex, window.endIndex + 1)
+                          .map((m) => m.change)
+                          .toList();
+                      return CustomPaint(
+                        painter: MarketMovementChartPainter(
+                          values: vis,
+                          gridColor: theme.dividerColor,
+                          selectedIndex: hoveredVisIdx,
+                          revealProgress: progress,
+                        ),
+                        child: const SizedBox.expand(),
+                      );
+                    },
+                  ),
                 ),
               const Divider(height: 28),
               if (weeks.isEmpty) ...[
@@ -1925,57 +1983,61 @@ class _InvestmentPriceHistorySectionState
                   style: theme.textTheme.bodySmall,
                 ),
               ] else
-                InteractiveChartViewport(
-                  controller: _weeklyZoom,
-                  itemCount: weeks.length,
-                  minVisibleItems: math.min(2, weeks.length),
-                  height: 135,
-                  leftPlotInset: 4,
-                  rightPlotInset: 4,
-                  title: 'Weekly average',
-                  subtitle:
-                      'Overall weekly avg ₹${(weeks.map((w) => w.average).reduce((a, b) => a + b) / weeks.length).toStringAsFixed(2)}',
-                  tooltipBuilder: (context, window, visIdx, anchorX) {
-                    final w = weeks.sublist(
-                      window.startIndex,
-                      window.endIndex + 1,
-                    )[visIdx];
-                    final avgAll =
-                        weeks.map((e) => e.average).reduce((a, b) => a + b) /
-                        weeks.length;
-                    return ChartFloatingTooltip(
-                      title: w.month,
-                      anchorFractionX: anchorX,
-                      rows: [
-                        (
-                          label: 'Weekly Avg',
-                          value: '₹${w.average.toStringAsFixed(2)}',
-                          color: w.average >= avgAll
-                              ? Colors.green.shade700
-                              : Colors.red.shade700,
+                AnimatedChartReveal(
+                  revealKey: 'mkt_weeks_${_asset}_${_range}_${weeks.length}',
+                  builder: (context, progress) => InteractiveChartViewport(
+                    controller: _weeklyZoom,
+                    itemCount: weeks.length,
+                    minVisibleItems: math.min(2, weeks.length),
+                    height: 135,
+                    leftPlotInset: 4,
+                    rightPlotInset: 4,
+                    title: 'Weekly average',
+                    subtitle:
+                        'Overall weekly avg ₹${(weeks.map((w) => w.average).reduce((a, b) => a + b) / weeks.length).toStringAsFixed(2)}',
+                    tooltipBuilder: (context, window, visIdx, anchorX) {
+                      final w = weeks.sublist(
+                        window.startIndex,
+                        window.endIndex + 1,
+                      )[visIdx];
+                      final avgAll =
+                          weeks.map((e) => e.average).reduce((a, b) => a + b) /
+                          weeks.length;
+                      return ChartFloatingTooltip(
+                        title: w.month,
+                        anchorFractionX: anchorX,
+                        rows: [
+                          (
+                            label: 'Weekly Avg',
+                            value: '₹${w.average.toStringAsFixed(2)}',
+                            color: w.average >= avgAll
+                                ? Colors.green.shade700
+                                : Colors.red.shade700,
+                          ),
+                          (label: 'Records', value: '${w.count}', color: null),
+                        ],
+                      );
+                    },
+                    builder: (context, window, hoveredVisIdx) {
+                      final vis = weeks
+                          .sublist(window.startIndex, window.endIndex + 1)
+                          .map((w) => w.average)
+                          .toList();
+                      final avgAll =
+                          weeks.map((w) => w.average).reduce((a, b) => a + b) /
+                          weeks.length;
+                      return CustomPaint(
+                        painter: MarketBarChartPainter(
+                          values: vis,
+                          average: avgAll,
+                          gridColor: theme.dividerColor,
+                          selectedIndex: hoveredVisIdx,
+                          revealProgress: progress,
                         ),
-                        (label: 'Records', value: '${w.count}', color: null),
-                      ],
-                    );
-                  },
-                  builder: (context, window, hoveredVisIdx) {
-                    final vis = weeks
-                        .sublist(window.startIndex, window.endIndex + 1)
-                        .map((w) => w.average)
-                        .toList();
-                    final avgAll =
-                        weeks.map((w) => w.average).reduce((a, b) => a + b) /
-                        weeks.length;
-                    return CustomPaint(
-                      painter: MarketBarChartPainter(
-                        values: vis,
-                        average: avgAll,
-                        gridColor: theme.dividerColor,
-                        selectedIndex: hoveredVisIdx,
-                      ),
-                      child: const SizedBox.expand(),
-                    );
-                  },
+                        child: const SizedBox.expand(),
+                      );
+                    },
+                  ),
                 ),
               const Divider(height: 28),
               if (histogram.isEmpty) ...[
@@ -1984,47 +2046,51 @@ class _InvestmentPriceHistorySectionState
                   style: theme.textTheme.titleMedium,
                 ),
               ] else
-                InteractiveChartViewport(
-                  controller: _histZoom,
-                  itemCount: histogram.length,
-                  minVisibleItems: math.min(2, histogram.length),
-                  height: 135,
-                  leftPlotInset: 4,
-                  rightPlotInset: 4,
-                  title: 'Price distribution (histogram)',
-                  subtitle: '${_points.length} total records across price bands',
-                  tooltipBuilder: (context, window, visIdx, anchorX) {
-                    final globalBand = window.startIndex + visIdx;
-                    final count = histogram[globalBand].toInt();
-                    return ChartFloatingTooltip(
-                      title: 'Band ${globalBand + 1}',
-                      anchorFractionX: anchorX,
-                      rows: [
-                        (
-                          label: 'Frequency',
-                          value: '$count bar${count == 1 ? '' : 's'}',
-                          color: theme.colorScheme.primary,
+                AnimatedChartReveal(
+                  revealKey: 'mkt_hist_${_asset}_${_range}_${histogram.length}',
+                  builder: (context, progress) => InteractiveChartViewport(
+                    controller: _histZoom,
+                    itemCount: histogram.length,
+                    minVisibleItems: math.min(2, histogram.length),
+                    height: 135,
+                    leftPlotInset: 4,
+                    rightPlotInset: 4,
+                    title: 'Price distribution (histogram)',
+                    subtitle: '${_points.length} total records across price bands',
+                    tooltipBuilder: (context, window, visIdx, anchorX) {
+                      final globalBand = window.startIndex + visIdx;
+                      final count = histogram[globalBand].toInt();
+                      return ChartFloatingTooltip(
+                        title: 'Band ${globalBand + 1}',
+                        anchorFractionX: anchorX,
+                        rows: [
+                          (
+                            label: 'Frequency',
+                            value: '$count bar${count == 1 ? '' : 's'}',
+                            color: theme.colorScheme.primary,
+                          ),
+                        ],
+                      );
+                    },
+                    builder: (context, window, hoveredVisIdx) {
+                      final vis = histogram.sublist(
+                        window.startIndex,
+                        window.endIndex + 1,
+                      );
+                      final avg =
+                          histogram.reduce((a, b) => a + b) / histogram.length;
+                      return CustomPaint(
+                        painter: MarketBarChartPainter(
+                          values: vis,
+                          average: avg,
+                          gridColor: theme.dividerColor,
+                          selectedIndex: hoveredVisIdx,
+                          revealProgress: progress,
                         ),
-                      ],
-                    );
-                  },
-                  builder: (context, window, hoveredVisIdx) {
-                    final vis = histogram.sublist(
-                      window.startIndex,
-                      window.endIndex + 1,
-                    );
-                    final avg =
-                        histogram.reduce((a, b) => a + b) / histogram.length;
-                    return CustomPaint(
-                      painter: MarketBarChartPainter(
-                        values: vis,
-                        average: avg,
-                        gridColor: theme.dividerColor,
-                        selectedIndex: hoveredVisIdx,
-                      ),
-                      child: const SizedBox.expand(),
-                    );
-                  },
+                        child: const SizedBox.expand(),
+                      );
+                    },
+                  ),
                 ),
               const Divider(height: 28),
               Text(
@@ -2053,55 +2119,59 @@ class _InvestmentPriceHistorySectionState
                       ),
                     );
                   }
-                  return InteractiveChartViewport(
-                    controller: _compZoom,
-                    itemCount: compCount,
-                    minVisibleItems: math.min(2, compCount),
-                    height: 175,
-                    leftPlotInset: 12,
-                    rightPlotInset: 12,
-                    tooltipBuilder: (context, window, visIdx, anchorX) {
-                      final globalIdx = window.startIndex + visIdx;
-                      return ChartFloatingTooltip(
-                        title: 'Aligned Point ${globalIdx + 1}',
-                        anchorFractionX: anchorX,
-                        rows: [
-                          for (var k = 0; k < comparisonKeys.length; k++)
-                            if ((goldSilverSeries[comparisonKeys[k]]?.length ??
-                                    0) >
-                                globalIdx)
-                              (
-                                label: comparisonKeys[k],
-                                value:
-                                    goldSilverSeries[comparisonKeys[k]]![globalIdx]
-                                        .toStringAsFixed(1),
-                                color: marketComparisonColors[
-                                    k % marketComparisonColors.length],
-                              ),
-                        ],
-                      );
-                    },
-                    builder: (context, window, hoveredVisIdx) {
-                      final sliced = <String, List<double>>{};
-                      for (final e in goldSilverSeries.entries) {
-                        if (e.value.length > window.endIndex) {
-                          sliced[e.key] = e.value.sublist(
-                            window.startIndex,
-                            window.endIndex + 1,
-                          );
-                        } else {
-                          sliced[e.key] = e.value;
+                  return AnimatedChartReveal(
+                    revealKey: 'mkt_comp_${_asset}_${_range}_$compCount',
+                    builder: (context, progress) => InteractiveChartViewport(
+                      controller: _compZoom,
+                      itemCount: compCount,
+                      minVisibleItems: math.min(2, compCount),
+                      height: 175,
+                      leftPlotInset: 12,
+                      rightPlotInset: 12,
+                      tooltipBuilder: (context, window, visIdx, anchorX) {
+                        final globalIdx = window.startIndex + visIdx;
+                        return ChartFloatingTooltip(
+                          title: 'Aligned Point ${globalIdx + 1}',
+                          anchorFractionX: anchorX,
+                          rows: [
+                            for (var k = 0; k < comparisonKeys.length; k++)
+                              if ((goldSilverSeries[comparisonKeys[k]]?.length ??
+                                      0) >
+                                  globalIdx)
+                                (
+                                  label: comparisonKeys[k],
+                                  value:
+                                      goldSilverSeries[comparisonKeys[k]]![globalIdx]
+                                          .toStringAsFixed(1),
+                                  color: marketComparisonColors[
+                                      k % marketComparisonColors.length],
+                                ),
+                          ],
+                        );
+                      },
+                      builder: (context, window, hoveredVisIdx) {
+                        final sliced = <String, List<double>>{};
+                        for (final e in goldSilverSeries.entries) {
+                          if (e.value.length > window.endIndex) {
+                            sliced[e.key] = e.value.sublist(
+                              window.startIndex,
+                              window.endIndex + 1,
+                            );
+                          } else {
+                            sliced[e.key] = e.value;
+                          }
                         }
-                      }
-                      return CustomPaint(
-                        painter: MarketComparisonChartPainter(
-                          series: sliced,
-                          gridColor: theme.dividerColor,
-                          selectedIndex: hoveredVisIdx,
-                        ),
-                        child: const SizedBox.expand(),
-                      );
-                    },
+                        return CustomPaint(
+                          painter: MarketComparisonChartPainter(
+                            series: sliced,
+                            gridColor: theme.dividerColor,
+                            selectedIndex: hoveredVisIdx,
+                            revealProgress: progress,
+                          ),
+                          child: const SizedBox.expand(),
+                        );
+                      },
+                    ),
                   );
                 },
               ),
@@ -2129,53 +2199,57 @@ class _InvestmentPriceHistorySectionState
                       );
                     }
                     const purityKeys = ['Gold 24K', 'Gold 22K', 'Gold 18K'];
-                    return InteractiveChartViewport(
-                      controller: _purityZoom,
-                      itemCount: purCount,
-                      minVisibleItems: math.min(2, purCount),
-                      height: 175,
-                      leftPlotInset: 12,
-                      rightPlotInset: 12,
-                      tooltipBuilder: (context, window, visIdx, anchorX) {
-                        final globalIdx = window.startIndex + visIdx;
-                        return ChartFloatingTooltip(
-                          title: 'Purity Index (${globalIdx + 1})',
-                          anchorFractionX: anchorX,
-                          rows: [
-                            for (var k = 0; k < purityKeys.length; k++)
-                              if ((puritySeries[purityKeys[k]]?.length ?? 0) >
-                                  globalIdx)
-                                (
-                                  label: purityKeys[k],
-                                  value: puritySeries[purityKeys[k]]![globalIdx]
-                                      .toStringAsFixed(1),
-                                  color: marketComparisonColors[
-                                      k % marketComparisonColors.length],
-                                ),
-                          ],
-                        );
-                      },
-                      builder: (context, window, hoveredVisIdx) {
-                        final sliced = <String, List<double>>{};
-                        for (final e in puritySeries.entries) {
-                          if (e.value.length > window.endIndex) {
-                            sliced[e.key] = e.value.sublist(
-                              window.startIndex,
-                              window.endIndex + 1,
-                            );
-                          } else {
-                            sliced[e.key] = e.value;
+                    return AnimatedChartReveal(
+                      revealKey: 'mkt_pur_${_range}_$purCount',
+                      builder: (context, progress) => InteractiveChartViewport(
+                        controller: _purityZoom,
+                        itemCount: purCount,
+                        minVisibleItems: math.min(2, purCount),
+                        height: 175,
+                        leftPlotInset: 12,
+                        rightPlotInset: 12,
+                        tooltipBuilder: (context, window, visIdx, anchorX) {
+                          final globalIdx = window.startIndex + visIdx;
+                          return ChartFloatingTooltip(
+                            title: 'Purity Index (${globalIdx + 1})',
+                            anchorFractionX: anchorX,
+                            rows: [
+                              for (var k = 0; k < purityKeys.length; k++)
+                                if ((puritySeries[purityKeys[k]]?.length ?? 0) >
+                                    globalIdx)
+                                  (
+                                    label: purityKeys[k],
+                                    value: puritySeries[purityKeys[k]]![globalIdx]
+                                        .toStringAsFixed(1),
+                                    color: marketComparisonColors[
+                                        k % marketComparisonColors.length],
+                                  ),
+                            ],
+                          );
+                        },
+                        builder: (context, window, hoveredVisIdx) {
+                          final sliced = <String, List<double>>{};
+                          for (final e in puritySeries.entries) {
+                            if (e.value.length > window.endIndex) {
+                              sliced[e.key] = e.value.sublist(
+                                window.startIndex,
+                                window.endIndex + 1,
+                              );
+                            } else {
+                              sliced[e.key] = e.value;
+                            }
                           }
-                        }
-                        return CustomPaint(
-                          painter: MarketComparisonChartPainter(
-                            series: sliced,
-                            gridColor: theme.dividerColor,
-                            selectedIndex: hoveredVisIdx,
-                          ),
-                          child: const SizedBox.expand(),
-                        );
-                      },
+                          return CustomPaint(
+                            painter: MarketComparisonChartPainter(
+                              series: sliced,
+                              gridColor: theme.dividerColor,
+                              selectedIndex: hoveredVisIdx,
+                              revealProgress: progress,
+                            ),
+                            child: const SizedBox.expand(),
+                          );
+                        },
+                      ),
                     );
                   },
                 ),
@@ -2210,6 +2284,25 @@ class _InvestmentPriceHistorySectionState
                     ),
                   );
                 },
+              ),
+            ],
+            if (_pendingDeletedStock != null) ...[
+              const SizedBox(height: 12),
+              Center(
+                child: UndoDeleteBanner(
+                  key: ValueKey('stock_undo_$_stockUndoToken'),
+                  duration: const Duration(seconds: 4),
+                  message: 'Removed $_pendingDeletedStock from watchlist',
+                  accentColor: theme.colorScheme.primary,
+                  onUndo: _undoRemoveStock,
+                  onTimeout: () {
+                    final sym = _pendingDeletedStock;
+                    if (sym != null) {
+                      setState(() => _pendingDeletedStock = null);
+                      unawaited(_commitPendingStockDelete(sym));
+                    }
+                  },
+                ),
               ),
             ],
           ],

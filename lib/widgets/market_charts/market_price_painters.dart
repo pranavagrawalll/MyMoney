@@ -199,22 +199,26 @@ void _drawPriceMarkerAndAxes(
         ..strokeWidth = 1.1,
     );
   }
+  final clampedPillTop = (latestY - 9)
+      .clamp(priceRect.top, math.max(priceRect.top, priceRect.bottom - 18))
+      .toDouble();
   final pillRect = RRect.fromRectAndRadius(
-    Rect.fromLTWH(priceRect.right + 3, latestY - 9, rightAxisWidth - 5, 18),
+    Rect.fromLTWH(priceRect.right + 3, clampedPillTop, rightAxisWidth - 5, 18),
     const Radius.circular(4),
   );
   canvas.drawRRect(pillRect, Paint()..color = markerColor);
   _drawChartText(
     canvas,
     latest.price.toStringAsFixed(latest.price >= 1000 ? 0 : 2),
-    Offset(priceRect.right + 7, latestY - 6),
+    Offset(priceRect.right + 7, clampedPillTop + 3),
     Colors.white,
     bold: true,
   );
 
-  // Adaptive non-overlapping X ticks that increase in detail when zoomed in.
+  // Adaptive non-overlapping X ticks using measured text width so timestamps never collide.
   final maxTicks = isIntraday ? 6 : (priceRect.width >= 480 ? 6 : 4);
   final xIndices = ChartMath.pickTickIndices(points.length, maxTicks: maxTicks);
+  var lastLabelRight = -1000.0;
   for (final idx in xIndices) {
     final d = points[idx].date;
     final label = isIntraday
@@ -230,11 +234,20 @@ void _drawPriceMarkerAndAxes(
           ..strokeWidth = 0.7,
       );
     }
-    final cx = (tickX - 14).clamp(
-      priceRect.left,
-      math.max(priceRect.left, priceRect.right - 34),
-    ).toDouble();
-    _drawChartText(canvas, label, Offset(cx, size.height - 15), labelColor);
+    final tp = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: TextStyle(fontSize: 10, color: labelColor, fontWeight: FontWeight.w500),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final cx = (tickX - tp.width / 2)
+        .clamp(priceRect.left, math.max(priceRect.left, priceRect.right - tp.width))
+        .toDouble();
+    if (cx >= lastLabelRight + 10.0) {
+      tp.paint(canvas, Offset(cx, size.height - 15));
+      lastLabelRight = cx + tp.width;
+    }
   }
 
   if (selectedIndex != null &&
@@ -277,10 +290,11 @@ void _drawPriceMarkerAndAxes(
         ),
         textDirection: TextDirection.ltr,
       )..layout();
+      final boxTop = math.max(priceRect.top + 4, priceRect.bottom - 24);
       final boxRect = RRect.fromRectAndRadius(
         Rect.fromLTWH(
           priceRect.left + 6,
-          priceRect.top + 4,
+          boxTop,
           math.min(math.max(20.0, priceRect.width - 12), tp.width + 14),
           20,
         ),
@@ -290,7 +304,7 @@ void _drawPriceMarkerAndAxes(
         boxRect,
         Paint()..color = const Color(0xFF193B66).withValues(alpha: 0.88),
       );
-      tp.paint(canvas, Offset(priceRect.left + 13, priceRect.top + 8));
+      tp.paint(canvas, Offset(priceRect.left + 13, boxTop + 4));
     }
   }
 }
@@ -308,6 +322,7 @@ class MarketCandlestickChartPainter extends CustomPainter {
     this.showGrid = true,
     this.hollowBullish = false,
     this.showTooltip = true,
+    this.revealProgress = 1.0,
   });
 
   final List<HistoricalPricePoint> points;
@@ -321,6 +336,7 @@ class MarketCandlestickChartPainter extends CustomPainter {
   final bool showGrid;
   final bool hollowBullish;
   final bool showTooltip;
+  final double revealProgress;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -363,6 +379,7 @@ class MarketCandlestickChartPainter extends CustomPainter {
     double yFor(double v) =>
         priceRect.bottom - ((v - minVal) / span) * priceRect.height;
 
+    final latestY = yFor(points.last.price).clamp(priceRect.top, priceRect.bottom);
     for (var i = 0; i <= 3; i++) {
       final y = priceRect.top + priceRect.height * i / 3;
       if (showGrid) {
@@ -374,13 +391,15 @@ class MarketCandlestickChartPainter extends CustomPainter {
             ..strokeWidth = 0.8,
         );
       }
-      final labelVal = maxVal - (span * i / 3);
-      _drawChartText(
-        canvas,
-        '₹${labelVal.toStringAsFixed(labelVal >= 1000 ? 0 : 2)}',
-        Offset(priceRect.right + 6, y - 6),
-        labelColor,
-      );
+      if ((y - latestY).abs() >= 16.0) {
+        final labelVal = maxVal - (span * i / 3);
+        _drawChartText(
+          canvas,
+          '₹${labelVal.toStringAsFixed(labelVal >= 1000 ? 0 : 2)}',
+          Offset(priceRect.right + 6, y - 6),
+          labelColor,
+        );
+      }
     }
 
     final slot = priceRect.width / points.length;
@@ -392,6 +411,18 @@ class MarketCandlestickChartPainter extends CustomPainter {
     final isDark = labelColor.computeLuminance() > 0.5;
     final upTone = isDark ? const Color(0xFF4CD995) : Colors.green.shade700;
     final downTone = isDark ? const Color(0xFFFF7A6B) : Colors.red.shade700;
+    final prog = revealProgress.clamp(0.0, 1.0);
+    canvas.save();
+    if (prog < 1.0) {
+      canvas.clipRect(
+        Rect.fromLTWH(
+          priceRect.left,
+          0,
+          priceRect.width * prog,
+          size.height,
+        ),
+      );
+    }
 
     if (!hasAnyOhlc && points.length > 1) {
       for (var i = 1; i < points.length; i++) {
@@ -469,6 +500,7 @@ class MarketCandlestickChartPainter extends CustomPainter {
     }
 
     _drawOverlays(canvas, priceRect, slot, yFor, overlays, bollinger);
+    canvas.restore();
     _drawPriceMarkerAndAxes(
       canvas,
       size,
@@ -498,7 +530,8 @@ class MarketCandlestickChartPainter extends CustomPainter {
       oldDelegate.showVolume != showVolume ||
       oldDelegate.showGrid != showGrid ||
       oldDelegate.hollowBullish != hollowBullish ||
-      oldDelegate.showTooltip != showTooltip;
+      oldDelegate.showTooltip != showTooltip ||
+      oldDelegate.revealProgress != revealProgress;
 }
 
 class MarketLineChartPainter extends CustomPainter {
@@ -515,6 +548,7 @@ class MarketLineChartPainter extends CustomPainter {
     this.showAverageLine = false,
     this.showAreaFill = true,
     this.showTooltip = true,
+    this.revealProgress = 1.0,
   });
 
   final List<HistoricalPricePoint> points;
@@ -529,6 +563,7 @@ class MarketLineChartPainter extends CustomPainter {
   final bool showAverageLine;
   final bool showAreaFill;
   final bool showTooltip;
+  final double revealProgress;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -560,6 +595,7 @@ class MarketLineChartPainter extends CustomPainter {
     double yFor(double v) =>
         priceRect.bottom - ((v - minVal) / span) * priceRect.height;
 
+    final latestY = yFor(points.last.price).clamp(priceRect.top, priceRect.bottom);
     for (var i = 0; i <= 3; i++) {
       final y = priceRect.top + priceRect.height * i / 3;
       if (showGrid) {
@@ -571,13 +607,15 @@ class MarketLineChartPainter extends CustomPainter {
             ..strokeWidth = 0.8,
         );
       }
-      final labelVal = maxVal - (span * i / 3);
-      _drawChartText(
-        canvas,
-        '₹${labelVal.toStringAsFixed(labelVal >= 1000 ? 0 : 2)}',
-        Offset(priceRect.right + 6, y - 6),
-        labelColor,
-      );
+      if ((y - latestY).abs() >= 16.0) {
+        final labelVal = maxVal - (span * i / 3);
+        _drawChartText(
+          canvas,
+          '₹${labelVal.toStringAsFixed(labelVal >= 1000 ? 0 : 2)}',
+          Offset(priceRect.right + 6, y - 6),
+          labelColor,
+        );
+      }
     }
 
     if (showAverageLine && average.isFinite) {
@@ -604,6 +642,18 @@ class MarketLineChartPainter extends CustomPainter {
     final downTone = isDark ? const Color(0xFFFF7A6B) : Colors.red.shade700;
     final isUp = points.length < 2 || points.last.price >= points.first.price;
     final lineColor = isUp ? upTone : downTone;
+    final prog = revealProgress.clamp(0.0, 1.0);
+    canvas.save();
+    if (prog < 1.0) {
+      canvas.clipRect(
+        Rect.fromLTWH(
+          priceRect.left,
+          0,
+          priceRect.width * prog,
+          size.height,
+        ),
+      );
+    }
 
     if (showAreaFill && points.length >= 2) {
       final fillPath = Path();
@@ -653,6 +703,7 @@ class MarketLineChartPainter extends CustomPainter {
     }
 
     _drawOverlays(canvas, priceRect, slot, yFor, overlays, bollinger);
+    canvas.restore();
     _drawPriceMarkerAndAxes(
       canvas,
       size,
@@ -683,7 +734,8 @@ class MarketLineChartPainter extends CustomPainter {
       oldDelegate.showGrid != showGrid ||
       oldDelegate.showAverageLine != showAverageLine ||
       oldDelegate.showAreaFill != showAreaFill ||
-      oldDelegate.showTooltip != showTooltip;
+      oldDelegate.showTooltip != showTooltip ||
+      oldDelegate.revealProgress != revealProgress;
 }
 
 class MarketRsiChartPainter extends CustomPainter {
@@ -831,24 +883,28 @@ class MarketMacdChartPainter extends CustomPainter {
         ..color = gridColor.withValues(alpha: 0.75)
         ..strokeWidth = 0.9,
     );
-    _drawChartText(
-      canvas,
-      maxV.toStringAsFixed(1),
-      Offset(rect.right + 6, rect.top - 2),
-      labelColor,
-    );
+    if ((zeroY - rect.top).abs() >= 14.0) {
+      _drawChartText(
+        canvas,
+        maxV.toStringAsFixed(1),
+        Offset(rect.right + 6, rect.top - 2),
+        labelColor,
+      );
+    }
     _drawChartText(
       canvas,
       '0',
       Offset(rect.right + 6, zeroY - 6),
       labelColor,
     );
-    _drawChartText(
-      canvas,
-      minV.toStringAsFixed(1),
-      Offset(rect.right + 6, rect.bottom - 10),
-      labelColor,
-    );
+    if ((rect.bottom - zeroY).abs() >= 14.0) {
+      _drawChartText(
+        canvas,
+        minV.toStringAsFixed(1),
+        Offset(rect.right + 6, rect.bottom - 10),
+        labelColor,
+      );
+    }
 
     final slot = rect.width / n;
     final barWidth = math.max(1.5, math.min(9.0, slot * 0.55));
@@ -912,12 +968,14 @@ class MarketBarChartPainter extends CustomPainter {
     required this.average,
     required this.gridColor,
     this.selectedIndex,
+    this.revealProgress = 1.0,
   });
 
   final List<double> values;
   final double average;
   final Color gridColor;
   final int? selectedIndex;
+  final double revealProgress;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -932,10 +990,12 @@ class MarketBarChartPainter extends CustomPainter {
     }
     final maxValue = values.reduce(math.max);
     final slot = size.width / values.length;
+    final prog = revealProgress.clamp(0.0, 1.0);
     for (var i = 0; i < values.length; i++) {
+      final barProg = ChartMath.staggeredBarProgress(prog, i, values.length);
       final height = maxValue <= 0
           ? 0.0
-          : (values[i] / maxValue).clamp(0.0, 1.0) * (size.height - 8);
+          : (values[i] / maxValue).clamp(0.0, 1.0) * (size.height - 8) * barProg;
       final rect = Rect.fromLTWH(
         i * slot + slot * .15,
         size.height - math.max(2.0, height),
@@ -970,7 +1030,8 @@ class MarketBarChartPainter extends CustomPainter {
       oldDelegate.values != values ||
       oldDelegate.average != average ||
       oldDelegate.gridColor != gridColor ||
-      oldDelegate.selectedIndex != selectedIndex;
+      oldDelegate.selectedIndex != selectedIndex ||
+      oldDelegate.revealProgress != revealProgress;
 }
 
 class MarketMovementChartPainter extends CustomPainter {
@@ -978,11 +1039,13 @@ class MarketMovementChartPainter extends CustomPainter {
     required this.values,
     required this.gridColor,
     this.selectedIndex,
+    this.revealProgress = 1.0,
   });
 
   final List<double> values;
   final Color gridColor;
   final int? selectedIndex;
+  final double revealProgress;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -998,9 +1061,11 @@ class MarketMovementChartPainter extends CustomPainter {
     final maxAbs = values.map((value) => value.abs()).reduce(math.max);
     final safeMax = maxAbs <= 1e-9 ? 1.0 : maxAbs;
     final slot = size.width / values.length;
+    final prog = revealProgress.clamp(0.0, 1.0);
     for (var i = 0; i < values.length; i++) {
       final value = values[i];
-      final height = (value.abs() / safeMax).clamp(0.0, 1.0) * (size.height * .42);
+      final barProg = ChartMath.staggeredBarProgress(prog, i, values.length);
+      final height = (value.abs() / safeMax).clamp(0.0, 1.0) * (size.height * .42) * barProg;
       final rect = Rect.fromLTWH(
         i * slot + slot * .12,
         value >= 0 ? middle - height : middle,
@@ -1028,7 +1093,8 @@ class MarketMovementChartPainter extends CustomPainter {
   bool shouldRepaint(covariant MarketMovementChartPainter oldDelegate) =>
       oldDelegate.values != values ||
       oldDelegate.gridColor != gridColor ||
-      oldDelegate.selectedIndex != selectedIndex;
+      oldDelegate.selectedIndex != selectedIndex ||
+      oldDelegate.revealProgress != revealProgress;
 }
 
 const List<Color> marketComparisonColors = [
@@ -1081,11 +1147,13 @@ class MarketComparisonChartPainter extends CustomPainter {
     required this.series,
     required this.gridColor,
     this.selectedIndex,
+    this.revealProgress = 1.0,
   });
 
   final Map<String, List<double>> series;
   final Color gridColor;
   final int? selectedIndex;
+  final double revealProgress;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1114,6 +1182,13 @@ class MarketComparisonChartPainter extends CustomPainter {
     final span = (maxValue - minValue).abs() <= 1e-9
         ? 1.0
         : (maxValue - minValue).toDouble();
+    final prog = revealProgress.clamp(0.0, 1.0);
+    canvas.save();
+    if (prog < 1.0) {
+      canvas.clipRect(
+        Rect.fromLTWH(rect.left, 0, rect.width * prog, size.height),
+      );
+    }
     var seriesIndex = 0;
     for (final entry in series.entries) {
       final values = entry.value;
@@ -1150,11 +1225,13 @@ class MarketComparisonChartPainter extends CustomPainter {
         canvas.drawCircle(selected, 4.5, Paint()..color = lineColor);
       }
     }
+    canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant MarketComparisonChartPainter oldDelegate) =>
       oldDelegate.series != series ||
       oldDelegate.gridColor != gridColor ||
-      oldDelegate.selectedIndex != selectedIndex;
+      oldDelegate.selectedIndex != selectedIndex ||
+      oldDelegate.revealProgress != revealProgress;
 }

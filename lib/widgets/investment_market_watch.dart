@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/models/investment_market_price.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
 import 'package:mymoney/services/investment_price_refresh_manager.dart';
+import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/investment_price_history_section.dart';
 import 'package:mymoney/widgets/copper_scrap_market_section.dart';
 import 'package:mymoney/widgets/physical_copper_benchmark_section.dart';
@@ -366,15 +367,20 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                           onPressed: _manager.isRefreshing
                               ? null
                               : () => _manager.refresh(manual: true),
-                          icon: _manager.isRefreshing
-                              ? const SizedBox(
-                                  width: 19,
-                                  height: 19,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.refresh_rounded),
+                          icon: AnimatedRotation(
+                            turns: _manager.isRefreshing ? 1.0 : 0.0,
+                            duration: const Duration(milliseconds: 520),
+                            curve: Curves.easeInOutCubic,
+                            child: _manager.isRefreshing
+                                ? const SizedBox(
+                                    width: 19,
+                                    height: 19,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.refresh_rounded),
+                          ),
                         ),
                       ],
                     ),
@@ -424,10 +430,17 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      _manager.refreshAvailability,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.primary,
+                    AnimatedSwitcher(
+                      duration: MotionTokens.fast,
+                      child: Align(
+                        key: ValueKey(_manager.refreshAvailability),
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          _manager.refreshAvailability,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
                       ),
                     ),
                     Text(
@@ -473,34 +486,43 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
               ),
             ),
             const SizedBox(height: 16),
-            PhysicalCopperBenchmarkSection(
-              onUpdated: () {
-                if (mounted) setState(() => _historyReloadKey++);
-              },
+            ScrollReveal(
+              index: 1,
+              child: PhysicalCopperBenchmarkSection(
+                onUpdated: () {
+                  if (mounted) setState(() => _historyReloadKey++);
+                },
+              ),
             ),
             const SizedBox(height: 16),
-            const CopperScrapMarketSection(),
+            const ScrollReveal(
+              index: 2,
+              child: CopperScrapMarketSection(),
+            ),
             const SizedBox(height: 16),
-            Card(
-              key: _historyKey,
-              elevation: 0,
-              child: ExpansionTile(
-                initiallyExpanded: true,
-                tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-                childrenPadding: const EdgeInsets.only(bottom: 8),
-                title: const Text(
-                  'Historical Market Analysis',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: const Text('Charts, comparisons and price history'),
-                children: [
-                  InvestmentPriceHistorySection(
-                    reloadToken: _historyReloadKey,
-                    externalAsset: _selectedChartAsset,
-                    externalSymbol: _selectedChartSymbol,
-                    externalSelectionToken: _selectionToken,
+            ScrollReveal(
+              index: 3,
+              child: Card(
+                key: _historyKey,
+                elevation: 0,
+                child: ExpansionTile(
+                  initiallyExpanded: true,
+                  tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+                  childrenPadding: const EdgeInsets.only(bottom: 8),
+                  title: const Text(
+                    'Historical Market Analysis',
+                    style: TextStyle(fontWeight: FontWeight.w700),
                   ),
-                ],
+                  subtitle: const Text('Charts, comparisons and price history'),
+                  children: [
+                    InvestmentPriceHistorySection(
+                      reloadToken: _historyReloadKey,
+                      externalAsset: _selectedChartAsset,
+                      externalSymbol: _selectedChartSymbol,
+                      externalSelectionToken: _selectionToken,
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -541,10 +563,18 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
         Row(
           children: [
             Expanded(
-              child: _priceCell('Buy / gram', buy?.formattedPrice ?? '—'),
+              child: _priceCell(
+                'Buy / gram',
+                buy?.formattedPrice ?? '—',
+                numericPrice: buy?.price,
+              ),
             ),
             Expanded(
-              child: _priceCell('Sell / gram', sell?.formattedPrice ?? '—'),
+              child: _priceCell(
+                'Sell / gram',
+                sell?.formattedPrice ?? '—',
+                numericPrice: sell?.price,
+              ),
             ),
           ],
         ),
@@ -552,21 +582,43 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
     );
   }
 
-  Widget _priceCell(String label, String value) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+  Widget _priceCell(String label, String value, {double? numericPrice}) {
+    return AnimatedQuoteFlash(
+      numericValue: numericPrice,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 2),
+            if (numericPrice != null)
+              AnimatedMetricValue(
+                value: numericPrice,
+                builder: (_, v) => Text(
+                  '₹${v.toStringAsFixed(2)}',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              )
+            else
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+          ],
         ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-        ),
-      ],
+      ),
     );
   }
 }

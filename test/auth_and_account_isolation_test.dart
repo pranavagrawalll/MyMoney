@@ -1,0 +1,577 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/features/account/widgets/account_screen.dart';
+import 'package:mymoney/features/auth/services/account_storage_service.dart';
+import 'package:mymoney/features/auth/services/auth_service.dart';
+import 'package:mymoney/features/auth/services/otp_delivery_service.dart';
+import 'package:mymoney/features/auth/services/password_hasher.dart';
+import 'package:mymoney/features/auth/widgets/key_lock_otp_screen.dart';
+import 'package:mymoney/features/auth/widgets/welcome_auth_screen.dart';
+import 'package:mymoney/main.dart';
+import 'package:mymoney/models/finance_account.dart';
+import 'package:mymoney/models/finance_transaction.dart';
+import 'package:mymoney/repositories/account_repository.dart';
+import 'package:mymoney/repositories/investment_repository.dart';
+import 'package:mymoney/repositories/transaction_repository.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('PasswordHasher (PBKDF2-HMAC-SHA256)', () {
+    test('hashes with unique random salt and verifies accurately', () {
+      const secret = 'SuperSecret#2026!';
+      final first = PasswordHasher.hashPassword(secret, iterations: 1000);
+      final second = PasswordHasher.hashPassword(secret, iterations: 1000);
+
+      expect(first.salt, isNot(equals(second.salt)));
+      expect(first.hash, isNot(equals(second.hash)));
+      expect(first.hash.contains(secret), isFalse);
+
+      expect(
+        PasswordHasher.verifyPassword(
+          password: secret,
+          storedHash: first.hash,
+          storedSalt: first.salt,
+        ),
+        isTrue,
+      );
+      expect(
+        PasswordHasher.verifyPassword(
+          password: 'WrongPassword',
+          storedHash: first.hash,
+          storedSalt: first.salt,
+        ),
+        isFalse,
+      );
+      expect(
+        PasswordHasher.verifyPassword(
+          password: '',
+          storedHash: first.hash,
+          storedSalt: first.salt,
+        ),
+        isFalse,
+      );
+    });
+  });
+
+  group('Per-Account Data Isolation & Persistence', () {
+    late Directory tempRoot;
+    late AuthService auth;
+
+    setUpAll(() {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    });
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      tempRoot = await Directory.systemTemp.createTemp('mymoney_isolation_');
+      AccountStorageService.setRootDirectoryForTesting(tempRoot.path);
+      AppDatabase.setDatabasePathForTesting(null);
+      await AppDatabase.instance.close();
+      await databaseFactoryFfi.setDatabasesPath(p.join(tempRoot.path, 'legacy_db'));
+
+      auth = AuthService(hashIterations: 500);
+      await auth.initialize();
+    });
+
+    tearDown(() async {
+      await auth.resetForTesting();
+      AccountStorageService.setRootDirectoryForTesting(null);
+      await AppDatabase.instance.close();
+      if (await tempRoot.exists()) {
+        await tempRoot.delete(recursive: true);
+      }
+    });
+
+    test('isolates SQLite databases, balances, themes & persists across logout/login', () async {
+      // 1. User Alice signs up and receives dedicated vault directory.
+      final alice = await auth.signUp(
+        username: 'alice_wealth',
+        password: 'AlicePassword1',
+        email: 'alice@example.com',
+        fullName: 'Alice Sharma',
+        age: 28,
+        dateOfBirth: DateTime(1998, 4, 14),
+        occupation: 'Architect',
+      );
+
+      final accountRepo = AccountRepository();
+      final txRepo = TransactionRepository();
+      final invRepo = InvestmentRepository();
+
+      await accountRepo.addAccount(
+        const FinanceAccount(
+          id: 'cash_a',
+          name: 'Cash',
+          type: 'Cash',
+          balance: 10000,
+        ),
+      );
+      await accountRepo.addAccount(
+        const FinanceAccount(
+          id: 'card_a',
+          name: 'Card',
+          type: 'Card',
+          balance: 5000,
+        ),
+      );
+      await accountRepo.addAccount(
+        const FinanceAccount(
+          id: 'upi_a',
+          name: 'UPI',
+          type: 'UPI',
+          balance: 2000,
+        ),
+      );
+
+      // Spend ₹1,500 on Cash & buy ₹3,000 Equity from Cash -> Total Balance = ₹12,500.
+      await txRepo.addTransactionWithBalance(
+        FinanceTransaction(
+          id: 'tx_alice_1',
+          accountId: 'cash_a',
+          title: 'Metro Groceries',
+          category: 'Food',
+          paymentMethod: 'Cash',
+          amount: 1500,
+          isIncome: false,
+          date: DateTime(2026, 12, 18),
+        ),
+        8500,
+      );
+      await invRepo.addBuy(
+        assetType: 'Stock',
+        assetName: 'INFY',
+        symbol: 'INFY',
+        accountId: 'cash_a',
+        paymentMethod: 'Cash',
+        quantity: 2,
+        quantityUnit: 'shares',
+        unitPrice: 1500,
+        date: DateTime(2026, 12, 18),
+      );
+
+      final aliceTheme = ThemeController();
+      await aliceTheme.load(accountId: alice.id);
+      aliceTheme.applyPreset('Emerald Noir');
+      aliceTheme.dispose();
+
+      final aliceDir = await AccountStorageService.instance.accountDirectory(alice.id);
+      expect(await File(p.join(aliceDir.path, 'mymoney_${alice.id}.db')).exists(), isTrue);
+
+      // 2. User Bob signs up -> completely clean vault, zero access to Alice's rows.
+      final bob = await auth.signUp(
+        username: 'bob_dev',
+        password: 'BobPassword1',
+        email: 'bob@example.com',
+        fullName: 'Bob Patel',
+        occupation: 'Engineer',
+      );
+
+      final bobAccounts = await accountRepo.getAccounts();
+      final bobTxs = await txRepo.getTransactions();
+      final bobHoldings = await invRepo.getHoldings();
+      expect(bobAccounts, isEmpty);
+      expect(bobTxs, isEmpty);
+      expect(bobHoldings, isEmpty);
+
+      final bobTheme = ThemeController();
+      await bobTheme.load(accountId: bob.id);
+      expect(bobTheme.activePreset, 'Navy');
+      bobTheme.dispose();
+
+      // 3. Log out Bob -> log back in as Alice -> everything intact!
+      await auth.logOutCurrentAccount();
+      expect(auth.currentAccount, isNull);
+      expect(await aliceDir.exists(), isTrue);
+
+      await auth.signIn(username: 'alice_wealth', password: 'AlicePassword1');
+      final reloadedAccounts = await accountRepo.getAccounts();
+      final reloadedTxs = await txRepo.getTransactions();
+      final reloadedHoldings = await invRepo.getHoldings();
+
+      final aliceTotalBalance = reloadedAccounts.fold<double>(
+        0,
+        (sum, a) => sum + a.balance,
+      );
+      expect(aliceTotalBalance, closeTo(12500.0, 1e-6));
+      expect(reloadedTxs.length, 1);
+      expect(reloadedTxs.first.title, 'Metro Groceries');
+      expect(reloadedHoldings.length, 1);
+      expect(reloadedHoldings.first.investedAmount, closeTo(3000.0, 1e-6));
+
+      final restoredTheme = ThemeController();
+      await restoredTheme.load(accountId: alice.id);
+      expect(restoredTheme.activePreset, 'Emerald Noir');
+      restoredTheme.dispose();
+
+      // Registry JSON never contains plaintext passwords.
+      final registryText =
+          await (await AccountStorageService.instance.registryFile()).readAsString();
+      expect(registryText.contains('AlicePassword1'), isFalse);
+      expect(registryText.contains('BobPassword1'), isFalse);
+    });
+
+    test('migrates pre-existing un-scoped mymoney.db into first account safely', () async {
+      // Seed legacy un-scoped mymoney.db before auth existed.
+      final legacyPath = await AccountStorageService.instance.legacyDatabasePath();
+      await Directory(p.dirname(legacyPath)).create(recursive: true);
+      AppDatabase.setDatabasePathForTesting(legacyPath);
+      await AccountRepository().addAccount(
+        const FinanceAccount(
+          id: 'legacy_cash',
+          name: 'Cash',
+          type: 'Cash',
+          balance: 4200,
+        ),
+      );
+      await TransactionRepository().addTransactionWithBalance(
+        FinanceTransaction(
+          id: 'legacy_tx_1',
+          accountId: 'legacy_cash',
+          title: 'Legacy Record',
+          category: 'Salary',
+          paymentMethod: 'Cash',
+          amount: 800,
+          isIncome: true,
+          date: DateTime(2026, 12, 10),
+        ),
+        5000,
+      );
+      await AppDatabase.instance.close();
+      AppDatabase.setDatabasePathForTesting(null);
+
+      expect(await auth.hasPendingLegacyDatabase(), isTrue);
+      await auth.signUp(
+        username: 'legacy_owner',
+        password: 'LegacyPassword1',
+        email: 'legacy@example.com',
+        fullName: 'Legacy Owner',
+        occupation: 'Founder',
+      );
+      final ok = await auth.attachLegacyDataToCurrentAccount();
+      expect(ok, isTrue);
+      expect(await auth.hasPendingLegacyDatabase(), isFalse);
+
+      final migratedAccounts = await AccountRepository().getAccounts();
+      final migratedTxs = await TransactionRepository().getTransactions();
+      expect(migratedAccounts.first.balance, closeTo(5000.0, 1e-6));
+      expect(migratedTxs.single.title, 'Legacy Record');
+    });
+  });
+
+  group('OTP Delivery & Animated Key-Lock Widget', () {
+    test('OtpDeliveryGateway enforces attempts countdown and resend reset', () async {
+      var callCount = 0;
+      final gateway = LocalDemoOtpGateway(
+        maxAttempts: 3,
+        resendCooldown: Duration.zero,
+        codeGenerator: () {
+          callCount++;
+          return callCount == 1 ? '482916' : '918273';
+        },
+      );
+
+      var challenge = await gateway.sendCode(
+        mode: OtpChannelMode.verifyPhone,
+        destination: '+91 0000000000',
+      );
+      expect(challenge.code, '482916');
+      expect(challenge.attemptsRemaining, 3);
+
+      final wrong1 = await gateway.verifyCode(
+        challenge: challenge,
+        enteredCode: '471906',
+      );
+      expect(wrong1.success, isFalse);
+      expect(wrong1.attemptsRemaining, 2);
+      expect(wrong1.message, contains('2 attempts left'));
+      challenge = challenge.copyWith(attemptsRemaining: wrong1.attemptsRemaining);
+
+      final wrong2 = await gateway.verifyCode(
+        challenge: challenge,
+        enteredCode: '111111',
+      );
+      expect(wrong2.attemptsRemaining, 1);
+
+      final wrong3 = await gateway.verifyCode(
+        challenge: challenge.copyWith(attemptsRemaining: 1),
+        enteredCode: '222222',
+      );
+      expect(wrong3.attemptsRemaining, 0);
+      expect(wrong3.lockedOut, isTrue);
+
+      challenge = await gateway.resendCode(challenge);
+      expect(challenge.code, '918273');
+      expect(challenge.attemptsRemaining, 3);
+
+      final success = await gateway.verifyCode(
+        challenge: challenge,
+        enteredCode: '918273',
+      );
+      expect(success.success, isTrue);
+    });
+
+    testWidgets('KeyLockOtpScreen handles wrong attempt error state and valid verification', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(430, 860));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final gateway = LocalDemoOtpGateway(
+        maxAttempts: 3,
+        codeGenerator: () => '482916',
+      );
+
+      bool? poppedResult;
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      poppedResult = await Navigator.of(context).push<bool>(
+                        MaterialPageRoute(
+                          builder: (_) => KeyLockOtpScreen(
+                            mode: OtpChannelMode.verifyPhone,
+                            destination: '+91 0000000000',
+                            maskedDestination: '+91 98••• ••210',
+                            gateway: gateway,
+                            autoSubmitOnSixthDigit: false,
+                          ),
+                        ),
+                      );
+                    },
+                    child: const Text('Open OTP'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open OTP'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Two-step sign-in'), findsOneWidget);
+      expect(find.text('Enter your code'), findsOneWidget);
+      expect(find.text('Every digit cuts your key'), findsOneWidget);
+      expect(find.text('Fill'), findsOneWidget);
+
+      // Enter wrong code -> shows "That key didn't fit" & attempts left.
+      await tester.enterText(
+        find.byKey(const ValueKey('otp_hidden_input')),
+        '471906',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('otp_verify_btn')));
+      await tester.pumpAndSettle();
+
+      expect(find.text("That key didn't fit"), findsOneWidget);
+      expect(find.textContaining('2 attempts left'), findsOneWidget);
+      expect(find.text("✕ Didn't fit"), findsOneWidget);
+
+      // Tap Fill from simulated notification banner -> populates 482916 -> verify -> You're in!
+      await tester.tap(find.text('Fill'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('otp_verify_btn')));
+      await tester.pumpAndSettle();
+
+      expect(find.text("You're in"), findsOneWidget);
+      expect(find.text('This device is now trusted.'), findsOneWidget);
+      expect(find.textContaining('Perfect fit'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('otp_continue_btn')));
+      await tester.pumpAndSettle();
+      expect(poppedResult, isTrue);
+    });
+  });
+
+  group('WelcomeAuthScreen, AccountScreen & Logout Flow', () {
+    late Directory tempRoot;
+    late AuthService auth;
+
+    setUpAll(() {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    });
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      tempRoot = await Directory.systemTemp.createTemp('mymoney_auth_ui_');
+      AccountStorageService.setRootDirectoryForTesting(tempRoot.path);
+      AppDatabase.setDatabasePathForTesting(null);
+      await AppDatabase.instance.close();
+      await databaseFactoryFfi.setDatabasesPath(p.join(tempRoot.path, 'legacy'));
+
+      auth = AuthService(hashIterations: 400);
+      await auth.initialize();
+    });
+
+    tearDown(() async {
+      await auth.resetForTesting();
+      AccountStorageService.setRootDirectoryForTesting(null);
+      await AppDatabase.instance.close();
+      if (await tempRoot.exists()) {
+        await tempRoot.delete(recursive: true);
+      }
+    });
+
+    testWidgets('MyMoneyApp shows Welcome screen before sign-in and enters MainScreen after login', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1100, 820));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.runAsync(() async {
+        await auth.signUp(
+          username: 'pranav',
+          password: 'MyPassword1',
+          email: 'owner@example.com',
+          fullName: 'Demo Owner',
+          age: 23,
+          occupation: 'Developer',
+        );
+        await auth.linkAndVerifyPhone(
+          countryCode: '+91',
+          phoneNumber: '0000000000',
+          verified: true,
+        );
+        await auth.logOutCurrentAccount();
+      });
+
+      await tester.pumpWidget(MyMoneyApp(authService: auth));
+      await tester.pumpAndSettle();
+
+      // Welcome landing screen is shown when signed out.
+      expect(find.byType(WelcomeAuthScreen), findsOneWidget);
+      expect(find.text('Log in to an existing account'), findsOneWidget);
+      expect(find.text('Create a new account'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('welcome_login_btn')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('login_username_field')),
+        'pranav',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('login_password_field')),
+        'MyPassword1',
+      );
+      await tester.tap(find.byKey(const ValueKey('login_submit_btn')));
+
+      for (var i = 0; i < 80; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 80)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+        if (find.text('Good day! 👋').evaluate().isNotEmpty) break;
+      }
+
+      if (find.text('Good day! 👋').evaluate().isEmpty) {
+        final texts = find
+            .byType(Text)
+            .evaluate()
+            .map((e) => (e.widget as Text).data ?? '')
+            .where((s) => s.isNotEmpty)
+            .toList();
+        fail('Expected Good day! 👋, but found texts: $texts');
+      }
+      expect(find.text('Good day! 👋'), findsOneWidget);
+      // Persistent global account avatar exists in top-right toolbar.
+      expect(
+        find.byKey(const ValueKey('global_account_avatar_btn')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('AccountScreen displays profile details, Add another account choices, and Log out', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(430, 860));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.runAsync(() async {
+        await auth.signUp(
+          username: 'sample_member',
+          password: 'MyPassword1',
+          email: 'member@example.com',
+          fullName: 'Sample Member',
+          age: 24,
+          dateOfBirth: DateTime(2002, 5, 10),
+          occupation: 'Builder',
+        );
+      });
+
+      final palette = ThemeController.builtInPresets['Navy']!;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AccountScreen(authService: auth, palette: palette),
+        ),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sample Member'), findsWidgets);
+      expect(find.text('@sample_member'), findsOneWidget);
+      expect(find.text('24 yrs'), findsOneWidget);
+      expect(find.text('Builder'), findsOneWidget);
+      expect(find.text('member@example.com'), findsOneWidget);
+      expect(find.text('Add another account'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('account_logout_tile')),
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Log out'), findsOneWidget);
+
+      // Verify 2 required sub-options under Add another account.
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('account_add_another_tile')),
+        -220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.byKey(const ValueKey('account_add_another_tile')));
+      await tester.pumpAndSettle();
+      expect(find.text('Add existing account'), findsOneWidget);
+      expect(find.text('Create a new account'), findsOneWidget);
+      Navigator.of(tester.element(find.text('Add existing account'))).pop();
+      await tester.pumpAndSettle();
+
+      // Verify Log out clears active session while preserving disk folder.
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('account_logout_tile')),
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.byKey(const ValueKey('account_logout_tile')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('confirm_logout_btn')));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
+        if (auth.currentAccount == null) break;
+      }
+      await tester.pumpAndSettle();
+
+      expect(auth.currentAccount, isNull);
+    });
+  });
+}

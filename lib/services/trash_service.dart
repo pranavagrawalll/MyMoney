@@ -1,5 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/repositories/account_repository.dart';
 import 'package:mymoney/repositories/transaction_repository.dart';
 import 'package:mymoney/repositories/transfer_repository.dart';
@@ -45,8 +46,9 @@ class TrashService {
   // GET CURRENT RETENTION PERIOD
   Future<int> getRetentionDays() async {
     final prefs = await SharedPreferences.getInstance();
+    final key = AccountStorageService.instance.scopedPrefKey(_retentionKey);
 
-    final days = prefs.getInt(_retentionKey) ?? defaultRetentionDays;
+    final days = prefs.getInt(key) ?? defaultRetentionDays;
 
     return availableRetentionDays.contains(days) ? days : defaultRetentionDays;
   }
@@ -58,7 +60,8 @@ class TrashService {
     }
 
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_retentionKey, days);
+    final key = AccountStorageService.instance.scopedPrefKey(_retentionKey);
+    await prefs.setInt(key, days);
   }
 
   // CALCULATE EXPIRY DATE

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/core/motion/motion_tokens.dart';
 
 /// Numeric and adaptive axis formatting helpers safe for empty, flat, or extreme
 /// outlier datasets.
@@ -81,6 +82,57 @@ class ChartMath {
     }
     return '$sign$symbol${abs.toStringAsFixed(2)}';
   }
+
+  /// Computes a staggered per-bar reveal progress (`0.0 -> 1.0`) so bar charts
+  /// and histograms cascade smoothly from baseline without stalling long series.
+  static double staggeredBarProgress(
+    double revealProgress,
+    int index,
+    int count,
+  ) {
+    final p = revealProgress.clamp(0.0, 1.0);
+    if (p >= 0.999) return 1.0;
+    if (count <= 1) return p;
+    final spread = math.min(0.42, count * 0.032);
+    final start = (index / (count - 1)) * spread;
+    return ((p - start) / math.max(0.12, 1.0 - spread)).clamp(0.0, 1.0);
+  }
+
+  /// Paints a horizontally centered X-axis label only if it clears [lastRight]
+  /// by [minGap] pixels, returning the updated right edge.
+  static double paintCenteredXLabel(
+    Canvas canvas, {
+    required String text,
+    required double centerX,
+    required double y,
+    required double minLeft,
+    required double maxRight,
+    required Color color,
+    required double lastRight,
+    bool bold = false,
+    double fontSize = 10,
+    double minGap = 8.0,
+  }) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontSize: fontSize,
+          color: color,
+          fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final clampedLeft = (centerX - tp.width / 2)
+        .clamp(minLeft, math.max(minLeft, maxRight - tp.width))
+        .toDouble();
+    if (clampedLeft < lastRight + minGap) {
+      return lastRight;
+    }
+    tp.paint(canvas, Offset(clampedLeft, y));
+    return clampedLeft + tp.width;
+  }
 }
 
 /// Crisp, accessible floating tooltip badge rendered on hover or tap inside
@@ -119,10 +171,28 @@ class ChartFloatingTooltip extends StatelessWidget {
                 '${deltaPercent! >= 0 ? '+' : ''}${deltaPercent!.toStringAsFixed(2)}%${deltaLabel == null ? '' : ' $deltaLabel'}',
           );
 
-    return Align(
+    final glideDuration = MotionTokens.resolveDuration(
+      context,
+      MotionTokens.fast,
+    );
+
+    return AnimatedAlign(
+      duration: glideDuration,
+      curve: MotionTokens.easeOut,
       alignment: alignRight ? Alignment.topRight : Alignment.topLeft,
       child: IgnorePointer(
-        child: Container(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0.94, end: 1.0),
+          duration: glideDuration,
+          curve: MotionTokens.easeOut,
+          builder: (context, scale, childWidget) => Transform.scale(
+            scale: scale,
+            child: Opacity(
+              opacity: ((scale - 0.94) / 0.06).clamp(0.0, 1.0),
+              child: childWidget,
+            ),
+          ),
+          child: Container(
           margin: const EdgeInsets.all(8),
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
           constraints: const BoxConstraints(maxWidth: 235),
@@ -222,6 +292,7 @@ class ChartFloatingTooltip extends StatelessWidget {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/core/motion/motion_graphics.dart';
+import 'package:mymoney/core/motion/motion_tokens.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/finance_transaction.dart';
 
-enum AddEntryMode { expense, income, transfer }
+enum AddEntryMode { expense, income, transfer, emergency }
 
 class AddTransactionSheet extends StatefulWidget {
   final List<FinanceAccount> accounts;
@@ -22,6 +24,15 @@ class AddTransactionSheet extends StatefulWidget {
     String? note,
   })?
   onSaveTransfer;
+  final Future<void> Function({
+    required String title,
+    required String category,
+    required String method,
+    required double amount,
+    required String reason,
+    String? accountId,
+  })?
+  onSaveEmergency;
   final AddEntryMode initialMode;
   final String? initialTitle;
   final double? initialAmount;
@@ -33,6 +44,7 @@ class AddTransactionSheet extends StatefulWidget {
     required this.onSave,
     this.accounts = const [],
     this.onSaveTransfer,
+    this.onSaveEmergency,
     this.initialMode = AddEntryMode.expense,
     this.initialTitle,
     this.initialAmount,
@@ -48,6 +60,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   late final TextEditingController titleController;
   late final TextEditingController amountController;
   final TextEditingController noteController = TextEditingController();
+  final TextEditingController reasonController = TextEditingController();
 
   late AddEntryMode _mode;
   String category = 'Food';
@@ -56,6 +69,8 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   String? _fromAccountId;
   String? _toAccountId;
   bool isSaving = false;
+  bool _savedSuccess = false;
+  double _swapTurns = 0.0;
 
   static const List<String> _categories = [
     'Food',
@@ -159,7 +174,19 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     titleController.dispose();
     amountController.dispose();
     noteController.dispose();
+    reasonController.dispose();
     super.dispose();
+  }
+
+  Future<void> _finishWithSuccessPulse() async {
+    if (!mounted) return;
+    if (MotionTokens.reducedMotion(context)) {
+      Navigator.pop(context);
+      return;
+    }
+    setState(() => _savedSuccess = true);
+    await Future<void>.delayed(const Duration(milliseconds: 220));
+    if (mounted) Navigator.pop(context);
   }
 
   Future<void> save() async {
@@ -198,7 +225,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
               ? null
               : noteController.text.trim(),
         );
-        if (mounted) Navigator.pop(context);
+        await _finishWithSuccessPulse();
       } catch (e) {
         if (!mounted) return;
         setState(() => isSaving = false);
@@ -217,6 +244,43 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
       return;
     }
 
+    if (_mode == AddEntryMode.emergency) {
+      final reason = reasonController.text.trim();
+      if (reason.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please enter the mandatory emergency reason.'),
+          ),
+        );
+        return;
+      }
+      if (widget.onSaveEmergency == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Emergency handler unavailable.')),
+        );
+        return;
+      }
+      setState(() => isSaving = true);
+      try {
+        await widget.onSaveEmergency!(
+          title: title,
+          category: category,
+          method: method,
+          amount: amount,
+          reason: reason,
+          accountId: _selectedAccountId,
+        );
+        await _finishWithSuccessPulse();
+      } catch (error) {
+        if (!mounted) return;
+        setState(() => isSaving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save emergency payment: $error')),
+        );
+      }
+      return;
+    }
+
     setState(() => isSaving = true);
     try {
       await widget.onSave(
@@ -227,7 +291,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
         isIncome: _mode == AddEntryMode.income,
         accountId: _selectedAccountId,
       );
-      if (mounted) Navigator.pop(context);
+      await _finishWithSuccessPulse();
     } catch (error) {
       if (!mounted) return;
       setState(() => isSaving = false);
@@ -268,33 +332,127 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
               ],
             ),
             const SizedBox(height: 14),
-            SegmentedButton<AddEntryMode>(
-              showSelectedIcon: false,
-              segments: [
-                const ButtonSegment(
-                  value: AddEntryMode.expense,
-                  label: Text('Expense'),
-                  icon: Icon(Icons.arrow_upward, size: 17),
-                ),
-                const ButtonSegment(
-                  value: AddEntryMode.income,
-                  label: Text('Income'),
-                  icon: Icon(Icons.arrow_downward, size: 17),
-                ),
-                if (widget.onSaveTransfer != null)
-                  const ButtonSegment(
-                    value: AddEntryMode.transfer,
-                    label: Text('Transfer'),
-                    icon: Icon(Icons.sync_alt_rounded, size: 17),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final options = <({AddEntryMode mode, String label, IconData icon, Color color})>[
+                  (
+                    mode: AddEntryMode.expense,
+                    label: 'Expense',
+                    icon: Icons.arrow_upward_rounded,
+                    color: theme.colorScheme.error,
                   ),
-              ],
-              selected: {_mode},
-              onSelectionChanged: (value) {
-                setState(() => _mode = value.first);
+                  (
+                    mode: AddEntryMode.income,
+                    label: 'Income',
+                    icon: Icons.arrow_downward_rounded,
+                    color: const Color(0xFF159B70),
+                  ),
+                  if (widget.onSaveTransfer != null)
+                    (
+                      mode: AddEntryMode.transfer,
+                      label: 'Transfer',
+                      icon: Icons.sync_alt_rounded,
+                      color: theme.colorScheme.primary,
+                    ),
+                  if (widget.onSaveEmergency != null)
+                    (
+                      mode: AddEntryMode.emergency,
+                      label: 'Emergency',
+                      icon: Icons.emergency_rounded,
+                      color: theme.colorScheme.error,
+                    ),
+                ];
+                final useGrid = constraints.maxWidth < 430 && options.length > 2;
+                final pillWidth = useGrid
+                    ? (constraints.maxWidth - 8) / 2
+                    : (constraints.maxWidth - (options.length - 1) * 8) /
+                        options.length;
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: options.map((opt) {
+                    final selected = _mode == opt.mode;
+                    return SizedBox(
+                      width: pillWidth,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => setState(() => _mode = opt.mode),
+                        child: AnimatedContainer(
+                          duration: MotionTokens.resolveDuration(
+                            context,
+                            MotionTokens.fast,
+                          ),
+                          curve: MotionTokens.easeOut,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? opt.color.withValues(alpha: 0.14)
+                                : theme.colorScheme.surfaceContainerHighest
+                                      .withValues(alpha: 0.45),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: selected
+                                  ? opt.color
+                                  : theme.colorScheme.outline.withValues(
+                                      alpha: 0.35,
+                                    ),
+                              width: selected ? 1.5 : 1.0,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                opt.icon,
+                                size: 16,
+                                color: selected
+                                    ? opt.color
+                                    : theme.colorScheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  opt.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
+                                    color: selected
+                                        ? opt.color
+                                        : theme.colorScheme.onSurface,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                );
               },
             ),
             const SizedBox(height: 18),
-            if (_mode == AddEntryMode.transfer) ...[
+            AnimatedSize(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                switchInCurve: Curves.easeOutCubic,
+                child: _mode == AddEntryMode.transfer
+                    ? Column(
+                        key: const ValueKey('mode_transfer'),
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
               Container(
                 padding: const EdgeInsets.all(11),
                 decoration: BoxDecoration(
@@ -351,9 +509,15 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                         final tmp = _fromAccountId;
                         _fromAccountId = _toAccountId;
                         _toAccountId = tmp;
+                        _swapTurns += 0.5;
                       });
                     },
-                    icon: const Icon(Icons.swap_vert_rounded),
+                    icon: AnimatedRotation(
+                      turns: _swapTurns,
+                      duration: const Duration(milliseconds: 280),
+                      curve: Curves.easeOutCubic,
+                      child: const Icon(Icons.swap_vert_rounded),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -401,7 +565,13 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                   ),
                 ),
               ],
-            ] else ...[
+                        ],
+                      )
+                    : Column(
+                        key: ValueKey('mode_${_mode.name}'),
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
               TextField(
                 controller: titleController,
                 decoration: const InputDecoration(
@@ -485,23 +655,70 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                   if (value != null) setState(() => method = value);
                 },
               ),
-            ],
+              if (_mode == AddEntryMode.emergency) ...[
+                const SizedBox(height: 14),
+                TextField(
+                  controller: reasonController,
+                  minLines: 2,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Emergency Reason (Required)',
+                    hintText: 'e.g. Medical checkup (excluded from regular budgets)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+                        ],
+                      ),
+              ),
+            ),
             const SizedBox(height: 22),
             SizedBox(
               width: double.infinity,
               height: 52,
               child: FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  backgroundColor: _savedSuccess
+                      ? const Color(0xFF159B70)
+                      : (_mode == AddEntryMode.emergency
+                            ? theme.colorScheme.error
+                            : theme.colorScheme.primary),
                 ),
                 onPressed: isSaving ? null : save,
-                child: Text(
-                  isSaving
-                      ? 'Saving...'
-                      : (_mode == AddEntryMode.transfer
-                            ? 'Confirm Transfer'
-                            : 'Save Transaction'),
-                  style: const TextStyle(fontSize: 16),
+                child: AnimatedSwitcher(
+                  duration: MotionTokens.fast,
+                  child: _savedSuccess
+                      ? const Row(
+                          key: ValueKey('saved_ok'),
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AnimatedCheckmarkGraphic(
+                              color: Colors.white,
+                              size: 20,
+                              strokeWidth: 2.2,
+                              duration: Duration(milliseconds: 220),
+                            ),
+                            SizedBox(width: 8),
+                            Text(
+                              'Saved',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        )
+                      : Text(
+                          isSaving
+                              ? 'Saving...'
+                              : switch (_mode) {
+                                  AddEntryMode.transfer => 'Confirm Transfer',
+                                  AddEntryMode.emergency => 'Save Emergency',
+                                  _ => 'Save Transaction',
+                                },
+                          key: ValueKey('${isSaving}_${_mode.name}'),
+                          style: const TextStyle(fontSize: 16),
+                        ),
                 ),
               ),
             ),

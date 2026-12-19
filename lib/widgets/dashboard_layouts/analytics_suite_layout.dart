@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
+import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
 import 'package:mymoney/widgets/charts/chart_zoom_controller.dart';
 import 'package:mymoney/widgets/charts/interactive_chart_viewport.dart';
@@ -108,12 +109,16 @@ class _AnalyticsSuiteDashboardLayoutState
                 window.startIndex,
                 window.endIndex + 1,
               );
-              return CustomPaint(
-                size: Size.infinite,
-                painter: _AreaMultiSeriesPainter(
-                  points: slice,
-                  primaryColor: palette.accent,
-                  secondaryColor: palette.chart,
+              return AnimatedChartReveal(
+                revealKey: '${dailyPoints.length}_${slice.fold<int>(0, (s, p) => s + p.net.round())}',
+                builder: (context, progress) => CustomPaint(
+                  size: Size.infinite,
+                  painter: _AreaMultiSeriesPainter(
+                    points: slice,
+                    primaryColor: palette.accent,
+                    secondaryColor: palette.chart,
+                    revealProgress: progress,
+                  ),
                 ),
               );
             },
@@ -267,11 +272,11 @@ class _AnalyticsSuiteDashboardLayoutState
           gaugesCard,
         ],
         const SizedBox(height: 16),
-        stackedCatsCard,
+        ScrollReveal(index: 1, child: stackedCatsCard),
         const SizedBox(height: 24),
-        DashboardAccountsSection(data: data),
+        ScrollReveal(index: 2, child: DashboardAccountsSection(data: data)),
         const SizedBox(height: 24),
-        DashboardRecentSection(data: data),
+        ScrollReveal(index: 3, child: DashboardRecentSection(data: data)),
       ],
     );
   }
@@ -330,20 +335,24 @@ class _RadialMetric extends StatelessWidget {
         SizedBox(
           width: 84,
           height: 84,
-          child: CustomPaint(
-            painter: DonutRingPainter(
-              fraction: (percent / 100.0).clamp(0.0, 1.0),
-              color: color,
-              trackColor: trackColor,
-              strokeWidth: 9,
-            ),
-            child: Center(
-              child: Text(
-                '${percent.toStringAsFixed(0)}%',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 16,
-                  color: color,
+          child: AnimatedChartReveal(
+            revealKey: '${label}_${percent.toStringAsFixed(1)}',
+            builder: (context, progress) => CustomPaint(
+              painter: DonutRingPainter(
+                fraction: (percent / 100.0).clamp(0.0, 1.0),
+                color: color,
+                trackColor: trackColor,
+                strokeWidth: 9,
+                revealProgress: progress,
+              ),
+              child: Center(
+                child: Text(
+                  '${(percent * progress).toStringAsFixed(0)}%',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    color: color,
+                  ),
                 ),
               ),
             ),
@@ -364,11 +373,13 @@ class _AreaMultiSeriesPainter extends CustomPainter {
   points;
   final Color primaryColor;
   final Color secondaryColor;
+  final double revealProgress;
 
   const _AreaMultiSeriesPainter({
     required this.points,
     required this.primaryColor,
     required this.secondaryColor,
+    this.revealProgress = 1.0,
   });
 
   @override
@@ -380,6 +391,12 @@ class _AreaMultiSeriesPainter extends CustomPainter {
     if ((maxV - minV).abs() < 1) {
       minV -= 10;
       maxV += 10;
+    }
+
+    final prog = revealProgress.clamp(0.0, 1.0);
+    canvas.save();
+    if (prog < 1.0) {
+      canvas.clipRect(Rect.fromLTWH(0, 0, size.width * prog, size.height));
     }
 
     final linePath = Path();
@@ -420,9 +437,12 @@ class _AreaMultiSeriesPainter extends CustomPainter {
         ..strokeWidth = 2.6
         ..strokeCap = StrokeCap.round,
     );
+    canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant _AreaMultiSeriesPainter oldDelegate) =>
-      oldDelegate.points != points || oldDelegate.primaryColor != primaryColor;
+      oldDelegate.points != points ||
+      oldDelegate.primaryColor != primaryColor ||
+      oldDelegate.revealProgress != revealProgress;
 }

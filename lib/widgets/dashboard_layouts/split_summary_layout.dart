@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
+import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/dashboard_layouts/dashboard_shared_widgets.dart';
 
 /// Preset 4: Split Summary Panel (Admin V30)
@@ -147,9 +148,9 @@ class SplitSummaryDashboardLayout extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        DashboardQuickActionsBar(data: data),
+        ScrollReveal(index: 1, child: DashboardQuickActionsBar(data: data)),
         const SizedBox(height: 22),
-        DashboardRecentSection(data: data, maxItems: 7),
+        ScrollReveal(index: 2, child: DashboardRecentSection(data: data, maxItems: 7)),
       ],
     );
 

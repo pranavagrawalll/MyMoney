@@ -3,6 +3,7 @@ import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/screens/calendar_screen.dart';
 import 'package:mymoney/theme/app_theme.dart';
+import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/transaction_tile.dart';
 
 class TransactionsScreen extends StatefulWidget {
@@ -743,14 +744,18 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               ],
             ),
             const SizedBox(height: 14),
-            if (_viewMode == 'Calendar')
-              CalendarViewSection(
-                transactions: widget.allTransactions,
-                palette: widget.palette,
-                currency: widget.currency,
-                embedded: true,
-              )
-            else ...[
+            AnimatedTabStage(
+              activeKey: ValueKey<String>(_viewMode),
+              child: _viewMode == 'Calendar'
+                  ? CalendarViewSection(
+                      transactions: widget.allTransactions,
+                      palette: widget.palette,
+                      currency: widget.currency,
+                      embedded: true,
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
               if (hasFilter) ...[
                 Wrap(
                   spacing: 8,
@@ -835,10 +840,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   ),
                   child: Column(
                     children: [
-                      Icon(
-                        Icons.receipt_long_outlined,
-                        size: 38,
-                        color: theme.colorScheme.onSurfaceVariant,
+                      BreathingAccentIcon(
+                        icon: Icons.receipt_long_outlined,
+                        color: widget.palette.accent,
+                        size: 34,
                       ),
                       const SizedBox(height: 10),
                       Text(
@@ -893,7 +898,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     ),
                   ),
                 ],
-            ],
+                      ],
+                    ),
+            ),
           ],
         ),
       ),

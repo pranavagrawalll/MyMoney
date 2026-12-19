@@ -1,10 +1,14 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/repositories/budget_repository.dart';
+import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
 import 'package:mymoney/widgets/charts/chart_zoom_controller.dart';
 import 'package:mymoney/widgets/charts/interactive_chart_viewport.dart';
+import 'package:mymoney/widgets/undo_delete_toast.dart';
 
 class BudgetScreen extends StatefulWidget {
   final bool embedded;
@@ -24,6 +28,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
   int _monthsLookback = 6;
   bool _loading = true;
   String? _error;
+  BudgetRecord? _pendingDelete;
+  int _undoToken = 0;
 
   @override
   void initState() {
@@ -33,6 +39,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
   @override
   void dispose() {
+    if (_pendingDelete != null) {
+      unawaited(_commitPendingDelete(_pendingDelete!, reload: false));
+    }
     _zoomController.dispose();
     super.dispose();
   }
@@ -81,31 +90,40 @@ class _BudgetScreenState extends State<BudgetScreen> {
     }
   }
 
-  Future<void> _delete(BudgetRecord item) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete budget?'),
-        content: Text(
-          '“${item.name}” will be moved out of your active budgets.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirm == true) {
+  Future<void> _commitPendingDelete(
+    BudgetRecord item, {
+    bool reload = true,
+  }) async {
+    try {
       await _repository.deleteBudget(item.id);
-      await _load();
+      if (reload && mounted) {
+        await _load();
+      }
       widget.onChanged?.call();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not delete budget: $e')),
+        );
+      }
     }
+  }
+
+  Future<void> _delete(BudgetRecord item) async {
+    final prev = _pendingDelete;
+    if (prev != null && prev.id != item.id) {
+      await _commitPendingDelete(prev, reload: false);
+    }
+    if (!mounted) return;
+    setState(() {
+      _pendingDelete = item;
+      _undoToken++;
+    });
+  }
+
+  void _undoPendingDelete() {
+    if (_pendingDelete == null) return;
+    setState(() => _pendingDelete = null);
   }
 
   @override
@@ -171,23 +189,29 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 const SizedBox(height: 18),
                 if (_analytics != null) _analyticsSection(_analytics!),
                 const SizedBox(height: 18),
-                if (_budgets.isEmpty)
+                if (_budgets
+                    .where((b) => _pendingDelete?.id != b.id)
+                    .isEmpty)
                   Container(
                     padding: const EdgeInsets.all(28),
                     decoration: BoxDecoration(
                       color: theme.colorScheme.surfaceContainerLow,
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: const Column(
+                    child: Column(
                       children: [
-                        Icon(Icons.account_balance_wallet_outlined, size: 44),
-                        SizedBox(height: 12),
-                        Text(
+                        BreathingAccentIcon(
+                          icon: Icons.account_balance_wallet_outlined,
+                          color: theme.colorScheme.primary,
+                          size: 36,
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
                           'No budgets created yet',
                           style: TextStyle(fontWeight: FontWeight.bold),
                         ),
-                        SizedBox(height: 6),
-                        Text(
+                        const SizedBox(height: 6),
+                        const Text(
                           'Tap Add Budget to set your first spending limit.',
                           textAlign: TextAlign.center,
                         ),
@@ -195,12 +219,56 @@ class _BudgetScreenState extends State<BudgetScreen> {
                     ),
                   )
                 else
-                  ..._budgets.map(_budgetCard),
+                  ..._budgets.asMap().entries.map(
+                    (e) => AnimatedDeletableItem(
+                      isDeleted: _pendingDelete?.id == e.value.id,
+                      child: AnimatedEntrance(
+                        index: e.key,
+                        child: _budgetCard(e.value),
+                      ),
+                    ),
+                  ),
               ],
             ),
           );
 
-    if (widget.embedded) return body;
+    final withUndoOverlay = CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyZ, meta: true):
+            _undoPendingDelete,
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
+            _undoPendingDelete,
+      },
+      child: Stack(
+        children: [
+          body,
+          if (_pendingDelete != null)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 18,
+              child: Center(
+                child: UndoDeleteBanner(
+                  key: ValueKey('budget_undo_$_undoToken'),
+                  duration: const Duration(seconds: 4),
+                  message: '"${_pendingDelete!.name}" deleted',
+                  accentColor: theme.colorScheme.primary,
+                  onUndo: _undoPendingDelete,
+                  onTimeout: () {
+                    final item = _pendingDelete;
+                    if (item != null) {
+                      setState(() => _pendingDelete = null);
+                      unawaited(_commitPendingDelete(item));
+                    }
+                  },
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+
+    if (widget.embedded) return withUndoOverlay;
 
     return Scaffold(
       appBar: AppBar(
@@ -218,7 +286,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
         icon: const Icon(Icons.add),
         label: const Text('Add Budget'),
       ),
-      body: body,
+      body: withUndoOverlay,
     );
   }
 
@@ -281,56 +349,63 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   style: theme.textTheme.titleSmall,
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  _money(data.totalSpent),
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
+                AnimatedMetricValue(
+                  value: data.totalSpent,
+                  builder: (context, v) => Text(
+                    _money(v),
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
-                InteractiveChartViewport(
-                  controller: _zoomController,
-                  itemCount: months.length,
-                  minVisibleItems: math.min(2, months.length),
-                  height: 195,
-                  leftPlotInset: 48,
-                  rightPlotInset: 10,
-                  title: 'Monthly spending trend',
-                  subtitle: 'Pinch, wheel or use + / − to zoom across months',
-                  tooltipBuilder: (context, window, visIdx, anchorX) {
-                    final visible = months.sublist(
-                      window.startIndex,
-                      window.endIndex + 1,
-                    );
-                    final item = visible[visIdx];
-                    return ChartFloatingTooltip(
-                      title: item.label,
-                      anchorFractionX: anchorX,
-                      rows: [
-                        (
-                          label: 'Spent',
-                          value: _money(item.value),
-                          color: theme.colorScheme.primary,
+                AnimatedChartReveal(
+                  revealKey: '${_monthsLookback}_${data.totalSpent}',
+                  builder: (context, progress) => InteractiveChartViewport(
+                    controller: _zoomController,
+                    itemCount: months.length,
+                    minVisibleItems: math.min(2, months.length),
+                    height: 195,
+                    leftPlotInset: 48,
+                    rightPlotInset: 10,
+                    title: 'Monthly spending trend',
+                    subtitle: 'Pinch, wheel or use + / − to zoom across months',
+                    tooltipBuilder: (context, window, visIdx, anchorX) {
+                      final visible = months.sublist(
+                        window.startIndex,
+                        window.endIndex + 1,
+                      );
+                      final item = visible[visIdx];
+                      return ChartFloatingTooltip(
+                        title: item.label,
+                        anchorFractionX: anchorX,
+                        rows: [
+                          (
+                            label: 'Spent',
+                            value: _money(item.value),
+                            color: theme.colorScheme.primary,
+                          ),
+                        ],
+                      );
+                    },
+                    builder: (context, window, hoveredVisIdx) {
+                      final visible = months.sublist(
+                        window.startIndex,
+                        window.endIndex + 1,
+                      );
+                      return CustomPaint(
+                        painter: _BudgetTrendPainter(
+                          months: visible,
+                          barColor: theme.colorScheme.primary,
+                          gridColor: theme.dividerColor,
+                          labelColor: theme.colorScheme.onSurfaceVariant,
+                          selectedIndex: hoveredVisIdx,
+                          revealProgress: progress,
                         ),
-                      ],
-                    );
-                  },
-                  builder: (context, window, hoveredVisIdx) {
-                    final visible = months.sublist(
-                      window.startIndex,
-                      window.endIndex + 1,
-                    );
-                    return CustomPaint(
-                      painter: _BudgetTrendPainter(
-                        months: visible,
-                        barColor: theme.colorScheme.primary,
-                        gridColor: theme.dividerColor,
-                        labelColor: theme.colorScheme.onSurfaceVariant,
-                        selectedIndex: hoveredVisIdx,
-                      ),
-                      child: const SizedBox.expand(),
-                    );
-                  },
+                        child: const SizedBox.expand(),
+                      );
+                    },
+                  ),
                 ),
               ],
             ),
@@ -385,14 +460,12 @@ class _BudgetScreenState extends State<BudgetScreen> {
                             ],
                           ),
                           const SizedBox(height: 6),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(20),
-                            child: LinearProgressIndicator(
-                              value: ratio,
-                              minHeight: 9,
-                              backgroundColor:
-                                  theme.colorScheme.surfaceContainerHighest,
-                            ),
+                          AnimatedFractionBar(
+                            fraction: ratio,
+                            color: theme.colorScheme.primary,
+                            trackColor:
+                                theme.colorScheme.surfaceContainerHighest,
+                            height: 9,
                           ),
                         ],
                       ),
@@ -449,10 +522,14 @@ class _BudgetScreenState extends State<BudgetScreen> {
         : ratio >= 0.8
         ? Colors.orange.shade700
         : theme.colorScheme.primary;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 13),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+    return LimitWarningPulse(
+      active: ratio >= 0.8,
+      warningColor: progressColor,
+      borderRadius: BorderRadius.circular(14),
+      child: Card(
+        margin: const EdgeInsets.only(bottom: 13),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -501,14 +578,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
               ],
             ),
             const SizedBox(height: 9),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: LinearProgressIndicator(
-                value: ratio.clamp(0.0, 1.0),
-                minHeight: 10,
-                color: progressColor,
-                backgroundColor: theme.colorScheme.surfaceContainerHighest,
-              ),
+            AnimatedFractionBar(
+              fraction: ratio.clamp(0.0, 1.0),
+              color: progressColor,
+              trackColor: theme.colorScheme.surfaceContainerHighest,
+              height: 10,
             ),
             const SizedBox(height: 9),
             Row(
@@ -553,6 +627,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 }
@@ -563,6 +638,7 @@ class _BudgetTrendPainter extends CustomPainter {
   final Color gridColor;
   final Color labelColor;
   final int? selectedIndex;
+  final double revealProgress;
 
   _BudgetTrendPainter({
     required this.months,
@@ -570,6 +646,7 @@ class _BudgetTrendPainter extends CustomPainter {
     required this.gridColor,
     required this.labelColor,
     required this.selectedIndex,
+    this.revealProgress = 1.0,
   });
 
   @override
@@ -609,10 +686,13 @@ class _BudgetTrendPainter extends CustomPainter {
     final barW = math.min(34.0, math.max(8.0, slot * 0.56));
     final ticks = ChartMath.pickTickIndices(months.length, maxTicks: 6).toSet();
 
+    final prog = revealProgress.clamp(0.0, 1.0);
+    var lastLabelRight = -1000.0;
     for (var i = 0; i < months.length; i++) {
       final item = months[i];
+      final barProg = ChartMath.staggeredBarProgress(prog, i, months.length);
       final cx = left + slot * i + slot / 2;
-      final bh = (item.value / maxVal).clamp(0.0, 1.0) * h;
+      final bh = (item.value / maxVal).clamp(0.0, 1.0) * h * barProg;
       final selected = selectedIndex == i;
       canvas.drawRRect(
         RRect.fromRectAndCorners(
@@ -623,11 +703,15 @@ class _BudgetTrendPainter extends CustomPainter {
         Paint()..color = selected ? barColor : barColor.withValues(alpha: 0.78),
       );
       if (ticks.contains(i)) {
-        _paintText(
+        lastLabelRight = ChartMath.paintCenteredXLabel(
           canvas,
-          item.label,
-          Offset(cx - 14, top + h + 6),
-          labelColor,
+          text: item.label,
+          centerX: cx,
+          y: top + h + 6,
+          minLeft: left,
+          maxRight: left + w,
+          color: labelColor,
+          lastRight: lastLabelRight,
           bold: selected,
         );
       }
@@ -657,7 +741,9 @@ class _BudgetTrendPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _BudgetTrendPainter old) =>
-      old.months != months || old.selectedIndex != selectedIndex;
+      old.months != months ||
+      old.selectedIndex != selectedIndex ||
+      old.revealProgress != revealProgress;
 }
 
 class _MonthValue {

@@ -1,8 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/theme/app_theme.dart';
+import 'package:mymoney/widgets/app_animations.dart';
 
 class MoreScreen extends StatelessWidget {
   final ThemePalette palette;
+  final UserAccount? currentAccount;
+  final VoidCallback? onOpenAccount;
   final VoidCallback onOpenStatementImport;
   final VoidCallback onOpenManageAccounts;
   final VoidCallback onOpenRefunds;
@@ -18,6 +22,8 @@ class MoreScreen extends StatelessWidget {
   const MoreScreen({
     super.key,
     required this.palette,
+    this.currentAccount,
+    this.onOpenAccount,
     required this.onOpenStatementImport,
     required this.onOpenManageAccounts,
     required this.onOpenRefunds,
@@ -34,7 +40,17 @@ class MoreScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final account = currentAccount;
     final items = [
+      if (onOpenAccount != null)
+        (
+          title: account == null ? 'Account' : 'Account • @${account.username}',
+          subtitle: account == null
+              ? 'Manage profile, switch accounts, or log out'
+              : '${account.fullName} · ${account.phoneVerified ? 'Phone verified' : 'Phone unverified'} · ${account.emailVerified ? 'Email verified' : 'Email unverified'}',
+          icon: Icons.manage_accounts_rounded,
+          onTap: onOpenAccount!,
+        ),
       (
         title: 'Cards & Accounts Manager',
         subtitle: 'Create & manage named Cash, Cards, and Bank/UPI accounts',
@@ -120,40 +136,43 @@ class MoreScreen extends StatelessWidget {
           style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 18),
-        ...items.map(
-          (item) => Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Material(
-              color: palette.card,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(
-                  color: theme.colorScheme.outline.withValues(alpha: 0.35),
-                ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 4,
-                ),
-                leading: CircleAvatar(
-                  backgroundColor: palette.accent.withValues(alpha: 0.12),
-                  child: Icon(item.icon, color: palette.accent, size: 20),
-                ),
-                title: Text(
-                  item.title,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                subtitle: Text(
-                  item.subtitle,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: theme.colorScheme.onSurfaceVariant,
+        ...items.asMap().entries.map(
+          (entry) => AnimatedEntrance(
+            index: entry.key,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Material(
+                color: palette.card,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(
+                    color: theme.colorScheme.outline.withValues(alpha: 0.35),
                   ),
                 ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: item.onTap,
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  leading: CircleAvatar(
+                    backgroundColor: palette.accent.withValues(alpha: 0.12),
+                    child: Icon(entry.value.icon, color: palette.accent, size: 20),
+                  ),
+                  title: Text(
+                    entry.value.title,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    entry.value.subtitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: entry.value.onTap,
+                ),
               ),
             ),
           ),

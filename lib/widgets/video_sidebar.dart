@@ -76,7 +76,6 @@ class VideoNavigationSidebar extends StatefulWidget {
 
 class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
   final TextEditingController _searchController = TextEditingController();
-  final MenuController _flyOutController = MenuController();
   String _searchQuery = '';
   bool _accordionExpanded = true;
 
@@ -109,8 +108,8 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
 
     final isFloating = widget.style == SidebarStyle.floatingPillAccordion;
     final sidebarBody = AnimatedContainer(
-      duration: const Duration(milliseconds: 240),
-      curve: Curves.easeOutCubic,
+      duration: const Duration(milliseconds: 340),
+      curve: const Cubic(0.22, 1.0, 0.36, 1.0),
       width: effectiveWidth,
       margin: isFloating
           ? const EdgeInsets.fromLTRB(10, 10, 4, 10)
@@ -666,7 +665,8 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                 onTap: () => widget.onSelectTab(index),
                 borderRadius: BorderRadius.circular(14),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
+                  duration: const Duration(milliseconds: 280),
+                  curve: const Cubic(0.22, 1.0, 0.36, 1.0),
                   padding: EdgeInsets.symmetric(
                     horizontal: collapsed ? 0 : 12,
                     vertical: 11,
@@ -690,8 +690,8 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                   child: collapsed
                       ? Center(
                           child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 240),
-                            curve: Curves.easeOutBack,
+                            duration: const Duration(milliseconds: 300),
+                            curve: const Cubic(0.22, 1.0, 0.36, 1.0),
                             width: 40,
                             height: 40,
                             decoration: BoxDecoration(
@@ -731,7 +731,8 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                       : Row(
                           children: [
                             AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
+                              duration: const Duration(milliseconds: 280),
+                              curve: const Cubic(0.22, 1.0, 0.36, 1.0),
                               width: 3.5,
                               height: selected ? 18 : 0,
                               margin: EdgeInsets.only(right: selected ? 9 : 0),
@@ -793,7 +794,18 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
         if (!collapsed) ...[
           const SizedBox(height: 12),
           if (widget.style == SidebarStyle.collapsibleFlyOut)
-            _buildFlyOutToolsTrigger(context, palette)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
+              child: Text(
+                'WORKSPACE TOOLS',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.0,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            )
           else
             _buildAccordionToolsHeader(context, palette),
           if (widget.style == SidebarStyle.collapsibleFlyOut ||
@@ -868,110 +880,6 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
           ],
         ],
       ],
-    );
-  }
-
-  Widget _buildFlyOutToolsTrigger(BuildContext context, ThemePalette palette) {
-    final theme = Theme.of(context);
-    return MenuAnchor(
-      controller: _flyOutController,
-      alignmentOffset: const Offset(12, 0),
-      menuChildren: [
-        MenuItemButton(
-          leadingIcon: const Icon(Icons.account_balance_wallet_outlined),
-          onPressed: () => widget.onSelectSearchHit(
-            const GlobalSearchHit(
-              kind: GlobalSearchKind.section,
-              title: 'Budget Planner',
-              subtitle: 'Budgets',
-              icon: Icons.account_balance_wallet_outlined,
-              targetTab: 2,
-              subSectionHint: 'Budgets',
-            ),
-          ),
-          child: const Text('Budget Planner'),
-        ),
-        MenuItemButton(
-          leadingIcon: const Icon(Icons.receipt_long_outlined),
-          onPressed: () => widget.onSelectSearchHit(
-            const GlobalSearchHit(
-              kind: GlobalSearchKind.section,
-              title: 'Refunds & Interest',
-              subtitle: 'Refunds',
-              icon: Icons.receipt_long_outlined,
-              targetTab: 2,
-              subSectionHint: 'Refunds',
-            ),
-          ),
-          child: const Text('Refunds & Interest'),
-        ),
-        MenuItemButton(
-          leadingIcon: const Icon(Icons.notifications_active_outlined),
-          onPressed: () => widget.onSelectSearchHit(
-            const GlobalSearchHit(
-              kind: GlobalSearchKind.section,
-              title: 'Autopay Reminders',
-              subtitle: 'Autopay',
-              icon: Icons.notifications_active_outlined,
-              targetTab: 2,
-              subSectionHint: 'Autopay',
-            ),
-          ),
-          child: const Text('Autopay Reminders'),
-        ),
-        MenuItemButton(
-          leadingIcon: const Icon(Icons.show_chart_rounded),
-          onPressed: () => widget.onSelectSearchHit(
-            const GlobalSearchHit(
-              kind: GlobalSearchKind.section,
-              title: 'Live Markets',
-              subtitle: 'Market Watch',
-              icon: Icons.show_chart_rounded,
-              targetTab: 3,
-              subSectionHint: 'Market Watch',
-            ),
-          ),
-          child: const Text('Live Markets'),
-        ),
-        if (widget.onOpenTrash != null)
-          MenuItemButton(
-            leadingIcon: const Icon(Icons.delete_outline_rounded),
-            onPressed: widget.onOpenTrash,
-            child: const Text('Trash & Recovery'),
-          ),
-      ],
-      builder: (context, controller, child) {
-        return InkWell(
-          onHover: (hovering) {
-            if (hovering && !controller.isOpen) controller.open();
-          },
-          onTap: () => controller.isOpen ? controller.close() : controller.open(),
-          borderRadius: BorderRadius.circular(10),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'WORKSPACE TOOLS',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.0,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                Icon(
-                  Icons.open_in_new_rounded,
-                  size: 13,
-                  color: palette.accent,
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 

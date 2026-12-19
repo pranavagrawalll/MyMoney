@@ -1,8 +1,13 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/models/autopay_mandate.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/repositories/autopay_repository.dart';
 import 'package:mymoney/theme/app_theme.dart';
+import 'package:mymoney/widgets/app_animations.dart';
+import 'package:mymoney/widgets/undo_delete_toast.dart';
 
 class AutopayScreen extends StatefulWidget {
   final ThemePalette? palette;
@@ -29,12 +34,22 @@ class _AutopayScreenState extends State<AutopayScreen> {
   List<AutopayMandate> _mandates = [];
   bool _loading = true;
   String? _error;
+  AutopayMandate? _pendingDelete;
+  int _undoToken = 0;
 
   @override
   void initState() {
     super.initState();
     _repo = widget.repository ?? AutopayRepository();
     _loadData();
+  }
+
+  @override
+  void dispose() {
+    if (_pendingDelete != null) {
+      unawaited(_commitPendingDelete(_pendingDelete!, reload: false));
+    }
+    super.dispose();
   }
 
   ThemePalette _effectivePalette(BuildContext context) {
@@ -489,35 +504,49 @@ class _AutopayScreenState extends State<AutopayScreen> {
     await _loadData();
   }
 
-  Future<void> _deleteMandate(AutopayMandate m) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Remove Auto-Debit'),
-        content: Text('Delete recurring mandate "${m.name}"?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
+  Future<void> _commitPendingDelete(
+    AutopayMandate m, {
+    bool reload = true,
+  }) async {
+    try {
       await _repo.deleteMandate(m.id);
-      await _loadData();
+      if (reload && mounted) {
+        await _loadData();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not delete auto-debit: $e')),
+        );
+      }
     }
+  }
+
+  Future<void> _deleteMandate(AutopayMandate m) async {
+    final prev = _pendingDelete;
+    if (prev != null && prev.id != m.id) {
+      await _commitPendingDelete(prev, reload: false);
+    }
+    if (!mounted) return;
+    setState(() {
+      _pendingDelete = m;
+      _undoToken++;
+    });
+  }
+
+  void _undoPendingDelete() {
+    if (_pendingDelete == null) return;
+    setState(() => _pendingDelete = null);
   }
 
   @override
   Widget build(BuildContext context) {
     final palette = _effectivePalette(context);
     final theme = Theme.of(context);
-    final activeMandates = _mandates.where((m) => m.isActive).toList();
+    final visibleMandates = _pendingDelete == null
+        ? _mandates
+        : _mandates.where((m) => m.id != _pendingDelete!.id).toList();
+    final activeMandates = visibleMandates.where((m) => m.isActive).toList();
     final upcomingAlerts = activeMandates
         .where((m) => m.isWithinAlertWindow())
         .toList();
@@ -603,15 +632,59 @@ class _AutopayScreenState extends State<AutopayScreen> {
                   _buildUpcomingAlertsBanner(context, palette, upcomingAlerts),
                 ],
                 const SizedBox(height: 14),
-                if (_mandates.isEmpty)
+                if (visibleMandates.isEmpty)
                   _buildEmptyState(context, palette)
                 else
-                  ..._mandates.map((m) => _buildMandateCard(context, palette, m)),
+                  ..._mandates.asMap().entries.map(
+                    (e) => AnimatedDeletableItem(
+                      isDeleted: _pendingDelete?.id == e.value.id,
+                      child: AnimatedEntrance(
+                        index: e.key,
+                        child: _buildMandateCard(context, palette, e.value),
+                      ),
+                    ),
+                  ),
               ],
             ),
           );
 
-    if (widget.embedded) return body;
+    final withUndo = CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyZ, meta: true):
+            _undoPendingDelete,
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
+            _undoPendingDelete,
+      },
+      child: Stack(
+        children: [
+          body,
+          if (_pendingDelete != null)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 18,
+              child: Center(
+                child: UndoDeleteBanner(
+                  key: ValueKey('autopay_undo_$_undoToken'),
+                  duration: const Duration(seconds: 4),
+                  message: '"${_pendingDelete!.name}" deleted',
+                  accentColor: palette.accent,
+                  onUndo: _undoPendingDelete,
+                  onTimeout: () {
+                    final item = _pendingDelete;
+                    if (item != null) {
+                      setState(() => _pendingDelete = null);
+                      unawaited(_commitPendingDelete(item));
+                    }
+                  },
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+
+    if (widget.embedded) return withUndo;
 
     return Scaffold(
       backgroundColor: palette.background,
@@ -627,7 +700,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
           ),
         ],
       ),
-      body: body,
+      body: withUndo,
     );
   }
 

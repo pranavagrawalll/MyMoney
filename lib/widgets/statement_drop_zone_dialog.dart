@@ -2,6 +2,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/core/motion/motion_graphics.dart';
+import 'package:mymoney/core/motion/motion_tokens.dart';
 
 typedef StatementFilePickerFn = Future<({String name, Uint8List bytes})?> Function();
 
@@ -119,55 +121,72 @@ class _AnimatedDropZoneDialogState extends State<_AnimatedDropZoneDialog>
               },
               child: InkWell(
                 onTap: _selectAndAnimate,
-                borderRadius: BorderRadius.circular(24),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 280),
-                  curve: Curves.easeOutCubic,
-                  width: isDone ? 190 : double.infinity,
-                  height: 78,
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  decoration: BoxDecoration(
-                    color: isDone
-                        ? const Color(0xFF159B70)
-                        : isHover
-                        ? widget.accentColor.withValues(alpha: 0.12)
-                        : theme.colorScheme.surfaceContainerHighest.withValues(
-                            alpha: 0.35,
-                          ),
-                    borderRadius: BorderRadius.circular(isDone ? 999 : 22),
-                  ),
-                  child: CustomPaint(
-                    painter: isDone || isUploading
-                        ? null
-                        : _DashedBorderPainter(
-                            color: isHover
-                                ? widget.accentColor
-                                : theme.colorScheme.outline,
-                            radius: 22,
-                          ),
-                    child: Center(
+                borderRadius: BorderRadius.circular(isDone ? 999 : 22),
+                child: AnimatedScale(
+                  scale: isHover ? 1.015 : 1.0,
+                  duration: const Duration(milliseconds: 240),
+                  curve: MotionTokens.easeOut,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 340),
+                    curve: Curves.easeOutCubic,
+                    width: isDone ? 190 : double.infinity,
+                    height: 78,
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      color: isDone
+                          ? const Color(0xFF159B70)
+                          : isHover
+                          ? widget.accentColor.withValues(alpha: 0.12)
+                          : theme.colorScheme.surfaceContainerHighest.withValues(
+                              alpha: 0.35,
+                            ),
+                      borderRadius: BorderRadius.circular(isDone ? 999 : 22),
+                    ),
+                    child: CustomPaint(
+                      painter: isDone || isUploading
+                          ? null
+                          : _DashedBorderPainter(
+                              color: isHover
+                                  ? widget.accentColor
+                                  : theme.colorScheme.outline,
+                              radius: 22,
+                            ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 240),
+                      switchInCurve: Curves.easeOutBack,
                       child: isDone
-                          ? const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.check_circle_outline_rounded,
-                                  color: Colors.white,
-                                  size: 22,
-                                ),
-                                SizedBox(width: 8),
-                                Text(
-                                  'Uploaded',
-                                  style: TextStyle(
+                          ? TweenAnimationBuilder<double>(
+                              key: const ValueKey('upload_done'),
+                              tween: Tween<double>(begin: 0.72, end: 1.0),
+                              duration: const Duration(milliseconds: 300),
+                              curve: Curves.elasticOut,
+                              builder: (context, scale, child) =>
+                                  Transform.scale(scale: scale, child: child),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  AnimatedCheckmarkGraphic(
                                     color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15,
+                                    size: 22,
+                                    strokeWidth: 2.3,
                                   ),
-                                ),
-                              ],
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'Uploaded',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             )
                           : isUploading
                           ? AnimatedBuilder(
+                              key: const ValueKey('uploading'),
                               animation: _progressController,
                               builder: (_, _) {
                                 final pct =
@@ -177,10 +196,21 @@ class _AnimatedDropZoneDialogState extends State<_AnimatedDropZoneDialog>
                                   children: [
                                     Row(
                                       children: [
-                                        Icon(
-                                          Icons.cloud_upload_outlined,
-                                          size: 18,
-                                          color: widget.accentColor,
+                                        Transform.translate(
+                                          offset: Offset(
+                                            0,
+                                            -2.5 *
+                                                (1.0 -
+                                                    ((_progressController.value *
+                                                                2) -
+                                                            1.0)
+                                                        .abs()),
+                                          ),
+                                          child: Icon(
+                                            Icons.cloud_upload_outlined,
+                                            size: 18,
+                                            color: widget.accentColor,
+                                          ),
                                         ),
                                         const SizedBox(width: 8),
                                         Expanded(
@@ -217,12 +247,17 @@ class _AnimatedDropZoneDialogState extends State<_AnimatedDropZoneDialog>
                               },
                             )
                           : Row(
+                              key: const ValueKey('upload_idle'),
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(
-                                  Icons.upload_file_rounded,
-                                  color: widget.accentColor,
-                                  size: 22,
+                                AnimatedScale(
+                                  scale: isHover ? 1.14 : 1.0,
+                                  duration: const Duration(milliseconds: 180),
+                                  child: Icon(
+                                    Icons.upload_file_rounded,
+                                    color: widget.accentColor,
+                                    size: 22,
+                                  ),
                                 ),
                                 const SizedBox(width: 10),
                                 Flexible(
@@ -242,8 +277,10 @@ class _AnimatedDropZoneDialogState extends State<_AnimatedDropZoneDialog>
                                 ),
                               ],
                             ),
+                      ),
                     ),
                   ),
+                ),
                 ),
               ),
             ),
@@ -269,8 +306,8 @@ class _DashedBorderPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rrect = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      Radius.circular(radius),
+      (Offset.zero & size).deflate(0.8),
+      Radius.circular(radius > 0.8 ? radius - 0.8 : 0.0),
     );
     final path = Path()..addRRect(rrect);
     final paint = Paint()

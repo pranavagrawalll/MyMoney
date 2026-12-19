@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
+import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/dashboard_layouts/dashboard_shared_widgets.dart';
 
 /// Preset 2: Portal Glass (Tender Portal / Physio Clinic)
@@ -82,11 +83,15 @@ class PortalGlassDashboardLayout extends StatelessWidget {
           SizedBox(
             height: 140,
             width: double.infinity,
-            child: CustomPaint(
-              painter: RisingBarsPainter(
-                bars: bars,
-                barColor: palette.chart,
-                highlightColor: palette.accent,
+            child: AnimatedChartReveal(
+              revealKey: bars.map((b) => b.value.round()).join('_'),
+              builder: (context, progress) => CustomPaint(
+                painter: RisingBarsPainter(
+                  bars: bars,
+                  barColor: palette.chart,
+                  highlightColor: palette.accent,
+                  revealProgress: progress,
+                ),
               ),
             ),
           ),
@@ -136,33 +141,37 @@ class PortalGlassDashboardLayout extends StatelessWidget {
             SizedBox(
               width: 114,
               height: 114,
-              child: CustomPaint(
-                painter: DonutRingPainter(
-                  fraction: budgetPct / 100.0,
-                  color: progressColor,
-                  trackColor: palette.chart.withValues(alpha: 0.16),
-                  strokeWidth: 12,
-                ),
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '${budgetPct.toStringAsFixed(0)}%',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: progressColor,
+              child: AnimatedChartReveal(
+                revealKey: budgetPct.toStringAsFixed(1),
+                builder: (context, progress) => CustomPaint(
+                  painter: DonutRingPainter(
+                    fraction: budgetPct / 100.0,
+                    color: progressColor,
+                    trackColor: palette.chart.withValues(alpha: 0.16),
+                    strokeWidth: 12,
+                    revealProgress: progress,
+                  ),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${(budgetPct * progress).toStringAsFixed(0)}%',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: progressColor,
+                          ),
                         ),
-                      ),
-                      Text(
-                        'used',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: theme.colorScheme.onSurfaceVariant,
+                        Text(
+                          'used',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -294,15 +303,18 @@ class PortalGlassDashboardLayout extends StatelessWidget {
                     style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
                   ),
                 ),
-                Text(
-                  CurrencyFormatter.format(
-                    data.totalInvestedAmount,
-                    currency: data.currency,
-                  ),
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: palette.accent,
-                    fontSize: 15,
+                AnimatedMetricValue(
+                  value: data.totalInvestedAmount,
+                  builder: (context, v) => Text(
+                    CurrencyFormatter.format(
+                      v,
+                      currency: data.currency,
+                    ),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: palette.accent,
+                      fontSize: 15,
+                    ),
                   ),
                 ),
               ],
@@ -310,9 +322,9 @@ class PortalGlassDashboardLayout extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        DashboardAccountsSection(data: data),
+        ScrollReveal(index: 2, child: DashboardAccountsSection(data: data)),
         const SizedBox(height: 24),
-        DashboardRecentSection(data: data),
+        ScrollReveal(index: 3, child: DashboardRecentSection(data: data)),
       ],
     );
   }

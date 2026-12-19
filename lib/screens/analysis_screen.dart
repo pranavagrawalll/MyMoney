@@ -7,6 +7,7 @@ import 'package:mymoney/screens/emergency_screen.dart';
 import 'package:mymoney/screens/refund_tracker_screen.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
+import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/financial_analysis_charts.dart';
 
 class AnalysisScreen extends StatefulWidget {
@@ -104,12 +105,15 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           const SizedBox(height: 6),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              CurrencyFormatter.format(amount, currency: widget.currency),
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: color,
+            child: AnimatedMetricValue(
+              value: amount,
+              builder: (context, v) => Text(
+                CurrencyFormatter.format(v, currency: widget.currency),
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
               ),
             ),
           ),
@@ -154,14 +158,11 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           ],
         ),
         const SizedBox(height: 7),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: LinearProgressIndicator(
-            value: max <= 0 ? 0 : (amount / max).clamp(0.0, 1.0),
-            minHeight: 10,
-            backgroundColor: widget.palette.chart.withValues(alpha: 0.14),
-            color: color,
-          ),
+        AnimatedFractionBar(
+          fraction: max <= 0 ? 0 : (amount / max).clamp(0.0, 1.0),
+          color: color,
+          trackColor: widget.palette.chart.withValues(alpha: 0.14),
+          height: 10,
         ),
       ],
     );
@@ -513,7 +514,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           ),
         ),
         Expanded(
-          child: switch (_section) {
+          child: AnimatedTabStage(
+            activeKey: ValueKey<String>(_section),
+            child: switch (_section) {
             'Budgets' => Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 22),
                 child: BudgetScreen(
@@ -708,6 +711,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 ),
               ),
           },
+          ),
         ),
       ],
     );

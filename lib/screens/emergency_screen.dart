@@ -1,12 +1,16 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/theme/app_theme.dart';
+import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
 import 'package:mymoney/widgets/charts/chart_zoom_controller.dart';
 import 'package:mymoney/widgets/charts/interactive_chart_viewport.dart';
 import 'package:mymoney/widgets/transaction_tile.dart';
+import 'package:mymoney/widgets/undo_delete_toast.dart';
 
 /// Emergency spending screen / panel with budget-exclusion guardrails,
 /// interactive zoomable trend visualization, and mandatory-reason log.
@@ -36,11 +40,39 @@ class EmergencyScreen extends StatefulWidget {
 
 class _EmergencyScreenState extends State<EmergencyScreen> {
   final ChartZoomController _zoomController = ChartZoomController();
+  Transaction? _pendingDelete;
+  final Set<String> _committedDeletedIds = {};
+  int _undoToken = 0;
 
   @override
   void dispose() {
+    if (_pendingDelete != null) {
+      unawaited(widget.onDeleteTransaction(_pendingDelete!));
+    }
     _zoomController.dispose();
     super.dispose();
+  }
+
+  Future<void> _handleDelete(Transaction tx) async {
+    if (widget.embedded) {
+      await widget.onDeleteTransaction(tx);
+      return;
+    }
+    final prev = _pendingDelete;
+    if (prev != null && prev.id != tx.id) {
+      _committedDeletedIds.add(prev.id);
+      await widget.onDeleteTransaction(prev);
+    }
+    if (!mounted) return;
+    setState(() {
+      _pendingDelete = tx;
+      _undoToken++;
+    });
+  }
+
+  void _undoPendingDelete() {
+    if (_pendingDelete == null) return;
+    setState(() => _pendingDelete = null);
   }
 
   List<_EmergencyMonthPoint> _monthlySeries(List<Transaction> items) {
@@ -89,19 +121,29 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final emergencyTransactions =
-        widget.allTransactions.where((item) => item.isEmergency).toList()
+        widget.allTransactions
+            .where(
+              (item) =>
+                  item.isEmergency && !_committedDeletedIds.contains(item.id),
+            )
+            .toList()
           ..sort((a, b) => b.date.compareTo(a.date));
-    final total = emergencyTransactions.fold<double>(
+    final visibleEmergency = _pendingDelete == null
+        ? emergencyTransactions
+        : emergencyTransactions
+            .where((t) => t.id != _pendingDelete!.id)
+            .toList();
+    final total = visibleEmergency.fold<double>(
       0,
       (sum, item) => sum + item.amount,
     );
     final now = DateTime.now();
-    final monthlyTotal = emergencyTransactions
+    final monthlyTotal = visibleEmergency
         .where(
           (item) => item.date.year == now.year && item.date.month == now.month,
         )
         .fold<double>(0, (sum, item) => sum + item.amount);
-    final series = _monthlySeries(emergencyTransactions);
+    final series = _monthlySeries(visibleEmergency);
 
     final content = SingleChildScrollView(
       padding: widget.embedded
@@ -174,56 +216,60 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                   color: theme.colorScheme.outline.withValues(alpha: 0.4),
                 ),
               ),
-              child: InteractiveChartViewport(
-                controller: _zoomController,
-                itemCount: series.length,
-                minVisibleItems: math.min(2, series.length),
-                height: 205,
-                leftPlotInset: 48,
-                rightPlotInset: 10,
-                title: 'Emergency Spend Trend',
-                subtitle: 'Monthly timeline • Pinch, wheel or use + / − to zoom',
-                tooltipBuilder: (context, window, visIdx, anchorX) {
-                  final slice = series.sublist(
-                    window.startIndex,
-                    window.endIndex + 1,
-                  );
-                  final item = slice[visIdx];
-                  return ChartFloatingTooltip(
-                    title: item.label,
-                    anchorFractionX: anchorX,
-                    rows: [
-                      (
-                        label: 'Emergency Spend',
-                        value: '${widget.currency}${item.amount.toStringAsFixed(0)}',
-                        color: theme.colorScheme.error,
+              child: AnimatedChartReveal(
+                revealKey: '${series.length}_${total.round()}',
+                builder: (context, progress) => InteractiveChartViewport(
+                  controller: _zoomController,
+                  itemCount: series.length,
+                  minVisibleItems: math.min(2, series.length),
+                  height: 205,
+                  leftPlotInset: 48,
+                  rightPlotInset: 10,
+                  title: 'Emergency Spend Trend',
+                  subtitle: 'Monthly timeline • Pinch, wheel or use + / − to zoom',
+                  tooltipBuilder: (context, window, visIdx, anchorX) {
+                    final slice = series.sublist(
+                      window.startIndex,
+                      window.endIndex + 1,
+                    );
+                    final item = slice[visIdx];
+                    return ChartFloatingTooltip(
+                      title: item.label,
+                      anchorFractionX: anchorX,
+                      rows: [
+                        (
+                          label: 'Emergency Spend',
+                          value: '${widget.currency}${item.amount.toStringAsFixed(0)}',
+                          color: theme.colorScheme.error,
+                        ),
+                      ],
+                    );
+                  },
+                  builder: (context, window, hoveredVisIdx) {
+                    final visible = series.sublist(
+                      window.startIndex,
+                      window.endIndex + 1,
+                    );
+                    return CustomPaint(
+                      painter: _EmergencyBarPainter(
+                        points: visible,
+                        barColor: theme.brightness == Brightness.dark
+                            ? const Color(0xFFFF7A6B)
+                            : const Color(0xFFE16D55),
+                        gridColor: theme.dividerColor,
+                        labelColor: theme.colorScheme.onSurfaceVariant,
+                        selectedIndex: hoveredVisIdx,
+                        revealProgress: progress,
                       ),
-                    ],
-                  );
-                },
-                builder: (context, window, hoveredVisIdx) {
-                  final visible = series.sublist(
-                    window.startIndex,
-                    window.endIndex + 1,
-                  );
-                  return CustomPaint(
-                    painter: _EmergencyBarPainter(
-                      points: visible,
-                      barColor: theme.brightness == Brightness.dark
-                          ? const Color(0xFFFF7A6B)
-                          : const Color(0xFFE16D55),
-                      gridColor: theme.dividerColor,
-                      labelColor: theme.colorScheme.onSurfaceVariant,
-                      selectedIndex: hoveredVisIdx,
-                    ),
-                    child: const SizedBox.expand(),
-                  );
-                },
+                      child: const SizedBox.expand(),
+                    );
+                  },
+                ),
               ),
             ),
           ],
           const SizedBox(height: 20),
-          if (emergencyTransactions.isEmpty)
+          if (visibleEmergency.isEmpty)
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(24),
@@ -234,16 +280,20 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                   color: theme.colorScheme.outline.withValues(alpha: 0.38),
                 ),
               ),
-              child: const Column(
+              child: Column(
                 children: [
-                  Icon(Icons.emergency_outlined, size: 36),
-                  SizedBox(height: 10),
-                  Text(
+                  BreathingAccentIcon(
+                    icon: Icons.emergency_outlined,
+                    color: widget.palette.accent,
+                    size: 34,
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
                     'No emergency payments yet.',
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
-                  SizedBox(height: 4),
-                  Text(
+                  const SizedBox(height: 4),
+                  const Text(
                     'Use Add Emergency to record an urgent payment with its mandatory reason.',
                     textAlign: TextAlign.center,
                   ),
@@ -252,29 +302,33 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
             )
           else
             ...emergencyTransactions.map(
-              (item) => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TransactionTile(
-                    transaction: item,
-                    palette: widget.palette,
-                    currency: widget.currency,
-                    selectable: false,
-                    onEditEmergency: () => widget.onEditEmergency(item),
-                    onDelete: () => widget.onDeleteTransaction(item),
-                  ),
-                  if ((item.emergencyReason ?? '').isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-                      child: Text(
-                        'Reason: ${item.emergencyReason}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: theme.colorScheme.onSurfaceVariant,
+              (item) => AnimatedDeletableItem(
+                isDeleted: _pendingDelete?.id == item.id,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TransactionTile(
+                      transaction: item,
+                      palette: widget.palette,
+                      currency: widget.currency,
+                      selectable: false,
+                      isCollapsed: _pendingDelete?.id == item.id,
+                      onEditEmergency: () => widget.onEditEmergency(item),
+                      onDelete: () => _handleDelete(item),
+                    ),
+                    if ((item.emergencyReason ?? '').isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                        child: Text(
+                          'Reason: ${item.emergencyReason}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
         ],
@@ -282,14 +336,51 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     );
 
     if (widget.embedded) return content;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Emergency Spending')),
-      body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1050),
-            child: content,
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyZ, meta: true):
+            _undoPendingDelete,
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
+            _undoPendingDelete,
+      },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Emergency Spending')),
+        body: SafeArea(
+          child: Stack(
+            children: [
+              Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1050),
+                  child: content,
+                ),
+              ),
+              if (_pendingDelete != null)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 18,
+                  child: Center(
+                    child: UndoDeleteBanner(
+                      key: ValueKey('emergency_undo_$_undoToken'),
+                      duration: const Duration(seconds: 4),
+                      message: '"${_pendingDelete!.title}" deleted',
+                      accentColor: widget.palette.accent,
+                      onUndo: _undoPendingDelete,
+                      onTimeout: () {
+                        final tx = _pendingDelete;
+                        if (tx != null) {
+                          setState(() {
+                            _committedDeletedIds.add(tx.id);
+                            _pendingDelete = null;
+                          });
+                          unawaited(widget.onDeleteTransaction(tx));
+                        }
+                      },
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -343,6 +434,7 @@ class _EmergencyBarPainter extends CustomPainter {
   final Color gridColor;
   final Color labelColor;
   final int? selectedIndex;
+  final double revealProgress;
 
   _EmergencyBarPainter({
     required this.points,
@@ -350,6 +442,7 @@ class _EmergencyBarPainter extends CustomPainter {
     required this.gridColor,
     required this.labelColor,
     required this.selectedIndex,
+    this.revealProgress = 1.0,
   });
 
   @override
@@ -389,10 +482,13 @@ class _EmergencyBarPainter extends CustomPainter {
     final barW = math.min(34.0, math.max(6.0, slot * 0.56));
     final tickIndices = ChartMath.pickTickIndices(points.length, maxTicks: 6).toSet();
 
+    final prog = revealProgress.clamp(0.0, 1.0);
+    var lastLabelRight = -1000.0;
     for (var i = 0; i < points.length; i++) {
       final p = points[i];
+      final barProg = ChartMath.staggeredBarProgress(prog, i, points.length);
       final cx = left + slot * i + slot / 2;
-      final bh = (p.amount / maxVal).clamp(0.0, 1.0) * h;
+      final bh = (p.amount / maxVal).clamp(0.0, 1.0) * h * barProg;
       final selected = selectedIndex == i;
       final rect = RRect.fromRectAndCorners(
         Rect.fromLTWH(cx - barW / 2, top + h - bh, barW, math.max(2.0, bh)),
@@ -413,11 +509,15 @@ class _EmergencyBarPainter extends CustomPainter {
         );
       }
       if (tickIndices.contains(i)) {
-        _paintText(
+        lastLabelRight = ChartMath.paintCenteredXLabel(
           canvas,
-          p.label,
-          Offset(cx - 18, top + h + 6),
-          labelColor,
+          text: p.label,
+          centerX: cx,
+          y: top + h + 6,
+          minLeft: left,
+          maxRight: left + w,
+          color: labelColor,
+          lastRight: lastLabelRight,
           bold: selected,
         );
       }
@@ -447,5 +547,7 @@ class _EmergencyBarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _EmergencyBarPainter old) =>
-      old.points != points || old.selectedIndex != selectedIndex;
+      old.points != points ||
+      old.selectedIndex != selectedIndex ||
+      old.revealProgress != revealProgress;
 }

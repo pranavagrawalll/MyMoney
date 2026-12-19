@@ -221,9 +221,9 @@ void main() {
           expect(find.text('Budget Planner'), findsNothing);
         } else {
           expect(find.text('WORKSPACE TOOLS'), findsOneWidget);
-          await tester.tap(find.text('WORKSPACE TOOLS'));
-          await tester.pumpAndSettle();
-          expect(find.text('Trash & Recovery'), findsWidgets);
+          expect(find.byIcon(Icons.open_in_new_rounded), findsNothing);
+          expect(find.text('Budget Planner'), findsOneWidget);
+          expect(find.text('Trash & Recovery'), findsOneWidget);
         }
       }
     });

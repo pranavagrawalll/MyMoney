@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/refund_record.dart';
@@ -7,6 +9,8 @@ import 'package:mymoney/repositories/refund_repository.dart';
 import 'package:mymoney/services/refund_interest_service.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
+import 'package:mymoney/widgets/app_animations.dart';
+import 'package:mymoney/widgets/undo_delete_toast.dart';
 
 class RefundTrackerScreen extends StatefulWidget {
   final ThemePalette? palette;
@@ -49,6 +53,8 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
   bool _fetchingRate = false;
   String? _error;
   String _statusFilter = 'All'; // All | pending | received
+  RefundRecord? _pendingDelete;
+  int _undoToken = 0;
 
   @override
   void initState() {
@@ -65,6 +71,9 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
 
   @override
   void dispose() {
+    if (_pendingDelete != null) {
+      unawaited(_commitPendingDelete(_pendingDelete!, reload: false));
+    }
     if (_ownsInterestService) {
       _interestService.close();
     }
@@ -668,39 +677,54 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
     }
   }
 
-  Future<void> _deleteEntry(RefundRecord record) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Remove Refund Entry'),
-        content: Text('Delete tracker entry for "${record.source}"?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
+  Future<void> _commitPendingDelete(
+    RefundRecord record, {
+    bool reload = true,
+  }) async {
+    try {
       await _repo.deleteRefund(record.id);
-      await _loadData();
+      if (reload && mounted) {
+        await _loadData();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not delete refund entry: $e')),
+        );
+      }
     }
+  }
+
+  Future<void> _deleteEntry(RefundRecord record) async {
+    final prev = _pendingDelete;
+    if (prev != null && prev.id != record.id) {
+      await _commitPendingDelete(prev, reload: false);
+    }
+    if (!mounted) return;
+    setState(() {
+      _pendingDelete = record;
+      _undoToken++;
+    });
+  }
+
+  void _undoPendingDelete() {
+    if (_pendingDelete == null) return;
+    setState(() => _pendingDelete = null);
   }
 
   @override
   Widget build(BuildContext context) {
     final palette = _effectivePalette(context);
     final theme = Theme.of(context);
-    final summary = RefundPortfolioSummary.fromRecords(_records);
+    final visibleRecords = _pendingDelete == null
+        ? _records
+        : _records.where((r) => r.id != _pendingDelete!.id).toList();
+    final summary = RefundPortfolioSummary.fromRecords(visibleRecords);
     final filtered = _records.where((r) {
       if (_statusFilter == 'All') return true;
       return r.status == _statusFilter;
     }).toList();
+    final hasVisibleFiltered = filtered.any((r) => r.id != _pendingDelete?.id);
 
     final body = _loading
         ? const Center(child: CircularProgressIndicator())
@@ -796,15 +820,59 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                if (filtered.isEmpty)
+                if (!hasVisibleFiltered)
                   _buildEmptyState(context, palette)
                 else
-                  ...filtered.map((r) => _buildRefundCard(context, palette, r)),
+                  ...filtered.asMap().entries.map(
+                    (e) => AnimatedDeletableItem(
+                      isDeleted: _pendingDelete?.id == e.value.id,
+                      child: AnimatedEntrance(
+                        index: e.key,
+                        child: _buildRefundCard(context, palette, e.value),
+                      ),
+                    ),
+                  ),
               ],
             ),
           );
 
-    if (widget.embedded) return body;
+    final withUndo = CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyZ, meta: true):
+            _undoPendingDelete,
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
+            _undoPendingDelete,
+      },
+      child: Stack(
+        children: [
+          body,
+          if (_pendingDelete != null)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 18,
+              child: Center(
+                child: UndoDeleteBanner(
+                  key: ValueKey('refund_undo_$_undoToken'),
+                  duration: const Duration(seconds: 4),
+                  message: '"${_pendingDelete!.source}" deleted',
+                  accentColor: palette.accent,
+                  onUndo: _undoPendingDelete,
+                  onTimeout: () {
+                    final item = _pendingDelete;
+                    if (item != null) {
+                      setState(() => _pendingDelete = null);
+                      unawaited(_commitPendingDelete(item));
+                    }
+                  },
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+
+    if (widget.embedded) return withUndo;
 
     return Scaffold(
       backgroundColor: palette.background,
@@ -820,7 +888,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
           ),
         ],
       ),
-      body: body,
+      body: withUndo,
     );
   }
 
@@ -833,33 +901,37 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
     final items = [
       (
         label: 'Total Refund Expected',
-        value: _fmtAmount(summary.totalExpected),
+        numValue: summary.totalExpected,
+        format: (double v) => _fmtAmount(v),
         sub:
             '${summary.pendingCount} pending • ${summary.receivedCount} settled',
         color: palette.accent,
       ),
       (
         label: 'Total Time Blocked',
-        value: '${summary.totalDaysBlocked} days',
-        sub: 'Across ${_records.length} tracker entries',
+        numValue: summary.totalDaysBlocked.toDouble(),
+        format: (double v) => '${v.round()} days',
+        sub: 'Across ${summary.totalDaysBlocked > 0 ? _records.length : _records.length} tracker entries',
         color: const Color(0xFFF59E0B),
       ),
       (
         label: 'Total Refund Received',
-        value: _fmtAmount(summary.totalReceived),
+        numValue: summary.totalReceived,
+        format: (double v) => _fmtAmount(v),
         sub: 'Informational unless logged',
         color: const Color(0xFF10B981),
       ),
       (
         label: 'Total Est. Interest',
-        value: _fmtAmount(summary.totalEstimatedInterest),
+        numValue: summary.totalEstimatedInterest,
+        format: (double v) => _fmtAmount(v),
         sub: 'Institution opportunity cost',
         color: palette.chart,
       ),
       (
         label: 'Net Difference',
-        value:
-            '${summary.totalDifference >= 0 ? '+' : ''}${_fmtAmount(summary.totalDifference)}',
+        numValue: summary.totalDifference,
+        format: (double v) => '${v >= 0 ? '+' : ''}${_fmtAmount(v)}',
         sub: 'Actual vs expected + interest',
         color: summary.totalDifference >= 0
             ? const Color(0xFF10B981)
@@ -876,51 +948,58 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
         return Wrap(
           spacing: 10,
           runSpacing: 10,
-          children: items.map((item) {
+          children: items.asMap().entries.map((entry) {
+            final item = entry.value;
             return SizedBox(
               width: cardWidth,
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: palette.card,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: theme.colorScheme.outline.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.label,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
-                      ),
+              child: ScrollReveal(
+                index: entry.key,
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: palette.card,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: theme.colorScheme.outline.withValues(alpha: 0.35),
                     ),
-                    const SizedBox(height: 6),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        item.value,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.label,
                         style: TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.bold,
-                          color: item.color,
+                          fontSize: 11.5,
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      item.sub,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: theme.colorScheme.onSurfaceVariant,
+                      const SizedBox(height: 6),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: AnimatedMetricValue(
+                          value: item.numValue,
+                          builder: (context, v) => Text(
+                            item.format(v),
+                            style: TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.bold,
+                              color: item.color,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      Text(
+                        item.sub,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
+import 'package:mymoney/widgets/app_animations.dart';
 
 class TransactionTile extends StatelessWidget {
   final Transaction transaction;
@@ -100,12 +101,9 @@ class TransactionTile extends StatelessWidget {
             currency: currency,
           );
 
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 240),
-      curve: Curves.easeOutCubic,
-      child: isCollapsed
-          ? const SizedBox.shrink()
-          : Container(
+    return AnimatedDeletableItem(
+      isDeleted: isCollapsed,
+      child: Container(
               margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
@@ -206,7 +204,12 @@ class TransactionTile extends StatelessWidget {
                       children: [
                         Icon(Icons.edit_outlined),
                         SizedBox(width: 10),
-                        Text('Edit emergency payment'),
+                        Flexible(
+                          child: Text(
+                            'Edit emergency payment',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -216,7 +219,12 @@ class TransactionTile extends StatelessWidget {
                     children: [
                       Icon(Icons.delete_outline),
                       SizedBox(width: 10),
-                      Text('Move to Trash'),
+                      Flexible(
+                        child: Text(
+                          'Move to Trash',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                   ),
                 ),

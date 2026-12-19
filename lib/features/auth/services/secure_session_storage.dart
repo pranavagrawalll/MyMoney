@@ -1,0 +1,172 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Stores session tokens and active account metadata using
+/// [FlutterSecureStorage] on supported devices, with a graceful local fallback
+/// for unsigned macOS dev builds (-34018 Keychain entitlement) and unit tests.
+class SecureSessionStorage {
+  SecureSessionStorage({
+    FlutterSecureStorage? secureStorage,
+    this.fallbackDirectoryResolver,
+  }) : _secureStorage =
+           secureStorage ?? const FlutterSecureStorage();
+
+  final FlutterSecureStorage _secureStorage;
+  final String? Function()? fallbackDirectoryResolver;
+
+  static const String _activeAccountKey = 'mymoney_secure_active_account_id';
+  static const String _signedInAccountsKey =
+      'mymoney_secure_signed_in_account_ids';
+  static const String _sessionTokenPrefix = 'mymoney_secure_token_';
+  static const String _fallbackPrefsPrefix = 'mymoney_secure_fallback_';
+
+  Future<String?> readActiveAccountId() => _read(_activeAccountKey);
+
+  Future<void> writeActiveAccountId(String? accountId) async {
+    if (accountId == null || accountId.isEmpty) {
+      await _delete(_activeAccountKey);
+    } else {
+      await _write(_activeAccountKey, accountId);
+    }
+  }
+
+  Future<List<String>> readSignedInAccountIds() async {
+    final raw = await _read(_signedInAccountsKey);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final list = jsonDecode(raw) as List<dynamic>;
+      return list.whereType<String>().where((id) => id.isNotEmpty).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> writeSignedInAccountIds(List<String> ids) async {
+    final unique = ids.toSet().where((e) => e.isNotEmpty).toList();
+    await _write(_signedInAccountsKey, jsonEncode(unique));
+  }
+
+  Future<String> issueSessionToken(String accountId) async {
+    final random = Random.secure();
+    final bytes = List<int>.generate(24, (_) => random.nextInt(256));
+    final token = base64UrlEncode(bytes);
+    await _write('$_sessionTokenPrefix$accountId', token);
+    return token;
+  }
+
+  Future<bool> hasSessionToken(String accountId) async {
+    final token = await _read('$_sessionTokenPrefix$accountId');
+    return token != null && token.isNotEmpty;
+  }
+
+  Future<void> revokeSessionToken(String accountId) =>
+      _delete('$_sessionTokenPrefix$accountId');
+
+  Future<String?> _read(String key) async {
+    try {
+      final value = await _secureStorage.read(key: key);
+      if (value != null) return value;
+    } on MissingPluginException {
+      // Headless widget/unit tests fallback below.
+    } on PlatformException {
+      // Unsigned macOS Keychain builds can raise -34018; fallback safely.
+    } catch (_) {
+      // Fallback below.
+    }
+    return _readFallback(key);
+  }
+
+  Future<void> _write(String key, String value) async {
+    var wroteToSecure = false;
+    try {
+      await _secureStorage.write(key: key, value: value);
+      wroteToSecure = true;
+    } on MissingPluginException {
+      // Fallback handles persistence in tests.
+    } on PlatformException {
+      // Unsigned macOS dev builds use local fallback file/prefs.
+    } catch (_) {
+      // Fallback below.
+    }
+    if (!wroteToSecure) {
+      await _writeFallback(key, value);
+    }
+  }
+
+  Future<void> _delete(String key) async {
+    try {
+      await _secureStorage.delete(key: key);
+    } catch (_) {
+      // Ignore secure storage platform errors when clearing.
+    }
+    await _deleteFallback(key);
+  }
+
+  Future<String?> _readFallback(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    final prefVal = prefs.getString('$_fallbackPrefsPrefix$key');
+    if (prefVal != null) return prefVal;
+
+    final dirPath = fallbackDirectoryResolver?.call();
+    if (dirPath != null) {
+      final file = File(p.join(dirPath, '.session_vault.json'));
+      if (await file.exists()) {
+        try {
+          final map =
+              jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+          return map[key] as String?;
+        } catch (_) {
+          return null;
+        }
+      }
+    }
+    return null;
+  }
+
+  Future<void> _writeFallback(String key, String value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('$_fallbackPrefsPrefix$key', value);
+
+    final dirPath = fallbackDirectoryResolver?.call();
+    if (dirPath != null) {
+      final file = File(p.join(dirPath, '.session_vault.json'));
+      await file.parent.create(recursive: true);
+      Map<String, dynamic> map = {};
+      if (await file.exists()) {
+        try {
+          map = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+        } catch (_) {
+          map = {};
+        }
+      }
+      map[key] = value;
+      await file.writeAsString(jsonEncode(map));
+    }
+  }
+
+  Future<void> _deleteFallback(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('$_fallbackPrefsPrefix$key');
+
+    final dirPath = fallbackDirectoryResolver?.call();
+    if (dirPath != null) {
+      final file = File(p.join(dirPath, '.session_vault.json'));
+      if (await file.exists()) {
+        try {
+          final map =
+              jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+          map.remove(key);
+          await file.writeAsString(jsonEncode(map));
+        } catch (_) {
+          // Ignore malformed fallback vault during delete.
+        }
+      }
+    }
+  }
+}

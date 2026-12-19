@@ -1,6 +1,11 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/repositories/account_repository.dart';
+import 'package:mymoney/widgets/app_animations.dart';
+import 'package:mymoney/widgets/undo_delete_toast.dart';
 
 /// Multi-card and multi-account manager using simple, non-sensitive identifiers
 /// and custom names (e.g. "Card 1", "HDFC Savings") — never storing card numbers or CVVs.
@@ -17,11 +22,21 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
   final AccountRepository _repository = AccountRepository();
   List<FinanceAccount> _accounts = [];
   bool _loading = true;
+  FinanceAccount? _pendingDelete;
+  int _undoToken = 0;
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    if (_pendingDelete != null) {
+      unawaited(_commitPendingDelete(_pendingDelete!, reload: false));
+    }
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -162,44 +177,68 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
     }
   }
 
+  Future<void> _commitPendingDelete(
+    FinanceAccount account, {
+    bool reload = true,
+  }) async {
+    try {
+      await _repository.deleteAccount(account.id);
+      if (reload && mounted) {
+        await _load();
+      }
+      widget.onChanged?.call();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not remove account: $e')),
+        );
+      }
+    }
+  }
+
   Future<void> _deleteAccount(FinanceAccount account) async {
-    if (_accounts.length <= 1) {
+    final activeCount =
+        _accounts.where((a) => _pendingDelete?.id != a.id).length;
+    if (activeCount <= 1) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('At least one money account must remain active.')),
+        const SnackBar(
+          content: Text('At least one money account must remain active.'),
+        ),
       );
       return;
     }
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Move "${account.name}" to Trash?'),
-        content: const Text(
-          'Existing transaction history remains linked and restorable from Trash.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Move to Trash'),
-          ),
-        ],
-      ),
-    );
-    if (confirm != true) return;
-    await _repository.deleteAccount(account.id);
-    await _load();
-    widget.onChanged?.call();
+    final prev = _pendingDelete;
+    if (prev != null && prev.id != account.id) {
+      await _commitPendingDelete(prev, reload: false);
+    }
+    if (!mounted) return;
+    setState(() {
+      _pendingDelete = account;
+      _undoToken++;
+    });
+  }
+
+  void _undoPendingDelete() {
+    if (_pendingDelete == null) return;
+    setState(() => _pendingDelete = null);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final total = _accounts.fold<double>(0, (s, a) => s + a.balance);
+    final visibleAccounts = _pendingDelete == null
+        ? _accounts
+        : _accounts.where((a) => a.id != _pendingDelete!.id).toList();
+    final total = visibleAccounts.fold<double>(0, (s, a) => s + a.balance);
 
-    return SafeArea(
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyZ, meta: true):
+            _undoPendingDelete,
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
+            _undoPendingDelete,
+      },
+      child: SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           20,
@@ -237,7 +276,7 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Total Balance across ${_accounts.length} accounts: ₹${total.toStringAsFixed(2)}',
+                'Total Balance across ${visibleAccounts.length} accounts: ₹${total.toStringAsFixed(2)}',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.primary,
                   fontWeight: FontWeight.w700,
@@ -245,49 +284,88 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
               ),
               const SizedBox(height: 12),
               Expanded(
-                child: _loading
-                    ? const Center(child: CircularProgressIndicator())
-                    : ListView.builder(
-                        itemCount: _accounts.length,
-                        itemBuilder: (context, index) {
-                          final a = _accounts[index];
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                child: Icon(_iconFor(a.type), size: 20),
-                              ),
-                              title: Text(
-                                a.name,
-                                style: const TextStyle(fontWeight: FontWeight.w700),
-                              ),
-                              subtitle: Text(
-                                '${a.type} • ₹${a.balance.toStringAsFixed(2)}',
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    tooltip: 'Rename',
-                                    icon: const Icon(Icons.edit_outlined, size: 19),
-                                    onPressed: () => _openForm(existing: a),
+                child: Stack(
+                  children: [
+                    _loading
+                        ? const Center(child: CircularProgressIndicator())
+                        : ListView.builder(
+                            itemCount: _accounts.length,
+                            itemBuilder: (context, index) {
+                              final a = _accounts[index];
+                              return AnimatedDeletableItem(
+                                isDeleted: _pendingDelete?.id == a.id,
+                                child: Card(
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  child: ListTile(
+                                    leading: CircleAvatar(
+                                      child: Icon(_iconFor(a.type), size: 20),
+                                    ),
+                                    title: Text(
+                                      a.name,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      '${a.type} • ₹${a.balance.toStringAsFixed(2)}',
+                                    ),
+                                    trailing: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        IconButton(
+                                          tooltip: 'Rename',
+                                          icon: const Icon(
+                                            Icons.edit_outlined,
+                                            size: 19,
+                                          ),
+                                          onPressed: () =>
+                                              _openForm(existing: a),
+                                        ),
+                                        IconButton(
+                                          tooltip: 'Move to Trash',
+                                          icon: const Icon(
+                                            Icons.delete_outline,
+                                            size: 19,
+                                          ),
+                                          onPressed: () => _deleteAccount(a),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  IconButton(
-                                    tooltip: 'Move to Trash',
-                                    icon: const Icon(Icons.delete_outline, size: 19),
-                                    onPressed: () => _deleteAccount(a),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
+                                ),
+                              );
+                            },
+                          ),
+                    if (_pendingDelete != null)
+                      Positioned(
+                        left: 4,
+                        right: 4,
+                        bottom: 8,
+                        child: Center(
+                          child: UndoDeleteBanner(
+                            key: ValueKey('acct_undo_$_undoToken'),
+                            duration: const Duration(seconds: 4),
+                            message: '"${_pendingDelete!.name}" deleted',
+                            accentColor: theme.colorScheme.primary,
+                            onUndo: _undoPendingDelete,
+                            onTimeout: () {
+                              final acct = _pendingDelete;
+                              if (acct != null) {
+                                setState(() => _pendingDelete = null);
+                                unawaited(_commitPendingDelete(acct));
+                              }
+                            },
+                          ),
+                        ),
                       ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
       ),
+    ),
     );
   }
 }

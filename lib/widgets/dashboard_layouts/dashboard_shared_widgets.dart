@@ -6,6 +6,8 @@ import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/repositories/budget_repository.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
+import 'package:mymoney/widgets/app_animations.dart';
+import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
 import 'package:mymoney/widgets/transaction_tile.dart';
 
 class DashboardViewData {
@@ -220,16 +222,19 @@ class DashboardHeroBalanceCard extends StatelessWidget {
           const SizedBox(height: 12),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              CurrencyFormatter.format(
-                data.totalBalance,
-                currency: data.currency,
-                decimals: 2,
-              ),
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 34,
-                fontWeight: FontWeight.w800,
+            child: AnimatedMetricValue(
+              value: data.totalBalance,
+              builder: (context, animated) => Text(
+                CurrencyFormatter.format(
+                  animated,
+                  currency: data.currency,
+                  decimals: 2,
+                ),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 34,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ),
@@ -435,9 +440,15 @@ class DashboardSummaryKpiCard extends StatelessWidget {
           const SizedBox(height: 4),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              CurrencyFormatter.format(amount, currency: currency),
-              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+            child: AnimatedMetricValue(
+              value: amount,
+              builder: (context, animated) => Text(
+                CurrencyFormatter.format(animated, currency: currency),
+                style: const TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
           ),
         ],
@@ -531,69 +542,72 @@ class DashboardBudgetCard extends StatelessWidget {
         ? Colors.orange.shade700
         : palette.accent;
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(20),
-      onTap: data.onOpenBudget,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: palette.card,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: theme.colorScheme.outline.withValues(alpha: 0.35),
+    return LimitWarningPulse(
+      active: budget.isOverspent || isNearLimit,
+      warningColor: statusColor,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: data.onOpenBudget,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: palette.card,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: (budget.isOverspent || isNearLimit)
+                  ? statusColor.withValues(alpha: 0.55)
+                  : theme.colorScheme.outline.withValues(alpha: 0.35),
+            ),
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.account_balance_wallet_outlined,
-                  size: 18,
-                  color: statusColor,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    budget.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
-                Text(
-                  '${(ratio * 100).clamp(0, 999).toStringAsFixed(0)}%',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.account_balance_wallet_outlined,
+                    size: 18,
                     color: statusColor,
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: LinearProgressIndicator(
-                value: ratio.clamp(0.0, 1.0),
-                minHeight: 8,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      budget.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${(ratio * 100).clamp(0, 999).toStringAsFixed(0)}%',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: statusColor,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              AnimatedFractionBar(
+                fraction: ratio.clamp(0.0, 1.0),
                 color: statusColor,
-                backgroundColor: palette.chart.withValues(alpha: 0.14),
+                trackColor: palette.chart.withValues(alpha: 0.14),
+                height: 8,
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Spent ${CurrencyFormatter.format(budget.spent, currency: data.currency)} of ${CurrencyFormatter.format(budget.amount, currency: data.currency)}',
-              style: TextStyle(
-                fontSize: 12,
-                color: theme.colorScheme.onSurfaceVariant,
+              const SizedBox(height: 8),
+              Text(
+                'Spent ${CurrencyFormatter.format(budget.spent, currency: data.currency)} of ${CurrencyFormatter.format(budget.amount, currency: data.currency)}',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -849,12 +863,14 @@ class DonutRingPainter extends CustomPainter {
   final Color color;
   final Color trackColor;
   final double strokeWidth;
+  final double revealProgress;
 
   const DonutRingPainter({
     required this.fraction,
     required this.color,
     required this.trackColor,
     this.strokeWidth = 11,
+    this.revealProgress = 1.0,
   });
 
   @override
@@ -870,7 +886,9 @@ class DonutRingPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
     canvas.drawCircle(center, radius, trackPaint);
 
-    final sweep = fraction.clamp(0.0, 1.0) * 2 * math.pi;
+    final sweep = (fraction.clamp(0.0, 1.0) * revealProgress.clamp(0.0, 1.0)) *
+        2 *
+        math.pi;
     if (sweep > 0) {
       final arcPaint = Paint()
         ..color = color
@@ -891,16 +909,19 @@ class DonutRingPainter extends CustomPainter {
   bool shouldRepaint(covariant DonutRingPainter oldDelegate) =>
       oldDelegate.fraction != fraction ||
       oldDelegate.color != color ||
-      oldDelegate.trackColor != trackColor;
+      oldDelegate.trackColor != trackColor ||
+      oldDelegate.revealProgress != revealProgress;
 }
 
 class MultiSliceDonutPainter extends CustomPainter {
   final List<({double value, Color color})> slices;
   final Color emptyTrackColor;
+  final double revealProgress;
 
   const MultiSliceDonutPainter({
     required this.slices,
     required this.emptyTrackColor,
+    this.revealProgress = 1.0,
   });
 
   @override
@@ -923,14 +944,16 @@ class MultiSliceDonutPainter extends CustomPainter {
       return;
     }
 
+    final prog = revealProgress.clamp(0.0, 1.0);
     var start = -math.pi / 2;
     for (final s in slices) {
       if (s.value <= 0) continue;
-      final sweep = (s.value / total) * 2 * math.pi;
+      final sweep = (s.value / total) * 2 * math.pi * prog;
+      if (sweep <= 0) continue;
       canvas.drawArc(
         Rect.fromCircle(center: center, radius: radius),
         start,
-        math.max(0.05, sweep - 0.04),
+        math.max(0.04, sweep - 0.03),
         false,
         Paint()
           ..color = s.color
@@ -938,24 +961,27 @@ class MultiSliceDonutPainter extends CustomPainter {
           ..strokeWidth = stroke
           ..strokeCap = StrokeCap.round,
       );
-      start += sweep;
+      start += (s.value / total) * 2 * math.pi * prog;
     }
   }
 
   @override
   bool shouldRepaint(covariant MultiSliceDonutPainter oldDelegate) =>
-      oldDelegate.slices != slices;
+      oldDelegate.slices != slices ||
+      oldDelegate.revealProgress != revealProgress;
 }
 
 class RisingBarsPainter extends CustomPainter {
   final List<({String label, double value})> bars;
   final Color barColor;
   final Color highlightColor;
+  final double revealProgress;
 
   const RisingBarsPainter({
     required this.bars,
     required this.barColor,
     required this.highlightColor,
+    this.revealProgress = 1.0,
   });
 
   @override
@@ -964,10 +990,12 @@ class RisingBarsPainter extends CustomPainter {
     final maxVal = bars.fold<double>(1.0, (m, b) => math.max(m, b.value));
     final slotW = size.width / bars.length;
     final barW = math.min(28.0, slotW * 0.56);
+    final prog = revealProgress.clamp(0.0, 1.0);
 
     for (var i = 0; i < bars.length; i++) {
       final frac = (bars[i].value / maxVal).clamp(0.08, 1.0);
-      final barH = frac * (size.height - 8);
+      final barProg = ChartMath.staggeredBarProgress(prog, i, bars.length);
+      final barH = math.max(3.0, frac * (size.height - 8) * barProg);
       final left = i * slotW + (slotW - barW) / 2;
       final top = size.height - barH;
       final rect = RRect.fromRectAndCorners(
@@ -986,5 +1014,7 @@ class RisingBarsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant RisingBarsPainter oldDelegate) =>
-      oldDelegate.bars != bars || oldDelegate.barColor != barColor;
+      oldDelegate.bars != bars ||
+      oldDelegate.barColor != barColor ||
+      oldDelegate.revealProgress != revealProgress;
 }
