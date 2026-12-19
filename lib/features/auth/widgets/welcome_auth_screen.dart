@@ -272,14 +272,20 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
           ),
         );
         if (verifyEmailNow == true && mounted) {
+          OtpVerificationResult? captured;
           final verified = await launchPhoneOrEmailOtpScreen(
             context: context,
             account: account,
             mode: OtpChannelMode.verifyEmail,
             gateway: widget.otpGateway,
+            onVerifiedResult: (res) => captured = res,
           );
           if (verified) {
-            await widget.authService.markEmailVerified();
+            await widget.authService.markEmailVerified(
+              cloudUserId: captured?.cloudUserId,
+              accessToken: captured?.accessToken,
+              refreshToken: captured?.refreshToken,
+            );
           }
         }
       }

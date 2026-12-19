@@ -4,6 +4,7 @@ import 'local_fs_stub.dart' if (dart.library.io) 'local_fs_io.dart' as impl;
 /// in physical directories while Flutter Web safely uses in-browser storage.
 abstract final class LocalVaultFs {
   static bool get supportsFilesystem => impl.supportsFilesystem;
+  static bool get isTestEnvironment => impl.isTestEnvironment;
 
   static Future<void> ensureDir(String path) => impl.ensureDir(path);
 

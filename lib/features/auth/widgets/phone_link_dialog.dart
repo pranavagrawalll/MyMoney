@@ -202,6 +202,7 @@ Future<bool> launchPhoneOrEmailOtpScreen({
   required UserAccount account,
   required OtpChannelMode mode,
   OtpDeliveryGateway? gateway,
+  void Function(OtpVerificationResult result)? onVerifiedResult,
 }) async {
   final dest = mode == OtpChannelMode.verifyPhone
       ? account.formattedPhone
@@ -217,6 +218,7 @@ Future<bool> launchPhoneOrEmailOtpScreen({
         destination: dest,
         maskedDestination: masked,
         gateway: gateway,
+        onVerifiedResult: onVerifiedResult,
       ),
     ),
   );

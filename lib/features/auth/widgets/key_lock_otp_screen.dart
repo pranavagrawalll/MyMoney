@@ -7,7 +7,6 @@ import 'package:mymoney/core/motion/motion_tokens.dart';
 import 'package:mymoney/features/auth/services/otp_delivery_service.dart';
 import 'package:mymoney/features/auth/widgets/key_lock_painters.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
-import 'package:mymoney/features/sync/widgets/cloud_sync_sheet.dart';
 
 enum _OtpVisualPhase {
   entering,
@@ -25,6 +24,7 @@ class KeyLockOtpScreen extends StatefulWidget {
   final OtpDeliveryGateway? gateway;
   final bool autoSubmitOnSixthDigit;
   final String? titleOverride;
+  final void Function(OtpVerificationResult result)? onVerifiedResult;
 
   const KeyLockOtpScreen({
     super.key,
@@ -34,6 +34,7 @@ class KeyLockOtpScreen extends StatefulWidget {
     this.gateway,
     this.autoSubmitOnSixthDigit = true,
     this.titleOverride,
+    this.onVerifiedResult,
   });
 
   @override
@@ -196,13 +197,6 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
     }
   }
 
-  Future<void> _openProviderConfig() async {
-    final saved = await showCloudAndOtpConfigDialog(context: context);
-    if (saved == null || !mounted) return;
-    _resolvedGateway = OtpGatewayFactory.resolve(saved);
-    await _sendInitialChallenge();
-  }
-
   void _startResendCooldown(DateTime nextResendAt) {
     _resendTimer?.cancel();
     final diff = nextResendAt.difference(DateTime.now()).inSeconds;
@@ -316,6 +310,7 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
     _challenge = challenge.copyWith(attemptsRemaining: result.attemptsRemaining);
 
     if (result.success) {
+      widget.onVerifiedResult?.call(result);
       setState(() {
         _statusMessage = 'Perfect fit · signed in securely';
       });
@@ -547,29 +542,18 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
                                   ],
                                 ),
                                 const SizedBox(height: 10),
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  children: [
-                                    FilledButton.icon(
-                                      onPressed: _openProviderConfig,
-                                      style: FilledButton.styleFrom(
-                                        backgroundColor: const Color(0xFF064E3B),
-                                        foregroundColor: const Color(0xFFF6E6B4),
-                                      ),
-                                      icon: const Icon(
-                                        Icons.settings_outlined,
-                                        size: 16,
-                                      ),
-                                      label: const Text('Configure OTP Provider'),
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: OutlinedButton.icon(
+                                    onPressed: _sendingChallenge
+                                        ? null
+                                        : _sendInitialChallenge,
+                                    icon: const Icon(
+                                      Icons.refresh_rounded,
+                                      size: 16,
                                     ),
-                                    OutlinedButton(
-                                      onPressed: _sendingChallenge
-                                          ? null
-                                          : _sendInitialChallenge,
-                                      child: const Text('Retry Send'),
-                                    ),
-                                  ],
+                                    label: const Text('Retry Send'),
+                                  ),
                                 ),
                               ],
                             ),

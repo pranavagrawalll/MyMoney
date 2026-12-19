@@ -4,7 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
+import 'package:mymoney/features/auth/services/secure_session_storage.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
+import 'package:mymoney/features/sync/services/supabase_auth_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -34,13 +36,18 @@ class CloudSyncService extends ChangeNotifier {
   CloudSyncService({
     AppDatabase? database,
     http.Client? client,
+    SecureSessionStorage? sessionStorage,
   }) : _database = database ?? AppDatabase.instance,
-       _client = client ?? http.Client();
+       _hasCustomClient = client != null,
+       _client = client ?? http.Client(),
+       _sessionStorage = sessionStorage ?? SecureSessionStorage();
 
   static final CloudSyncService instance = CloudSyncService();
 
   final AppDatabase _database;
+  final bool _hasCustomClient;
   final http.Client _client;
+  final SecureSessionStorage _sessionStorage;
 
   bool _isSyncing = false;
   DateTime? _lastSyncedAt;
@@ -108,8 +115,8 @@ class CloudSyncService extends ChangeNotifier {
     try {
       final config = configOverride ?? await CloudSyncConfig.load();
       if (!config.hasSupabase) {
-        final msg =
-            'Local-only mode: configure free Supabase Sync to sync across macOS, Android & Web.';
+        const msg =
+            'Cloud sync is not active yet. Your data remains safely saved on this device.';
         _lastStatusMessage = msg;
         return CloudSyncResult(
           success: false,
@@ -121,36 +128,106 @@ class CloudSyncService extends ChangeNotifier {
       }
 
       final db = await _database.database;
-      final token = bearerTokenOverride ?? config.supabaseAnonKey.trim();
-      final headers = {
+      final bridge = SupabaseAuthBridge(client: _client);
+
+      var cloudSession = await _sessionStorage.readCloudSession(account.id);
+      if ((cloudSession == null || cloudSession.accessToken.isEmpty) &&
+          cloudSession?.refreshToken.isNotEmpty == true) {
+        final refreshed = await bridge.refreshSession(
+          refreshToken: cloudSession!.refreshToken,
+          config: config,
+        );
+        if (refreshed != null) {
+          cloudSession = refreshed;
+          await _sessionStorage.writeCloudSession(account.id, refreshed);
+        }
+      }
+
+      var token = bearerTokenOverride ?? cloudSession?.accessToken ?? '';
+      var ownerId = cloudSession?.userId ?? account.cloudUserId ?? account.id;
+
+      if (token.isEmpty) {
+        if (_hasCustomClient) {
+          token = config.supabaseAnonKey.trim();
+        } else {
+          final msg = !account.emailVerified
+              ? 'Verify your email in Account to activate Cloud Sync across devices.'
+              : 'Sign out and sign back in while online to activate Cloud Sync.';
+          _lastStatusMessage = msg;
+          return CloudSyncResult(
+            success: false,
+            pushedCount: 0,
+            pulledCount: 0,
+            message: msg,
+            timestamp: DateTime.now(),
+          );
+        }
+      }
+
+      Map<String, String> writeHeaders(String jwt) => {
         'Content-Type': 'application/json',
         'apikey': config.supabaseAnonKey.trim(),
-        'Authorization': 'Bearer $token',
+        'Authorization': 'Bearer $jwt',
         'Prefer': 'resolution=merge-duplicates,return=minimal',
       };
 
       final prefs = await SharedPreferences.getInstance();
       final lastSyncIso = prefs.getString('$_prefLastSyncPrefix${account.id}');
 
+      // Keep cloud profile in sync when authenticated with Supabase Auth.
+      if (cloudSession != null && cloudSession.userId.isNotEmpty) {
+        await bridge.upsertUserProfile(
+          account: account,
+          cloudUserId: cloudSession.userId,
+          accessToken: token,
+          config: config,
+        );
+      }
+
       var pushed = 0;
       var pulled = 0;
 
-      // 1. Push local rows scoped to owner_account_id = account.id
+      // 1. Push local rows scoped to owner_account_id = ownerId (auth.uid)
       for (final table in _syncedTables) {
         final rows = await db.query(table);
         if (rows.isEmpty) continue;
 
         final payload = rows.map((row) {
           final copy = Map<String, dynamic>.from(row);
-          copy['owner_account_id'] = account.id;
+          copy['owner_account_id'] = ownerId;
           copy.remove('sync_status');
+          for (final tsCol in const ['created_at', 'updated_at', 'deleted_at']) {
+            if (copy[tsCol] != null) {
+              copy[tsCol] = _toUtcIso(copy[tsCol].toString());
+            }
+          }
           return copy;
         }).toList();
 
-        final uri = Uri.parse('${config.normalizedSupabaseUrl}/rest/v1/$table');
-        final res = await _client
-            .post(uri, headers: headers, body: jsonEncode(payload))
+        final uri = Uri.parse(
+          '${config.normalizedSupabaseUrl}/rest/v1/$table?on_conflict=owner_account_id,id',
+        );
+        var res = await _client
+            .post(uri, headers: writeHeaders(token), body: jsonEncode(payload))
             .timeout(const Duration(seconds: 20));
+
+        if (res.statusCode == 401 &&
+            cloudSession != null &&
+            cloudSession.refreshToken.isNotEmpty) {
+          final refreshed = await bridge.refreshSession(
+            refreshToken: cloudSession.refreshToken,
+            config: config,
+          );
+          if (refreshed != null && refreshed.accessToken.isNotEmpty) {
+            cloudSession = refreshed;
+            token = refreshed.accessToken;
+            ownerId = refreshed.userId;
+            await _sessionStorage.writeCloudSession(account.id, refreshed);
+            res = await _client
+                .post(uri, headers: writeHeaders(token), body: jsonEncode(payload))
+                .timeout(const Duration(seconds: 20));
+          }
+        }
 
         if (res.statusCode < 200 || res.statusCode >= 300) {
           throw StateError(
@@ -169,7 +246,7 @@ class CloudSyncService extends ChangeNotifier {
       // 2. Pull remote changes updated after last sync (LWW by updated_at)
       for (final table in _syncedTables) {
         final queryParams = <String, String>{
-          'owner_account_id': 'eq.${account.id}',
+          'owner_account_id': 'eq.$ownerId',
           'select': '*',
         };
         if (lastSyncIso != null && lastSyncIso.isNotEmpty) {
@@ -267,111 +344,18 @@ class CloudSyncService extends ChangeNotifier {
     }
   }
 
-  /// Ready-to-run PostgreSQL Row Level Security schema for free-tier Supabase
+  static String _toUtcIso(String raw) {
+    final parsed = DateTime.tryParse(raw.trim());
+    if (parsed == null) return DateTime.now().toUtc().toIso8601String();
+    return parsed.toUtc().toIso8601String();
+  }
+
+  /// PostgreSQL Row Level Security schema deployed on Supabase (`sqfmybmrgkjygxnvwwyo`)
   /// supporting macOS, Android, and Web clients under strict per-user isolation.
   static const String supabaseRlsSchemaSql = '''
--- Run inside your free Supabase SQL Editor to enable cross-platform sync & OTP:
-create table if not exists public.accounts (
-  id text primary key,
-  owner_account_id text not null,
-  name text not null,
-  type text not null,
-  balance double precision not null default 0,
-  currency text not null default 'INR',
-  created_at timestamptz not null,
-  updated_at timestamptz not null,
-  deleted_at timestamptz
-);
-
-create table if not exists public.finance_transactions (
-  id text primary key,
-  owner_account_id text not null,
-  account_id text,
-  title text not null,
-  category text not null,
-  payment_method text not null,
-  amount double precision not null check (amount >= 0),
-  is_income integer not null default 0,
-  transaction_date text not null,
-  description text,
-  is_emergency integer not null default 0,
-  emergency_reason text,
-  created_at timestamptz not null,
-  updated_at timestamptz not null,
-  deleted_at timestamptz
-);
-
-create table if not exists public.transfers (
-  id text primary key,
-  owner_account_id text not null,
-  from_account_id text not null,
-  to_account_id text not null,
-  amount double precision not null check (amount > 0),
-  transfer_date text not null,
-  description text,
-  created_at timestamptz not null,
-  updated_at timestamptz not null,
-  deleted_at timestamptz
-);
-
-create table if not exists public.budgets (
-  id text primary key,
-  owner_account_id text not null,
-  name text not null,
-  amount double precision not null,
-  start_date text not null,
-  end_date text not null,
-  category_id text,
-  budget_scope text not null default 'overall',
-  category_name text,
-  created_at timestamptz not null,
-  updated_at timestamptz not null,
-  deleted_at timestamptz
-);
-
-create table if not exists public.investment_transactions (
-  id text primary key,
-  owner_account_id text not null,
-  asset_type text not null,
-  asset_name text not null,
-  symbol text,
-  purity text,
-  account_id text,
-  payment_method text not null default 'Cash',
-  transaction_type text not null,
-  quantity double precision not null,
-  quantity_unit text not null default 'unit',
-  unit_price double precision not null,
-  total_amount double precision not null,
-  currency text not null default 'INR',
-  transaction_date text not null,
-  notes text,
-  created_at timestamptz not null,
-  updated_at timestamptz not null,
-  deleted_at timestamptz
-);
-
-alter table public.accounts enable row level security;
-alter table public.finance_transactions enable row level security;
-alter table public.transfers enable row level security;
-alter table public.budgets enable row level security;
-alter table public.investment_transactions enable row level security;
-
--- Restrict each authenticated user solely to their own owner_account_id rows:
-create policy "owner_isolation_accounts" on public.accounts
-  for all using (auth.uid()::text = owner_account_id)
-  with check (auth.uid()::text = owner_account_id);
-create policy "owner_isolation_tx" on public.finance_transactions
-  for all using (auth.uid()::text = owner_account_id)
-  with check (auth.uid()::text = owner_account_id);
-create policy "owner_isolation_transfers" on public.transfers
-  for all using (auth.uid()::text = owner_account_id)
-  with check (auth.uid()::text = owner_account_id);
-create policy "owner_isolation_budgets" on public.budgets
-  for all using (auth.uid()::text = owner_account_id)
-  with check (auth.uid()::text = owner_account_id);
-create policy "owner_isolation_investments" on public.investment_transactions
-  for all using (auth.uid()::text = owner_account_id)
-  with check (auth.uid()::text = owner_account_id);
+-- MyMoney Cloud Sync Schema (deployed via Supabase migration):
+-- 9 RLS-protected tables: user_profiles, accounts, categories, finance_transactions,
+-- transfers, budgets, investment_transactions, refund_trackers, autopay_mandates
+-- Composite primary key (owner_account_id, id) with (select auth.uid()) = owner_account_id.
 ''';
 }

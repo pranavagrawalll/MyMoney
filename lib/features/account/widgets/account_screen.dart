@@ -7,7 +7,6 @@ import 'package:mymoney/features/auth/services/otp_delivery_service.dart';
 import 'package:mymoney/features/auth/widgets/phone_link_dialog.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
-import 'package:mymoney/features/sync/widgets/cloud_sync_sheet.dart';
 import 'package:mymoney/theme/app_theme.dart';
 
 /// Account profile, verification badges, multi-account switcher,
@@ -199,14 +198,20 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Future<void> _verifyEmail(UserAccount account) async {
+    OtpVerificationResult? captured;
     final verified = await launchPhoneOrEmailOtpScreen(
       context: context,
       account: account,
       mode: OtpChannelMode.verifyEmail,
       gateway: widget.otpGateway,
+      onVerifiedResult: (res) => captured = res,
     );
     if (verified) {
-      await widget.authService.markEmailVerified();
+      await widget.authService.markEmailVerified(
+        cloudUserId: captured?.cloudUserId,
+        accessToken: captured?.accessToken,
+        refreshToken: captured?.refreshToken,
+      );
     }
   }
 
@@ -482,7 +487,7 @@ class _AccountScreenState extends State<AccountScreen> {
 
           const SizedBox(height: 16),
 
-          // Cross-Platform Sync Card (macOS, Android, Web)
+          // Cloud Sync Card (macOS, Android, Web) — user-facing controls only
           Card(
             color: palette.card,
             shape: RoundedRectangleBorder(
@@ -511,14 +516,19 @@ class _AccountScreenState extends State<AccountScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
-                              'Cross-Platform Cloud Sync',
+                              'Cloud Sync',
                               style: TextStyle(fontWeight: FontWeight.w700),
                             ),
                             Text(
-                              _syncConfig.hasSupabase
-                                  ? (CloudSyncService.instance.lastStatusMessage ??
-                                        'Connected · macOS, Android & Web (${CloudSyncService.instance.pendingCount} pending)')
-                                  : 'Local vault mode · Connect free Supabase for multi-device sync',
+                              CloudSyncService.instance.lastStatusMessage ??
+                                  (!_syncConfig.hasSupabase
+                                      ? 'Saved locally on this device · Cloud sync standby'
+                                      : (!account.emailVerified
+                                            ? 'Verify your email above to sync across macOS, Android & Web'
+                                            : (CloudSyncService.instance.pendingCount >
+                                                      0
+                                                  ? '${CloudSyncService.instance.pendingCount} changes ready to sync across devices'
+                                                  : 'Ready to sync across macOS, Android & Web'))),
                               style: TextStyle(
                                 fontSize: 12,
                                 color: theme.colorScheme.onSurfaceVariant,
@@ -530,57 +540,67 @@ class _AccountScreenState extends State<AccountScreen> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 8,
+                  Row(
                     children: [
-                      FilledButton.icon(
-                        key: const ValueKey('account_sync_now_btn'),
-                        onPressed: CloudSyncService.instance.isSyncing
-                            ? null
-                            : () async {
-                                final result = await CloudSyncService.instance
-                                    .syncNow(account: account);
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(result.message)),
-                                  );
-                                }
-                              },
-                        style: FilledButton.styleFrom(
-                          backgroundColor: palette.accent,
-                          foregroundColor: theme.colorScheme.onPrimary,
+                      Expanded(
+                        child: FilledButton.icon(
+                          key: const ValueKey('account_sync_now_btn'),
+                          onPressed: CloudSyncService.instance.isSyncing
+                              ? null
+                              : () async {
+                                  final result = await CloudSyncService.instance
+                                      .syncNow(account: account);
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text(result.message)),
+                                    );
+                                  }
+                                },
+                          style: FilledButton.styleFrom(
+                            backgroundColor: palette.accent,
+                            foregroundColor: theme.colorScheme.onPrimary,
+                          ),
+                          icon: CloudSyncService.instance.isSyncing
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.sync_rounded, size: 17),
+                          label: Text(
+                            CloudSyncService.instance.isSyncing
+                                ? 'Syncing...'
+                                : 'Sync Now',
+                          ),
                         ),
-                        icon: CloudSyncService.instance.isSyncing
-                            ? const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Icon(Icons.sync_rounded, size: 17),
-                        label: Text(
-                          CloudSyncService.instance.isSyncing
-                              ? 'Syncing...'
-                              : 'Sync Now',
-                        ),
-                      ),
-                      OutlinedButton.icon(
-                        key: const ValueKey('account_configure_sync_btn'),
-                        onPressed: () async {
-                          final updated = await showCloudAndOtpConfigDialog(
-                            context: context,
-                          );
-                          if (updated != null && mounted) {
-                            setState(() => _syncConfig = updated);
-                          }
-                        },
-                        icon: const Icon(Icons.tune_rounded, size: 17),
-                        label: const Text('Configure Sync & OTP'),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile.adaptive(
+                    key: const ValueKey('account_auto_sync_switch'),
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text(
+                      'Auto-sync when online',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    value: _syncConfig.autoSyncEnabled,
+                    onChanged: (enabled) async {
+                      final updated = _syncConfig.copyWith(
+                        autoSyncEnabled: enabled,
+                      );
+                      await updated.save();
+                      if (mounted) {
+                        setState(() => _syncConfig = updated);
+                      }
+                    },
                   ),
                 ],
               ),

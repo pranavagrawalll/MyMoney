@@ -2,11 +2,15 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/features/auth/services/password_hasher.dart';
 import 'package:mymoney/features/auth/services/secure_session_storage.dart';
+import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
+import 'package:mymoney/features/sync/services/supabase_auth_bridge.dart';
 
 class AuthException implements Exception {
   final String message;
@@ -23,8 +27,12 @@ class AuthService extends ChangeNotifier {
     AccountStorageService? storage,
     SecureSessionStorage? sessionStorage,
     int? hashIterations,
+    http.Client? cloudHttpClient,
+    CloudSyncService? cloudSyncService,
   }) : _storage = storage ?? AccountStorageService.instance,
-       _hashIterations = hashIterations ?? PasswordHasher.defaultIterations {
+       _hashIterations = hashIterations ?? PasswordHasher.defaultIterations,
+       _cloudBridge = SupabaseAuthBridge(client: cloudHttpClient),
+       _syncServiceOverride = cloudSyncService {
     _sessionStorage =
         sessionStorage ??
         SecureSessionStorage(
@@ -36,6 +44,8 @@ class AuthService extends ChangeNotifier {
 
   final AccountStorageService _storage;
   final int _hashIterations;
+  final SupabaseAuthBridge _cloudBridge;
+  final CloudSyncService? _syncServiceOverride;
   late final SecureSessionStorage _sessionStorage;
 
   String? _cachedRootPath;
@@ -271,10 +281,39 @@ class AuthService extends ChangeNotifier {
     await _sessionStorage.writeActiveAccountId(_activeAccountId);
     await _activateAccountScope(_activeAccountId);
 
+    // Best-effort cloud Auth registration so Email OTP & Cloud Sync work seamlessly.
+    final config = await CloudSyncConfig.load();
+    final cloudSession = await _cloudBridge.signUpWithEmail(
+      email: cleanEmail,
+      password: password,
+      username: cleanUsername,
+      fullName: cleanFullName,
+      config: config,
+    );
+    var savedAccount = account;
+    if (cloudSession != null && cloudSession.userId.isNotEmpty) {
+      savedAccount = account.copyWith(
+        cloudUserId: cloudSession.userId,
+        updatedAt: DateTime.now(),
+      );
+      _accounts =
+          _accounts.map((a) => a.id == savedAccount.id ? savedAccount : a).toList();
+      await _saveRegistry();
+      if (cloudSession.accessToken.isNotEmpty) {
+        await _sessionStorage.writeCloudSession(savedAccount.id, cloudSession);
+        await _cloudBridge.upsertUserProfile(
+          account: savedAccount,
+          cloudUserId: cloudSession.userId,
+          accessToken: cloudSession.accessToken,
+          config: config,
+        );
+      }
+    }
+
     if (notify) {
       notifyListeners();
     }
-    return account;
+    return savedAccount;
   }
 
   Future<UserAccount> signIn({
@@ -295,17 +334,90 @@ class AuthService extends ChangeNotifier {
         break;
       }
     }
-    if (match == null) {
-      throw const AuthException('No account found for that username or email.');
-    }
 
-    final ok = PasswordHasher.verifyPassword(
-      password: password,
-      storedHash: match.passwordHash,
-      storedSalt: match.passwordSalt,
-    );
-    if (!ok) {
-      throw const AuthException('Incorrect password. Please try again.');
+    final config = await CloudSyncConfig.load();
+
+    // New device restore path: sign in with registered Email + Password via cloud.
+    if (match == null) {
+      if (key.contains('@') && config.hasSupabase) {
+        final cloudSession = await _cloudBridge.signInWithPassword(
+          email: username.trim(),
+          password: password,
+          config: config,
+        );
+        if (cloudSession != null &&
+            cloudSession.userId.isNotEmpty &&
+            cloudSession.accessToken.isNotEmpty) {
+          final remoteProfile = await _cloudBridge.fetchUserProfile(
+            cloudUserId: cloudSession.userId,
+            accessToken: cloudSession.accessToken,
+            config: config,
+          );
+          final resolvedEmail =
+              (remoteProfile?['email'] as String?)?.trim() ?? username.trim();
+          final rawUsername = (remoteProfile?['username'] as String?)?.trim();
+          final resolvedUsername =
+              (rawUsername != null && rawUsername.isNotEmpty)
+              ? rawUsername
+              : resolvedEmail.split('@').first;
+          final resolvedFullName =
+              (remoteProfile?['full_name'] as String?)?.trim() ??
+              resolvedUsername;
+          final now = DateTime.now();
+          final rng = Random.secure().nextInt(999999).toString().padLeft(6, '0');
+          final safePrefix = resolvedUsername
+              .toLowerCase()
+              .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+              .replaceAll(RegExp(r'^_+|_+$'), '');
+          final localId =
+              '${safePrefix.isEmpty ? 'user' : safePrefix}_${now.millisecondsSinceEpoch}_$rng';
+          final creds = PasswordHasher.hashPassword(
+            password,
+            iterations: _hashIterations,
+          );
+          match = UserAccount(
+            id: localId,
+            username: resolvedUsername,
+            fullName: resolvedFullName,
+            age: (remoteProfile?['age'] as num?)?.toInt(),
+            dateOfBirth: remoteProfile?['date_of_birth'] != null
+                ? DateTime.tryParse(remoteProfile!['date_of_birth'].toString())
+                : null,
+            occupation:
+                (remoteProfile?['occupation'] as String?)?.trim() ?? 'Member',
+            email: resolvedEmail,
+            phoneCountryCode: remoteProfile?['phone_country_code'] as String?,
+            phoneNumber: remoteProfile?['phone_number'] as String?,
+            emailVerified: true,
+            phoneVerified: remoteProfile?['phone_verified'] as bool? ?? false,
+            bioOrNotes: remoteProfile?['bio_or_notes'] as String?,
+            passwordHash: creds.hash,
+            passwordSalt: creds.salt,
+            cloudUserId: cloudSession.userId,
+            createdAt: now,
+            updatedAt: now,
+          );
+          _accounts = [..._accounts, match];
+          await _saveRegistry();
+          await _sessionStorage.writeCloudSession(match.id, cloudSession);
+        }
+      }
+      if (match == null) {
+        throw AuthException(
+          key.contains('@')
+              ? 'No account found or incorrect password.'
+              : 'Account not found locally. On a new device, sign in with your registered Email ID.',
+        );
+      }
+    } else {
+      final ok = PasswordHasher.verifyPassword(
+        password: password,
+        storedHash: match.passwordHash,
+        storedSalt: match.passwordSalt,
+      );
+      if (!ok) {
+        throw const AuthException('Incorrect password. Please try again.');
+      }
     }
 
     await _sessionStorage.issueSessionToken(match.id);
@@ -318,6 +430,39 @@ class AuthService extends ChangeNotifier {
     await _sessionStorage.writeSignedInAccountIds(_signedInAccountIds);
     await _sessionStorage.writeActiveAccountId(_activeAccountId);
     await _activateAccountScope(_activeAccountId);
+
+    // Ensure cloud auth session + profile sync when online.
+    final cloudSession = await _cloudBridge.signInOrRegister(
+      email: match.email,
+      password: password,
+      username: match.username,
+      fullName: match.fullName,
+      config: config,
+    );
+    if (cloudSession != null && cloudSession.userId.isNotEmpty) {
+      if (match.cloudUserId != cloudSession.userId) {
+        match = match.copyWith(
+          cloudUserId: cloudSession.userId,
+          updatedAt: DateTime.now(),
+        );
+        _accounts =
+            _accounts.map((a) => a.id == match!.id ? match : a).toList();
+        await _saveRegistry();
+      }
+      if (cloudSession.accessToken.isNotEmpty) {
+        await _sessionStorage.writeCloudSession(match.id, cloudSession);
+        await _cloudBridge.upsertUserProfile(
+          account: match,
+          cloudUserId: cloudSession.userId,
+          accessToken: cloudSession.accessToken,
+          config: config,
+        );
+        if (config.autoSyncEnabled) {
+          final syncSvc = _syncServiceOverride ?? CloudSyncService.instance;
+          await syncSvc.syncNow(account: match, configOverride: config);
+        }
+      }
+    }
 
     if (notify) {
       notifyListeners();
@@ -425,15 +570,41 @@ class AuthService extends ChangeNotifier {
     );
   }
 
-  Future<void> markEmailVerified() async {
+  Future<void> markEmailVerified({
+    String? cloudUserId,
+    String? accessToken,
+    String? refreshToken,
+  }) async {
     final active = currentAccount;
     if (active == null) return;
-    await _updateAccountRecord(
-      active.copyWith(
-        emailVerified: true,
-        updatedAt: DateTime.now(),
-      ),
+    final updated = active.copyWith(
+      emailVerified: true,
+      cloudUserId: cloudUserId ?? active.cloudUserId,
+      updatedAt: DateTime.now(),
     );
+    await _updateAccountRecord(updated);
+    if (cloudUserId != null &&
+        cloudUserId.isNotEmpty &&
+        accessToken != null &&
+        accessToken.isNotEmpty) {
+      final session = CloudAuthSession(
+        userId: cloudUserId,
+        accessToken: accessToken,
+        refreshToken: refreshToken ?? '',
+      );
+      await _sessionStorage.writeCloudSession(updated.id, session);
+      final config = await CloudSyncConfig.load();
+      await _cloudBridge.upsertUserProfile(
+        account: updated,
+        cloudUserId: cloudUserId,
+        accessToken: accessToken,
+        config: config,
+      );
+      if (config.autoSyncEnabled) {
+        final syncSvc = _syncServiceOverride ?? CloudSyncService.instance;
+        await syncSvc.syncNow(account: updated, configOverride: config);
+      }
+    }
   }
 
   Future<void> markPhoneVerified() async {
@@ -463,6 +634,7 @@ class AuthService extends ChangeNotifier {
     if (loggingOutId == null) return;
 
     await _sessionStorage.revokeSessionToken(loggingOutId);
+    await _sessionStorage.clearCloudSession(loggingOutId);
     _signedInAccountIds =
         _signedInAccountIds.where((id) => id != loggingOutId).toList();
     await _sessionStorage.writeSignedInAccountIds(_signedInAccountIds);
@@ -512,6 +684,18 @@ class AuthService extends ChangeNotifier {
     }
 
     final deletedId = target.id;
+    final cloudSession = await _sessionStorage.readCloudSession(deletedId);
+    if (cloudSession != null &&
+        cloudSession.userId.isNotEmpty &&
+        cloudSession.accessToken.isNotEmpty) {
+      final config = await CloudSyncConfig.load();
+      await _cloudBridge.deleteUserCloudData(
+        cloudUserId: cloudSession.userId,
+        accessToken: cloudSession.accessToken,
+        config: config,
+      );
+    }
+
     await _activateAccountScope(null);
     await _storage.deleteAccountVault(deletedId);
 
@@ -523,6 +707,7 @@ class AuthService extends ChangeNotifier {
         : _lastSignedInAccountId;
 
     await _sessionStorage.revokeSessionToken(deletedId);
+    await _sessionStorage.clearCloudSession(deletedId);
     await _sessionStorage.writeSignedInAccountIds(remainingSignedIn);
     await _sessionStorage.writeActiveAccountId(null);
     if (_lastSignedInAccountId == deletedId) {

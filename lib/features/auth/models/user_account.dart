@@ -20,6 +20,7 @@ class UserAccount {
   final String passwordHash;
   final String passwordSalt;
   final bool legacyMigrated;
+  final String? cloudUserId;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -39,6 +40,7 @@ class UserAccount {
     required this.passwordHash,
     required this.passwordSalt,
     this.legacyMigrated = false,
+    this.cloudUserId,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -101,6 +103,7 @@ class UserAccount {
     String? passwordHash,
     String? passwordSalt,
     bool? legacyMigrated,
+    String? cloudUserId,
     DateTime? updatedAt,
   }) {
     return UserAccount(
@@ -121,6 +124,7 @@ class UserAccount {
       passwordHash: passwordHash ?? this.passwordHash,
       passwordSalt: passwordSalt ?? this.passwordSalt,
       legacyMigrated: legacyMigrated ?? this.legacyMigrated,
+      cloudUserId: cloudUserId ?? this.cloudUserId,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -143,6 +147,7 @@ class UserAccount {
       'passwordHash': passwordHash,
       'passwordSalt': passwordSalt,
       'legacyMigrated': legacyMigrated,
+      'cloudUserId': cloudUserId,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
     };
@@ -167,6 +172,7 @@ class UserAccount {
       passwordHash: map['passwordHash'] as String? ?? '',
       passwordSalt: map['passwordSalt'] as String? ?? '',
       legacyMigrated: map['legacyMigrated'] as bool? ?? false,
+      cloudUserId: map['cloudUserId'] as String?,
       createdAt: DateTime.tryParse(map['createdAt'] as String? ?? '') ??
           DateTime.now(),
       updatedAt: DateTime.tryParse(map['updatedAt'] as String? ?? '') ??

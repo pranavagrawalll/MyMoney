@@ -1,6 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 const bool supportsFilesystem = false;
+bool get isTestEnvironment => false;
 
 const String _webVaultPrefix = 'mymoney_web_vfs_';
 

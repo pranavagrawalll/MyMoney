@@ -70,6 +70,9 @@ class OtpVerificationResult {
   final bool lockedOut;
   final bool expired;
   final String message;
+  final String? cloudUserId;
+  final String? accessToken;
+  final String? refreshToken;
 
   const OtpVerificationResult({
     required this.success,
@@ -77,6 +80,9 @@ class OtpVerificationResult {
     this.lockedOut = false,
     this.expired = false,
     required this.message,
+    this.cloudUserId,
+    this.accessToken,
+    this.refreshToken,
   });
 }
 
@@ -133,9 +139,8 @@ class UnconfiguredOtpGateway implements OtpDeliveryGateway {
   }) async {
     final targetType = mode == OtpChannelMode.verifyPhone ? 'SMS' : 'Email';
     throw OtpConfigurationException(
-      'Live $targetType OTP delivery is not configured yet. Connect your free-tier '
-      'Supabase Auth project or SMTP/SMS webhook in "Configure OTP Provider" so '
-      '6-digit codes are delivered to $destination.',
+      'Live $targetType verification is unavailable on this build right now. '
+      'Please try again later.',
     );
   }
 
@@ -239,15 +244,45 @@ class SupabaseOtpGateway implements OtpDeliveryGateway {
             'type': 'email',
           };
 
-    final res = await _client
+    var res = await _client
         .post(uri, headers: _headers, body: jsonEncode(payload))
         .timeout(const Duration(seconds: 15));
 
+    if ((res.statusCode < 200 || res.statusCode >= 300) &&
+        challenge.mode == OtpChannelMode.verifyEmail) {
+      res = await _client
+          .post(
+            uri,
+            headers: _headers,
+            body: jsonEncode({
+              'email': challenge.destination,
+              'token': enteredCode.trim(),
+              'type': 'signup',
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+    }
+
     if (res.statusCode >= 200 && res.statusCode < 300) {
+      String? cloudUserId;
+      String? accessToken;
+      String? refreshToken;
+      try {
+        final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+        accessToken = decoded['access_token'] as String?;
+        refreshToken = decoded['refresh_token'] as String?;
+        final userObj = decoded['user'];
+        if (userObj is Map<String, dynamic>) {
+          cloudUserId = userObj['id'] as String?;
+        }
+      } catch (_) {}
       return OtpVerificationResult(
         success: true,
         attemptsRemaining: challenge.attemptsRemaining,
         message: 'Verified',
+        cloudUserId: cloudUserId,
+        accessToken: accessToken,
+        refreshToken: refreshToken,
       );
     }
 

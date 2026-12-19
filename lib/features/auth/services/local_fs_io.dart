@@ -1,6 +1,7 @@
 import 'dart:io';
 
 const bool supportsFilesystem = true;
+bool get isTestEnvironment => Platform.environment.containsKey('FLUTTER_TEST');
 
 Future<void> ensureDir(String path) async {
   await Directory(path).create(recursive: true);

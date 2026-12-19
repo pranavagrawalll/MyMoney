@@ -7,6 +7,31 @@ import 'package:mymoney/features/auth/services/local_fs.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Per-account cloud authentication tokens cached securely after login or OTP.
+class CloudAuthSession {
+  final String userId;
+  final String accessToken;
+  final String refreshToken;
+
+  const CloudAuthSession({
+    required this.userId,
+    required this.accessToken,
+    required this.refreshToken,
+  });
+
+  Map<String, dynamic> toMap() => {
+    'userId': userId,
+    'accessToken': accessToken,
+    'refreshToken': refreshToken,
+  };
+
+  factory CloudAuthSession.fromMap(Map<String, dynamic> map) => CloudAuthSession(
+    userId: map['userId'] as String? ?? '',
+    accessToken: map['accessToken'] as String? ?? '',
+    refreshToken: map['refreshToken'] as String? ?? '',
+  );
+}
+
 /// Stores session tokens, remembered user ID (metadata only — never skips
 /// password authentication), and secure cleanup using [FlutterSecureStorage],
 /// with a safe local fallback for unsigned macOS dev builds, Web, and tests.
@@ -24,6 +49,7 @@ class SecureSessionStorage {
   static const String _signedInAccountsKey =
       'mymoney_secure_signed_in_account_ids';
   static const String _sessionTokenPrefix = 'mymoney_secure_token_';
+  static const String _cloudSessionPrefix = 'mymoney_secure_cloud_session_';
   static const String _fallbackPrefsPrefix = 'mymoney_secure_fallback_';
 
   Future<String?> readLastSignedInAccountId() => _read(_lastSignedInKey);
@@ -77,6 +103,31 @@ class SecureSessionStorage {
 
   Future<void> revokeSessionToken(String accountId) =>
       _delete('$_sessionTokenPrefix$accountId');
+
+  Future<void> writeCloudSession(
+    String accountId,
+    CloudAuthSession session,
+  ) async {
+    await _write('$_cloudSessionPrefix$accountId', jsonEncode(session.toMap()));
+  }
+
+  Future<CloudAuthSession?> readCloudSession(String accountId) async {
+    final raw = await _read('$_cloudSessionPrefix$accountId');
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final session = CloudAuthSession.fromMap(decoded);
+      if (session.userId.isEmpty || session.accessToken.isEmpty) {
+        return null;
+      }
+      return session;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> clearCloudSession(String accountId) =>
+      _delete('$_cloudSessionPrefix$accountId');
 
   Future<String?> _read(String key) async {
     try {

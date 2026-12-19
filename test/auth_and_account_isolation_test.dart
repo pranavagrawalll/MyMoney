@@ -463,6 +463,33 @@ void main() {
       await tester.pumpAndSettle();
       expect(poppedResult, isTrue);
     });
+
+    testWidgets('KeyLockOtpScreen unconfigured state hides developer setup UI', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(430, 860));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        const MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: MaterialApp(
+            home: KeyLockOtpScreen(
+              mode: OtpChannelMode.verifyEmail,
+              destination: 'user@example.com',
+              maskedDestination: 'u••r@example.com',
+              gateway: UnconfiguredOtpGateway(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('otp_provider_error_box')), findsOneWidget);
+      expect(find.text('Retry Send'), findsOneWidget);
+      expect(find.text('Configure OTP Provider'), findsNothing);
+      expect(find.textContaining('Supabase'), findsNothing);
+    });
   });
 
   group('WelcomeAuthScreen, AccountScreen & Logout Flow', () {
@@ -610,6 +637,17 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Add another account'), findsOneWidget);
+      expect(find.byKey(const ValueKey('account_sync_now_btn')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('account_auto_sync_switch')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('account_configure_sync_btn')),
+        findsNothing,
+      );
+      expect(find.text('Configure Sync & OTP'), findsNothing);
+      expect(find.textContaining('Supabase'), findsNothing);
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('account_logout_tile')),
         220,
@@ -637,13 +675,17 @@ void main() {
         220,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('account_logout_tile')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('account_logout_tile')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('confirm_logout_btn')));
-      for (var i = 0; i < 20; i++) {
+      for (var i = 0; i < 60; i++) {
         await tester.pump();
         await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+          () => Future<void>.delayed(const Duration(milliseconds: 40)),
         );
         if (auth.currentAccount == null) break;
       }
@@ -958,6 +1000,85 @@ void main() {
       final txs = await TransactionRepository().getTransactions();
       expect(txs.any((t) => t.title == 'Local Lunch'), isTrue);
       expect(txs.any((t) => t.title == 'Synced From Android'), isTrue);
+    });
+
+    test('CloudSyncConfig.load provides pre-configured Supabase project without UI setup', () async {
+      final config = await CloudSyncConfig.load();
+      expect(config.hasSupabase, isTrue);
+      expect(config.normalizedSupabaseUrl, 'https://sqfmybmrgkjygxnvwwyo.supabase.co');
+      expect(config.supabaseAnonKey, startsWith('sb_publishable_'));
+    });
+
+    test('New device signIn restores cloud profile, JWT session, and transactions', () async {
+      const cloudUid = '11111111-2222-4333-8444-555555555555';
+      final mockClient = MockClient((req) async {
+        if (req.url.path == '/auth/v1/token') {
+          return http.Response(
+            jsonEncode({
+              'access_token': 'jwt_device_2',
+              'refresh_token': 'ref_device_2',
+              'user': {'id': cloudUid},
+            }),
+            200,
+          );
+        }
+        if (req.url.path == '/rest/v1/user_profiles' && req.method == 'GET') {
+          return http.Response(
+            jsonEncode([
+              {
+                'user_id': cloudUid,
+                'username': 'cloud_sample',
+                'email': 'sample@cloud.test',
+                'full_name': 'Sample Cloud User',
+                'age': 24,
+                'occupation': 'Founder',
+                'email_verified': true,
+                'phone_verified': false,
+              },
+            ]),
+            200,
+          );
+        }
+        if (req.url.path == '/rest/v1/user_profiles' && req.method == 'POST') {
+          return http.Response('', 201);
+        }
+        if (req.method == 'GET' && req.url.path == '/rest/v1/accounts') {
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'default_cash',
+                'owner_account_id': cloudUid,
+                'name': 'Cash',
+                'type': 'Cash',
+                'balance': 3200.0,
+                'currency': 'INR',
+                'created_at': DateTime.now().toUtc().toIso8601String(),
+                'updated_at': DateTime.now().toUtc().toIso8601String(),
+              },
+            ]),
+            200,
+          );
+        }
+        return http.Response('[]', 200);
+      });
+
+      final cloudAuth = AuthService(
+        hashIterations: 400,
+        cloudHttpClient: mockClient,
+        cloudSyncService: CloudSyncService(client: mockClient),
+      );
+      await cloudAuth.initialize();
+
+      final restored = await cloudAuth.signIn(
+        username: 'sample@cloud.test',
+        password: 'CloudPassword1',
+      );
+      expect(restored.username, 'cloud_sample');
+      expect(restored.cloudUserId, cloudUid);
+      expect(restored.emailVerified, isTrue);
+
+      final accounts = await AccountRepository().getAccounts();
+      expect(accounts.single.balance, closeTo(3200.0, 1e-6));
     });
   });
 }

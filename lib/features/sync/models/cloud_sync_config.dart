@@ -21,6 +21,11 @@ class CloudSyncConfig {
     this.autoSyncEnabled = true,
   });
 
+  static const String defaultSupabaseUrl =
+      'https://sqfmybmrgkjygxnvwwyo.supabase.co';
+  static const String defaultSupabaseAnonKey =
+      'sb_publishable_f9tNCW-xh3MKtZyzZPBR7g_TNXAwiKp';
+
   static const String _envSupabaseUrl = String.fromEnvironment('SUPABASE_URL');
   static const String _envSupabaseAnonKey = String.fromEnvironment(
     'SUPABASE_ANON_KEY',
@@ -28,6 +33,12 @@ class CloudSyncConfig {
   static const String _envOtpWebhookUrl = String.fromEnvironment(
     'OTP_WEBHOOK_URL',
   );
+
+  static String get resolvedDefaultSupabaseUrl =>
+      _envSupabaseUrl.isNotEmpty ? _envSupabaseUrl : defaultSupabaseUrl;
+
+  static String get resolvedDefaultSupabaseAnonKey =>
+      _envSupabaseAnonKey.isNotEmpty ? _envSupabaseAnonKey : defaultSupabaseAnonKey;
 
   static const String _prefKey = 'mymoney_cloud_sync_config_v1';
 
@@ -65,10 +76,16 @@ class CloudSyncConfig {
   };
 
   factory CloudSyncConfig.fromMap(Map<String, dynamic> map) {
+    final storedUrl = (map['supabaseUrl'] as String? ?? '').trim();
+    final storedKey = (map['supabaseAnonKey'] as String? ?? '').trim();
+    final storedWebhook = (map['otpWebhookUrl'] as String? ?? '').trim();
     return CloudSyncConfig(
-      supabaseUrl: map['supabaseUrl'] as String? ?? _envSupabaseUrl,
-      supabaseAnonKey: map['supabaseAnonKey'] as String? ?? _envSupabaseAnonKey,
-      otpWebhookUrl: map['otpWebhookUrl'] as String? ?? _envOtpWebhookUrl,
+      supabaseUrl:
+          storedUrl.isNotEmpty ? storedUrl : resolvedDefaultSupabaseUrl,
+      supabaseAnonKey:
+          storedKey.isNotEmpty ? storedKey : resolvedDefaultSupabaseAnonKey,
+      otpWebhookUrl:
+          storedWebhook.isNotEmpty ? storedWebhook : _envOtpWebhookUrl,
       autoSyncEnabled: map['autoSyncEnabled'] as bool? ?? true,
     );
   }
@@ -77,31 +94,19 @@ class CloudSyncConfig {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_prefKey);
     if (raw == null || raw.isEmpty) {
-      return const CloudSyncConfig(
-        supabaseUrl: _envSupabaseUrl,
-        supabaseAnonKey: _envSupabaseAnonKey,
+      return CloudSyncConfig(
+        supabaseUrl: resolvedDefaultSupabaseUrl,
+        supabaseAnonKey: resolvedDefaultSupabaseAnonKey,
         otpWebhookUrl: _envOtpWebhookUrl,
       );
     }
     try {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
-      final loaded = CloudSyncConfig.fromMap(decoded);
-      return CloudSyncConfig(
-        supabaseUrl: loaded.supabaseUrl.isNotEmpty
-            ? loaded.supabaseUrl
-            : _envSupabaseUrl,
-        supabaseAnonKey: loaded.supabaseAnonKey.isNotEmpty
-            ? loaded.supabaseAnonKey
-            : _envSupabaseAnonKey,
-        otpWebhookUrl: loaded.otpWebhookUrl.isNotEmpty
-            ? loaded.otpWebhookUrl
-            : _envOtpWebhookUrl,
-        autoSyncEnabled: loaded.autoSyncEnabled,
-      );
+      return CloudSyncConfig.fromMap(decoded);
     } catch (_) {
-      return const CloudSyncConfig(
-        supabaseUrl: _envSupabaseUrl,
-        supabaseAnonKey: _envSupabaseAnonKey,
+      return CloudSyncConfig(
+        supabaseUrl: resolvedDefaultSupabaseUrl,
+        supabaseAnonKey: resolvedDefaultSupabaseAnonKey,
         otpWebhookUrl: _envOtpWebhookUrl,
       );
     }
