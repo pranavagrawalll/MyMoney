@@ -41,6 +41,9 @@ class CopperScrapMarketService {
   static final Uri _industrialUri = Uri.parse(
     'https://www.nationalrecycling.in/scrap-rates/industrial/',
   );
+  static final Uri _stainlessBenchmarkUri = Uri.parse(
+    'https://scrapxtrade.com/today-ss-stainless-steel-price',
+  );
   static const String _source =
       'National Recycling (published recycler buying rate)';
 
@@ -51,19 +54,21 @@ class CopperScrapMarketService {
 
   Future<List<PublicScrapQuote>> fetchNationalRecyclingRates() async {
     final parsed = <String, _ParsedRate>{};
+    Future<String?> fetchOptionalPage(Uri uri) async {
+      try {
+        return await _getPage(uri);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final mainPageFuture = fetchOptionalPage(_ratesUri);
+    final industrialPageFuture = fetchOptionalPage(_industrialUri);
+    final stainlessBenchmarkFuture = fetchOptionalPage(_stainlessBenchmarkUri);
 
     // The publisher currently renders the rate cards/table as page-builder
     // blocks, not HTML <tr> elements. Parse the visible text around each
     // material instead of depending on table markup.
-    final mainHtml = await _getPage(_ratesUri);
-    final mainText = _plainText(mainHtml);
-    final mainDate = _extractDate(mainText);
-    if (mainDate == null) {
-      throw Exception(
-        'Could not verify National Recycling publication date. No rates were saved.',
-      );
-    }
-
     const mainMaterials = <String, String>{
       'Copper': 'Copper Scrap',
       'Brass': 'Brass Scrap',
@@ -72,64 +77,87 @@ class CopperScrapMarketService {
       'Lead': 'Lead Scrap',
       'Nickel': 'Nickel Scrap',
     };
-    for (final entry in mainMaterials.entries) {
-      final rate = _findMaterialRate(mainText, entry.key, date: mainDate);
-      if (rate != null) parsed[entry.value] = rate;
+    String? mainHtml;
+    DateTime? mainDate;
+    mainHtml = await mainPageFuture;
+    if (mainHtml != null) {
+      final mainText = _plainText(mainHtml);
+      mainDate = _extractDate(mainText);
+      if (mainDate != null) {
+        for (final entry in mainMaterials.entries) {
+          final rate = _findMaterialRate(mainText, entry.key, date: mainDate);
+          if (rate != null) parsed[entry.value] = rate;
+        }
+      }
     }
 
     // Industrial page publishes explicit iron and steel ranges for the
     // Mumbai / Thane / Navi Mumbai service region. Combine both published
     // bands into one neutral category range, then display its midpoint.
-    try {
-      final html = await _getPage(_industrialUri);
+    final industrialHtml = await industrialPageFuture;
+    if (industrialHtml != null) {
+      final html = industrialHtml;
       final text = _plainText(html);
       final date = _extractDate(text) ?? mainDate;
-      final iron = _findMaterialRate(
-        text,
-        'Iron',
-        date: date,
-        requireScrapWord: true,
-      );
-      final steel = _findMaterialRate(
-        text,
-        'Steel',
-        date: date,
-        requireScrapWord: true,
-      );
-      if (iron != null) {
-        parsed['Iron Scrap'] = iron;
-      }
-      if (steel != null) {
-        parsed['Steel Scrap'] = steel;
-      }
-      if (iron != null && steel != null) {
-        final low = [
-          iron.rangeLow ?? iron.value,
-          steel.rangeLow ?? steel.value,
-        ].reduce((a, b) => a < b ? a : b);
-        final high = [
-          iron.rangeHigh ?? iron.value,
-          steel.rangeHigh ?? steel.value,
-        ].reduce((a, b) => a > b ? a : b);
-        parsed['Iron / Steel Scrap'] = _ParsedRate(
-          value: (low + high) / 2,
-          rangeLow: low,
-          rangeHigh: high,
+      if (date != null) {
+        final iron = _findMaterialRate(
+          text,
+          'Iron',
           date: date,
+          requireScrapWord: true,
         );
-      } else if (iron != null || steel != null) {
-        final available = iron ?? steel!;
-        parsed['Iron / Steel Scrap'] = available;
+        final steel = _findMaterialRate(
+          text,
+          'Steel',
+          date: date,
+          requireScrapWord: true,
+        );
+        if (iron != null) {
+          parsed['Iron Scrap'] = iron;
+        }
+        if (steel != null) {
+          parsed['Steel Scrap'] = steel;
+        }
+        if (iron != null && steel != null) {
+          final low = [
+            iron.rangeLow ?? iron.value,
+            steel.rangeLow ?? steel.value,
+          ].reduce((a, b) => a < b ? a : b);
+          final high = [
+            iron.rangeHigh ?? iron.value,
+            steel.rangeHigh ?? steel.value,
+          ].reduce((a, b) => a > b ? a : b);
+          parsed['Iron / Steel Scrap'] = _ParsedRate(
+            value: (low + high) / 2,
+            rangeLow: low,
+            rangeHigh: high,
+            date: date,
+          );
+        } else if (iron != null || steel != null) {
+          final available = iron ?? steel!;
+          parsed['Iron / Steel Scrap'] = available;
+        }
       }
-    } catch (_) {
-      // Keep the verified non-ferrous rates if the industrial page is down.
     }
 
     // The publisher exposes stainless rates in its embedded data rather than
     // the visible page text used by the other material cards.
-    final stainless =
-        _findEmbeddedStainlessRate(mainHtml, fallbackDate: mainDate) ??
-        _findMaterialRate(mainText, 'Stainless steel', date: mainDate);
+    _ParsedRate? stainless;
+    if (mainHtml != null && mainDate != null) {
+      stainless =
+          _findEmbeddedStainlessRate(mainHtml, fallbackDate: mainDate) ??
+          _findMaterialRate(
+            _plainText(mainHtml),
+            'Stainless steel',
+            date: mainDate,
+          );
+    }
+    if (stainless == null) {
+      final benchmarkHtml = await stainlessBenchmarkFuture;
+      if (benchmarkHtml != null) {
+        stainless = _findScrapXTradeStainlessRate(benchmarkHtml);
+      }
+    }
     if (stainless != null) parsed['Stainless Steel Scrap'] = stainless;
 
     if (parsed.isEmpty) {
@@ -192,7 +220,7 @@ class CopperScrapMarketService {
             rangeLow: rate.rangeLow,
             rangeHigh: rate.rangeHigh,
             publishedAt: rate.date,
-            source: _source,
+            source: rate.source ?? _source,
             isStale:
                 rate.isStale || DateTime.now().difference(rate.date).inDays > 2,
           ),
@@ -309,6 +337,93 @@ class CopperScrapMarketService {
     }
   }
 
+  _ParsedRate? _findScrapXTradeStainlessRate(String html) {
+    dynamic findProduct(dynamic value) {
+      if (value is List) {
+        for (final item in value) {
+          final found = findProduct(item);
+          if (found != null) return found;
+        }
+      } else if (value is Map) {
+        final rawType = value['@type'];
+        final isProduct = rawType is List
+            ? rawType.any((item) => item.toString().toLowerCase() == 'product')
+            : rawType?.toString().toLowerCase() == 'product';
+        final name = value['name']?.toString().toLowerCase() ?? '';
+        if (isProduct && name.contains('stainless')) return value;
+        for (final nested in value.values) {
+          final found = findProduct(nested);
+          if (found != null) return found;
+        }
+      }
+      return null;
+    }
+
+    final scripts = RegExp(
+      r'<script\b[^>]*application/ld\+json[^>]*>([\s\S]*?)</script>',
+      caseSensitive: false,
+    ).allMatches(html);
+    Map? offer;
+    for (final script in scripts) {
+      try {
+        final product = findProduct(jsonDecode(script.group(1)!));
+        final offers = product is Map ? product['offers'] : null;
+        if (offers is Map) {
+          offer = offers;
+          break;
+        } else if (offers is List) {
+          offer = offers.whereType<Map>().firstOrNull;
+          if (offer != null) break;
+        }
+      } on FormatException {
+        continue;
+      }
+    }
+    if (offer == null || offer['priceCurrency']?.toString() != 'INR') {
+      return null;
+    }
+    final value = double.tryParse(offer['price']?.toString() ?? '');
+    if (value == null || !value.isFinite || value <= 0) return null;
+
+    final publishedMatch = RegExp(
+      r'recorded on\s+(\d{1,2})\s+([A-Za-z]{3,12}),?\s+(\d{4})',
+      caseSensitive: false,
+    ).firstMatch(html);
+    DateTime? publishedAt;
+    if (publishedMatch != null) {
+      const months = <String, int>{
+        'jan': 1,
+        'feb': 2,
+        'mar': 3,
+        'apr': 4,
+        'may': 5,
+        'jun': 6,
+        'jul': 7,
+        'aug': 8,
+        'sep': 9,
+        'oct': 10,
+        'nov': 11,
+        'dec': 12,
+      };
+      final day = int.tryParse(publishedMatch.group(1)!);
+      final month =
+          months[publishedMatch.group(2)!.substring(0, 3).toLowerCase()];
+      final year = int.tryParse(publishedMatch.group(3)!);
+      if (day != null && month != null && year != null) {
+        publishedAt = DateTime(year, month, day);
+      }
+    }
+    publishedAt ??= DateTime.tryParse(offer['validFrom']?.toString() ?? '');
+    if (publishedAt == null || publishedAt.isAfter(DateTime.now())) return null;
+
+    return _ParsedRate(
+      value: value,
+      date: publishedAt,
+      isStale: DateTime.now().difference(publishedAt).inDays > 2,
+      source: 'ScrapXtrade India-wide stainless benchmark (indicative)',
+    );
+  }
+
   Future<String> _getPage(Uri uri) async {
     final response = await MarketProxyClient.get(
       _client,
@@ -324,9 +439,7 @@ class CopperScrapMarketService {
       );
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception(
-        'National Recycling returned HTTP ${response.statusCode}.',
-      );
+      throw Exception('Market source returned HTTP ${response.statusCode}.');
     }
     return response.body;
   }
@@ -392,6 +505,7 @@ class _ParsedRate {
   final double? rangeHigh;
   final DateTime date;
   final bool isStale;
+  final String? source;
 
   const _ParsedRate({
     required this.value,
@@ -399,5 +513,6 @@ class _ParsedRate {
     this.rangeHigh,
     required this.date,
     this.isStale = false,
+    this.source,
   });
 }

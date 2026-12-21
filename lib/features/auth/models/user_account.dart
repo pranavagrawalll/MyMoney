@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:mymoney/features/auth/models/age_calculator.dart';
+
 /// Immutable user profile and credential metadata for a local MyMoney account.
 ///
 /// Passwords are never stored in plain text; only the cryptographic PBKDF2 hash
@@ -8,7 +10,6 @@ class UserAccount {
   final String id;
   final String username;
   final String fullName;
-  final int? age;
   final DateTime? dateOfBirth;
   final String occupation;
   final String email;
@@ -30,7 +31,6 @@ class UserAccount {
     required this.id,
     required this.username,
     required this.fullName,
-    this.age,
     this.dateOfBirth,
     required this.occupation,
     required this.email,
@@ -48,6 +48,8 @@ class UserAccount {
     required this.createdAt,
     required this.updatedAt,
   });
+
+  int? get age => calculateAge(dateOfBirth);
 
   String get initials {
     final trimmed = fullName.trim().isNotEmpty
@@ -113,8 +115,6 @@ class UserAccount {
   UserAccount copyWith({
     String? username,
     String? fullName,
-    int? age,
-    bool clearAge = false,
     DateTime? dateOfBirth,
     bool clearDateOfBirth = false,
     String? occupation,
@@ -138,7 +138,6 @@ class UserAccount {
       id: id,
       username: username ?? this.username,
       fullName: fullName ?? this.fullName,
-      age: clearAge ? null : (age ?? this.age),
       dateOfBirth: clearDateOfBirth ? null : (dateOfBirth ?? this.dateOfBirth),
       occupation: occupation ?? this.occupation,
       email: email ?? this.email,
@@ -190,7 +189,6 @@ class UserAccount {
       id: map['id'] as String,
       username: map['username'] as String? ?? '',
       fullName: map['fullName'] as String? ?? '',
-      age: (map['age'] as num?)?.toInt(),
       dateOfBirth: map['dateOfBirth'] != null
           ? DateTime.tryParse(map['dateOfBirth'] as String)
           : null,

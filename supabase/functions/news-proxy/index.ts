@@ -1,0 +1,245 @@
+const allowedOrigins = new Set(['https://pranavagrawalll.github.io']);
+const rateWindows = new Map<string, { startedAt: number; count: number }>();
+const maxFeedBytes = 1_000_000;
+
+const feeds = [
+  {
+    category: 'RBI / Policy',
+    source: 'Reserve Bank of India',
+    url: 'https://www.rbi.org.in/pressreleases_rss.xml',
+  },
+  {
+    category: 'RBI / Policy',
+    source: 'SEBI and Indian regulators',
+    url: 'https://news.google.com/rss/search?q=site%3Asebi.gov.in+investor+alert+OR+press+release&hl=en-IN&gl=IN&ceid=IN%3Aen',
+  },
+  {
+    category: 'Markets',
+    source: 'Indian markets',
+    url: 'https://news.google.com/rss/search?q=India+stock+markets+Nifty+Sensex&hl=en-IN&gl=IN&ceid=IN%3Aen',
+  },
+  {
+    category: 'Markets',
+    source: 'Indian commodities',
+    url: 'https://news.google.com/rss/search?q=India+gold+silver+crude+copper+commodity+prices&hl=en-IN&gl=IN&ceid=IN%3Aen',
+  },
+  {
+    category: 'Rapid Moves',
+    source: 'Market volatility',
+    url: 'https://news.google.com/rss/search?q=India+Nifty+Sensex+surge+fall+crash+volatile&hl=en-IN&gl=IN&ceid=IN%3Aen',
+  },
+  {
+    category: 'Scam & Fraud Alerts',
+    source: 'Financial safety alerts',
+    url: 'https://news.google.com/rss/search?q=India+investment+scam+fraud+RBI+SEBI+warning&hl=en-IN&gl=IN&ceid=IN%3Aen',
+  },
+];
+
+function originAllowed(origin: string): boolean {
+  if (allowedOrigins.has(origin)) return true;
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+}
+
+function corsHeaders(origin: string | null): Headers {
+  const headers = new Headers({
+    'Access-Control-Allow-Headers': 'apikey, authorization, content-type, x-client-info',
+    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Cache-Control': 'no-store',
+    'Vary': 'Origin',
+  });
+  if (origin && originAllowed(origin)) {
+    headers.set('Access-Control-Allow-Origin', origin);
+  }
+  return headers;
+}
+
+function jsonResponse(status: number, body: unknown, cors: Headers): Response {
+  cors.set('Content-Type', 'application/json; charset=utf-8');
+  return new Response(JSON.stringify(body), { status, headers: cors });
+}
+
+function clientKey(request: Request): string {
+  return request.headers.get('cf-connecting-ip') ??
+    request.headers.get('x-real-ip') ??
+    request.headers.get('x-forwarded-for')?.split(',')[0].trim() ??
+    'unknown';
+}
+
+function underRateLimit(key: string): boolean {
+  const now = Date.now();
+  const current = rateWindows.get(key);
+  if (!current || now - current.startedAt >= 60_000) {
+    rateWindows.set(key, { startedAt: now, count: 1 });
+    return true;
+  }
+  current.count += 1;
+  if (rateWindows.size > 2000) {
+    for (const [entryKey, window] of rateWindows) {
+      if (now - window.startedAt >= 60_000) rateWindows.delete(entryKey);
+    }
+  }
+  return current.count <= 20;
+}
+
+async function readLimitedBody(response: Response): Promise<Uint8Array | null> {
+  if (!response.body) return new Uint8Array();
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxFeedBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
+function decodeXml(value: string): string {
+  return value
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&#x([\da-f]{1,6});/gi, (_, hex: string) => {
+      const codePoint = Number.parseInt(hex, 16);
+      return validCodePoint(codePoint) ? String.fromCodePoint(codePoint) : ' ';
+    })
+    .replace(/&#(\d{1,7});/g, (_, decimal: string) => {
+      const codePoint = Number.parseInt(decimal, 10);
+      return validCodePoint(codePoint) ? String.fromCodePoint(codePoint) : ' ';
+    })
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/[\u0000-\u001f\s]+/g, ' ')
+    .trim();
+}
+
+function validCodePoint(value: number): boolean {
+  return value >= 0 && value <= 0x10ffff && !(value >= 0xd800 && value <= 0xdfff);
+}
+
+function tagText(xml: string, tag: string): string {
+  const match = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, 'i')
+    .exec(xml);
+  return match ? decodeXml(match[1]) : '';
+}
+
+function truncateSummary(value: string): string {
+  const summary = value.replace(/\s+/g, ' ').trim();
+  if (summary.length <= 260) return summary;
+  const boundary = summary.lastIndexOf(' ', 257);
+  return `${summary.slice(0, boundary > 170 ? boundary : 257).trimEnd()}…`;
+}
+
+function parseFeed(
+  xml: string,
+  category: string,
+  fallbackSource: string,
+): Array<Record<string, string>> {
+  const entries = xml.match(/<(?:item|entry)\b[\s\S]*?<\/(?:item|entry)>/gi) ?? [];
+  const results: Array<Record<string, string>> = [];
+  for (const entry of entries) {
+    const headline = tagText(entry, 'title');
+    const rawLink = tagText(entry, 'link') ||
+      /<link\b[^>]*href=["']([^"']+)["']/i.exec(entry)?.[1] || '';
+    const rawDate = tagText(entry, 'pubDate') ||
+      tagText(entry, 'published') || tagText(entry, 'updated');
+    const publishedAt = new Date(rawDate);
+    let url: URL;
+    try {
+      url = new URL(decodeXml(rawLink));
+    } catch (_) {
+      continue;
+    }
+    if (
+      !headline ||
+      url.protocol !== 'https:' ||
+      url.username ||
+      url.password ||
+      !Number.isFinite(publishedAt.getTime()) ||
+      publishedAt.getTime() > Date.now() + 86_400_000
+    ) {
+      continue;
+    }
+    const summary = truncateSummary(
+      tagText(entry, 'description') || tagText(entry, 'summary') || headline,
+    );
+    results.push({
+      headline,
+      summary,
+      source: tagText(entry, 'source') || fallbackSource,
+      publishedAt: publishedAt.toISOString(),
+      category,
+      url: url.toString(),
+    });
+  }
+  return results;
+}
+
+async function fetchFeed(feed: (typeof feeds)[number]) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12_000);
+  try {
+    const response = await fetch(feed.url, {
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: {
+        'Accept': 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8',
+        'User-Agent': 'Mozilla/5.0 (compatible; MyMoneyFinanceNews/1.0; +https://pranavagrawalll.github.io/MyMoney/)',
+        'Accept-Language': 'en-IN,en;q=0.9',
+      },
+    });
+    if (!response.ok) return [];
+    const buffer = await readLimitedBody(response);
+    if (buffer == null) return [];
+    return parseFeed(new TextDecoder().decode(buffer), feed.category, feed.source);
+  } catch (_) {
+    return [];
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+Deno.serve(async (request) => {
+  const origin = request.headers.get('origin');
+  const cors = corsHeaders(origin);
+  if (origin && !originAllowed(origin)) {
+    return jsonResponse(403, { error: 'Origin not allowed' }, cors);
+  }
+  if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
+  if (request.method !== 'GET') {
+    return jsonResponse(405, { error: 'Method not allowed' }, cors);
+  }
+  if (!underRateLimit(clientKey(request))) {
+    cors.set('Retry-After', '60');
+    return jsonResponse(429, { error: 'News refresh limit reached' }, cors);
+  }
+
+  const feedResults = await Promise.all(feeds.map(fetchFeed));
+  const unique = new Map<string, Record<string, string>>();
+  for (const item of feedResults.flat()) {
+    const key = item.url.toLowerCase();
+    if (!unique.has(key)) unique.set(key, item);
+  }
+  const items = [...unique.values()]
+    .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+    .slice(0, 60);
+  if (items.length === 0) {
+    return jsonResponse(503, { error: 'News sources are temporarily unavailable' }, cors);
+  }
+  cors.set('Cache-Control', 'public, max-age=300');
+  return jsonResponse(200, { items, fetchedAt: new Date().toISOString() }, cors);
+});

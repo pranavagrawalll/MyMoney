@@ -6,10 +6,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/features/auth/models/age_calculator.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/features/auth/services/password_hasher.dart';
 import 'package:mymoney/features/auth/services/secure_session_storage.dart';
+import 'package:mymoney/features/news/services/finance_news_preferences.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/features/sync/services/supabase_auth_bridge.dart';
@@ -225,7 +227,6 @@ class AuthService extends ChangeNotifier {
     required String password,
     required String email,
     required String fullName,
-    int? age,
     DateTime? dateOfBirth,
     required String occupation,
     String? phoneCountryCode,
@@ -240,6 +241,11 @@ class AuthService extends ChangeNotifier {
     final cleanEmail = email.trim();
     final cleanFullName = fullName.trim();
     final cleanOccupation = occupation.trim();
+    final computedAge = calculateAge(dateOfBirth);
+
+    if (dateOfBirth != null && computedAge == null) {
+      throw const AuthException('Date of birth cannot be in the future.');
+    }
 
     if (cleanUsername.length < 3) {
       throw const AuthException('Username must be at least 3 characters.');
@@ -290,7 +296,6 @@ class AuthService extends ChangeNotifier {
       id: id,
       username: cleanUsername,
       fullName: cleanFullName,
-      age: age,
       dateOfBirth: dateOfBirth,
       occupation: cleanOccupation.isEmpty ? 'Member' : cleanOccupation,
       email: cleanEmail,
@@ -443,7 +448,6 @@ class AuthService extends ChangeNotifier {
             id: localId,
             username: resolvedUsername,
             fullName: resolvedFullName,
-            age: (remoteProfile?['age'] as num?)?.toInt(),
             dateOfBirth: remoteProfile?['date_of_birth'] != null
                 ? DateTime.tryParse(remoteProfile!['date_of_birth'].toString())
                 : null,
@@ -472,6 +476,15 @@ class AuthService extends ChangeNotifier {
             throw EmailVerificationRequiredException(match);
           }
           await _sessionStorage.writeCloudSession(match.id, cloudSession);
+          if (config.profileSettingsSyncEnabled) {
+            final rawSettings = remoteProfile?['profile_settings'];
+            if (rawSettings is Map) {
+              await FinanceNewsPreferences.instance.applyProfileSettings(
+                Map<String, dynamic>.from(rawSettings),
+                accountId: match.id,
+              );
+            }
+          }
         }
       }
       if (match == null) {
@@ -561,6 +574,20 @@ class AuthService extends ChangeNotifier {
             .map((a) => a.id == match!.id ? match : a)
             .toList();
         await _saveRegistry();
+      }
+      if (config.profileSettingsSyncEnabled) {
+        final remoteProfile = await _cloudBridge.fetchUserProfile(
+          cloudUserId: cloudSession.userId,
+          accessToken: cloudSession.accessToken,
+          config: config,
+        );
+        final rawSettings = remoteProfile?['profile_settings'];
+        if (rawSettings is Map) {
+          await FinanceNewsPreferences.instance.applyProfileSettings(
+            Map<String, dynamic>.from(rawSettings),
+            accountId: match.id,
+          );
+        }
       }
       await _sessionStorage.writeCloudSession(match.id, cloudSession);
       await _activateAuthenticatedAccount(match, notify: false);
@@ -666,8 +693,6 @@ class AuthService extends ChangeNotifier {
 
   Future<void> updateProfile({
     String? fullName,
-    int? age,
-    bool clearAge = false,
     DateTime? dateOfBirth,
     bool clearDateOfBirth = false,
     String? occupation,
@@ -679,6 +704,9 @@ class AuthService extends ChangeNotifier {
   }) async {
     final active = currentAccount;
     if (active == null) return;
+    if (dateOfBirth != null && calculateAge(dateOfBirth) == null) {
+      throw const AuthException('Date of birth cannot be in the future.');
+    }
 
     final nextEmail = email?.trim() ?? active.email;
     final emailChanged = nextEmail.toLowerCase() != active.email.toLowerCase();
@@ -692,8 +720,6 @@ class AuthService extends ChangeNotifier {
       fullName: fullName?.trim().isNotEmpty == true
           ? fullName!.trim()
           : active.fullName,
-      age: age,
-      clearAge: clearAge,
       dateOfBirth: dateOfBirth,
       clearDateOfBirth: clearDateOfBirth,
       occupation: occupation?.trim() ?? active.occupation,

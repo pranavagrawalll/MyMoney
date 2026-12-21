@@ -62,7 +62,7 @@ class MarketPriceService {
         'Unexpected response from the price source.',
       );
     }
-    final data = decoded['data'];
+    final data = decoded['data'] ?? decoded['prices'] ?? decoded;
     if (data is! Map<String, dynamic>) {
       throw const MarketPriceException(
         'Price data was missing from the response.',
@@ -71,7 +71,8 @@ class MarketPriceService {
 
     final gold = data['gold'];
     final silver = data['silver'];
-    final timestamp = data['timestamp'];
+    final timestamp =
+        data['timestamp'] ?? decoded['timestamp'] ?? decoded['updatedAt'];
     if (gold is! Map<String, dynamic> || silver is! Map<String, dynamic>) {
       throw const MarketPriceException(
         'Gold or silver price data was incomplete.',
@@ -79,7 +80,8 @@ class MarketPriceService {
     }
 
     double readPrice(Map<String, dynamic> map, String key) {
-      final value = map[key];
+      final raw = map[key];
+      final value = raw is num ? raw : num.tryParse(raw?.toString() ?? '');
       if (value is num && value.isFinite && value >= 0) return value.toDouble();
       throw MarketPriceException(
         'Invalid $key value received from the price source.',

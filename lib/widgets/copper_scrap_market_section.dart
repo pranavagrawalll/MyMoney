@@ -112,7 +112,9 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
     await _loadStoredRates();
     if (!mounted) return;
     final hasIronSteel = _cacheRows.any(
-      (row) => row['asset_name'] == 'Iron Scrap' || row['asset_name'] == 'Steel Scrap',
+      (row) =>
+          row['asset_name'] == 'Iron Scrap' ||
+          row['asset_name'] == 'Steel Scrap',
     );
     final latestFetch = _cacheRows.isEmpty
         ? null
@@ -216,12 +218,12 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
           .map((quote) => quote.material)
           .toSet()
           .length;
-      final areaCount = quotes.map((quote) => quote.area).toSet().length;
       _refreshMessage = quotes.isEmpty
           ? 'Source returned no supported metal quotes.'
-          : 'Updated $materialCount material rates across $areaCount verified service areas. These are recycler buying rates (your SELL reference).';
-    } catch (error) {
-      _refreshMessage = 'Refresh failed: $error';
+          : 'Updated $materialCount material rates; local quotes and the India-wide stainless benchmark are labelled by source.';
+    } catch (_) {
+      _refreshMessage =
+          'Market source temporarily unavailable; last saved quotes are shown.';
     } finally {
       if (mounted) {
         setState(() => _refreshing = false);
@@ -426,6 +428,15 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
+              if (assetName == 'Stainless Steel Scrap' &&
+                  source?.contains('India-wide stainless benchmark') ==
+                      true) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'India-wide indicative benchmark; not a city-specific recycler offer.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
             ],
           ),
         ),
@@ -574,7 +585,15 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
             if (_refreshMessage != null)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text(_refreshMessage!, style: theme.textTheme.bodySmall),
+                child: Tooltip(
+                  message: _refreshMessage!,
+                  child: Text(
+                    _refreshMessage!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
               ),
             const SizedBox(height: 8),
             if (_loading)

@@ -8,6 +8,8 @@ import 'package:mymoney/features/account/widgets/account_screen.dart';
 import 'package:mymoney/features/account/widgets/global_account_avatar.dart';
 import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/features/auth/services/auth_service.dart';
+import 'package:mymoney/features/news/services/finance_news_preferences.dart';
+import 'package:mymoney/features/news/widgets/finance_news_screen.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/features/suggestions/models/finance_suggestion_snapshot.dart';
 import 'package:mymoney/features/auth/widgets/welcome_splash_screen.dart';
@@ -198,6 +200,8 @@ class _MainScreenState extends State<MainScreen> {
   AuthService get _authService => widget.authService ?? AuthService.instance;
   CloudSyncService get _cloudSyncService =>
       widget.cloudSyncService ?? CloudSyncService.instance;
+  final FinanceNewsPreferences _newsPreferences =
+      FinanceNewsPreferences.instance;
   int selectedIndex = 0;
   double _sidebarWidth = 242;
   bool _sidebarCollapsed = false;
@@ -264,7 +268,7 @@ class _MainScreenState extends State<MainScreen> {
   double get totalBalance => cashBalance + cardBalance + upiBalance;
   String get currency => '₹';
 
-  static const List<({IconData icon, String label})> _navigationItems = [
+  static const List<({IconData icon, String label})> _baseNavigationItems = [
     (icon: Icons.home_rounded, label: 'Home'),
     (icon: Icons.receipt_long_rounded, label: 'Transactions'),
     (icon: Icons.analytics_rounded, label: 'Analysis'),
@@ -273,9 +277,19 @@ class _MainScreenState extends State<MainScreen> {
     (icon: Icons.grid_view_rounded, label: 'More'),
   ];
 
+  List<({IconData icon, String label})> get _navigationItems => [
+    ..._baseNavigationItems,
+    if (_newsPreferences.enabled)
+      (icon: Icons.newspaper_rounded, label: 'News'),
+  ];
+
   @override
   void initState() {
     super.initState();
+    _newsPreferences.addListener(_onNewsPreferenceChanged);
+    unawaited(
+      _newsPreferences.load(accountId: _authService.currentAccount?.id),
+    );
     _cloudSyncDataRevision = _cloudSyncService.dataRevision;
     _cloudSyncService.addListener(_onCloudSyncChanged);
     _budgetAlertService.onNotificationTap = () {
@@ -286,6 +300,13 @@ class _MainScreenState extends State<MainScreen> {
     _loadFinanceData();
     _loadSidebarWidth();
     _initTxDetector();
+  }
+
+  void _onNewsPreferenceChanged() {
+    if (!mounted) return;
+    setState(() {
+      if (!_newsPreferences.enabled && selectedIndex == 6) selectedIndex = 5;
+    });
   }
 
   void _onCloudSyncChanged() {
@@ -377,6 +398,7 @@ class _MainScreenState extends State<MainScreen> {
       );
     }
     _txDetectorSub?.cancel();
+    _newsPreferences.removeListener(_onNewsPreferenceChanged);
     _cloudSyncService.removeListener(_onCloudSyncChanged);
     super.dispose();
   }
@@ -1694,6 +1716,8 @@ class _MainScreenState extends State<MainScreen> {
         label: 'Suggestions',
       ),
       const VideoSidebarNavItem(icon: Icons.grid_view_rounded, label: 'More'),
+      if (_newsPreferences.enabled)
+        const VideoSidebarNavItem(icon: Icons.newspaper_rounded, label: 'News'),
     ];
 
     return VideoNavigationSidebar(
@@ -1848,6 +1872,17 @@ class _MainScreenState extends State<MainScreen> {
         onOpenFeedback: _openFeedbackScreen,
         onOpenTerms: _openTermsScreen,
         onOpenAssistant: _openFinanceAssistant,
+        onOpenNews: () {
+          if (_newsPreferences.enabled) {
+            _selectTab(6);
+          } else {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const FinanceNewsScreen(),
+              ),
+            );
+          }
+        },
         onOpenStatementImport: _openStatementImport,
         onOpenManageAccounts: _openManageAccounts,
         onOpenRefunds: _openRefunds,
@@ -1860,6 +1895,7 @@ class _MainScreenState extends State<MainScreen> {
         onOpenThemeSettings: showThemeSettings,
         onConfirmExit: _confirmExit,
       ),
+      const FinanceNewsScreen(),
     ];
 
     return CallbackShortcuts(

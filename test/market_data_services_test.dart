@@ -75,30 +75,29 @@ void main() {
     service.close();
   });
 
+  test('failed manual metal refresh does not impose a cooldown', () async {
+    SharedPreferences.setMockInitialValues({});
+    final manager = InvestmentPriceRefreshManager(
+      database: AppDatabase.instance,
+      service: MarketPriceService(
+        client: MockClient((_) async => http.Response('{}', 502)),
+      ),
+    );
+    addTearDown(manager.dispose);
+
+    expect(await manager.refresh(), isFalse);
+
+    expect(manager.cooldownUntil, isNull);
+    expect(
+      (await SharedPreferences.getInstance()).getString(
+        'investment_market_cooldown_until',
+      ),
+      isNull,
+    );
+  });
+
   test(
-    'failed manual metal refresh does not impose a 15-minute cooldown',
-    () async {
-      SharedPreferences.setMockInitialValues({});
-      final manager = InvestmentPriceRefreshManager(
-        database: AppDatabase.instance,
-        service: MarketPriceService(
-          client: MockClient((_) async => http.Response('{}', 502)),
-        ),
-      );
-      addTearDown(manager.dispose);
-
-      expect(await manager.refresh(), isFalse);
-
-      expect(manager.cooldownUntil, isNotNull);
-      expect(
-        manager.cooldownUntil!.difference(DateTime.now()).inSeconds,
-        inInclusiveRange(0, 60),
-      );
-    },
-  );
-
-  test(
-    'existing long metal refresh cooldown is shortened on startup',
+    'existing failed metal refresh cooldown is cleared when no quote is saved',
     () async {
       final now = DateTime.now();
       SharedPreferences.setMockInitialValues({
@@ -117,10 +116,12 @@ void main() {
 
       await manager.start();
 
-      expect(manager.cooldownUntil, isNotNull);
+      expect(manager.cooldownUntil, isNull);
       expect(
-        manager.cooldownUntil!.difference(DateTime.now()).inSeconds,
-        inInclusiveRange(0, 60),
+        (await SharedPreferences.getInstance()).getString(
+          'investment_market_cooldown_until',
+        ),
+        isNull,
       );
     },
   );
@@ -258,6 +259,82 @@ void main() {
           isUtc: true,
         ).toLocal(),
       );
+    },
+  );
+
+  test('CopperScrapMarketService falls back to dated India-wide stainless benchmark', () async {
+    final mockClient = MockClient((request) async {
+      if (request.url.host == 'www.nationalrecycling.in' &&
+          request.url.path == '/scrap-rates/') {
+        return http.Response.bytes(
+          utf8.encode('''
+            <p>Rates as on 21 December 2026.</p>
+            <div>Copper ₹935.71 /kg</div>
+          '''),
+          200,
+        );
+      }
+      if (request.url.host == 'www.nationalrecycling.in' &&
+          request.url.path == '/scrap-rates/industrial/') {
+        return http.Response('Unavailable', 503);
+      }
+      if (request.url.host == 'scrapxtrade.com') {
+        return http.Response.bytes(
+          utf8.encode('''
+            <script type="application/ld+json">
+              {"@type":"Product","name":"SS Stainless Steel Scrap India",
+               "offers":{"priceCurrency":"INR","price":"148.20",
+                 "validFrom":"2026-12-18"}}
+            </script>
+            <div>Today's live spot benchmark rate was recorded on 21 Dec, 2026.</div>
+          '''),
+          200,
+        );
+      }
+      return http.Response('Not found', 404);
+    });
+
+    final service = CopperScrapMarketService(client: mockClient);
+    final quotes = await service.fetchNationalRecyclingRates();
+    final stainless = quotes.firstWhere(
+      (quote) => quote.material == 'Stainless Steel Scrap',
+    );
+
+    expect(stainless.pricePerKg, 148.20);
+    expect(stainless.publishedAt, DateTime(2026, 12, 21));
+    expect(stainless.isStale, isFalse);
+    expect(stainless.source, contains('India-wide stainless benchmark'));
+    service.close();
+  });
+
+  test(
+    'stainless benchmark remains available when National Recycling is down',
+    () async {
+      final mockClient = MockClient((request) async {
+        if (request.url.host == 'scrapxtrade.com') {
+          return http.Response('''
+          <script type="application/ld+json">
+            {"@type":"Product","name":"Stainless steel scrap",
+             "offers":{"priceCurrency":"INR","price":"148.20",
+               "validFrom":"2026-12-18"}}
+          </script>
+          <p>Benchmark recorded on 21 Dec, 2026.</p>
+        ''', 200);
+        }
+        return http.Response('Unavailable', 503);
+      });
+
+      final service = CopperScrapMarketService(client: mockClient);
+      final quotes = await service.fetchNationalRecyclingRates();
+
+      expect(quotes, isNotEmpty);
+      expect(
+        quotes.every((quote) => quote.material == 'Stainless Steel Scrap'),
+        isTrue,
+      );
+      expect(quotes.first.pricePerKg, 148.20);
+      expect(quotes.first.source, contains('India-wide stainless benchmark'));
+      service.close();
     },
   );
 

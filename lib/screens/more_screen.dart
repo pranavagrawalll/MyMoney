@@ -10,6 +10,7 @@ class MoreScreen extends StatelessWidget {
   final VoidCallback? onOpenFeedback;
   final VoidCallback? onOpenTerms;
   final VoidCallback? onOpenAssistant;
+  final VoidCallback? onOpenNews;
   final VoidCallback onOpenStatementImport;
   final VoidCallback onOpenManageAccounts;
   final VoidCallback onOpenRefunds;
@@ -30,6 +31,7 @@ class MoreScreen extends StatelessWidget {
     this.onOpenFeedback,
     this.onOpenTerms,
     this.onOpenAssistant,
+    this.onOpenNews,
     required this.onOpenStatementImport,
     required this.onOpenManageAccounts,
     required this.onOpenRefunds,
@@ -63,6 +65,13 @@ class MoreScreen extends StatelessWidget {
           subtitle: 'Ask questions about your saved finance records',
           icon: Icons.auto_awesome_outlined,
           onTap: onOpenAssistant!,
+        ),
+      if (onOpenNews != null)
+        (
+          title: 'Finance News Feed',
+          subtitle: 'Indian markets, policy updates, and fraud alerts',
+          icon: Icons.newspaper_rounded,
+          onTap: onOpenNews!,
         ),
       if (onOpenFeedback != null)
         (

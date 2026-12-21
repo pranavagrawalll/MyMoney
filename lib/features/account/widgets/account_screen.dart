@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/account/widgets/account_actions.dart';
+import 'package:mymoney/features/auth/models/age_calculator.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/features/auth/services/auth_service.dart';
@@ -16,6 +17,7 @@ import 'package:mymoney/screens/terms_and_conditions_screen.dart';
 import 'package:mymoney/features/sync/services/supabase_auth_bridge.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
+import 'package:mymoney/features/news/services/finance_news_preferences.dart';
 import 'package:mymoney/theme/app_theme.dart';
 
 /// Account profile, verification badges, multi-account switcher,
@@ -46,14 +48,19 @@ class _AccountScreenState extends State<AccountScreen> {
   TotpFactor? _totpFactor;
   bool _totpLoading = true;
   bool _autoSyncSaving = false;
+  bool _profileSettingsSyncSaving = false;
+  bool _newsPreferenceSaving = false;
+  bool _newsEnabled = false;
 
   @override
   void initState() {
     super.initState();
     widget.authService.addListener(_onAuthChanged);
     CloudSyncService.instance.addListener(_onSyncChanged);
+    FinanceNewsPreferences.instance.addListener(_onNewsPreferenceChanged);
     _loadVaultPath();
     _loadSyncConfig();
+    _loadNewsPreference();
     _loadTotp();
   }
 
@@ -61,6 +68,7 @@ class _AccountScreenState extends State<AccountScreen> {
   void dispose() {
     widget.authService.removeListener(_onAuthChanged);
     CloudSyncService.instance.removeListener(_onSyncChanged);
+    FinanceNewsPreferences.instance.removeListener(_onNewsPreferenceChanged);
     super.dispose();
   }
 
@@ -72,6 +80,89 @@ class _AccountScreenState extends State<AccountScreen> {
     final cfg = await CloudSyncConfig.load();
     await CloudSyncService.instance.countPendingRecords();
     if (mounted) setState(() => _syncConfig = cfg);
+  }
+
+  void _onNewsPreferenceChanged() {
+    if (mounted) {
+      setState(() => _newsEnabled = FinanceNewsPreferences.instance.enabled);
+    }
+  }
+
+  Future<void> _loadNewsPreference() async {
+    final accountId = widget.authService.currentAccount?.id;
+    await FinanceNewsPreferences.instance.load(accountId: accountId);
+    if (mounted) {
+      setState(() => _newsEnabled = FinanceNewsPreferences.instance.enabled);
+    }
+  }
+
+  Future<void> _setNewsEnabled(bool enabled) async {
+    final account = widget.authService.currentAccount;
+    if (account == null) return;
+    setState(() => _newsPreferenceSaving = true);
+    try {
+      await FinanceNewsPreferences.instance.setEnabled(
+        enabled,
+        accountId: account.id,
+      );
+      if (_syncConfig.profileSettingsSyncEnabled) {
+        final synced = await CloudSyncService.instance.syncProfileSettings(
+          account: account,
+        );
+        if (!synced && mounted && _syncConfig.hasSupabase) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Saved on this device; cloud settings sync is unavailable.',
+              ),
+            ),
+          );
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not update Finance News settings.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _newsPreferenceSaving = false);
+    }
+  }
+
+  Future<void> _setProfileSettingsSync(bool enabled) async {
+    final account = widget.authService.currentAccount;
+    setState(() => _profileSettingsSyncSaving = true);
+    try {
+      final updated = _syncConfig.copyWith(profileSettingsSyncEnabled: enabled);
+      await updated.save();
+      if (!mounted) return;
+      setState(() => _syncConfig = updated);
+      if (enabled && account != null) {
+        final synced = await CloudSyncService.instance.syncProfileSettings(
+          account: account,
+        );
+        if (!synced && mounted && updated.hasSupabase) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Cloud profile settings could not sync right now.'),
+            ),
+          );
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not update profile sync settings.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _profileSettingsSyncSaving = false);
+    }
   }
 
   Future<void> _loadTotp() async {
@@ -144,8 +235,6 @@ class _AccountScreenState extends State<AccountScreen> {
 
       await widget.authService.updateProfile(
         fullName: draft.fullName,
-        age: draft.age,
-        clearAge: draft.clearAge,
         dateOfBirth: draft.dateOfBirth,
         occupation: draft.occupation,
         email: draft.email,
@@ -681,8 +770,60 @@ class _AccountScreenState extends State<AccountScreen> {
                             }
                           },
                   ),
+                  SwitchListTile.adaptive(
+                    key: const ValueKey('account_profile_settings_sync_switch'),
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text(
+                      'Sync profile settings',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Share feature preferences across signed-in devices',
+                    ),
+                    value: _syncConfig.profileSettingsSyncEnabled,
+                    onChanged: _profileSettingsSyncSaving
+                        ? null
+                        : _setProfileSettingsSync,
+                  ),
                 ],
               ),
+            ),
+          ),
+
+          const SizedBox(height: 14),
+
+          Text(
+            'SETTINGS · FEATURES',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.1,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            color: palette.card,
+            child: SwitchListTile.adaptive(
+              key: const ValueKey('account_finance_news_switch'),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+              secondary: _newsPreferenceSaving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.newspaper_rounded),
+              title: const Text('Finance News Feed'),
+              subtitle: const Text(
+                'Show Indian finance headlines and safety alerts',
+              ),
+              value: _newsEnabled,
+              onChanged: _newsPreferenceSaving ? null : _setNewsEnabled,
             ),
           ),
 
@@ -941,8 +1082,6 @@ class _AccountScreenState extends State<AccountScreen> {
 class _ProfileEditDraft {
   const _ProfileEditDraft({
     required this.fullName,
-    required this.age,
-    required this.clearAge,
     required this.dateOfBirth,
     required this.occupation,
     required this.email,
@@ -952,8 +1091,6 @@ class _ProfileEditDraft {
   });
 
   final String fullName;
-  final int? age;
-  final bool clearAge;
   final DateTime? dateOfBirth;
   final String occupation;
   final String email;
@@ -1005,14 +1142,18 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
   }
 
   Future<void> _pickDateOfBirth() async {
+    final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
       initialDate: _dateOfBirth ?? DateTime(2000, 1, 1),
       firstDate: DateTime(1920),
-      lastDate: DateTime.now(),
+      lastDate: DateTime(now.year, now.month, now.day),
     );
     if (!mounted || picked == null) return;
-    setState(() => _dateOfBirth = picked);
+    setState(() {
+      _dateOfBirth = picked;
+      _ageCtrl.text = calculateAge(picked)?.toString() ?? '';
+    });
   }
 
   void _save() {
@@ -1021,8 +1162,6 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
     Navigator.of(context).pop(
       _ProfileEditDraft(
         fullName: _fullNameCtrl.text,
-        age: int.tryParse(_ageCtrl.text.trim()),
-        clearAge: _ageCtrl.text.trim().isEmpty,
         dateOfBirth: _dateOfBirth,
         occupation: _occupationCtrl.text,
         email: _emailCtrl.text,
@@ -1055,9 +1194,15 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                 SizedBox(
                   width: 80,
                   child: TextField(
+                    key: const ValueKey('profile_age_field'),
                     controller: _ageCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Age'),
+                    readOnly: true,
+                    enableInteractiveSelection: false,
+                    decoration: const InputDecoration(
+                      labelText: 'Age',
+                      hintText: '—',
+                      helperText: 'Auto-calculated from DOB',
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),

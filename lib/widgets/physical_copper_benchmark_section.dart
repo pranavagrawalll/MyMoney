@@ -112,6 +112,11 @@ class _PhysicalCopperBenchmarkSectionState
           'FX date ${q.fxDate.toIso8601String().substring(0, 10)}. '
           'Indicative benchmark only; India premium, GST and freight excluded.';
 
+      String quoteStatus(CopperBenchmarkQuote value) =>
+          DateTime.now().difference(value.lmeDate).inDays <= 7
+          ? 'delayed'
+          : 'stale';
+
       await db.transaction((txn) async {
         await txn.insert('investment_price_cache', {
           'id': id,
@@ -123,7 +128,7 @@ class _PhysicalCopperBenchmarkSectionState
           'currency': 'INR',
           'price_unit': 'kg',
           'source': sourceText(quote),
-          'price_status': 'delayed',
+          'price_status': quoteStatus(quote),
           'as_of': quote.lmeDate.toIso8601String(),
           'fetched_at': quote.fetchedAt.toIso8601String(),
         }, conflictAlgorithm: ConflictAlgorithm.replace);
@@ -143,7 +148,7 @@ class _PhysicalCopperBenchmarkSectionState
             'currency': 'INR',
             'price_unit': 'kg',
             'source': sourceText(item),
-            'price_status': 'delayed',
+            'price_status': quoteStatus(item),
             'as_of': item.lmeDate.toIso8601String(),
             'fetched_at': item.fetchedAt.toIso8601String(),
             'granularity': 'daily',
@@ -167,7 +172,7 @@ class _PhysicalCopperBenchmarkSectionState
       );
       if (mounted) {
         setState(
-          () => _message = 'Refresh unavailable. Showing the last saved price, if one is available.',
+          () => _message = 'Source temporarily unavailable; the last saved price and date are retained.',
         );
       }
     } finally {
@@ -279,8 +284,10 @@ class _PhysicalCopperBenchmarkSectionState
               const SizedBox(height: 8),
               Text(
                 _message!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: _message!.startsWith('Refresh unavailable')
+                  color: _message!.startsWith('Source temporarily unavailable')
                       ? theme.colorScheme.error
                       : theme.colorScheme.primary,
                 ),

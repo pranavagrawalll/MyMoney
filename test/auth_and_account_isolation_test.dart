@@ -144,7 +144,6 @@ void main() {
         password: 'AlicePassword1',
         email: 'alice@example.com',
         fullName: 'Alice Sharma',
-        age: 28,
         dateOfBirth: DateTime(1998, 4, 14),
         occupation: 'Architect',
       );
@@ -806,7 +805,6 @@ void main() {
             password: 'MyPassword1',
             email: 'owner@example.com',
             fullName: 'Demo Owner',
-            age: 30,
             occupation: 'Tester',
           );
           await auth.markEmailVerified(accountId: account.id);
@@ -885,7 +883,6 @@ void main() {
             password: 'MyPassword1',
             email: 'member@example.com',
             fullName: 'Sample Member',
-            age: 30,
             dateOfBirth: DateTime(1996, 5, 10),
             occupation: 'Test Analyst',
           );

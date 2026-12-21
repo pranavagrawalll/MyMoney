@@ -13,7 +13,7 @@ function originAllowed(origin: string): boolean {
 
 function corsHeaders(origin: string | null): Headers {
   const headers = new Headers({
-    'Access-Control-Allow-Headers': 'apikey, content-type',
+    'Access-Control-Allow-Headers': 'apikey, authorization, content-type',
     'Access-Control-Allow-Methods': 'GET, OPTIONS',
     'Vary': 'Origin',
   });
@@ -47,6 +47,9 @@ function allowlistedPath(upstream: URL): boolean {
   }
   if (hostname === 'www.nationalrecycling.in') {
     return pathname === '/scrap-rates/' || pathname === '/scrap-rates/industrial/';
+  }
+  if (hostname === 'scrapxtrade.com') {
+    return pathname === '/today-ss-stainless-steel-price';
   }
   if (hostname === 'groww.in') {
     return pathname.startsWith('/v1/api/charting_service/v2/chart/delayed/') ||
@@ -165,7 +168,8 @@ Deno.serve(async (request) => {
         'Accept': upstream.pathname.endsWith('.csv')
           ? 'text/csv'
           : 'application/json,text/html,application/xhtml+xml,*/*;q=0.8',
-        'User-Agent': 'MyMoneyMarketProxy/1.0',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        'Accept-Language': 'en-IN,en;q=0.9',
       },
     });
     const body = await readLimitedBody(response);

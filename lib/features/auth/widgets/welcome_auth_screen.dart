@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/core/motion/motion_tokens.dart';
+import 'package:mymoney/features/auth/models/age_calculator.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/auth/services/auth_service.dart';
 import 'package:mymoney/features/auth/services/otp_delivery_service.dart';
@@ -157,25 +158,20 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
 
   Future<void> _pickDob() async {
     final now = DateTime.now();
+    var lastEligibleDate = DateTime(now.year - 10, now.month, now.day);
+    if ((calculateAge(lastEligibleDate, asOf: now) ?? 0) < 10) {
+      lastEligibleDate = lastEligibleDate.subtract(const Duration(days: 1));
+    }
     final picked = await showDatePicker(
       context: context,
       initialDate: _regDob ?? DateTime(now.year - 22, 1, 1),
       firstDate: DateTime(1920),
-      lastDate: DateTime(now.year - 10, 12, 31),
+      lastDate: lastEligibleDate,
     );
     if (picked == null || !mounted) return;
-    final computedAge =
-        now.year -
-        picked.year -
-        ((now.month < picked.month ||
-                (now.month == picked.month && now.day < picked.day))
-            ? 1
-            : 0);
     setState(() {
       _regDob = picked;
-      if (_regAgeCtrl.text.trim().isEmpty && computedAge > 0) {
-        _regAgeCtrl.text = computedAge.toString();
-      }
+      _regAgeCtrl.text = calculateAge(picked)?.toString() ?? '';
     });
   }
 
@@ -275,10 +271,9 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
       return;
     }
 
-    final age = int.tryParse(_regAgeCtrl.text.trim());
-    if (_regAgeCtrl.text.trim().isNotEmpty &&
-        (age == null || age < 10 || age > 120)) {
-      setState(() => _errorMessage = 'Please enter a valid Age (10–120).');
+    final age = calculateAge(_regDob);
+    if (_regDob != null && (age == null || age < 10 || age > 120)) {
+      setState(() => _errorMessage = 'Please enter a valid date of birth.');
       return;
     }
 
@@ -293,7 +288,6 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
         password: pw,
         email: _regEmailCtrl.text,
         fullName: _regFullNameCtrl.text,
-        age: age,
         dateOfBirth: _regDob,
         occupation: _regOccupationCtrl.text,
         bioOrNotes: _regBioCtrl.text,
@@ -1311,7 +1305,9 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                   controller: _regAgeCtrl,
                   label: 'Age',
                   icon: Icons.cake_outlined,
-                  keyboardType: TextInputType.number,
+                  readOnly: true,
+                  hintText: '—',
+                  helperText: 'Auto-calculated from DOB',
                   inkColor: inkColor,
                   mutedColor: mutedColor,
                   isDark: isDark,
@@ -1478,6 +1474,9 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
     required Color mutedColor,
     required bool isDark,
     bool obscure = false,
+    bool readOnly = false,
+    String? hintText,
+    String? helperText,
     VoidCallback? onToggleObscure,
     TextInputType? keyboardType,
     ValueChanged<String>? onSubmitted,
@@ -1489,6 +1488,8 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
       controller: controller,
       focusNode: focusNode,
       obscureText: obscure,
+      readOnly: readOnly,
+      enableInteractiveSelection: !readOnly,
       keyboardType: keyboardType,
       onSubmitted: onSubmitted,
       style: TextStyle(
@@ -1500,6 +1501,9 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(vertical: 6),
         labelText: label,
+        hintText: hintText,
+        helperText: helperText,
+        helperStyle: TextStyle(fontSize: 10.5, color: mutedColor),
         labelStyle: TextStyle(fontSize: 13.5, color: mutedColor),
         floatingLabelStyle: TextStyle(
           fontSize: 12,

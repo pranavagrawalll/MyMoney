@@ -14,6 +14,7 @@ class CloudSyncConfig {
   final String otpWebhookUrl;
   final String whatsAppBusinessNumber;
   final bool autoSyncEnabled;
+  final bool profileSettingsSyncEnabled;
 
   const CloudSyncConfig({
     this.supabaseUrl = '',
@@ -21,6 +22,7 @@ class CloudSyncConfig {
     this.otpWebhookUrl = '',
     this.whatsAppBusinessNumber = '',
     this.autoSyncEnabled = true,
+    this.profileSettingsSyncEnabled = false,
   });
 
   static const String defaultSupabaseUrl =
@@ -69,6 +71,7 @@ class CloudSyncConfig {
     String? otpWebhookUrl,
     String? whatsAppBusinessNumber,
     bool? autoSyncEnabled,
+    bool? profileSettingsSyncEnabled,
   }) {
     return CloudSyncConfig(
       supabaseUrl: supabaseUrl ?? this.supabaseUrl,
@@ -77,6 +80,8 @@ class CloudSyncConfig {
       whatsAppBusinessNumber:
           whatsAppBusinessNumber ?? this.whatsAppBusinessNumber,
       autoSyncEnabled: autoSyncEnabled ?? this.autoSyncEnabled,
+      profileSettingsSyncEnabled:
+          profileSettingsSyncEnabled ?? this.profileSettingsSyncEnabled,
     );
   }
 
@@ -86,6 +91,7 @@ class CloudSyncConfig {
     'otpWebhookUrl': otpWebhookUrl.trim(),
     'whatsAppBusinessNumber': whatsAppBusinessNumber.trim(),
     'autoSyncEnabled': autoSyncEnabled,
+    'profileSettingsSyncEnabled': profileSettingsSyncEnabled,
   };
 
   factory CloudSyncConfig.fromMap(Map<String, dynamic> map) {
@@ -108,6 +114,8 @@ class CloudSyncConfig {
           ? storedWhatsApp
           : _envWhatsAppBusinessNumber,
       autoSyncEnabled: map['autoSyncEnabled'] as bool? ?? true,
+      profileSettingsSyncEnabled:
+          map['profileSettingsSyncEnabled'] as bool? ?? false,
     );
   }
 

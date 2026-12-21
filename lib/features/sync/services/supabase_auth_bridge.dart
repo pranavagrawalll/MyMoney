@@ -350,6 +350,7 @@ class SupabaseAuthBridge {
     required String cloudUserId,
     required String accessToken,
     required CloudSyncConfig config,
+    Map<String, Object?>? profileSettings,
   }) async {
     if (_skipNetwork ||
         !config.hasSupabase ||
@@ -378,6 +379,7 @@ class SupabaseAuthBridge {
         'bio_or_notes': account.bioOrNotes,
         'created_at': account.createdAt.toUtc().toIso8601String(),
         'updated_at': account.updatedAt.toUtc().toIso8601String(),
+        ...?_profileSettingsField(profileSettings),
       };
       final res = await _client
           .post(uri, headers: headers, body: jsonEncode([body]))
@@ -469,3 +471,7 @@ class SupabaseAuthBridge {
     return 'Authentication request failed (HTTP ${response.statusCode}).';
   }
 }
+
+Map<String, Object?>? _profileSettingsField(
+  Map<String, Object?>? profileSettings,
+) => profileSettings == null ? null : {'profile_settings': profileSettings};

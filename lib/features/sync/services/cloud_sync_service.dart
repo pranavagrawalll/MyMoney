@@ -6,6 +6,7 @@ import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/database/transaction_deduplication_helper.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/auth/services/secure_session_storage.dart';
+import 'package:mymoney/features/news/services/finance_news_preferences.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
 import 'package:mymoney/features/sync/services/supabase_auth_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -185,6 +186,11 @@ class CloudSyncService extends ChangeNotifier {
           cloudUserId: cloudSession.userId,
           accessToken: token,
           config: config,
+          profileSettings: config.profileSettingsSyncEnabled
+              ? await FinanceNewsPreferences.instance.profileSettingsForSync(
+                  account.id,
+                )
+              : null,
         );
       }
 
@@ -393,6 +399,50 @@ class CloudSyncService extends ChangeNotifier {
     } finally {
       _isSyncing = false;
       notifyListeners();
+    }
+  }
+
+  Future<bool> syncProfileSettings({required UserAccount account}) async {
+    if (_isSyncing) return false;
+    try {
+      final config = await CloudSyncConfig.load();
+      if (!config.hasSupabase || !config.profileSettingsSyncEnabled) {
+        return false;
+      }
+      final session = await _sessionStorage.readCloudSession(account.id);
+      if (session == null || session.userId.isEmpty) return false;
+
+      final bridge = SupabaseAuthBridge(client: _client);
+      final settings = await FinanceNewsPreferences.instance
+          .profileSettingsForSync(account.id);
+      var synced = await bridge.upsertUserProfile(
+        account: account,
+        cloudUserId: session.userId,
+        accessToken: session.accessToken,
+        config: config,
+        profileSettings: settings,
+      );
+      if (!synced && session.refreshToken.isNotEmpty) {
+        final refreshed = await bridge.refreshSession(
+          refreshToken: session.refreshToken,
+          config: config,
+        );
+        if (refreshed != null && refreshed.userId == session.userId) {
+          synced = await bridge.upsertUserProfile(
+            account: account,
+            cloudUserId: refreshed.userId,
+            accessToken: refreshed.accessToken,
+            config: config,
+            profileSettings: settings,
+          );
+          if (synced) {
+            await _sessionStorage.writeCloudSession(account.id, refreshed);
+          }
+        }
+      }
+      return synced;
+    } catch (_) {
+      return false;
     }
   }
 

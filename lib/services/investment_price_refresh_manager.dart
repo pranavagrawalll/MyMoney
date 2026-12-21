@@ -118,6 +118,13 @@ class InvestmentPriceRefreshManager extends ChangeNotifier {
     if (attempt != null) _lastAttemptAt = DateTime.tryParse(attempt);
     await loadCachedPrices();
     if (_disposed) return;
+    final lastAttemptFailed =
+        _lastAttemptAt != null &&
+        (lastUpdated == null || _lastAttemptAt!.isAfter(lastUpdated!));
+    if (cooldownUntil != null && (prices.isEmpty || lastAttemptFailed)) {
+      cooldownUntil = null;
+      await prefs.remove(_cooldownKey);
+    }
     _countdownTimer?.cancel();
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (_started && !_disposed) notifyListeners();
@@ -177,7 +184,8 @@ class InvestmentPriceRefreshManager extends ChangeNotifier {
     if (isRefreshing) return false;
     final now = DateTime.now();
     if (manual && cooldownUntil != null && cooldownUntil!.isAfter(now)) {
-      errorMessage = refreshAvailability;
+      errorMessage =
+          'Manual refresh is cooling down; saved prices remain visible.';
       notifyListeners();
       return false;
     }
@@ -190,10 +198,9 @@ class InvestmentPriceRefreshManager extends ChangeNotifier {
 
     final prefs = await SharedPreferences.getInstance();
     _lastAttemptAt = now;
-    // Manual requests consume the same cooldown even when the provider fails.
     if (manual) {
-      cooldownUntil = now.add(_manualCooldown);
-      await prefs.setString(_cooldownKey, cooldownUntil!.toIso8601String());
+      cooldownUntil = null;
+      await prefs.remove(_cooldownKey);
     }
     await prefs.setString(_lastAttemptKey, now.toIso8601String());
 
@@ -208,11 +215,12 @@ class InvestmentPriceRefreshManager extends ChangeNotifier {
       await prefs.setString(_lastSuccessKey, lastUpdated!.toIso8601String());
       infoMessage = 'Indian gold and silver rates updated successfully.';
       return true;
-    } on MarketPriceException catch (error) {
-      errorMessage = error.message;
+    } on MarketPriceException {
+      errorMessage = 'Market source temporarily unavailable; last saved prices and date are retained.';
       return false;
     } on TimeoutException {
-      errorMessage = 'The price source took too long to respond. Saved prices are still available.';
+      errorMessage =
+          'Market source timed out; last saved prices and date are retained.';
       return false;
     } catch (error, stackTrace) {
       developer.log(
@@ -221,7 +229,7 @@ class InvestmentPriceRefreshManager extends ChangeNotifier {
         error: error,
         stackTrace: stackTrace,
       );
-      errorMessage = 'Could not refresh prices. Saved prices are still available; please try again later.';
+      errorMessage = 'Market source temporarily unavailable; last saved prices and date are retained.';
       return false;
     } finally {
       isRefreshing = false;

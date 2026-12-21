@@ -461,9 +461,14 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                       ),
                     if (_manager.errorMessage != null) ...[
                       const SizedBox(height: 8),
-                      Text(
-                        _manager.errorMessage!,
-                        style: TextStyle(color: theme.colorScheme.error),
+                      Tooltip(
+                        message: _manager.errorMessage!,
+                        child: Text(
+                          _manager.errorMessage!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: theme.colorScheme.error),
+                        ),
                       ),
                     ],
                     if (_manager.infoMessage != null) ...[
