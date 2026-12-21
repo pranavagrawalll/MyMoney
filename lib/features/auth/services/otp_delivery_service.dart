@@ -5,10 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
 
-enum OtpChannelMode {
-  verifyPhone,
-  verifyEmail,
-}
+enum OtpChannelMode { verifyPhone, verifyEmail }
 
 class OtpConfigurationException implements Exception {
   final String message;
@@ -20,7 +17,8 @@ class OtpConfigurationException implements Exception {
 
 class OtpDeliveryException implements Exception {
   final String message;
-  const OtpDeliveryException(this.message);
+  final int? statusCode;
+  const OtpDeliveryException(this.message, {this.statusCode});
 
   @override
   String toString() => message;
@@ -73,6 +71,7 @@ class OtpVerificationResult {
   final String? cloudUserId;
   final String? accessToken;
   final String? refreshToken;
+  final DateTime? emailConfirmedAt;
 
   const OtpVerificationResult({
     required this.success,
@@ -83,6 +82,7 @@ class OtpVerificationResult {
     this.cloudUserId,
     this.accessToken,
     this.refreshToken,
+    this.emailConfirmedAt,
   });
 }
 
@@ -110,16 +110,16 @@ abstract final class OtpGatewayFactory {
     CloudSyncConfig config, {
     http.Client? client,
   }) {
+    if (config.hasWebhookOtp) {
+      return WebhookOtpGateway(
+        baseUrl: config.otpWebhookUrl.trim(),
+        client: client,
+      );
+    }
     if (config.hasSupabase) {
       return SupabaseOtpGateway(
         supabaseUrl: config.normalizedSupabaseUrl,
         anonKey: config.supabaseAnonKey.trim(),
-        client: client,
-      );
-    }
-    if (config.hasWebhookOtp) {
-      return WebhookOtpGateway(
-        baseUrl: config.otpWebhookUrl.trim(),
         client: client,
       );
     }
@@ -198,7 +198,10 @@ class SupabaseOtpGateway implements OtpDeliveryGateway {
         .timeout(const Duration(seconds: 15));
 
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw OtpDeliveryException(_extractError(res.body, res.statusCode));
+      throw OtpDeliveryException(
+        _extractError(res.body, res.statusCode),
+        statusCode: res.statusCode,
+      );
     }
 
     final now = DateTime.now();
@@ -222,6 +225,14 @@ class SupabaseOtpGateway implements OtpDeliveryGateway {
     required OtpChallenge challenge,
     required String enteredCode,
   }) async {
+    if (enteredCode.trim().length != 6 ||
+        !RegExp(r'^\d{6}$').hasMatch(enteredCode.trim())) {
+      return OtpVerificationResult(
+        success: false,
+        attemptsRemaining: challenge.attemptsRemaining,
+        message: 'Enter the complete 6-digit code.',
+      );
+    }
     if (challenge.attemptsRemaining <= 0) {
       return const OtpVerificationResult(
         success: false,
@@ -267,6 +278,7 @@ class SupabaseOtpGateway implements OtpDeliveryGateway {
       String? cloudUserId;
       String? accessToken;
       String? refreshToken;
+      DateTime? emailConfirmedAt;
       try {
         final decoded = jsonDecode(res.body) as Map<String, dynamic>;
         accessToken = decoded['access_token'] as String?;
@@ -274,8 +286,23 @@ class SupabaseOtpGateway implements OtpDeliveryGateway {
         final userObj = decoded['user'];
         if (userObj is Map<String, dynamic>) {
           cloudUserId = userObj['id'] as String?;
+          emailConfirmedAt = DateTime.tryParse(
+            (userObj['email_confirmed_at'] ?? userObj['confirmed_at'])
+                    as String? ??
+                '',
+          );
         }
       } catch (_) {}
+      if (challenge.mode == OtpChannelMode.verifyEmail &&
+          (emailConfirmedAt == null ||
+              cloudUserId?.isNotEmpty != true ||
+              accessToken?.isNotEmpty != true)) {
+        return OtpVerificationResult(
+          success: false,
+          attemptsRemaining: challenge.attemptsRemaining,
+          message: 'Supabase did not confirm this email address and session.',
+        );
+      }
       return OtpVerificationResult(
         success: true,
         attemptsRemaining: challenge.attemptsRemaining,
@@ -283,11 +310,14 @@ class SupabaseOtpGateway implements OtpDeliveryGateway {
         cloudUserId: cloudUserId,
         accessToken: accessToken,
         refreshToken: refreshToken,
+        emailConfirmedAt: emailConfirmedAt,
       );
     }
 
     final remaining = (challenge.attemptsRemaining - 1).clamp(0, maxAttempts);
-    final label = remaining == 1 ? '1 attempt left' : '$remaining attempts left';
+    final label = remaining == 1
+        ? '1 attempt left'
+        : '$remaining attempts left';
     return OtpVerificationResult(
       success: false,
       attemptsRemaining: remaining,
@@ -323,8 +353,9 @@ class WebhookOtpGateway implements OtpDeliveryGateway {
   final Duration resendCooldown;
   final http.Client _client;
 
-  String get _cleanBase =>
-      baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
+  String get _cleanBase => baseUrl.endsWith('/')
+      ? baseUrl.substring(0, baseUrl.length - 1)
+      : baseUrl;
 
   @override
   Future<OtpChallenge> sendCode({
@@ -343,7 +374,10 @@ class WebhookOtpGateway implements OtpDeliveryGateway {
         .timeout(const Duration(seconds: 15));
 
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw OtpDeliveryException('Relay returned HTTP ${res.statusCode}');
+      throw OtpDeliveryException(
+        'Relay returned HTTP ${res.statusCode}',
+        statusCode: res.statusCode,
+      );
     }
 
     String challengeId = 'wh_${DateTime.now().microsecondsSinceEpoch}';
@@ -405,7 +439,9 @@ class WebhookOtpGateway implements OtpDeliveryGateway {
     }
 
     final remaining = (challenge.attemptsRemaining - 1).clamp(0, maxAttempts);
-    final label = remaining == 1 ? '1 attempt left' : '$remaining attempts left';
+    final label = remaining == 1
+        ? '1 attempt left'
+        : '$remaining attempts left';
     return OtpVerificationResult(
       success: false,
       attemptsRemaining: remaining,
@@ -495,7 +531,9 @@ class InMemoryTestOtpGateway implements OtpDeliveryGateway {
       );
     }
     final remaining = (challenge.attemptsRemaining - 1).clamp(0, maxAttempts);
-    final label = remaining == 1 ? '1 attempt left' : '$remaining attempts left';
+    final label = remaining == 1
+        ? '1 attempt left'
+        : '$remaining attempts left';
     return OtpVerificationResult(
       success: false,
       attemptsRemaining: remaining,

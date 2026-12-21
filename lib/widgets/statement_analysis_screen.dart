@@ -396,7 +396,10 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
               onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('Cancel'),
             ),
-            if (Platform.isMacOS || Platform.isWindows || Platform.isLinux)
+            if (!kIsWeb &&
+                (defaultTargetPlatform == TargetPlatform.macOS ||
+                    defaultTargetPlatform == TargetPlatform.windows ||
+                    defaultTargetPlatform == TargetPlatform.linux))
               OutlinedButton.icon(
                 onPressed: () => Navigator.of(ctx).pop('open'),
                 icon: const Icon(Icons.open_in_new_rounded),
@@ -418,14 +421,14 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
       );
       final outName = '${baseName}_analysis.pdf';
 
-      if (action == 'open') {
+      if (action == 'open' && !kIsWeb) {
         final tempFile = File('${Directory.systemTemp.path}/$outName');
         await tempFile.writeAsBytes(bytes, flush: true);
-        if (Platform.isMacOS) {
+        if (defaultTargetPlatform == TargetPlatform.macOS) {
           await Process.run('open', [tempFile.path]);
-        } else if (Platform.isLinux) {
+        } else if (defaultTargetPlatform == TargetPlatform.linux) {
           await Process.run('xdg-open', [tempFile.path]);
-        } else if (Platform.isWindows) {
+        } else if (defaultTargetPlatform == TargetPlatform.windows) {
           await Process.run('cmd', ['/c', 'start', '', tempFile.path]);
         }
         if (mounted) {
@@ -434,7 +437,7 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
           );
         }
       } else {
-        if (!kIsWeb && Platform.isMacOS) {
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
           final savedPath = await const MethodChannel(
             'mymoney/native_file_dialog',
           ).invokeMethod<String>('savePdfFile', {

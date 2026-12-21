@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:mymoney/features/auth/services/local_fs.dart';
@@ -12,37 +13,52 @@ class CloudAuthSession {
   final String userId;
   final String accessToken;
   final String refreshToken;
+  final DateTime? emailConfirmedAt;
 
   const CloudAuthSession({
     required this.userId,
     required this.accessToken,
     required this.refreshToken,
+    this.emailConfirmedAt,
   });
 
   Map<String, dynamic> toMap() => {
     'userId': userId,
     'accessToken': accessToken,
     'refreshToken': refreshToken,
+    'emailConfirmedAt': emailConfirmedAt?.toIso8601String(),
   };
 
-  factory CloudAuthSession.fromMap(Map<String, dynamic> map) => CloudAuthSession(
-    userId: map['userId'] as String? ?? '',
-    accessToken: map['accessToken'] as String? ?? '',
-    refreshToken: map['refreshToken'] as String? ?? '',
-  );
+  factory CloudAuthSession.fromMap(Map<String, dynamic> map) =>
+      CloudAuthSession(
+        userId: map['userId'] as String? ?? '',
+        accessToken: map['accessToken'] as String? ?? '',
+        refreshToken: map['refreshToken'] as String? ?? '',
+        emailConfirmedAt: DateTime.tryParse(
+          map['emailConfirmedAt'] as String? ?? '',
+        ),
+      );
 }
 
-/// Stores session tokens, remembered user ID (metadata only — never skips
-/// password authentication), and secure cleanup using [FlutterSecureStorage],
-/// with a safe local fallback for unsigned macOS dev builds, Web, and tests.
+/// Stores session tokens and remembered user metadata using
+/// [FlutterSecureStorage]. Non-secret metadata can fall back locally, while
+/// cloud credentials only use a local fallback in debug and test builds.
 class SecureSessionStorage {
   SecureSessionStorage({
     FlutterSecureStorage? secureStorage,
     this.fallbackDirectoryResolver,
+    @visibleForTesting this.isTestEnvironmentOverride,
   }) : _secureStorage = secureStorage ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _secureStorage;
   final String? Function()? fallbackDirectoryResolver;
+
+  @visibleForTesting
+  final bool? isTestEnvironmentOverride;
+
+  bool get _allowCloudSessionFallback =>
+      isTestEnvironmentOverride ??
+      (kDebugMode || LocalVaultFs.isTestEnvironment);
 
   static const String _activeAccountKey = 'mymoney_secure_active_account_id';
   static const String _lastSignedInKey = 'mymoney_secure_last_account_id';
@@ -108,16 +124,37 @@ class SecureSessionStorage {
     String accountId,
     CloudAuthSession session,
   ) async {
-    await _write('$_cloudSessionPrefix$accountId', jsonEncode(session.toMap()));
+    final key = '$_cloudSessionPrefix$accountId';
+    final value = jsonEncode(session.toMap());
+    try {
+      await _secureStorage.write(key: key, value: value);
+    } catch (_) {
+      if (!_allowCloudSessionFallback) {
+        throw StateError(
+          'Secure storage is unavailable; the cloud session was not saved.',
+        );
+      }
+      await _writeFallback(key, value);
+    }
   }
 
   Future<CloudAuthSession?> readCloudSession(String accountId) async {
-    final raw = await _read('$_cloudSessionPrefix$accountId');
+    final key = '$_cloudSessionPrefix$accountId';
+    String? raw;
+    try {
+      raw = await _secureStorage.read(key: key);
+    } catch (_) {
+      if (_allowCloudSessionFallback) raw = await _readFallback(key);
+    }
+    if (raw == null && _allowCloudSessionFallback) {
+      raw = await _readFallback(key);
+    }
     if (raw == null || raw.isEmpty) return null;
     try {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
       final session = CloudAuthSession.fromMap(decoded);
-      if (session.userId.isEmpty || session.accessToken.isEmpty) {
+      if (session.userId.isEmpty ||
+          (session.accessToken.isEmpty && session.refreshToken.isEmpty)) {
         return null;
       }
       return session;
@@ -176,7 +213,9 @@ class SecureSessionStorage {
 
     final dirPath = fallbackDirectoryResolver?.call();
     if (dirPath != null) {
-      final raw = await LocalVaultFs.readFile(p.join(dirPath, '.session_vault.json'));
+      final raw = await LocalVaultFs.readFile(
+        p.join(dirPath, '.session_vault.json'),
+      );
       if (raw != null) {
         try {
           final map = jsonDecode(raw) as Map<String, dynamic>;

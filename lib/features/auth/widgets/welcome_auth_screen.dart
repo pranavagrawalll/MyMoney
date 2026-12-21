@@ -1,20 +1,19 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/core/motion/motion_tokens.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/auth/services/auth_service.dart';
 import 'package:mymoney/features/auth/services/otp_delivery_service.dart';
 import 'package:mymoney/features/auth/widgets/phone_link_dialog.dart';
+import 'package:mymoney/features/auth/widgets/reset_password_screen.dart';
+import 'package:mymoney/screens/terms_and_conditions_screen.dart';
 
-enum AuthInitialMode {
-  welcome,
-  login,
-  register,
-}
+enum AuthInitialMode { welcome, login, register }
 
 /// Welcome + Imperial Emerald Login & Registration flow adapted natively from
-/// `code-and-craft-dev/Login-Page-3`, matching My Money light/dark surfaces.
+/// `code-and-craft-dev/Login-Page-3`, matching MyMoney light/dark surfaces.
 class WelcomeAuthScreen extends StatefulWidget {
   final AuthService authService;
   final AuthInitialMode initialMode;
@@ -36,21 +35,12 @@ class WelcomeAuthScreen extends StatefulWidget {
 }
 
 class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
-    with SingleTickerProviderStateMixin {
-  static const Color _alabaster = Color(0xFFF8F7F4);
-  static const Color _porcelain = Color(0xFFFDFCF9);
-  static const Color _emerald950 = Color(0xFF022C22);
-  static const Color _emerald900 = Color(0xFF064E3B);
-  static const Color _emerald800 = Color(0xFF065F46);
-  static const Color _emerald700 = Color(0xFF047857);
-  static const Color _goldLight = Color(0xFFF6E6B4);
-  static const Color _goldMid = Color(0xFFD4AF37);
-  static const Color _inkLight = Color(0xFF0F2922);
-  static const Color _mutedLight = Color(0xFF526861);
-
+    with TickerProviderStateMixin {
   late bool _showWelcomeHero;
   late bool _isRegister;
   late final AnimationController _curtainController;
+  late final AnimationController _authModeController;
+  bool _initialAuthAnimationStarted = false;
 
   final TextEditingController _loginUsernameCtrl = TextEditingController();
   final TextEditingController _loginPasswordCtrl = TextEditingController();
@@ -67,6 +57,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
   final _regPasswordCtrl = TextEditingController();
   final _regConfirmPasswordCtrl = TextEditingController();
   DateTime? _regDob;
+  bool _termsAccepted = false;
   bool _hideRegPw = true;
   bool _hideRegConfirmPw = true;
 
@@ -85,14 +76,31 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
     }
     _curtainController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 680),
+      duration: const Duration(milliseconds: 360),
       value: _isRegister ? 1.0 : 0.0,
     );
+    _authModeController = AnimationController(
+      vsync: this,
+      duration: MotionTokens.normal,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_initialAuthAnimationStarted) return;
+    _initialAuthAnimationStarted = true;
+    if (MotionTokens.reducedMotion(context)) {
+      _authModeController.value = 1.0;
+    } else {
+      _authModeController.forward();
+    }
   }
 
   @override
   void dispose() {
     _curtainController.dispose();
+    _authModeController.dispose();
     _loginUsernameCtrl.dispose();
     _loginPasswordCtrl.dispose();
     _loginPasswordFocus.dispose();
@@ -115,12 +123,36 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
       _errorMessage = null;
     });
     if (reduced) {
+      _authModeController.value = 1.0;
+    } else {
+      _authModeController.forward(from: 0.0);
+    }
+    if (reduced) {
       _curtainController.value = register ? 1.0 : 0.0;
     } else if (register) {
       _curtainController.forward();
     } else {
       _curtainController.reverse();
     }
+  }
+
+  void _showWelcome() {
+    setState(() => _showWelcomeHero = true);
+    if (MotionTokens.reducedMotion(context)) {
+      _authModeController.value = 1.0;
+    } else {
+      _authModeController.forward(from: 0.0);
+    }
+  }
+
+  Future<void> _handleAuthBack() async {
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      await navigator.maybePop();
+      return;
+    }
+    if (!mounted) return;
+    _showWelcome();
   }
 
   Future<void> _pickDob() async {
@@ -132,7 +164,8 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
       lastDate: DateTime(now.year - 10, 12, 31),
     );
     if (picked == null || !mounted) return;
-    final computedAge = now.year -
+    final computedAge =
+        now.year -
         picked.year -
         ((now.month < picked.month ||
                 (now.month == picked.month && now.day < picked.day))
@@ -152,15 +185,24 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
       _submitting = true;
       _errorMessage = null;
     });
+    final legacyDatabaseCheck = widget.authService
+        .hasPendingLegacyDatabase()
+        .catchError((_) => false);
     try {
-      final account = await widget.authService.signIn(
-        username: _loginUsernameCtrl.text,
-        password: _loginPasswordCtrl.text,
-        notify: false,
-      );
+      try {
+        await widget.authService.signIn(
+          username: _loginUsernameCtrl.text,
+          password: _loginPasswordCtrl.text,
+          notify: false,
+          deferCloudMaintenance: true,
+        );
+      } on EmailVerificationRequiredException catch (error) {
+        final verified = await _verifyEmail(error.account, notify: false);
+        if (!verified) return;
+      }
       if (!mounted) return;
 
-      if (await widget.authService.hasPendingLegacyDatabase()) {
+      if (await legacyDatabaseCheck) {
         if (!mounted) return;
         await showLegacyDataMigrationDialog(
           context: context,
@@ -169,14 +211,6 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
       }
 
       if (!mounted) return;
-      if (!account.phoneVerified && !account.hasPhone) {
-        await showPhoneLinkingPrompt(
-          context: context,
-          authService: widget.authService,
-          otpGateway: widget.otpGateway,
-        );
-      }
-
       widget.authService.notifyAuthListeners();
       if (!mounted) return;
       if (widget.isAddingAccountModal) {
@@ -184,6 +218,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
       } else {
         widget.onAuthCompleted?.call();
       }
+      widget.authService.runDeferredCloudMaintenance();
     } on AuthException catch (e) {
       if (mounted) setState(() => _errorMessage = e.message);
     } catch (e) {
@@ -193,8 +228,46 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
     }
   }
 
+  Future<bool> _verifyEmail(UserAccount account, {bool notify = true}) async {
+    OtpVerificationResult? captured;
+    final verified = await launchPhoneOrEmailOtpScreen(
+      context: context,
+      account: account,
+      mode: OtpChannelMode.verifyEmail,
+      gateway: widget.otpGateway,
+      onVerifiedResult: (result) => captured = result,
+    );
+    if (!verified) {
+      await widget.authService.cancelEmailVerification(
+        account.id,
+        notify: false,
+      );
+      if (mounted) {
+        setState(
+          () => _errorMessage = 'Email verification is required to continue.',
+        );
+      }
+      return false;
+    }
+    await widget.authService.markEmailVerified(
+      accountId: account.id,
+      cloudUserId: captured?.cloudUserId,
+      accessToken: captured?.accessToken,
+      refreshToken: captured?.refreshToken,
+      emailConfirmedAt: captured?.emailConfirmedAt,
+      notify: notify,
+    );
+    return true;
+  }
+
   Future<void> _handleRegister() async {
     if (_submitting) return;
+    if (!_termsAccepted) {
+      setState(
+        () => _errorMessage = 'Please read and accept the Terms & Conditions.',
+      );
+      return;
+    }
     final pw = _regPasswordCtrl.text;
     final confirm = _regConfirmPasswordCtrl.text;
     if (pw != confirm) {
@@ -224,10 +297,17 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
         dateOfBirth: _regDob,
         occupation: _regOccupationCtrl.text,
         bioOrNotes: _regBioCtrl.text,
+        termsVersion: TermsAndConditionsScreen.version,
+        termsAcceptedAt: DateTime.now(),
         notify: false,
       );
       if (!mounted) return;
 
+      // Email and phone verification are independent. Do not suppress email
+      // OTP delivery merely because the user completed phone verification.
+      if (!await _verifyEmail(account, notify: false)) return;
+      if (!mounted) return;
+      final refreshedAccount = widget.authService.currentAccount ?? account;
       if (await widget.authService.hasPendingLegacyDatabase()) {
         if (!mounted) return;
         await showLegacyDataMigrationDialog(
@@ -235,59 +315,13 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
           authService: widget.authService,
         );
       }
-
       if (!mounted) return;
-      // Optional Email OTP right away or Phone Linking + OTP prompt.
-      final linkedPhone = await showPhoneLinkingPrompt(
-        context: context,
-        authService: widget.authService,
-        otpGateway: widget.otpGateway,
-      );
-      if (!linkedPhone && mounted) {
-        // Also offer quick Email key-lock verification if phone was deferred.
-        final verifyEmailNow = await showDialog<bool>(
+      if (!refreshedAccount.phoneVerified && !refreshedAccount.hasPhone) {
+        await showPhoneLinkingPrompt(
           context: context,
-          builder: (dCtx) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            title: const Text('Verify Email with Key-Lock OTP?'),
-            content: Text(
-              'Would you like to verify ${account.email} now using the 6-digit animated key?',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dCtx).pop(false),
-                child: const Text('Later'),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: _emerald900,
-                  foregroundColor: _goldLight,
-                ),
-                onPressed: () => Navigator.of(dCtx).pop(true),
-                child: const Text('Verify Email'),
-              ),
-            ],
-          ),
+          authService: widget.authService,
+          otpGateway: widget.otpGateway,
         );
-        if (verifyEmailNow == true && mounted) {
-          OtpVerificationResult? captured;
-          final verified = await launchPhoneOrEmailOtpScreen(
-            context: context,
-            account: account,
-            mode: OtpChannelMode.verifyEmail,
-            gateway: widget.otpGateway,
-            onVerifiedResult: (res) => captured = res,
-          );
-          if (verified) {
-            await widget.authService.markEmailVerified(
-              cloudUserId: captured?.cloudUserId,
-              accessToken: captured?.accessToken,
-              refreshToken: captured?.refreshToken,
-            );
-          }
-        }
       }
 
       widget.authService.notifyAuthListeners();
@@ -300,7 +334,9 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
     } on AuthException catch (e) {
       if (mounted) setState(() => _errorMessage = e.message);
     } catch (e) {
-      if (mounted) setState(() => _errorMessage = 'Account creation failed: $e');
+      if (mounted) {
+        setState(() => _errorMessage = 'Account creation failed: $e');
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -310,83 +346,108 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final canvasBg = isDark ? const Color(0xFF0A1411) : _alabaster;
-    final cardSurface = isDark ? const Color(0xFF101D19) : _porcelain;
-    final headingColor = isDark ? _goldLight : _emerald950;
-    final inkColor = isDark ? const Color(0xFFE7EFEA) : _inkLight;
-    final mutedColor = isDark ? const Color(0xFF9FB4AB) : _mutedLight;
+    final accent = theme.colorScheme.primary;
+    final canvasBg = theme.scaffoldBackgroundColor;
+    final cardSurface = theme.colorScheme.surface;
+    final headingColor = theme.colorScheme.onSurface;
+    final inkColor = theme.colorScheme.onSurface;
+    final mutedColor = theme.colorScheme.onSurfaceVariant;
 
     return PopScope(
-      canPop: widget.isAddingAccountModal,
+      canPop: true,
       child: Scaffold(
-      backgroundColor: canvasBg,
-      appBar: widget.isAddingAccountModal
-          ? AppBar(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              leading: IconButton(
-                icon: const Icon(Icons.close_rounded),
-                onPressed: () => Navigator.of(context).pop(false),
-              ),
-              title: Text(
-                _isRegister ? 'Create Another Account' : 'Add Existing Account',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: inkColor,
+        backgroundColor: canvasBg,
+        appBar: widget.isAddingAccountModal
+            ? AppBar(
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                leading: IconButton(
+                  tooltip: 'Close account form',
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => Navigator.of(context).pop(false),
                 ),
+                title: Text(
+                  _isRegister
+                      ? 'Create Another Account'
+                      : 'Add Existing Account',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: inkColor,
+                  ),
+                ),
+              )
+            : null,
+        body: SafeArea(
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(-0.65, -0.65),
+                radius: 1.4,
+                colors: [
+                  accent.withValues(alpha: isDark ? 0.08 : 0.06),
+                  canvasBg,
+                  accent.withValues(alpha: isDark ? 0.14 : 0.04),
+                ],
               ),
-            )
-          : null,
-      body: SafeArea(
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: const Alignment(-0.65, -0.65),
-              radius: 1.4,
-              colors: [
-                _goldMid.withValues(alpha: isDark ? 0.08 : 0.09),
-                canvasBg,
-                _emerald900.withValues(alpha: isDark ? 0.14 : 0.07),
-              ],
             ),
-          ),
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 880),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_showWelcomeHero)
-                      _buildWelcomeLandingCard(
-                        cardSurface: cardSurface,
-                        headingColor: headingColor,
-                        inkColor: inkColor,
-                        mutedColor: mutedColor,
-                        isDark: isDark,
-                      )
-                    else
-                      _buildImperialAuthShell(
-                        cardSurface: cardSurface,
-                        headingColor: headingColor,
-                        inkColor: inkColor,
-                        mutedColor: mutedColor,
-                        isDark: isDark,
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 20,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 880),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AnimatedBuilder(
+                        animation: _authModeController,
+                        child: _showWelcomeHero
+                            ? _buildWelcomeLandingCard(
+                                cardSurface: cardSurface,
+                                headingColor: headingColor,
+                                inkColor: inkColor,
+                                mutedColor: mutedColor,
+                                isDark: isDark,
+                              )
+                            : _buildImperialAuthShell(
+                                cardSurface: cardSurface,
+                                headingColor: headingColor,
+                                inkColor: inkColor,
+                                mutedColor: mutedColor,
+                                isDark: isDark,
+                              ),
+                        builder: (context, child) {
+                          final progress = MotionTokens.easeOut.transform(
+                            _authModeController.value,
+                          );
+                          return Opacity(
+                            key: const ValueKey('auth_mode_transition_opacity'),
+                            opacity: progress,
+                            child: Transform.translate(
+                              offset: Offset(0, 12 * (1 - progress)),
+                              child: child,
+                            ),
+                          );
+                        },
                       ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         ),
       ),
-    ),
     );
   }
 
   Widget _buildGoldBorderShell({required Widget child, required bool isDark}) {
+    final theme = Theme.of(context);
+    final accent = theme.colorScheme.primary;
+    final surface = theme.colorScheme.surface;
     return Container(
       padding: const EdgeInsets.all(1.6),
       decoration: BoxDecoration(
@@ -395,24 +456,26 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            _goldLight.withValues(alpha: 0.88),
-            const Color(0xFFA87F24).withValues(alpha: 0.60),
-            _emerald900.withValues(alpha: isDark ? 0.55 : 0.28),
-            _goldLight.withValues(alpha: 0.78),
+            Color.lerp(accent, Colors.white, 0.24)!,
+            accent.withValues(alpha: 0.78),
+            Color.lerp(accent, surface, isDark ? 0.3 : 0.56)!,
+            accent.withValues(alpha: 0.72),
           ],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: _emerald950.withValues(alpha: isDark ? 0.55 : 0.24),
-            blurRadius: 44,
-            offset: const Offset(0, 20),
-          ),
-          BoxShadow(
-            color: _goldMid.withValues(alpha: 0.14),
-            blurRadius: 22,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        boxShadow: kIsWeb
+            ? null
+            : [
+                BoxShadow(
+                  color: accent.withValues(alpha: isDark ? 0.34 : 0.16),
+                  blurRadius: 44,
+                  offset: const Offset(0, 20),
+                ),
+                BoxShadow(
+                  color: accent.withValues(alpha: 0.1),
+                  blurRadius: 22,
+                  offset: const Offset(0, 8),
+                ),
+              ],
       ),
       child: child,
     );
@@ -436,14 +499,21 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
         clipBehavior: Clip.antiAlias,
         child: LayoutBuilder(
           builder: (context, constraints) {
+            final theme = Theme.of(context);
+            final accent = theme.colorScheme.primary;
+            final onAccent = theme.colorScheme.onPrimary;
             final isWide = constraints.maxWidth >= 680;
             final leftHero = Container(
               padding: const EdgeInsets.all(34),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [_emerald950, _emerald900, _emerald800],
+                  colors: [
+                    Color.lerp(accent, Colors.black, 0.3)!,
+                    accent,
+                    Color.lerp(accent, theme.colorScheme.surface, 0.18)!,
+                  ],
                 ),
               ),
               child: Column(
@@ -458,38 +528,38 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(
-                        color: _goldLight.withValues(alpha: 0.40),
+                        color: onAccent.withValues(alpha: 0.4),
                       ),
-                      color: _goldLight.withValues(alpha: 0.08),
+                      color: onAccent.withValues(alpha: 0.08),
                     ),
-                    child: const Text(
-                      'MY MONEY SUITE',
+                    child: Text(
+                      'MyMoney',
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1.8,
-                        color: _goldLight,
+                        color: onAccent,
                       ),
                     ),
                   ),
                   const SizedBox(height: 18),
-                  const Text(
-                    'Welcome to\nMy Money',
+                  Text(
+                    'Welcome to\nMyMoney',
                     style: TextStyle(
                       fontSize: 34,
                       fontWeight: FontWeight.w800,
                       height: 1.12,
                       letterSpacing: -0.6,
-                      color: _goldLight,
+                      color: onAccent,
                     ),
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    'Private local-first ledgers, strict investment separation, and multi-account security — every profile stored inside its own vault.',
+                    'Track every rupee, plan smarter, and stay in control of your money — all in one calm, clear place.',
                     style: TextStyle(
                       fontSize: 13.5,
                       height: 1.6,
-                      color: _alabaster.withValues(alpha: 0.88),
+                      color: onAccent.withValues(alpha: 0.88),
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -497,9 +567,17 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                     spacing: 10,
                     runSpacing: 8,
                     children: [
-                      _heroChip(Icons.account_balance_wallet_outlined, 'Cash + Card + UPI'),
-                      _heroChip(Icons.key_rounded, 'Key-Lock 2FA'),
-                      _heroChip(Icons.folder_special_outlined, 'Per-User Vaults'),
+                      _heroChip(
+                        context,
+                        Icons.account_balance_wallet_outlined,
+                        'Cash + Card + UPI',
+                      ),
+                      _heroChip(context, Icons.key_rounded, 'Key-Lock 2FA'),
+                      _heroChip(
+                        context,
+                        Icons.folder_special_outlined,
+                        'Per-User Vaults',
+                      ),
                     ],
                   ),
                 ],
@@ -518,7 +596,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1.8,
-                      color: isDark ? _goldMid : _emerald700,
+                      color: accent,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -566,12 +644,8 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                       },
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        foregroundColor: isDark ? _goldLight : _emerald900,
-                        side: BorderSide(
-                          color: isDark
-                              ? _goldMid.withValues(alpha: 0.45)
-                              : _emerald700.withValues(alpha: 0.35),
-                        ),
+                        foregroundColor: accent,
+                        side: BorderSide(color: accent.withValues(alpha: 0.45)),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -598,11 +672,9 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                     onPressed: () => _openAuthMode(true),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 15),
-                      foregroundColor: isDark ? _goldLight : _emerald900,
+                      foregroundColor: accent,
                       side: BorderSide(
-                        color: isDark
-                            ? _goldMid.withValues(alpha: 0.55)
-                            : _emerald700.withValues(alpha: 0.45),
+                        color: accent.withValues(alpha: 0.55),
                         width: 1.3,
                       ),
                       shape: RoundedRectangleBorder(
@@ -612,7 +684,10 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                     icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
                     label: const Text(
                       'Create a new account',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14.5,
+                      ),
                     ),
                   ),
                   if (existingAccounts.isNotEmpty) ...[
@@ -633,11 +708,11 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                       children: existingAccounts.take(4).map((acc) {
                         return ActionChip(
                           avatar: CircleAvatar(
-                            backgroundColor: _emerald900,
+                            backgroundColor: accent,
                             child: Text(
                               acc.initials,
-                              style: const TextStyle(
-                                color: _goldLight,
+                              style: TextStyle(
+                                color: theme.colorScheme.onPrimary,
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -683,28 +758,26 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
     required Color inkColor,
     required Color mutedColor,
   }) {
+    final theme = Theme.of(context);
+    final accent = theme.colorScheme.primary;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: isDark
             ? Colors.white.withValues(alpha: 0.05)
-            : _emerald900.withValues(alpha: 0.06),
+            : accent.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark
-              ? _goldMid.withValues(alpha: 0.35)
-              : _emerald700.withValues(alpha: 0.25),
-        ),
+        border: Border.all(color: accent.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
           CircleAvatar(
             radius: 19,
-            backgroundColor: _emerald900,
+            backgroundColor: accent,
             child: Text(
               remembered.initials,
-              style: const TextStyle(
-                color: _goldLight,
+              style: TextStyle(
+                color: theme.colorScheme.onPrimary,
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
               ),
@@ -739,24 +812,25 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
     );
   }
 
-  Widget _heroChip(IconData icon, String label) {
+  Widget _heroChip(BuildContext context, IconData icon, String label) {
+    final onAccent = Theme.of(context).colorScheme.onPrimary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
+        color: onAccent.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: _goldLight.withValues(alpha: 0.25)),
+        border: Border.all(color: onAccent.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13.5, color: _goldLight),
+          Icon(icon, size: 13.5, color: onAccent),
           const SizedBox(width: 6),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
-              color: _goldLight,
+              color: onAccent,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -774,6 +848,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
   }) {
     return LayoutBuilder(
       builder: (context, constraints) {
+        final accent = Theme.of(context).colorScheme.primary;
         final isDesktopCard = constraints.maxWidth >= 720;
         final maxAvailableHeight = math.max(
           540.0,
@@ -787,7 +862,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
         return _buildGoldBorderShell(
           isDark: isDark,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 340),
+            duration: MotionTokens.resolveDuration(context, MotionTokens.fast),
             curve: MotionTokens.smoothInOut,
             height: cardHeight,
             decoration: BoxDecoration(
@@ -810,27 +885,13 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                               painter: _ImperialCurtainPainter(
                                 progress: t,
                                 cardSurface: cardSurface,
-                              ),
-                            ),
-                          ),
-                          // Top back-to-welcome affordance (when not adding inside modal)
-                          if (!widget.isAddingAccountModal)
-                            Positioned(
-                              top: 12,
-                              left: _isRegister ? null : 12,
-                              right: _isRegister ? 12 : null,
-                              child: IconButton(
-                                tooltip: 'Back to Welcome',
-                                onPressed: () =>
-                                    setState(() => _showWelcomeHero = true),
-                                icon: Icon(
-                                  Icons.arrow_back_rounded,
-                                  color: mutedColor,
-                                  size: 20,
+                                accent: Theme.of(context).colorScheme.primary,
+                                reduceEffects: MediaQuery.disableAnimationsOf(
+                                  context,
                                 ),
                               ),
                             ),
-
+                          ),
                           // Login form (left 51% — strictly clear of diagonal >= 0.54*W)
                           Positioned(
                             left: 0,
@@ -867,16 +928,14 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                                   offset: Offset(80 * t, 0),
                                   child: _buildEmeraldCopyPanel(
                                     alignRight: true,
-                                    badge: 'MY MONEY VAULT',
+                                    badge: 'MONEY, MADE CLEAR',
                                     title: 'Welcome\nBack!',
-                                    copy:
-                                        'Enter your password to reopen your isolated financial ledger, balances, and investments.',
+                                    copy: 'Sign in to pick up where you left off and see what your money is doing.',
                                   ),
                                 ),
                               ),
                             ),
                           ),
-
                           // Welcome! curtain panel (left 35% in Register mode — inside emerald <= 0.36*W)
                           Positioned(
                             left: 0,
@@ -890,10 +949,9 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                                   offset: Offset(-80 * (1.0 - t), 0),
                                   child: _buildEmeraldCopyPanel(
                                     alignRight: false,
-                                    badge: 'PRIVATE MEMBERSHIP',
+                                    badge: 'YOUR MONEY, YOUR WAY',
                                     title: 'Welcome!',
-                                    copy:
-                                        'Create your encrypted My Money profile with your personal ledger folder and key-lock protection.',
+                                    copy: 'Start with the spending you have. Build a clearer picture one entry at a time.',
                                   ),
                                 ),
                               ),
@@ -922,6 +980,21 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                               ),
                             ),
                           ),
+                          if (!widget.isAddingAccountModal)
+                            Positioned(
+                              top: 12,
+                              left: _isRegister ? null : 12,
+                              right: _isRegister ? 12 : null,
+                              child: IconButton(
+                                tooltip: 'Back to Welcome',
+                                onPressed: _handleAuthBack,
+                                icon: Icon(
+                                  Icons.arrow_back_rounded,
+                                  color: mutedColor,
+                                  size: 20,
+                                ),
+                              ),
+                            ),
                         ],
                       );
                     },
@@ -932,9 +1005,13 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                       // Reference mobile top gradient bar (height: 5px in Login-Page-3 CSS)
                       Container(
                         height: 6,
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           gradient: LinearGradient(
-                            colors: [_emerald950, _emerald800, _goldMid],
+                            colors: [
+                              Color.lerp(accent, Colors.black, 0.3)!,
+                              accent,
+                              Color.lerp(accent, Colors.white, 0.25)!,
+                            ],
                           ),
                         ),
                       ),
@@ -942,14 +1019,19 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                         Align(
                           alignment: Alignment.centerLeft,
                           child: TextButton.icon(
-                            onPressed: () =>
-                                setState(() => _showWelcomeHero = true),
-                            icon: const Icon(Icons.arrow_back_rounded, size: 17),
+                            onPressed: _handleAuthBack,
+                            icon: const Icon(
+                              Icons.arrow_back_rounded,
+                              size: 17,
+                            ),
                             label: const Text('Welcome'),
                           ),
                         ),
                       AnimatedCrossFade(
-                        duration: const Duration(milliseconds: 280),
+                        duration: MotionTokens.resolveDuration(
+                          context,
+                          MotionTokens.fast,
+                        ),
                         crossFadeState: _isRegister
                             ? CrossFadeState.showSecond
                             : CrossFadeState.showFirst,
@@ -980,6 +1062,8 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
     required String title,
     required String copy,
   }) {
+    final theme = Theme.of(context);
+    final onAccent = theme.colorScheme.onPrimary;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         alignRight ? 40 : 34,
@@ -989,23 +1073,24 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment:
-            alignRight ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        crossAxisAlignment: alignRight
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: _goldLight.withValues(alpha: 0.38)),
-              color: _goldLight.withValues(alpha: 0.08),
+              border: Border.all(color: onAccent.withValues(alpha: 0.38)),
+              color: onAccent.withValues(alpha: 0.08),
             ),
             child: Text(
               badge,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 1.7,
-                color: _goldLight,
+                color: onAccent,
               ),
             ),
           ),
@@ -1013,12 +1098,12 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
           Text(
             title,
             textAlign: alignRight ? TextAlign.right : TextAlign.left,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 34,
               fontWeight: FontWeight.w800,
               fontStyle: FontStyle.italic,
               height: 1.1,
-              color: _goldLight,
+              color: onAccent,
             ),
           ),
           const SizedBox(height: 12),
@@ -1028,7 +1113,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
             style: TextStyle(
               fontSize: 13.2,
               height: 1.6,
-              color: _alabaster.withValues(alpha: 0.88),
+              color: onAccent.withValues(alpha: 0.88),
             ),
           ),
         ],
@@ -1055,7 +1140,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 1.9,
-                color: isDark ? _goldMid : _emerald700,
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
             const SizedBox(height: 6),
@@ -1103,7 +1188,26 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
               label: _submitting ? 'Signing In...' : 'Sign In',
               onPressed: _submitting ? null : _handleSignIn,
             ),
-            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                key: const ValueKey('forgot_password_btn'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        ResetPasswordScreen(authService: widget.authService),
+                  ),
+                ),
+                child: Text(
+                  'Forgot password?',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
             Wrap(
               alignment: WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -1119,7 +1223,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                     'Sign Up',
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      color: isDark ? _goldLight : _emerald700,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                 ),
@@ -1153,7 +1257,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
               fontSize: 11,
               fontWeight: FontWeight.w700,
               letterSpacing: 1.9,
-              color: isDark ? _goldMid : _emerald700,
+              color: Theme.of(context).colorScheme.primary,
             ),
           ),
           const SizedBox(height: 4),
@@ -1226,7 +1330,8 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                       labelStyle: TextStyle(fontSize: 12.5, color: mutedColor),
                       enabledBorder: UnderlineInputBorder(
                         borderSide: BorderSide(
-                          color: _emerald900.withValues(alpha: isDark ? 0.55 : 0.25),
+                          color: Theme.of(context).colorScheme.primary
+                              .withValues(alpha: isDark ? 0.55 : 0.25),
                           width: 1.4,
                         ),
                       ),
@@ -1295,6 +1400,37 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
             mutedColor: mutedColor,
             isDark: isDark,
           ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Checkbox(
+                key: const ValueKey('reg_terms_checkbox'),
+                value: _termsAccepted,
+                onChanged: (value) => setState(() {
+                  _termsAccepted = value ?? false;
+                  if (_termsAccepted) _errorMessage = null;
+                }),
+              ),
+              Expanded(
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const Text('I have read and agree to the '),
+                    TextButton(
+                      key: const ValueKey('reg_terms_link'),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const TermsAndConditionsScreen(),
+                        ),
+                      ),
+                      child: const Text('Terms & Conditions'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
           if (_errorMessage != null) ...[
             const SizedBox(height: 10),
             _errorPill(_errorMessage!),
@@ -1321,7 +1457,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                   'Sign In',
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: isDark ? _goldLight : _emerald700,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
               ),
@@ -1346,6 +1482,8 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
     TextInputType? keyboardType,
     ValueChanged<String>? onSubmitted,
   }) {
+    final theme = Theme.of(context);
+    final accent = theme.colorScheme.primary;
     return TextField(
       key: fieldKey,
       controller: controller,
@@ -1353,7 +1491,11 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
       obscureText: obscure,
       keyboardType: keyboardType,
       onSubmitted: onSubmitted,
-      style: TextStyle(fontSize: 13.8, fontWeight: FontWeight.w500, color: inkColor),
+      style: TextStyle(
+        fontSize: 13.8,
+        fontWeight: FontWeight.w500,
+        color: inkColor,
+      ),
       decoration: InputDecoration(
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(vertical: 6),
@@ -1362,22 +1504,22 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
         floatingLabelStyle: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: isDark ? _goldLight : _emerald700,
+          color: accent,
         ),
         enabledBorder: UnderlineInputBorder(
           borderSide: BorderSide(
-            color: _emerald900.withValues(alpha: isDark ? 0.55 : 0.25),
+            color: theme.colorScheme.outline.withValues(
+              alpha: isDark ? 0.55 : 0.4,
+            ),
             width: 1.4,
           ),
         ),
         focusedBorder: UnderlineInputBorder(
-          borderSide: BorderSide(
-            color: isDark ? _goldMid : _emerald700,
-            width: 1.8,
-          ),
+          borderSide: BorderSide(color: accent, width: 1.8),
         ),
         suffixIcon: onToggleObscure != null
             ? IconButton(
+                tooltip: obscure ? 'Show password' : 'Hide password',
                 onPressed: onToggleObscure,
                 icon: Icon(
                   obscure
@@ -1398,24 +1540,33 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
     IconData? icon,
     required VoidCallback? onPressed,
   }) {
+    final theme = Theme.of(context);
+    final accent = theme.colorScheme.primary;
+    final onAccent = theme.colorScheme.onPrimary;
     return Container(
       key: key,
       height: 48,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _goldMid.withValues(alpha: 0.65)),
-        gradient: const LinearGradient(
+        border: Border.all(color: accent.withValues(alpha: 0.62)),
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [_emerald950, _emerald900, _emerald800],
+          colors: [
+            Color.lerp(accent, Colors.black, 0.24)!,
+            accent,
+            Color.lerp(accent, theme.colorScheme.surface, 0.16)!,
+          ],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: _emerald950.withValues(alpha: 0.42),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        boxShadow: kIsWeb
+            ? null
+            : [
+                BoxShadow(
+                  color: accent.withValues(alpha: 0.34),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
+              ],
       ),
       child: Material(
         color: Colors.transparent,
@@ -1429,7 +1580,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (icon != null) ...[
-                    Icon(icon, size: 18, color: _goldLight),
+                    Icon(icon, size: 18, color: onAccent),
                     const SizedBox(width: 8),
                   ],
                   Flexible(
@@ -1437,11 +1588,11 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w600,
                         letterSpacing: 0.5,
-                        color: _goldLight,
+                        color: onAccent,
                       ),
                     ),
                   ),
@@ -1464,7 +1615,11 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline_rounded, size: 16, color: Color(0xFFB91C1C)),
+          const Icon(
+            Icons.error_outline_rounded,
+            size: 16,
+            color: Color(0xFFB91C1C),
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -1487,10 +1642,14 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
 class _ImperialCurtainPainter extends CustomPainter {
   final double progress; // 0 = Sign In (curtain on right), 1 = Register (left)
   final Color cardSurface;
+  final Color accent;
+  final bool reduceEffects;
 
   const _ImperialCurtainPainter({
     required this.progress,
     required this.cardSurface,
+    required this.accent,
+    this.reduceEffects = false,
   });
 
   @override
@@ -1526,36 +1685,45 @@ class _ImperialCurtainPainter extends CustomPainter {
     canvas.drawPath(
       emeraldPath,
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF022C22),
-            Color(0xFF064E3B),
-            Color(0xFF065F46),
+            Color.lerp(accent, Colors.black, 0.3)!,
+            accent,
+            Color.lerp(accent, cardSurface, 0.18)!,
           ],
         ).createShader(rect),
     );
 
-    // Subtle warm gold highlight glow inside the emerald panel
-    canvas.save();
-    canvas.clipPath(emeraldPath);
-    canvas.drawCircle(
-      Offset(p < 0.5 ? size.width * 0.75 : size.width * 0.25, size.height * 0.28),
-      size.width * 0.35,
-      Paint()
-        ..color = const Color(0xFFF6E6B4).withValues(alpha: 0.07)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 40),
-    );
-    canvas.restore();
+    // Subtle accent glow inside the themed panel
+    if (!reduceEffects) {
+      canvas.save();
+      canvas.clipPath(emeraldPath);
+      canvas.drawCircle(
+        Offset(
+          p < 0.5 ? size.width * 0.75 : size.width * 0.25,
+          size.height * 0.28,
+        ),
+        size.width * 0.35,
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.07)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 40),
+      );
+      canvas.restore();
+    }
 
-    // Crisp gold separator line along the diagonal edge
+    // Crisp accent separator line along the diagonal edge
     canvas.drawPath(
       emeraldPath,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.6
-        ..color = const Color(0xFFF6E6B4).withValues(alpha: 0.72),
+        ..color = Color.lerp(
+          accent,
+          Colors.white,
+          0.45,
+        )!.withValues(alpha: 0.72),
     );
   }
 
@@ -1563,5 +1731,8 @@ class _ImperialCurtainPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ImperialCurtainPainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.cardSurface != cardSurface;
+      oldDelegate.progress != progress ||
+      oldDelegate.cardSurface != cardSurface ||
+      oldDelegate.accent != accent ||
+      oldDelegate.reduceEffects != reduceEffects;
 }

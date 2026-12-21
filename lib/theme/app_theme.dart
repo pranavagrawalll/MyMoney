@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/core/motion/motion_page_transitions.dart';
 import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/widgets/color_picker_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -144,6 +145,16 @@ ThemeData buildAppTheme(ThemePalette palette, Brightness brightness) {
     fontFamily: 'Arial',
     textTheme: baseTextTheme.apply(bodyColor: onCard, displayColor: onCard),
     iconTheme: IconThemeData(color: onCardMuted),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: FintechPageTransitionsBuilder(),
+        TargetPlatform.iOS: FintechPageTransitionsBuilder(),
+        TargetPlatform.linux: FintechPageTransitionsBuilder(),
+        TargetPlatform.macOS: FintechPageTransitionsBuilder(),
+        TargetPlatform.windows: FintechPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: FintechPageTransitionsBuilder(),
+      },
+    ),
     appBarTheme: AppBarTheme(
       backgroundColor: effective.background,
       foregroundColor: onCard,
@@ -275,7 +286,8 @@ extension DashboardLayoutPresetX on DashboardLayoutPreset {
 
   String get subtitle => switch (this) {
     DashboardLayoutPreset.cleanBento => 'Airy grid, stat tiles & share donut',
-    DashboardLayoutPreset.portalGlass => 'Hero KPIs, progress ring & rising bars',
+    DashboardLayoutPreset.portalGlass =>
+      'Hero KPIs, progress ring & rising bars',
     DashboardLayoutPreset.analyticsSuite =>
       'Multi-series area, gauges & stacked bars',
     DashboardLayoutPreset.splitSummary =>
@@ -315,10 +327,10 @@ class ThemeController extends ChangeNotifier {
   ThemeMode mode = ThemeMode.system;
   DashboardLayoutPreset dashboardLayout = DashboardLayoutPreset.cleanBento;
   SidebarStyle sidebarStyle = SidebarStyle.collapsibleFlyOut;
-  ThemePalette globalPalette = ThemeController.builtInPresets['Navy']!;
+  ThemePalette globalPalette = ThemeController.builtInPresets['Emerald Green']!;
   final Map<int, ThemePalette> tabOverrides = {};
   final Map<String, ThemePalette> customPresets = {};
-  String activePreset = 'Navy';
+  String activePreset = 'Emerald Green';
 
   static const Map<String, ThemePalette> builtInPresets = {
     'Airy Teal Light': ThemePalette(
@@ -363,7 +375,7 @@ class ThemeController extends ChangeNotifier {
       card: Colors.white,
       chart: Color(0xFF3D78B8),
     ),
-    'Emerald': ThemePalette(
+    'Emerald Green': ThemePalette(
       accent: Color(0xFF176B55),
       background: Color(0xFFF2F7F4),
       card: Colors.white,
@@ -435,36 +447,40 @@ class ThemeController extends ChangeNotifier {
     };
   }
 
-  String _k(String baseKey, {String? accountId}) =>
-      AccountStorageService.instance.scopedPrefKey(
-        baseKey,
-        accountId: accountId,
-      );
+  String _k(String baseKey, {String? accountId}) => AccountStorageService
+      .instance
+      .scopedPrefKey(baseKey, accountId: accountId);
 
   Future<void> load({String? accountId}) async {
     mode = ThemeMode.system;
     dashboardLayout = DashboardLayoutPreset.cleanBento;
     sidebarStyle = SidebarStyle.collapsibleFlyOut;
-    globalPalette = ThemeController.builtInPresets['Navy']!;
+    globalPalette = ThemeController.builtInPresets['Emerald Green']!;
     tabOverrides.clear();
     customPresets.clear();
-    activePreset = 'Navy';
+    activePreset = 'Emerald Green';
 
     final prefs = await SharedPreferences.getInstance();
-    final savedMode = prefs.getString(_k('mymoney_theme_mode', accountId: accountId));
+    final savedMode = prefs.getString(
+      _k('mymoney_theme_mode', accountId: accountId),
+    );
     if (savedMode != null) {
       mode = ThemeMode.values.firstWhere(
         (e) => e.name == savedMode,
         orElse: () => ThemeMode.system,
       );
     }
-    final global = prefs.getString(_k('mymoney_global_palette', accountId: accountId));
+    final global = prefs.getString(
+      _k('mymoney_global_palette', accountId: accountId),
+    );
     if (global != null) {
       globalPalette = ThemePalette.fromMap(
         jsonDecode(global) as Map<String, dynamic>,
       );
     }
-    final overrides = prefs.getString(_k('mymoney_tab_overrides', accountId: accountId));
+    final overrides = prefs.getString(
+      _k('mymoney_tab_overrides', accountId: accountId),
+    );
     if (overrides != null) {
       final decoded = jsonDecode(overrides) as Map<String, dynamic>;
       for (final entry in decoded.entries) {
@@ -475,7 +491,9 @@ class ThemeController extends ChangeNotifier {
         );
       }
     }
-    final customs = prefs.getString(_k('mymoney_custom_presets', accountId: accountId));
+    final customs = prefs.getString(
+      _k('mymoney_custom_presets', accountId: accountId),
+    );
     if (customs != null) {
       final decoded = jsonDecode(customs) as Map<String, dynamic>;
       for (final entry in decoded.entries) {
@@ -485,15 +503,20 @@ class ThemeController extends ChangeNotifier {
       }
     }
     activePreset =
-        prefs.getString(_k('mymoney_active_preset', accountId: accountId)) ?? 'Navy';
-    final savedLayout = prefs.getString(_k('mymoney_dashboard_layout', accountId: accountId));
+        prefs.getString(_k('mymoney_active_preset', accountId: accountId)) ??
+        'Emerald Green';
+    final savedLayout = prefs.getString(
+      _k('mymoney_dashboard_layout', accountId: accountId),
+    );
     if (savedLayout != null) {
       dashboardLayout = DashboardLayoutPreset.values.firstWhere(
         (e) => e.name == savedLayout,
         orElse: () => DashboardLayoutPreset.cleanBento,
       );
     }
-    final savedSidebar = prefs.getString(_k('mymoney_sidebar_style', accountId: accountId));
+    final savedSidebar = prefs.getString(
+      _k('mymoney_sidebar_style', accountId: accountId),
+    );
     if (savedSidebar != null) {
       sidebarStyle = SidebarStyle.values.firstWhere(
         (e) => e.name == savedSidebar,
@@ -617,6 +640,7 @@ class ThemeSettingsSheet extends StatefulWidget {
 class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
   late bool applyGlobally;
   late int _editingTabIndex;
+  bool _advancedExpanded = false;
 
   @override
   void initState() {
@@ -625,7 +649,9 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
       0,
       widget.tabNames.isEmpty ? 0 : widget.tabNames.length - 1,
     );
-    applyGlobally = !widget.controller.tabOverrides.containsKey(_editingTabIndex);
+    applyGlobally = !widget.controller.tabOverrides.containsKey(
+      _editingTabIndex,
+    );
   }
 
   ThemePalette get editingPalette => applyGlobally
@@ -635,7 +661,12 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
   int? get targetTab => applyGlobally ? null : _editingTabIndex;
 
   List<String> get presetNames => [
-    ...ThemeController.builtInPresets.keys,
+    'Emerald Green',
+    'Coral Dark Glass',
+    'Rose Latte',
+    'Ocean Teal',
+    'Midnight',
+    'Soft Warm Glass',
     ...widget.controller.customPresets.keys,
   ];
 
@@ -708,7 +739,8 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.45),
+            color: Theme.of(context).colorScheme.outline
+                .withValues(alpha: 0.45),
           ),
         ),
         child: Row(
@@ -719,7 +751,9 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
               decoration: BoxDecoration(
                 color: color,
                 shape: BoxShape.circle,
-                border: Border.all(color: Theme.of(context).colorScheme.outline),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.outline,
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -814,275 +848,354 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                     onSelectionChanged: (value) =>
                         widget.controller.setMode(value.first),
                   ),
-                  const SizedBox(height: 18),
-                  const Text(
-                    'Dashboard Layout Preset',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                  const SizedBox(height: 10),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Advanced',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: const Text(
+                      'Layout, navigation, per-tab colours and custom controls',
+                    ),
+                    trailing: Icon(
+                      _advancedExpanded
+                          ? Icons.expand_less_rounded
+                          : Icons.expand_more_rounded,
+                    ),
+                    onTap: () =>
+                        setState(() => _advancedExpanded = !_advancedExpanded),
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: DashboardLayoutPreset.values.map((preset) {
-                      final active =
-                          widget.controller.dashboardLayout == preset;
-                      return InkWell(
-                        onTap: () =>
-                            widget.controller.setDashboardLayout(preset),
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          width: 215,
-                          padding: const EdgeInsets.all(11),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: active
-                                  ? preview.accent
-                                  : Theme.of(context).colorScheme.outline
-                                      .withValues(alpha: 0.4),
-                              width: active ? 2 : 1,
-                            ),
-                            color: active
-                                ? preview.accent.withValues(alpha: 0.1)
-                                : null,
-                          ),
-                          child: Row(
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 320),
+                    curve: Curves.easeOutCubic,
+                    child: _advancedExpanded
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(
-                                preset.icon,
-                                size: 20,
-                                color: active
-                                    ? preview.accent
-                                    : Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Dashboard Layout Preset',
+                                style: TextStyle(fontWeight: FontWeight.bold),
                               ),
-                              const SizedBox(width: 9),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      preset.label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: active ? preview.accent : null,
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: DashboardLayoutPreset.values.map((
+                                  preset,
+                                ) {
+                                  final active =
+                                      widget.controller.dashboardLayout ==
+                                      preset;
+                                  return InkWell(
+                                    onTap: () => widget.controller
+                                        .setDashboardLayout(preset),
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: Container(
+                                      width: 215,
+                                      padding: const EdgeInsets.all(11),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(
+                                          color: active
+                                              ? preview.accent
+                                              : Theme.of(context)
+                                                    .colorScheme
+                                                    .outline
+                                                    .withValues(alpha: 0.4),
+                                          width: active ? 2 : 1,
+                                        ),
+                                        color: active
+                                            ? preview.accent.withValues(
+                                                alpha: 0.1,
+                                              )
+                                            : null,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            preset.icon,
+                                            size: 20,
+                                            color: active
+                                                ? preview.accent
+                                                : Theme.of(context)
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                          ),
+                                          const SizedBox(width: 9),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  preset.label,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: active
+                                                        ? preview.accent
+                                                        : null,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  preset.subtitle,
+                                                  maxLines: 2,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontSize: 10.5,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                    Text(
-                                      preset.subtitle,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 10.5),
-                                    ),
-                                  ],
-                                ),
+                                  );
+                                }).toList(),
                               ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 18),
-                  const Text(
-                    'Sidebar Navigation Style',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: SidebarStyle.values.map((style) {
-                      final active = widget.controller.sidebarStyle == style;
-                      return InkWell(
-                        onTap: () => widget.controller.setSidebarStyle(style),
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          width: 215,
-                          padding: const EdgeInsets.all(11),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: active
-                                  ? preview.accent
-                                  : Theme.of(context).colorScheme.outline
-                                      .withValues(alpha: 0.4),
-                              width: active ? 2 : 1,
-                            ),
-                            color: active
-                                ? preview.accent.withValues(alpha: 0.1)
-                                : null,
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                style.icon,
-                                size: 20,
-                                color: active
-                                    ? preview.accent
-                                    : Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
+                              const SizedBox(height: 18),
+                              const Text(
+                                'Sidebar Navigation Style',
+                                style: TextStyle(fontWeight: FontWeight.bold),
                               ),
-                              const SizedBox(width: 9),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      style.label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: active ? preview.accent : null,
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: SidebarStyle.values.map((style) {
+                                  final active =
+                                      widget.controller.sidebarStyle == style;
+                                  return InkWell(
+                                    onTap: () => widget.controller
+                                        .setSidebarStyle(style),
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: Container(
+                                      width: 215,
+                                      padding: const EdgeInsets.all(11),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(
+                                          color: active
+                                              ? preview.accent
+                                              : Theme.of(context)
+                                                    .colorScheme
+                                                    .outline
+                                                    .withValues(alpha: 0.4),
+                                          width: active ? 2 : 1,
+                                        ),
+                                        color: active
+                                            ? preview.accent.withValues(
+                                                alpha: 0.1,
+                                              )
+                                            : null,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            style.icon,
+                                            size: 20,
+                                            color: active
+                                                ? preview.accent
+                                                : Theme.of(context)
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                          ),
+                                          const SizedBox(width: 9),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  style.label,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: active
+                                                        ? preview.accent
+                                                        : null,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  style.subtitle,
+                                                  maxLines: 2,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontSize: 10.5,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                    Text(
-                                      style.subtitle,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 10.5),
-                                    ),
-                                  ],
-                                ),
+                                  );
+                                }).toList(),
                               ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 18),
-                  const Text(
-                    'Customize Per Tab or Globally',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      ChoiceChip(
-                        avatar: const Icon(Icons.public, size: 16),
-                        label: const Text('All Tabs (Global)'),
-                        selected: applyGlobally,
-                        onSelected: (_) => setState(() => applyGlobally = true),
-                      ),
-                      for (var i = 0; i < widget.tabNames.length; i++)
-                        Builder(
-                          builder: (ctx) {
-                            final tabPal = widget.controller.paletteFor(i);
-                            final hasOverride =
-                                widget.controller.tabOverrides.containsKey(i);
-                            final selected =
-                                !applyGlobally && _editingTabIndex == i;
-                            return ChoiceChip(
-                              avatar: Container(
-                                width: 14,
-                                height: 14,
+                              const SizedBox(height: 18),
+                              const Text(
+                                'Customize Per Tab or Globally',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  ChoiceChip(
+                                    avatar: const Icon(Icons.public, size: 16),
+                                    label: const Text('All Tabs (Global)'),
+                                    selected: applyGlobally,
+                                    onSelected: (_) =>
+                                        setState(() => applyGlobally = true),
+                                  ),
+                                  for (
+                                    var i = 0;
+                                    i < widget.tabNames.length;
+                                    i++
+                                  )
+                                    Builder(
+                                      builder: (ctx) {
+                                        final tabPal = widget.controller
+                                            .paletteFor(i);
+                                        final hasOverride = widget
+                                            .controller
+                                            .tabOverrides
+                                            .containsKey(i);
+                                        final selected =
+                                            !applyGlobally &&
+                                            _editingTabIndex == i;
+                                        return ChoiceChip(
+                                          avatar: Container(
+                                            width: 14,
+                                            height: 14,
+                                            decoration: BoxDecoration(
+                                              color: tabPal.accent,
+                                              shape: BoxShape.circle,
+                                            ),
+                                          ),
+                                          label: Text(
+                                            hasOverride
+                                                ? '${widget.tabNames[i]} •'
+                                                : widget.tabNames[i],
+                                          ),
+                                          selected: selected,
+                                          onSelected: (_) => setState(() {
+                                            applyGlobally = false;
+                                            _editingTabIndex = i;
+                                          }),
+                                        );
+                                      },
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              // Live Mini Preview Card for selected scope
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(14),
                                 decoration: BoxDecoration(
-                                  color: tabPal.accent,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              label: Text(
-                                hasOverride
-                                    ? '${widget.tabNames[i]} •'
-                                    : widget.tabNames[i],
-                              ),
-                              selected: selected,
-                              onSelected: (_) => setState(() {
-                                applyGlobally = false;
-                                _editingTabIndex = i;
-                              }),
-                            );
-                          },
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  // Live Mini Preview Card for selected scope
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: preview.background,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: preview.accent.withValues(alpha: 0.35),
-                      ),
-                    ),
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: preview.card,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 10,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: preview.accent,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  applyGlobally
-                                      ? 'Global Preview'
-                                      : '$tabName Tab Preview',
-                                  style: TextStyle(
-                                    color: preview.accent,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13.5,
+                                  color: preview.background,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: preview.accent.withValues(
+                                      alpha: 0.35,
+                                    ),
                                   ),
                                 ),
-                                Text(
-                                  'Live surface, card & chart contrast',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: bestOnColor(preview.card)
-                                        .withValues(alpha: 0.7),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              for (final h in const [12.0, 22.0, 17.0, 28.0])
-                                Container(
-                                  width: 6,
-                                  height: h,
-                                  margin: const EdgeInsets.only(left: 3),
+                                child: Container(
+                                  padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
-                                    color: preview.chart,
-                                    borderRadius: BorderRadius.circular(3),
+                                    color: preview.card,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 10,
+                                        height: 36,
+                                        decoration: BoxDecoration(
+                                          color: preview.accent,
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              applyGlobally
+                                                  ? 'Global Preview'
+                                                  : '$tabName Tab Preview',
+                                              style: TextStyle(
+                                                color: preview.accent,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 13.5,
+                                              ),
+                                            ),
+                                            Text(
+                                              'Live surface, card & chart contrast',
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                color: bestOnColor(preview.card)
+                                                    .withValues(alpha: 0.7),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
+                                        children: [
+                                          for (final h in const [
+                                            12.0,
+                                            22.0,
+                                            17.0,
+                                            28.0,
+                                          ])
+                                            Container(
+                                              width: 6,
+                                              height: h,
+                                              margin: const EdgeInsets.only(
+                                                left: 3,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: preview.chart,
+                                                borderRadius:
+                                                    BorderRadius.circular(3),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
                                   ),
                                 ),
+                              ),
                             ],
-                          ),
-                        ],
-                      ),
-                    ),
+                          )
+                        : const SizedBox.shrink(),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
                   const Text(
-                    'Complete Colour Palettes',
+                    'Colour Palettes',
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
@@ -1114,7 +1227,7 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                               color: active
                                   ? p.accent
                                   : Theme.of(context).colorScheme.outline
-                                      .withValues(alpha: 0.4),
+                                        .withValues(alpha: 0.4),
                               width: active ? 2 : 1,
                             ),
                             color: active
@@ -1157,42 +1270,76 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                       );
                     }).toList(),
                   ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: _savePreset,
-                    icon: const Icon(Icons.bookmark_add_outlined),
-                    label: const Text('Save current colours as preset'),
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 320),
+                    curve: Curves.easeOutCubic,
+                    child: _advancedExpanded
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(height: 10),
+                              OutlinedButton.icon(
+                                onPressed: _savePreset,
+                                icon: const Icon(Icons.bookmark_add_outlined),
+                                label: const Text(
+                                  'Save current colours as preset',
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+                              Text(
+                                applyGlobally
+                                    ? 'Custom Colour Picker (All Tabs)'
+                                    : 'Custom Colour Picker ($tabName Tab)',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Tap any role to open the HSV spectrum & hex colour picker.',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              const SizedBox(height: 10),
+                              _colorOption(
+                                'Accent',
+                                'Buttons, highlights & active badges',
+                                palette.accent,
+                              ),
+                              _colorOption(
+                                'Background',
+                                'Page canvas background',
+                                palette.background,
+                              ),
+                              _colorOption(
+                                'Card',
+                                'Containers, tiles & sidebar',
+                                palette.card,
+                              ),
+                              _colorOption(
+                                'Chart',
+                                'Graphs & secondary accents',
+                                palette.chart,
+                              ),
+                              if (!applyGlobally &&
+                                  widget.controller.tabOverrides.containsKey(
+                                    _editingTabIndex,
+                                  ))
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: TextButton.icon(
+                                    onPressed: () => widget.controller.resetTab(
+                                      _editingTabIndex,
+                                    ),
+                                    icon: const Icon(Icons.restart_alt),
+                                    label: Text(
+                                      'Reset $tabName tab to global palette',
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          )
+                        : const SizedBox.shrink(),
                   ),
-                  const SizedBox(height: 18),
-                  Text(
-                    applyGlobally
-                        ? 'Custom Colour Picker (All Tabs)'
-                        : 'Custom Colour Picker ($tabName Tab)',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Tap any role to open the HSV spectrum & hex colour picker.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 10),
-                  _colorOption('Accent', 'Buttons, highlights & active badges', palette.accent),
-                  _colorOption('Background', 'Page canvas background', palette.background),
-                  _colorOption('Card', 'Containers, tiles & sidebar', palette.card),
-                  _colorOption('Chart', 'Graphs & secondary accents', palette.chart),
-                  if (!applyGlobally &&
-                      widget.controller.tabOverrides.containsKey(
-                        _editingTabIndex,
-                      ))
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        onPressed: () =>
-                            widget.controller.resetTab(_editingTabIndex),
-                        icon: const Icon(Icons.restart_alt),
-                        label: Text('Reset $tabName tab to global palette'),
-                      ),
-                    ),
                 ],
               ),
             ),

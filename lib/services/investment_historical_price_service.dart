@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/services/copper_benchmark_service.dart';
+import 'package:mymoney/services/market_proxy_client.dart';
 
 class StockSearchResult {
   final String symbol;
@@ -179,9 +180,8 @@ class InvestmentHistoricalPriceService {
         purity: '999',
         forceRefresh: force,
       ).catchError((_) => <HistoricalPricePoint>[]),
-      loadCopperSeries(
-        forceRefresh: force,
-      ).catchError((_) => <HistoricalPricePoint>[]),
+      loadCopperSeries(forceRefresh: force)
+          .catchError((_) => <HistoricalPricePoint>[]),
     ]);
   }
 
@@ -366,7 +366,9 @@ class InvestmentHistoricalPriceService {
         .get(uri, headers: const {'Accept': 'application/json'})
         .timeout(const Duration(seconds: 12));
     if (response.statusCode != 200) {
-      throw Exception('Mutual fund search returned HTTP ${response.statusCode}.');
+      throw Exception(
+        'Mutual fund search returned HTTP ${response.statusCode}.',
+      );
     }
     final decoded = jsonDecode(response.body);
     if (decoded is! List) return [];
@@ -455,8 +457,9 @@ class InvestmentHistoricalPriceService {
       // Persist recent 730 NAV points + any requested date window cleanly in SQLite.
       final db = await _database.database;
       final fetchedAt = DateTime.now().toIso8601String();
-      final toPersist =
-          points.length > 800 ? points.sublist(points.length - 800) : points;
+      final toPersist = points.length > 800
+          ? points.sublist(points.length - 800)
+          : points;
       await db.transaction((txn) async {
         for (final point in toPersist) {
           final day =
@@ -560,16 +563,14 @@ class InvestmentHistoricalPriceService {
       '/v1/api/search/v3/query/global/st_p_query',
       {'page': '0', 'query': clean, 'size': '8', 'web': 'true'},
     );
-    final response = await _client
-        .get(
-          uri,
-          headers: const {
-            'Accept': 'application/json',
-            'User-Agent':
-                'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
-          },
-        )
-        .timeout(const Duration(seconds: 12));
+    final response = await MarketProxyClient.get(
+      _client,
+      uri,
+      headers: const {
+        'Accept': 'application/json',
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+      },
+    ).timeout(const Duration(seconds: 12));
     if (response.statusCode != 200) {
       throw Exception('Stock search returned HTTP ${response.statusCode}.');
     }
@@ -687,9 +688,7 @@ class InvestmentHistoricalPriceService {
         : '$ticker:$range';
     final lastFetch = _stockLastFetch[cacheKey];
     final cached = _stockMemory[cacheKey];
-    final ttl = is1D
-        ? const Duration(seconds: 2)
-        : const Duration(hours: 4);
+    final ttl = is1D ? const Duration(seconds: 2) : const Duration(hours: 4);
     if (!forceRefresh &&
         cached != null &&
         lastFetch != null &&
@@ -714,16 +713,14 @@ class InvestmentHistoricalPriceService {
         '/v1/api/charting_service/v2/chart/delayed/exchange/${target.exchange}/segment/CASH/${target.scrip}/$growwWindow',
         queryParams,
       );
-      final response = await _client
-          .get(
-            uri,
-            headers: const {
-              'Accept': 'application/json',
-              'User-Agent':
-                  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
-            },
-          )
-          .timeout(const Duration(seconds: 20));
+      final response = await MarketProxyClient.get(
+        _client,
+        uri,
+        headers: const {
+          'Accept': 'application/json',
+          'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+        },
+      ).timeout(const Duration(seconds: 20));
       if (response.statusCode != 200) {
         throw Exception(
           'Groww returned HTTP ${response.statusCode} for $ticker.',
@@ -733,7 +730,9 @@ class InvestmentHistoricalPriceService {
       final decoded = jsonDecode(response.body);
       final rawCandles = decoded is Map ? decoded['candles'] : null;
       if (rawCandles is! List) {
-        throw FormatException('Stock chart response for $ticker is incomplete.');
+        throw FormatException(
+          'Stock chart response for $ticker is incomplete.',
+        );
       }
 
       final cleanSource = 'Groww • ${target.exchange} ${target.scrip}';
@@ -784,9 +783,7 @@ class InvestmentHistoricalPriceService {
 
       points.sort((a, b) => a.date.compareTo(b.date));
       if (points.isEmpty) {
-        throw Exception(
-          'No valid OHLC prices were returned for $ticker.',
-        );
+        throw Exception('No valid OHLC prices were returned for $ticker.');
       }
 
       final db = await _database.database;
@@ -799,9 +796,7 @@ class InvestmentHistoricalPriceService {
         final first = points.first;
         final last = points.last;
         final dayOpen = first.open ?? first.price;
-        final dayHigh = points
-            .map((p) => p.high ?? p.price)
-            .reduce(math.max);
+        final dayHigh = points.map((p) => p.high ?? p.price).reduce(math.max);
         final dayLow = points.map((p) => p.low ?? p.price).reduce(math.min);
         final dayClose = last.price;
         final dayVol = last.volume;
@@ -809,8 +804,7 @@ class InvestmentHistoricalPriceService {
             '${last.date.year.toString().padLeft(4, '0')}-${last.date.month.toString().padLeft(2, '0')}-${last.date.day.toString().padLeft(2, '0')}';
 
         await db.insert('investment_price_history', {
-          'id':
-              'stock_${ticker.replaceAll(RegExp(r'[^A-Z0-9]'), '_')}_$day',
+          'id': 'stock_${ticker.replaceAll(RegExp(r'[^A-Z0-9]'), '_')}_$day',
           'asset_type': assetTypeLabel,
           'asset_name': ticker,
           'symbol': ticker,
@@ -923,8 +917,7 @@ class InvestmentHistoricalPriceService {
       orderBy: 'as_of ASC',
     );
     return rows.map((row) {
-      final rawSource =
-          row['source'] as String? ?? 'Groww • NSE';
+      final rawSource = row['source'] as String? ?? 'Groww • NSE';
       final ohlc = parseOhlcMetadata(rawSource);
       return HistoricalPricePoint(
         date: DateTime.parse(row['as_of'] as String),
@@ -1031,16 +1024,8 @@ class InvestmentHistoricalPriceService {
     DateTime? to,
   }) async {
     final db = await _database.database;
-    final where = <String>[
-      'asset_type = ?',
-      'asset_name = ?',
-      'market = ?',
-    ];
-    final args = <Object?>[
-      'Copper',
-      'Copper Cathode Benchmark',
-      'GLOBAL:LME',
-    ];
+    final where = <String>['asset_type = ?', 'asset_name = ?', 'market = ?'];
+    final args = <Object?>['Copper', 'Copper Cathode Benchmark', 'GLOBAL:LME'];
     if (from != null) {
       where.add('DATE(as_of) >= DATE(?)');
       args.add(from.toIso8601String());
@@ -1344,8 +1329,8 @@ class InvestmentHistoricalPriceService {
     final byDate = <String, Map<String, dynamic>>{};
     for (final raw in rawList) {
       if (raw is! Map) continue;
-      final dateStr =
-          (raw['date'] ?? raw['as_of'] ?? raw['timestamp'])?.toString();
+      final dateStr = (raw['date'] ?? raw['as_of'] ?? raw['timestamp'])
+          ?.toString();
       final parsedDate = dateStr == null ? null : DateTime.tryParse(dateStr);
       final price = _toDouble(
         raw['perGram'] ??
@@ -1354,7 +1339,10 @@ class InvestmentHistoricalPriceService {
             raw['close'] ??
             raw['value'],
       );
-      if (parsedDate == null || price == null || !price.isFinite || price <= 0) {
+      if (parsedDate == null ||
+          price == null ||
+          !price.isFinite ||
+          price <= 0) {
         continue;
       }
       final dayKey =
@@ -1362,10 +1350,7 @@ class InvestmentHistoricalPriceService {
       final session = raw['session']?.toString().toUpperCase().trim();
       final entry = byDate.putIfAbsent(
         dayKey,
-        () => <String, dynamic>{
-          'date': dayKey,
-          '_source': 'Dharun API • IBJA',
-        },
+        () => <String, dynamic>{'date': dayKey, '_source': 'Dharun API • IBJA'},
       );
       if (session == 'AM') {
         entry['am'] = price;

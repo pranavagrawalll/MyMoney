@@ -35,10 +35,10 @@ class TxDetectorSettingsScreen extends StatefulWidget {
 
 class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
   final AndroidTxDetectorService _detector = AndroidTxDetectorService.instance;
-  final DetectedNotificationRepository _repo =
-      DetectedNotificationRepository();
+  final DetectedNotificationRepository _repo = DetectedNotificationRepository();
   final TextEditingController _sampleCtrl = TextEditingController(
-    text: 'Rs.349.00 debited from A/c XX4821 on 18-12 to SWIGGY via UPI Ref 1234',
+    text:
+        'Rs.349.00 debited from A/c XX4821 on 18-12 to SWIGGY via UPI Ref 1234',
   );
 
   DetectorPermissionStatus? _permStatus;
@@ -184,7 +184,8 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
                               : 'Available on Android builds',
                           style: const TextStyle(fontSize: 12),
                         ),
-                        trailing: status?.isAndroid == true && !status!.smsGranted
+                        trailing:
+                            status?.isAndroid == true && !status!.smsGranted
                             ? FilledButton.tonal(
                                 onPressed: () async {
                                   await _detector.requestSmsPermission();
@@ -209,7 +210,7 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
                           status?.isAndroid == true
                               ? (status!.notificationAccessGranted
                                     ? 'Enabled in Android Notification Access'
-                                    : 'Enable My Money inside Android Notification Access')
+                                    : 'Enable MyMoney inside Android Notification Access')
                               : 'Available on Android builds',
                           style: const TextStyle(fontSize: 12),
                         ),

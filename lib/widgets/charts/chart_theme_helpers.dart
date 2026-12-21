@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/core/motion/motion_tokens.dart';
 
@@ -171,10 +172,10 @@ class ChartFloatingTooltip extends StatelessWidget {
                 '${deltaPercent! >= 0 ? '+' : ''}${deltaPercent!.toStringAsFixed(2)}%${deltaLabel == null ? '' : ' $deltaLabel'}',
           );
 
-    final glideDuration = MotionTokens.resolveDuration(
-      context,
-      MotionTokens.fast,
-    );
+    final reduceMotion = kIsWeb || MediaQuery.of(context).disableAnimations;
+    final glideDuration = reduceMotion
+        ? Duration.zero
+        : MotionTokens.resolveDuration(context, MotionTokens.fast);
 
     return AnimatedAlign(
       duration: glideDuration,
@@ -182,117 +183,123 @@ class ChartFloatingTooltip extends StatelessWidget {
       alignment: alignRight ? Alignment.topRight : Alignment.topLeft,
       child: IgnorePointer(
         child: TweenAnimationBuilder<double>(
-          tween: Tween<double>(begin: 0.94, end: 1.0),
+          tween: Tween<double>(begin: reduceMotion ? 1.0 : 0.94, end: 1.0),
           duration: glideDuration,
           curve: MotionTokens.easeOut,
-          builder: (context, scale, childWidget) => Transform.scale(
-            scale: scale,
-            child: Opacity(
-              opacity: ((scale - 0.94) / 0.06).clamp(0.0, 1.0),
-              child: childWidget,
-            ),
-          ),
-          child: Container(
-          margin: const EdgeInsets.all(8),
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-          constraints: const BoxConstraints(maxWidth: 235),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface.withValues(alpha: 0.96),
-            borderRadius: BorderRadius.circular(11),
-            border: Border.all(
-              color: theme.colorScheme.outline.withValues(alpha: 0.5),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+          builder: (context, scale, childWidget) => reduceMotion
+              ? childWidget!
+              : Transform.scale(
+                  scale: scale,
+                  child: Opacity(
+                    opacity: ((scale - 0.94) / 0.06).clamp(0.0, 1.0),
+                    child: childWidget,
                   ),
-                  if (badge != null) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 1.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: badge.color.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      child: Text(
-                        badge.text,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: badge.color,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
+                ),
+          child: Container(
+            margin: const EdgeInsets.all(8),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+            constraints: const BoxConstraints(maxWidth: 235),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface.withValues(alpha: 0.96),
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(
+                color: theme.colorScheme.outline.withValues(alpha: 0.5),
               ),
-              const SizedBox(height: 4),
-              ...rows.map(
-                (row) => Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (row.color != null) ...[
-                        Container(
-                          width: 7,
-                          height: 7,
-                          decoration: BoxDecoration(
-                            color: row.color,
-                            shape: BoxShape.circle,
-                          ),
+              boxShadow: kIsWeb
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: Colors.black.withValues(
+                          alpha: isDark ? 0.35 : 0.08,
                         ),
-                        const SizedBox(width: 5),
-                      ],
-                      Text(
-                        '${row.label}: ',
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                      Flexible(
+                    ),
+                    if (badge != null) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: badge.color.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
                         child: Text(
-                          row.value,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: theme.colorScheme.onSurface,
+                          badge.text,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: badge.color,
                           ),
                         ),
                       ),
                     ],
+                  ],
+                ),
+                const SizedBox(height: 4),
+                ...rows.map(
+                  (row) => Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (row.color != null) ...[
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: row.color,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                        ],
+                        Text(
+                          '${row.label}: ',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        Flexible(
+                          child: Text(
+                            row.value,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
         ),
       ),
     );

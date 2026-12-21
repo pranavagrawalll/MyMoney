@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/models/finance_account.dart';
+import 'package:mymoney/models/savings_goal.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/repositories/budget_repository.dart';
 import 'package:mymoney/theme/app_theme.dart';
@@ -8,6 +9,7 @@ import 'package:mymoney/widgets/dashboard_layouts/clean_bento_layout.dart';
 import 'package:mymoney/widgets/dashboard_layouts/dashboard_shared_widgets.dart';
 import 'package:mymoney/widgets/dashboard_layouts/portal_glass_layout.dart';
 import 'package:mymoney/widgets/dashboard_layouts/split_summary_layout.dart';
+import 'package:mymoney/widgets/app_animations.dart';
 
 class OverviewScreen extends StatelessWidget {
   final ThemePalette palette;
@@ -25,6 +27,7 @@ class OverviewScreen extends StatelessWidget {
   final List<FinanceAccount> accounts;
   final BudgetRecord? homeBudget;
   final bool budgetOverviewLoading;
+  final SavingsGoal? savingsGoal;
   final List<Transaction> recentTransactions;
   final VoidCallback onRetry;
   final VoidCallback onAddTransaction;
@@ -37,6 +40,22 @@ class OverviewScreen extends StatelessWidget {
   final VoidCallback onOpenAutopay;
   final VoidCallback onViewAllTransactions;
   final VoidCallback onOpenInvestment;
+  final VoidCallback onOpenLiveMarkets;
+  final void Function({
+    String? category,
+    String? method,
+    String? title,
+    bool isIncome,
+  })?
+  onQuickAddTransaction;
+  final Future<void> Function({
+    String? id,
+    required String name,
+    required double targetAmount,
+    required double savedAmount,
+    DateTime? targetDate,
+  })?
+  onSaveSavingsGoal;
   final VoidCallback? onOpenCustomizeLayout;
   final Future<void> Function(Transaction) onEditEmergency;
   final Future<void> Function(Transaction) onDeleteTransaction;
@@ -58,6 +77,7 @@ class OverviewScreen extends StatelessWidget {
     this.accounts = const [],
     required this.homeBudget,
     required this.budgetOverviewLoading,
+    this.savingsGoal,
     required this.recentTransactions,
     required this.onRetry,
     required this.onAddTransaction,
@@ -70,6 +90,9 @@ class OverviewScreen extends StatelessWidget {
     required this.onOpenAutopay,
     required this.onViewAllTransactions,
     required this.onOpenInvestment,
+    required this.onOpenLiveMarkets,
+    this.onQuickAddTransaction,
+    this.onSaveSavingsGoal,
     this.onOpenCustomizeLayout,
     required this.onEditEmergency,
     required this.onDeleteTransaction,
@@ -80,7 +103,10 @@ class OverviewScreen extends StatelessWidget {
     final theme = Theme.of(context);
 
     if (isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(22, 12, 22, 108),
+        child: DashboardLoadingSkeleton(),
+      );
     }
     if (loadError != null) {
       return Center(
@@ -116,6 +142,7 @@ class OverviewScreen extends StatelessWidget {
       homeBudget: homeBudget,
       budgetOverviewLoading: budgetOverviewLoading,
       recentTransactions: recentTransactions,
+      savingsGoal: savingsGoal,
       onAddTransaction: onAddTransaction,
       onAddEmergency: onAddEmergency,
       onTransfer: onTransfer,
@@ -126,6 +153,9 @@ class OverviewScreen extends StatelessWidget {
       onOpenAutopay: onOpenAutopay,
       onViewAllTransactions: onViewAllTransactions,
       onOpenInvestment: onOpenInvestment,
+      onOpenLiveMarkets: onOpenLiveMarkets,
+      onQuickAddTransaction: onQuickAddTransaction,
+      onSaveSavingsGoal: onSaveSavingsGoal,
       onEditEmergency: onEditEmergency,
       onDeleteTransaction: onDeleteTransaction,
     );
@@ -204,6 +234,11 @@ class OverviewScreen extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               layoutWidget,
+              const SizedBox(height: 20),
+              ScrollReveal(
+                index: 6,
+                child: DashboardStudentToolsSection(data: viewData),
+              ),
             ],
           ),
         );

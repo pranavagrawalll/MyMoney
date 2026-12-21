@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-/// Immutable user profile and credential metadata for a local My Money account.
+/// Immutable user profile and credential metadata for a local MyMoney account.
 ///
 /// Passwords are never stored in plain text; only the cryptographic PBKDF2 hash
 /// (`passwordHash`) and random per-account salt (`passwordSalt`) are persisted.
@@ -21,6 +21,8 @@ class UserAccount {
   final String passwordSalt;
   final bool legacyMigrated;
   final String? cloudUserId;
+  final String? termsVersion;
+  final DateTime? termsAcceptedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -41,14 +43,21 @@ class UserAccount {
     required this.passwordSalt,
     this.legacyMigrated = false,
     this.cloudUserId,
+    this.termsVersion,
+    this.termsAcceptedAt,
     required this.createdAt,
     required this.updatedAt,
   });
 
   String get initials {
-    final trimmed = fullName.trim().isNotEmpty ? fullName.trim() : username.trim();
+    final trimmed = fullName.trim().isNotEmpty
+        ? fullName.trim()
+        : username.trim();
     if (trimmed.isEmpty) return 'MM';
-    final parts = trimmed.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final parts = trimmed
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
     if (parts.length >= 2) {
       return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
     }
@@ -60,6 +69,23 @@ class UserAccount {
     if (phone.isEmpty) return '';
     final cc = (phoneCountryCode ?? '+91').trim();
     return cc.isEmpty ? phone : '$cc $phone';
+  }
+
+  /// Phone number in the E.164 format required by SMS OTP providers.
+  ///
+  /// [formattedPhone] is intentionally human-readable and contains a space
+  /// between the country code and local number. It must never be sent to the
+  /// provider API.
+  String get e164Phone {
+    final localDigits = (phoneNumber ?? '').replaceAll(RegExp(r'\D'), '');
+    if (localDigits.isEmpty) return '';
+    final countryDigits = (phoneCountryCode ?? '+91').replaceAll(
+      RegExp(r'\D'),
+      '',
+    );
+    return countryDigits.isEmpty
+        ? '+$localDigits'
+        : '+$countryDigits$localDigits';
   }
 
   bool get hasPhone => (phoneNumber?.trim().isNotEmpty ?? false);
@@ -104,6 +130,8 @@ class UserAccount {
     String? passwordSalt,
     bool? legacyMigrated,
     String? cloudUserId,
+    String? termsVersion,
+    DateTime? termsAcceptedAt,
     DateTime? updatedAt,
   }) {
     return UserAccount(
@@ -125,6 +153,8 @@ class UserAccount {
       passwordSalt: passwordSalt ?? this.passwordSalt,
       legacyMigrated: legacyMigrated ?? this.legacyMigrated,
       cloudUserId: cloudUserId ?? this.cloudUserId,
+      termsVersion: termsVersion ?? this.termsVersion,
+      termsAcceptedAt: termsAcceptedAt ?? this.termsAcceptedAt,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -148,6 +178,8 @@ class UserAccount {
       'passwordSalt': passwordSalt,
       'legacyMigrated': legacyMigrated,
       'cloudUserId': cloudUserId,
+      'termsVersion': termsVersion,
+      'termsAcceptedAt': termsAcceptedAt?.toIso8601String(),
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
     };
@@ -173,9 +205,15 @@ class UserAccount {
       passwordSalt: map['passwordSalt'] as String? ?? '',
       legacyMigrated: map['legacyMigrated'] as bool? ?? false,
       cloudUserId: map['cloudUserId'] as String?,
-      createdAt: DateTime.tryParse(map['createdAt'] as String? ?? '') ??
+      termsVersion: map['termsVersion'] as String?,
+      termsAcceptedAt: DateTime.tryParse(
+        map['termsAcceptedAt'] as String? ?? '',
+      ),
+      createdAt:
+          DateTime.tryParse(map['createdAt'] as String? ?? '') ??
           DateTime.now(),
-      updatedAt: DateTime.tryParse(map['updatedAt'] as String? ?? '') ??
+      updatedAt:
+          DateTime.tryParse(map['updatedAt'] as String? ?? '') ??
           DateTime.now(),
     );
   }

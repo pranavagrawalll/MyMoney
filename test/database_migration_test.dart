@@ -30,14 +30,16 @@ void main() {
     AppDatabase.setDatabasePathForTesting(null);
   });
 
-  test('Upgrading from schema v1 to v9 preserves all existing user data', () async {
-    final dbPath = p.join(testDir.path, 'legacy_v1.db');
-    final legacyDb = await databaseFactory.openDatabase(
-      dbPath,
-      options: OpenDatabaseOptions(
-        version: 1,
-        onCreate: (db, version) async {
-          await db.execute('''
+  test(
+    'Upgrading from schema v1 to v11 preserves data and merges duplicates',
+    () async {
+      final dbPath = p.join(testDir.path, 'legacy_v1.db');
+      final legacyDb = await databaseFactory.openDatabase(
+        dbPath,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (db, version) async {
+            await db.execute('''
             CREATE TABLE accounts (
               id TEXT PRIMARY KEY,
               name TEXT NOT NULL,
@@ -49,7 +51,7 @@ void main() {
               deleted_at TEXT
             )
           ''');
-          await db.execute('''
+            await db.execute('''
             CREATE TABLE finance_transactions (
               id TEXT PRIMARY KEY,
               account_id TEXT,
@@ -66,7 +68,7 @@ void main() {
               sync_status TEXT NOT NULL DEFAULT 'pending'
             )
           ''');
-          await db.execute('''
+            await db.execute('''
             CREATE TABLE transfers (
               id TEXT PRIMARY KEY,
               from_account_id TEXT NOT NULL,
@@ -80,7 +82,7 @@ void main() {
               sync_status TEXT NOT NULL DEFAULT 'pending'
             )
           ''');
-          await db.execute('''
+            await db.execute('''
             CREATE TABLE categories (
               id TEXT PRIMARY KEY,
               name TEXT NOT NULL,
@@ -92,7 +94,7 @@ void main() {
               deleted_at TEXT
             )
           ''');
-          await db.execute('''
+            await db.execute('''
             CREATE TABLE budgets (
               id TEXT PRIMARY KEY,
               name TEXT NOT NULL,
@@ -105,7 +107,7 @@ void main() {
               deleted_at TEXT
             )
           ''');
-          await db.execute('''
+            await db.execute('''
             CREATE TABLE notes (
               id TEXT PRIMARY KEY,
               title TEXT NOT NULL,
@@ -117,7 +119,7 @@ void main() {
               deleted_at TEXT
             )
           ''');
-          await db.execute('''
+            await db.execute('''
             CREATE TABLE sync_queue (
               id TEXT PRIMARY KEY,
               entity_type TEXT NOT NULL,
@@ -127,109 +129,125 @@ void main() {
               retry_count INTEGER NOT NULL DEFAULT 0
             )
           ''');
-        },
-      ),
-    );
+          },
+        ),
+      );
 
-    const now = '2026-11-27T10:00:00.000';
-    await legacyDb.insert('accounts', {
-      'id': 'acc_legacy_cash',
-      'name': 'Cash',
-      'type': 'Cash',
-      'balance': 4200.0,
-      'currency': 'INR',
-      'created_at': now,
-      'updated_at': now,
-    });
-    await legacyDb.insert('finance_transactions', {
-      'id': 'tx_legacy_1',
-      'account_id': 'acc_legacy_cash',
-      'title': 'Legacy Coffee',
-      'category': 'Food',
-      'payment_method': 'Cash',
-      'amount': 120.0,
-      'is_income': 0,
-      'transaction_date': now,
-      'created_at': now,
-      'updated_at': now,
-    });
-    await legacyDb.insert('budgets', {
-      'id': 'bgt_legacy_1',
-      'name': 'November Budget',
-      'amount': 10000.0,
-      'start_date': '2026-11-01',
-      'end_date': '2026-11-30',
-      'created_at': now,
-      'updated_at': now,
-    });
-    await legacyDb.close();
+      const now = '2026-11-27T10:00:00.000';
+      await legacyDb.insert('accounts', {
+        'id': 'acc_legacy_cash',
+        'name': 'Cash',
+        'type': 'Cash',
+        'balance': 4200.0,
+        'currency': 'INR',
+        'created_at': now,
+        'updated_at': now,
+      });
+      await legacyDb.insert('finance_transactions', {
+        'id': 'tx_legacy_1',
+        'account_id': 'acc_legacy_cash',
+        'title': 'Legacy Coffee',
+        'category': 'Food',
+        'payment_method': 'Cash',
+        'amount': 120.0,
+        'is_income': 0,
+        'transaction_date': now,
+        'created_at': now,
+        'updated_at': now,
+      });
+      await legacyDb.insert('finance_transactions', {
+        'id': 'tx_legacy_duplicate',
+        'account_id': 'acc_legacy_cash',
+        'title': 'Legacy Coffee',
+        'category': 'Food',
+        'payment_method': 'Cash',
+        'amount': 120.0,
+        'is_income': 0,
+        'transaction_date': now,
+        'description': 'Merged import details',
+        'created_at': now,
+        'updated_at': '2026-11-27T11:00:00.000',
+      });
+      await legacyDb.insert('budgets', {
+        'id': 'bgt_legacy_1',
+        'name': 'November Budget',
+        'amount': 10000.0,
+        'start_date': '2026-11-01',
+        'end_date': '2026-11-30',
+        'created_at': now,
+        'updated_at': now,
+      });
+      await legacyDb.close();
 
-    AppDatabase.setDatabasePathForTesting(dbPath);
-    final upgraded = await AppDatabase.instance.database;
+      AppDatabase.setDatabasePathForTesting(dbPath);
+      final upgraded = await AppDatabase.instance.database;
 
-    expect(await upgraded.getVersion(), 9);
+      expect(await upgraded.getVersion(), 11);
 
-    final accounts = await upgraded.query('accounts');
-    expect(accounts.length, 1);
-    expect(accounts.first['balance'], 4200.0);
+      final accounts = await upgraded.query('accounts');
+      expect(accounts.length, 1);
+      expect(accounts.first['balance'], 4200.0);
 
-    final txs = await upgraded.query('finance_transactions');
-    expect(txs.length, 1);
-    expect(txs.first['title'], 'Legacy Coffee');
-    expect(txs.first['is_emergency'], 0);
-    expect(txs.first['emergency_reason'], isNull);
+      final txs = await upgraded.query('finance_transactions');
+      expect(txs.length, 1);
+      expect(txs.single['title'], 'Legacy Coffee');
+      expect(txs.single['description'], 'Merged import details');
+      expect(txs.single['is_emergency'], 0);
+      expect(txs.single['emergency_reason'], isNull);
 
-    final budgets = await upgraded.query('budgets');
-    expect(budgets.length, 1);
-    expect(budgets.first['budget_scope'], 'overall');
-    expect(budgets.first['category_name'], isNull);
+      final budgets = await upgraded.query('budgets');
+      expect(budgets.length, 1);
+      expect(budgets.first['budget_scope'], 'overall');
+      expect(budgets.first['category_name'], isNull);
 
-    final settings = await upgraded.query('app_settings');
-    expect(
-      settings.any(
-        (row) =>
-            row['setting_key'] == AppDatabase.retentionSettingKey &&
-            row['setting_value'] == AppDatabase.defaultRetentionDays,
-      ),
-      true,
-    );
+      final settings = await upgraded.query('app_settings');
+      expect(
+        settings.any(
+          (row) =>
+              row['setting_key'] == AppDatabase.retentionSettingKey &&
+              row['setting_value'] == AppDatabase.defaultRetentionDays,
+        ),
+        true,
+      );
 
-    final tables = (await upgraded.rawQuery(
-      "SELECT name FROM sqlite_master WHERE type = 'table'",
-    )).map((r) => r['name'] as String).toSet();
-    expect(
-      tables,
-      containsAll([
-        'app_settings',
-        'investment_transactions',
-        'investment_price_cache',
-        'investment_price_history',
-        'refund_trackers',
-        'autopay_mandates',
-        'detected_notifications',
-      ]),
-    );
+      final tables = (await upgraded.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type = 'table'",
+      )).map((r) => r['name'] as String).toSet();
+      expect(
+        tables,
+        containsAll([
+          'app_settings',
+          'investment_transactions',
+          'investment_price_cache',
+          'investment_price_history',
+          'refund_trackers',
+          'autopay_mandates',
+          'detected_notifications',
+          'savings_goals',
+        ]),
+      );
 
-    // Ensure v8 investment_transactions supports purity, account_id, payment_method, quantity_unit.
-    await upgraded.insert('investment_transactions', {
-      'id': 'inv_post_upgrade',
-      'asset_type': 'Gold',
-      'asset_name': 'Gold Bar',
-      'purity': '24K',
-      'account_id': 'acc_legacy_cash',
-      'payment_method': 'Cash',
-      'transaction_type': 'BUY',
-      'quantity': 1.0,
-      'quantity_unit': 'gram',
-      'unit_price': 7500.0,
-      'total_amount': 7500.0,
-      'currency': 'INR',
-      'transaction_date': now,
-      'created_at': now,
-      'updated_at': now,
-    });
-    final invs = await upgraded.query('investment_transactions');
-    expect(invs.length, 1);
-    expect(invs.first['purity'], '24K');
-  });
+      // Ensure v8 investment_transactions supports purity, account_id, payment_method, quantity_unit.
+      await upgraded.insert('investment_transactions', {
+        'id': 'inv_post_upgrade',
+        'asset_type': 'Gold',
+        'asset_name': 'Gold Bar',
+        'purity': '24K',
+        'account_id': 'acc_legacy_cash',
+        'payment_method': 'Cash',
+        'transaction_type': 'BUY',
+        'quantity': 1.0,
+        'quantity_unit': 'gram',
+        'unit_price': 7500.0,
+        'total_amount': 7500.0,
+        'currency': 'INR',
+        'transaction_date': now,
+        'created_at': now,
+        'updated_at': now,
+      });
+      final invs = await upgraded.query('investment_transactions');
+      expect(invs.length, 1);
+      expect(invs.first['purity'], '24K');
+    },
+  );
 }

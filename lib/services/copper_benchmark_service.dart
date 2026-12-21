@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:mymoney/services/market_proxy_client.dart';
 
 /// Day-delayed LME Grade-A Copper cash-settlement benchmark converted to INR/kg.
 /// Global indicative benchmark only; not a local Indian supplier quote.
@@ -50,17 +51,15 @@ class CopperBenchmarkService {
   }
 
   Future<CopperBenchmarkSeries> fetchWithHistory() async {
-    final lmeResponse = await _client
-        .get(
-          _westmetallUri,
-          headers: const {
-            'Accept':
-                'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-            'User-Agent':
-                'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-          },
-        )
-        .timeout(const Duration(seconds: 25));
+    final lmeResponse = await MarketProxyClient.get(
+      _client,
+      _westmetallUri,
+      headers: const {
+        'Accept':
+            'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      },
+    ).timeout(const Duration(seconds: 25));
 
     if (lmeResponse.statusCode != 200) {
       throw Exception(
@@ -211,9 +210,7 @@ class CopperBenchmarkService {
   }
 
   /// Parses Westmetall's LME Copper Cash-Settlement HTML table rows.
-  List<
-    ({DateTime date, double cashUsdPerTonne, double? threeMonthUsdPerTonne})
-  >
+  List<({DateTime date, double cashUsdPerTonne, double? threeMonthUsdPerTonne})>
   parseWestmetallRows(String html) {
     final result =
         <
@@ -253,9 +250,8 @@ class CopperBenchmarkService {
   }
 
   DateTime? _parseWestmetallDate(String raw) {
-    final match = RegExp(
-      r'(\d{1,2})\.?\s+([A-Za-z]{3,12})\s+(\d{4})',
-    ).firstMatch(raw.trim());
+    final match = RegExp(r'(\d{1,2})\.?\s+([A-Za-z]{3,12})\s+(\d{4})')
+        .firstMatch(raw.trim());
     if (match == null) return null;
     const months = <String, int>{
       'jan': 1,

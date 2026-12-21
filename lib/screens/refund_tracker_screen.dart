@@ -350,8 +350,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                         controller: reasonCtrl,
                         decoration: const InputDecoration(
                           labelText: 'Reason',
-                          hintText:
-                              'e.g. Double deduction on server timeout / order cancelled',
+                          hintText: 'e.g. Double deduction on server timeout / order cancelled',
                           border: OutlineInputBorder(),
                         ),
                       ),
@@ -367,7 +366,8 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                                     decimal: true,
                                   ),
                               decoration: InputDecoration(
-                                labelText: 'Expected Refund (${widget.currency})',
+                                labelText:
+                                    'Expected Refund (${widget.currency})',
                                 border: const OutlineInputBorder(),
                               ),
                             ),
@@ -578,7 +578,9 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                         child: ElevatedButton.icon(
                           icon: const Icon(Icons.save_rounded),
                           label: Text(
-                            existing == null ? 'Save Refund Entry' : 'Update Entry',
+                            existing == null
+                                ? 'Save Refund Entry'
+                                : 'Update Entry',
                           ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: palette.accent,
@@ -594,10 +596,12 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                             final rate =
                                 double.tryParse(rateCtrl.text.trim()) ??
                                 activeQuote.annualRatePercent;
-                            if (src.isEmpty || rsn.isEmpty || exp == null || exp <= 0) {
+                            if (src.isEmpty ||
+                                rsn.isEmpty ||
+                                exp == null ||
+                                exp <= 0) {
                               setModalState(
-                                () => validationError =
-                                    'Enter source, reason, and a positive expected amount.',
+                                () => validationError = 'Enter source, reason, and a positive expected amount.',
                               );
                               return;
                             }
@@ -606,8 +610,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                               actual = double.tryParse(actualCtrl.text.trim());
                               if (actual == null || actual < 0) {
                                 setModalState(
-                                  () => validationError =
-                                      'Enter the actual refund amount received.',
+                                  () => validationError = 'Enter the actual refund amount received.',
                                 );
                                 return;
                               }
@@ -621,7 +624,9 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                               reason: rsn,
                               expectedAmount: exp,
                               blockedDate: blockedDate,
-                              annualInterestRate: rate.clamp(0.0, 50.0).toDouble(),
+                              annualInterestRate: rate
+                                  .clamp(0.0, 50.0)
+                                  .toDouble(),
                               interestSource:
                                   existing?.interestSource ??
                                   activeQuote.sourceLabel,
@@ -708,8 +713,23 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
   }
 
   void _undoPendingDelete() {
-    if (_pendingDelete == null) return;
+    final record = _pendingDelete;
+    if (record == null) return;
     setState(() => _pendingDelete = null);
+    unawaited(_restorePendingRefund(record));
+  }
+
+  Future<void> _restorePendingRefund(RefundRecord record) async {
+    try {
+      await _repo.restoreRefund(record.id);
+      if (!mounted) return;
+      await _loadData();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not restore refund entry: $e')),
+      );
+    }
   }
 
   @override
@@ -727,7 +747,10 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
     final hasVisibleFiltered = filtered.any((r) => r.id != _pendingDelete?.id);
 
     final body = _loading
-        ? const Center(child: CircularProgressIndicator())
+        ? const Padding(
+            padding: EdgeInsets.all(20),
+            child: FintechListLoadingSkeleton(),
+          )
         : _error != null
         ? Center(
             child: Column(
@@ -821,7 +844,9 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                 ),
                 const SizedBox(height: 12),
                 if (!hasVisibleFiltered)
-                  _buildEmptyState(context, palette)
+                  FintechEmptyStateMotion(
+                    child: _buildEmptyState(context, palette),
+                  )
                 else
                   ...filtered.asMap().entries.map(
                     (e) => AnimatedDeletableItem(
@@ -911,7 +936,8 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
         label: 'Total Time Blocked',
         numValue: summary.totalDaysBlocked.toDouble(),
         format: (double v) => '${v.round()} days',
-        sub: 'Across ${summary.totalDaysBlocked > 0 ? _records.length : _records.length} tracker entries',
+        sub:
+            'Across ${summary.totalDaysBlocked > 0 ? _records.length : _records.length} tracker entries',
         color: const Color(0xFFF59E0B),
       ),
       (

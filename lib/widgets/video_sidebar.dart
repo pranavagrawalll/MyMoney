@@ -116,7 +116,9 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
           : EdgeInsets.zero,
       decoration: BoxDecoration(
         color: palette.card.withValues(alpha: isFloating ? 0.94 : 1.0),
-        borderRadius: isFloating ? BorderRadius.circular(24) : BorderRadius.zero,
+        borderRadius: isFloating
+            ? BorderRadius.circular(24)
+            : BorderRadius.zero,
         border: isFloating
             ? Border.all(
                 color: palette.accent.withValues(alpha: 0.28),
@@ -155,11 +157,44 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                     12,
                   ),
                   child: isRail
-                  ? Column(
-                      children: [
-                        Container(
-                          width: 44,
-                          height: 44,
+                      ? Column(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    palette.accent,
+                                    Color.lerp(
+                                      palette.accent,
+                                      const Color(0xFF101A2A),
+                                      0.28,
+                                    )!,
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: const Icon(
+                                Icons.account_balance_wallet_rounded,
+                                color: Colors.white,
+                                size: 21,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            IconButton(
+                              tooltip: 'Expand sidebar',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: widget.onToggleCollapsed,
+                              icon: const Icon(Icons.chevron_right_rounded),
+                            ),
+                          ],
+                        )
+                      : Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               colors: [
@@ -170,292 +205,265 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                                   0.28,
                                 )!,
                               ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
                             ),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: const Icon(
-                            Icons.account_balance_wallet_rounded,
-                            color: Colors.white,
-                            size: 21,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        IconButton(
-                          tooltip: 'Expand sidebar',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: widget.onToggleCollapsed,
-                          icon: const Icon(Icons.chevron_right_rounded),
-                        ),
-                      ],
-                    )
-                  : Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            palette.accent,
-                            Color.lerp(
-                              palette.accent,
-                              const Color(0xFF101A2A),
-                              0.28,
-                            )!,
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(18),
-                        boxShadow: [
-                          BoxShadow(
-                            color: palette.accent.withValues(alpha: 0.22),
-                            blurRadius: 14,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(11),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.24),
+                            borderRadius: BorderRadius.circular(18),
+                            boxShadow: [
+                              BoxShadow(
+                                color: palette.accent.withValues(alpha: 0.22),
+                                blurRadius: 14,
+                                offset: const Offset(0, 6),
                               ),
-                            ),
-                            child: const Icon(
-                              Icons.account_balance_wallet_rounded,
-                              color: Colors.white,
-                              size: 19,
-                            ),
+                            ],
                           ),
-                          const SizedBox(width: 9),
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'My Money',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(11),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.24),
                                   ),
                                 ),
-                                Text(
-                                  'SMART WEALTH SUITE',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 8,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: 0.5,
+                                child: const Icon(
+                                  Icons.account_balance_wallet_rounded,
+                                  color: Colors.white,
+                                  size: 19,
+                                ),
+                              ),
+                              const SizedBox(width: 9),
+                              const Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'MyMoney',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    Text(
+                                      'SMART WEALTH SUITE',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 8,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              InkWell(
+                                onTap: widget.onToggleCollapsed,
+                                borderRadius: BorderRadius.circular(9),
+                                child: Container(
+                                  padding: const EdgeInsets.all(5),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(9),
+                                  ),
+                                  child: const Icon(
+                                    Icons.chevron_left_rounded,
+                                    color: Colors.white,
+                                    size: 17,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                ),
+
+                // Sidebar Search Bar (Expanded input vs Collapsed quick button)
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: isRail ? 14 : 14),
+                  child: isRail
+                      ? Tooltip(
+                          message: 'Search anywhere in MyMoney',
+                          child: InkWell(
+                            onTap: widget.onOpenGlobalSearch,
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              height: 42,
+                              width: 46,
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.surfaceContainerHighest
+                                    .withValues(alpha: 0.5),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: theme.colorScheme.outline.withValues(
+                                    alpha: 0.25,
+                                  ),
+                                ),
+                              ),
+                              child: const Icon(Icons.search_rounded, size: 20),
+                            ),
+                          ),
+                        )
+                      : TextField(
+                          controller: _searchController,
+                          onChanged: (v) => setState(() => _searchQuery = v),
+                          onSubmitted: (v) {
+                            if (searchHits.isNotEmpty) {
+                              final first = searchHits.first;
+                              _clearSearch();
+                              widget.onSelectSearchHit(first);
+                            } else {
+                              widget.onOpenGlobalSearch();
+                            }
+                          },
+                          style: const TextStyle(fontSize: 13),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            filled: true,
+                            fillColor: theme.colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.45),
+                            prefixIcon: const Icon(
+                              Icons.search_rounded,
+                              size: 18,
+                            ),
+                            hintText: 'Search app...',
+                            hintStyle: const TextStyle(fontSize: 12.5),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 10,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(13),
+                              borderSide: BorderSide(
+                                color: theme.colorScheme.outline.withValues(
+                                  alpha: 0.25,
+                                ),
+                              ),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(13),
+                              borderSide: BorderSide(
+                                color: theme.colorScheme.outline.withValues(
+                                  alpha: 0.25,
+                                ),
+                              ),
+                            ),
+                            suffixIcon: _searchQuery.isNotEmpty
+                                ? IconButton(
+                                    tooltip: 'Clear search',
+                                    onPressed: _clearSearch,
+                                    icon: const Icon(Icons.close, size: 16),
+                                  )
+                                : null,
+                          ),
+                        ),
+                ),
+                const SizedBox(height: 10),
+
+                // Either Live Search Matches OR Main Menu Items
+                Expanded(
+                  child: !isRail && _searchQuery.trim().isNotEmpty
+                      ? _buildInlineSearchResults(context, searchHits)
+                      : _buildNavigationMenu(context, isRail),
+                ),
+
+                // Bottom Pinned Theme Switch + Per-Tab Palette Studio Button
+                Divider(
+                  height: 1,
+                  color: theme.colorScheme.outline.withValues(alpha: 0.2),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    isRail ? 10 : 14,
+                    12,
+                    isRail ? 10 : 14,
+                    14,
+                  ),
+                  child: isRail
+                      ? Column(
+                          children: [
+                            AnimatedThemeSwitchButton(
+                              isDark: widget.isDark,
+                              compact: true,
+                              onToggle: widget.onToggleDarkMode,
+                            ),
+                            const SizedBox(height: 8),
+                            Tooltip(
+                              message: 'Tab Colours & Picker',
+                              child: IconButton.outlined(
+                                onPressed: widget.onOpenThemeStudio,
+                                icon: const Icon(
+                                  Icons.palette_outlined,
+                                  size: 18,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : Column(
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: AnimatedThemeSwitchButton(
+                                    isDark: widget.isDark,
+                                    onToggle: widget.onToggleDarkMode,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Tooltip(
+                                  message: 'Tab Colour Studio & Picker',
+                                  child: InkWell(
+                                    onTap: widget.onOpenThemeStudio,
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Container(
+                                      width: 44,
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        color: palette.accent.withValues(
+                                          alpha: 0.12,
+                                        ),
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: palette.accent.withValues(
+                                            alpha: 0.3,
+                                          ),
+                                        ),
+                                      ),
+                                      child: Icon(
+                                        Icons.palette_outlined,
+                                        color: palette.accent,
+                                        size: 20,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                          InkWell(
-                            onTap: widget.onToggleCollapsed,
-                            borderRadius: BorderRadius.circular(9),
-                            child: Container(
-                              padding: const EdgeInsets.all(5),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(9),
-                              ),
-                              child: const Icon(
-                                Icons.chevron_left_rounded,
-                                color: Colors.white,
-                                size: 17,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-            ),
-
-            // Sidebar Search Bar (Expanded input vs Collapsed quick button)
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: isRail ? 14 : 14),
-              child: isRail
-                  ? Tooltip(
-                      message: 'Search anywhere in My Money',
-                      child: InkWell(
-                        onTap: widget.onOpenGlobalSearch,
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          height: 42,
-                          width: 46,
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.surfaceContainerHighest
-                                .withValues(alpha: 0.5),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: theme.colorScheme.outline.withValues(
-                                alpha: 0.25,
-                              ),
-                            ),
-                          ),
-                          child: const Icon(Icons.search_rounded, size: 20),
-                        ),
-                      ),
-                    )
-                  : TextField(
-                      controller: _searchController,
-                      onChanged: (v) => setState(() => _searchQuery = v),
-                      onSubmitted: (v) {
-                        if (searchHits.isNotEmpty) {
-                          final first = searchHits.first;
-                          _clearSearch();
-                          widget.onSelectSearchHit(first);
-                        } else {
-                          widget.onOpenGlobalSearch();
-                        }
-                      },
-                      style: const TextStyle(fontSize: 13),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        filled: true,
-                        fillColor: theme.colorScheme.surfaceContainerHighest
-                            .withValues(alpha: 0.45),
-                        prefixIcon: const Icon(Icons.search_rounded, size: 18),
-                        hintText: 'Search app...',
-                        hintStyle: const TextStyle(fontSize: 12.5),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 10,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(13),
-                          borderSide: BorderSide(
-                            color: theme.colorScheme.outline.withValues(
-                              alpha: 0.25,
-                            ),
-                          ),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(13),
-                          borderSide: BorderSide(
-                            color: theme.colorScheme.outline.withValues(
-                              alpha: 0.25,
-                            ),
-                          ),
-                        ),
-                        suffixIcon: _searchQuery.isNotEmpty
-                            ? IconButton(
-                                tooltip: 'Clear search',
-                                onPressed: _clearSearch,
-                                icon: const Icon(Icons.close, size: 16),
-                              )
-                            : null,
-                      ),
-                    ),
-            ),
-            const SizedBox(height: 10),
-
-            // Either Live Search Matches OR Main Menu Items
-            Expanded(
-              child: !isRail && _searchQuery.trim().isNotEmpty
-                  ? _buildInlineSearchResults(context, searchHits)
-                  : _buildNavigationMenu(context, isRail),
-            ),
-
-            // Bottom Pinned Theme Switch + Per-Tab Palette Studio Button
-            Divider(
-              height: 1,
-              color: theme.colorScheme.outline.withValues(alpha: 0.2),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                isRail ? 10 : 14,
-                12,
-                isRail ? 10 : 14,
-                14,
-              ),
-              child: isRail
-                  ? Column(
-                      children: [
-                        AnimatedThemeSwitchButton(
-                          isDark: widget.isDark,
-                          compact: true,
-                          onToggle: widget.onToggleDarkMode,
-                        ),
-                        const SizedBox(height: 8),
-                        Tooltip(
-                          message: 'Tab Colours & Picker',
-                          child: IconButton.outlined(
-                            onPressed: widget.onOpenThemeStudio,
-                            icon: const Icon(Icons.palette_outlined, size: 18),
-                          ),
-                        ),
-                      ],
-                    )
-                  : Column(
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: AnimatedThemeSwitchButton(
-                                isDark: widget.isDark,
-                                onToggle: widget.onToggleDarkMode,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Tooltip(
-                              message: 'Tab Colour Studio & Picker',
-                              child: InkWell(
-                                onTap: widget.onOpenThemeStudio,
-                                borderRadius: BorderRadius.circular(12),
-                                child: Container(
-                                  width: 44,
-                                  height: 44,
-                                  decoration: BoxDecoration(
-                                    color: palette.accent.withValues(
-                                      alpha: 0.12,
-                                    ),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: palette.accent.withValues(
-                                        alpha: 0.3,
-                                      ),
-                                    ),
-                                  ),
-                                  child: Icon(
-                                    Icons.palette_outlined,
-                                    color: palette.accent,
-                                    size: 20,
-                                  ),
-                                ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'MyMoney • Tab Colours Ready',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'My Money • Tab Colours Ready',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
+                ),
+              ],
             ),
-          ],
-        ),
-      );
+          );
         },
       ),
     );
@@ -475,9 +483,7 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
           decoration: BoxDecoration(
             color: palette.card,
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: palette.accent.withValues(alpha: 0.28),
-            ),
+            border: Border.all(color: palette.accent.withValues(alpha: 0.28)),
             boxShadow: [
               BoxShadow(
                 color: palette.accent.withValues(alpha: 0.08),
@@ -695,18 +701,21 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                             width: 40,
                             height: 40,
                             decoration: BoxDecoration(
-                              shape: widget.style ==
+                              shape:
+                                  widget.style ==
                                       SidebarStyle.floatingPillAccordion
                                   ? BoxShape.circle
                                   : BoxShape.rectangle,
-                              borderRadius: widget.style ==
+                              borderRadius:
+                                  widget.style ==
                                       SidebarStyle.floatingPillAccordion
                                   ? null
                                   : BorderRadius.circular(12),
                               color: selected
                                   ? palette.accent.withValues(alpha: 0.2)
                                   : Colors.transparent,
-                              boxShadow: selected &&
+                              boxShadow:
+                                  selected &&
                                       widget.style ==
                                           SidebarStyle.floatingPillAccordion
                                   ? [
@@ -883,7 +892,10 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
     );
   }
 
-  Widget _buildAccordionToolsHeader(BuildContext context, ThemePalette palette) {
+  Widget _buildAccordionToolsHeader(
+    BuildContext context,
+    ThemePalette palette,
+  ) {
     final theme = Theme.of(context);
     return InkWell(
       onTap: () => setState(() => _accordionExpanded = !_accordionExpanded),

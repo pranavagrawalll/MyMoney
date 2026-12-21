@@ -49,6 +49,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   String _searchQuery = '';
   String _viewMode = 'List'; // 'List' | 'Calendar'
   String _typeFilter = 'All';
+  String _paymentFilter = 'All';
   String? _categoryFilter;
   String? _accountFilterId;
   DateTimeRange? _dateRangeFilter;
@@ -85,14 +86,15 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     super.dispose();
   }
 
-  static const List<({String label, double? min, double? max})> _amountPresets = [
-    (label: 'Under ₹100', min: null, max: 100),
-    (label: 'Under ₹500', min: null, max: 500),
-    (label: 'Above ₹100', min: 100, max: null),
-    (label: 'Above ₹500', min: 500, max: null),
-    (label: '₹500 – ₹2,000', min: 500, max: 2000),
-    (label: 'Above ₹5,000', min: 5000, max: null),
-  ];
+  static const List<({String label, double? min, double? max})> _amountPresets =
+      [
+        (label: 'Under ₹100', min: null, max: 100),
+        (label: 'Under ₹500', min: null, max: 500),
+        (label: 'Above ₹100', min: 100, max: null),
+        (label: 'Above ₹500', min: 500, max: null),
+        (label: '₹500 – ₹2,000', min: 500, max: 2000),
+        (label: 'Above ₹5,000', min: 5000, max: null),
+      ];
 
   String _formatFilterDate(DateTime date) {
     const months = [
@@ -128,6 +130,40 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     return 'Account';
   }
 
+  bool _matchesPaymentFilter(Transaction transaction) {
+    final method = transaction.method.toLowerCase();
+    final account = (transaction.accountName ?? '').toLowerCase();
+    final isCashMethod = method.contains('cash');
+    final isUpiMethod = [
+      'upi',
+      'google pay',
+      'gpay',
+      'phonepe',
+      'paytm',
+      'bhim',
+    ].any(method.contains);
+    final isCardMethod = [
+      'card',
+      'debit',
+      'credit',
+      'visa',
+      'mastercard',
+    ].any(method.contains);
+    final hasClassifiedMethod = isCashMethod || isUpiMethod || isCardMethod;
+    switch (_paymentFilter) {
+      case 'Cash':
+        return isCashMethod ||
+            (!hasClassifiedMethod && account.contains('cash'));
+      case 'UPI':
+        return isUpiMethod || (!hasClassifiedMethod && account.contains('upi'));
+      case 'Card':
+        return isCardMethod ||
+            (!hasClassifiedMethod && account.contains('card'));
+      default:
+        return true;
+    }
+  }
+
   String get _activeAmountChipLabel {
     if (_amountPresetLabel != null) return 'Amount: $_amountPresetLabel';
     if (_minAmountFilter != null && _maxAmountFilter != null) {
@@ -161,6 +197,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       if (_categoryFilter != null && tx.category != _categoryFilter) {
         return false;
       }
+      if (!_matchesPaymentFilter(tx)) return false;
       if (_accountFilterId != null) {
         final matchesDirect = tx.accountId == _accountFilterId;
         final matchesTransfer =
@@ -228,19 +265,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   Future<void> _openFilterModal() async {
     var tempType = _typeFilter;
+    var tempPayment = _paymentFilter;
     var tempCat = _categoryFilter;
     var tempAcctId = _accountFilterId;
     var tempRange = _dateRangeFilter;
     double? tempMin = _minAmountFilter;
     double? tempMax = _maxAmountFilter;
     String? tempPreset = _amountPresetLabel;
-
-    final minCtrl = TextEditingController(
-      text: tempMin == null ? '' : tempMin.toStringAsFixed(0),
-    );
-    final maxCtrl = TextEditingController(
-      text: tempMax == null ? '' : tempMax.toStringAsFixed(0),
-    );
+    var amountInputRevision = 0;
     final categories = _availableCategories();
     final now = DateTime.now();
 
@@ -290,7 +322,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       ),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String?>(
-                        initialValue: widget.accounts.any((a) => a.id == tempAcctId)
+                        initialValue:
+                            widget.accounts.any((a) => a.id == tempAcctId)
                             ? tempAcctId
                             : null,
                         isExpanded: true,
@@ -319,6 +352,24 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     ],
                     const SizedBox(height: 16),
                     const Text(
+                      'Payment Mode',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final mode in const ['All', 'Cash', 'UPI', 'Card'])
+                          ChoiceChip(
+                            label: Text(mode),
+                            selected: tempPayment == mode,
+                            onSelected: (_) =>
+                                setModalState(() => tempPayment = mode),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
                       'Amount Filter',
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
@@ -334,8 +385,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                             tempMin = null;
                             tempMax = null;
                             tempPreset = null;
-                            minCtrl.clear();
-                            maxCtrl.clear();
+                            amountInputRevision++;
                           }),
                         ),
                         for (final p in _amountPresets)
@@ -346,10 +396,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                               tempPreset = p.label;
                               tempMin = p.min;
                               tempMax = p.max;
-                              minCtrl.text =
-                                  p.min == null ? '' : p.min!.toStringAsFixed(0);
-                              maxCtrl.text =
-                                  p.max == null ? '' : p.max!.toStringAsFixed(0);
+                              amountInputRevision++;
                             }),
                           ),
                       ],
@@ -358,8 +405,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: TextField(
-                            controller: minCtrl,
+                          child: TextFormField(
+                            key: ValueKey('filter_min_$amountInputRevision'),
+                            initialValue: tempMin?.toStringAsFixed(0) ?? '',
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
@@ -376,8 +424,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: TextField(
-                            controller: maxCtrl,
+                          child: TextFormField(
+                            key: ValueKey('filter_max_$amountInputRevision'),
+                            initialValue: tempMax?.toStringAsFixed(0) ?? '',
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
@@ -401,7 +450,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     ),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<String?>(
-                      initialValue: categories.contains(tempCat) ? tempCat : null,
+                      initialValue: categories.contains(tempCat)
+                          ? tempCat
+                          : null,
                       isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'All Categories',
@@ -519,14 +570,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 onPressed: () {
                   setModalState(() {
                     tempType = 'All';
+                    tempPayment = 'All';
                     tempCat = null;
                     tempAcctId = null;
                     tempRange = null;
                     tempMin = null;
                     tempMax = null;
                     tempPreset = null;
-                    minCtrl.clear();
-                    maxCtrl.clear();
+                    amountInputRevision++;
                   });
                 },
                 child: const Text('Reset All'),
@@ -558,12 +609,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         },
       ),
     );
-    minCtrl.dispose();
-    maxCtrl.dispose();
-
     if (applied == true && mounted) {
       setState(() {
         _typeFilter = tempType;
+        _paymentFilter = tempPayment;
         _categoryFilter = tempCat;
         _accountFilterId = tempAcctId;
         _dateRangeFilter = tempRange;
@@ -581,12 +630,15 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final visible = _filtered();
     final hasAmountFilter =
         _minAmountFilter != null || _maxAmountFilter != null;
-    final hasFilter =
-        _typeFilter != 'All' ||
-        _categoryFilter != null ||
-        _accountFilterId != null ||
-        _dateRangeFilter != null ||
-        hasAmountFilter;
+    final activeFilterCount = [
+      _typeFilter != 'All',
+      _paymentFilter != 'All',
+      _categoryFilter != null,
+      _accountFilterId != null,
+      _dateRangeFilter != null,
+      hasAmountFilter,
+    ].where((active) => active).length;
+    final hasFilter = activeFilterCount > 0;
 
     final grouped = <DateTime, List<Transaction>>{};
     for (final tx in visible) {
@@ -661,11 +713,51 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       if (_viewMode == 'List') ...[
                         IconButton(
                           visualDensity: VisualDensity.compact,
-                          tooltip: 'Filter transactions',
+                          tooltip: activeFilterCount == 0
+                              ? 'Filter transactions'
+                              : 'Filter transactions ($activeFilterCount active)',
                           onPressed: _openFilterModal,
-                          icon: Icon(
-                            Icons.tune_rounded,
-                            color: hasFilter ? widget.palette.accent : null,
+                          icon: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Icon(
+                                Icons.tune_rounded,
+                                color: hasFilter ? widget.palette.accent : null,
+                              ),
+                              if (activeFilterCount > 0)
+                                Positioned(
+                                  right: -7,
+                                  top: -7,
+                                  child: Container(
+                                    constraints: const BoxConstraints(
+                                      minWidth: 16,
+                                      minHeight: 16,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: widget.palette.accent,
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      '$activeFilterCount',
+                                      style: TextStyle(
+                                        color:
+                                            ThemeData.estimateBrightnessForColor(
+                                                  widget.palette.accent,
+                                                ) ==
+                                                Brightness.dark
+                                            ? Colors.white
+                                            : Colors.black,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                         TextButton(
@@ -689,8 +781,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 filled: true,
                 fillColor: widget.palette.card,
                 prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                hintText:
-                    'Search transactions by title, category, card, or amount...',
+                hintText: 'Search transactions by title, category, card, or amount...',
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
                         tooltip: 'Clear transaction search',
@@ -748,7 +839,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               activeKey: ValueKey<String>(_viewMode),
               child: _viewMode == 'Calendar'
                   ? CalendarViewSection(
-                      transactions: widget.allTransactions,
+                      transactions: visible,
                       palette: widget.palette,
                       currency: widget.currency,
                       embedded: true,
@@ -756,148 +847,174 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-              if (hasFilter) ...[
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    if (_typeFilter != 'All')
-                      InputChip(
-                        label: Text(_typeFilter),
-                        onDeleted: () => setState(() => _typeFilter = 'All'),
-                        deleteIcon: const Icon(Icons.close, size: 16),
-                      ),
-                    if (_accountFilterId != null)
-                      InputChip(
-                        avatar: const Icon(Icons.credit_card_outlined, size: 15),
-                        label: Text(_accountName(_accountFilterId!)),
-                        onDeleted: () =>
-                            setState(() => _accountFilterId = null),
-                        deleteIcon: const Icon(Icons.close, size: 16),
-                      ),
-                    if (hasAmountFilter)
-                      InputChip(
-                        avatar: const Icon(Icons.currency_rupee, size: 15),
-                        label: Text(_activeAmountChipLabel),
-                        onDeleted: () => setState(() {
-                          _minAmountFilter = null;
-                          _maxAmountFilter = null;
-                          _amountPresetLabel = null;
-                        }),
-                        deleteIcon: const Icon(Icons.close, size: 16),
-                      ),
-                    if (_categoryFilter != null)
-                      InputChip(
-                        label: Text(_categoryFilter!),
-                        onDeleted: () => setState(() => _categoryFilter = null),
-                        deleteIcon: const Icon(Icons.close, size: 16),
-                      ),
-                    if (_dateRangeFilter != null)
-                      InputChip(
-                        avatar: const Icon(Icons.date_range, size: 15),
-                        label: Text(
-                          '${_formatFilterDate(_dateRangeFilter!.start)} – ${_formatFilterDate(_dateRangeFilter!.end)}',
-                        ),
-                        onDeleted: () =>
-                            setState(() => _dateRangeFilter = null),
-                        deleteIcon: const Icon(Icons.close, size: 16),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-              ],
-              if (widget.isLoading)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 48),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (widget.loadError != null)
-                Center(
-                  child: Column(
-                    children: [
-                      const Text('Could not load transactions.'),
-                      const SizedBox(height: 8),
-                      FilledButton(
-                        onPressed: widget.onRetry,
-                        child: const Text('Retry'),
-                      ),
-                    ],
-                  ),
-                )
-              else if (visible.isEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 34,
-                    horizontal: 20,
-                  ),
-                  decoration: BoxDecoration(
-                    color: widget.palette.card,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: theme.colorScheme.outline.withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      BreathingAccentIcon(
-                        icon: Icons.receipt_long_outlined,
-                        color: widget.palette.accent,
-                        size: 34,
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        widget.allTransactions.isEmpty
-                            ? 'No transactions yet.'
-                            : 'No transactions match the active filter.',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 10),
-                      if (hasFilter)
-                        TextButton(
-                          onPressed: () => setState(() {
-                            _typeFilter = 'All';
-                            _categoryFilter = null;
-                            _accountFilterId = null;
-                            _dateRangeFilter = null;
-                            _minAmountFilter = null;
-                            _maxAmountFilter = null;
-                            _amountPresetLabel = null;
-                          }),
-                          child: const Text('Clear filters'),
-                        )
-                      else
-                        FilledButton.icon(
-                          onPressed: widget.onAddTransaction,
-                          icon: const Icon(Icons.add),
-                          label: const Text('Add Transaction'),
-                        ),
-                    ],
-                  ),
-                )
-              else
-                for (final date in dates) ...[
-                  TransactionDateHeader(
-                    date: date,
-                    dayTransactions: grouped[date]!,
-                    palette: widget.palette,
-                    currency: widget.currency,
-                  ),
-                  ...grouped[date]!.map(
-                    (tx) => TransactionTile(
-                      transaction: tx,
-                      palette: widget.palette,
-                      currency: widget.currency,
-                      selectable: !tx.isInvestment && !tx.isTransfer,
-                      selectionMode: _selectionMode,
-                      isSelected: _selectedIds.contains(tx.id),
-                      onToggleSelect: () => _toggleSelect(tx),
-                      onEditEmergency: () => widget.onEditEmergency(tx),
-                      onDelete: () => widget.onDeleteTransaction(tx),
-                    ),
-                  ),
-                ],
+                        if (hasFilter) ...[
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              if (_typeFilter != 'All')
+                                InputChip(
+                                  label: Text(_typeFilter),
+                                  onDeleted: () =>
+                                      setState(() => _typeFilter = 'All'),
+                                  deleteIcon: const Icon(Icons.close, size: 16),
+                                ),
+                              if (_paymentFilter != 'All')
+                                InputChip(
+                                  label: Text(_paymentFilter),
+                                  onDeleted: () =>
+                                      setState(() => _paymentFilter = 'All'),
+                                  deleteIcon: const Icon(Icons.close, size: 16),
+                                ),
+                              if (_accountFilterId != null)
+                                InputChip(
+                                  avatar: const Icon(
+                                    Icons.credit_card_outlined,
+                                    size: 15,
+                                  ),
+                                  label: Text(_accountName(_accountFilterId!)),
+                                  onDeleted: () =>
+                                      setState(() => _accountFilterId = null),
+                                  deleteIcon: const Icon(Icons.close, size: 16),
+                                ),
+                              if (hasAmountFilter)
+                                InputChip(
+                                  avatar: const Icon(
+                                    Icons.currency_rupee,
+                                    size: 15,
+                                  ),
+                                  label: Text(_activeAmountChipLabel),
+                                  onDeleted: () => setState(() {
+                                    _minAmountFilter = null;
+                                    _maxAmountFilter = null;
+                                    _amountPresetLabel = null;
+                                  }),
+                                  deleteIcon: const Icon(Icons.close, size: 16),
+                                ),
+                              if (_categoryFilter != null)
+                                InputChip(
+                                  label: Text(_categoryFilter!),
+                                  onDeleted: () =>
+                                      setState(() => _categoryFilter = null),
+                                  deleteIcon: const Icon(Icons.close, size: 16),
+                                ),
+                              if (_dateRangeFilter != null)
+                                InputChip(
+                                  avatar: const Icon(
+                                    Icons.date_range,
+                                    size: 15,
+                                  ),
+                                  label: Text(
+                                    '${_formatFilterDate(_dateRangeFilter!.start)} – ${_formatFilterDate(_dateRangeFilter!.end)}',
+                                  ),
+                                  onDeleted: () =>
+                                      setState(() => _dateRangeFilter = null),
+                                  deleteIcon: const Icon(Icons.close, size: 16),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        if (widget.isLoading)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 48),
+                            child: FintechListLoadingSkeleton(),
+                          )
+                        else if (widget.loadError != null)
+                          Center(
+                            child: Column(
+                              children: [
+                                const Text('Could not load transactions.'),
+                                const SizedBox(height: 8),
+                                FilledButton(
+                                  onPressed: widget.onRetry,
+                                  child: const Text('Retry'),
+                                ),
+                              ],
+                            ),
+                          )
+                        else if (visible.isEmpty)
+                          FintechEmptyStateMotion(
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 34,
+                                horizontal: 20,
+                              ),
+                              decoration: BoxDecoration(
+                                color: widget.palette.card,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                  color: theme.colorScheme.outline.withValues(
+                                    alpha: 0.35,
+                                  ),
+                                ),
+                              ),
+                              child: Column(
+                                children: [
+                                  BreathingAccentIcon(
+                                    icon: Icons.receipt_long_outlined,
+                                    color: widget.palette.accent,
+                                    size: 34,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    widget.allTransactions.isEmpty
+                                        ? 'No transactions yet.'
+                                        : 'No transactions match the active filter.',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  if (hasFilter)
+                                    TextButton(
+                                      onPressed: () => setState(() {
+                                        _typeFilter = 'All';
+                                        _paymentFilter = 'All';
+                                        _categoryFilter = null;
+                                        _accountFilterId = null;
+                                        _dateRangeFilter = null;
+                                        _minAmountFilter = null;
+                                        _maxAmountFilter = null;
+                                        _amountPresetLabel = null;
+                                      }),
+                                      child: const Text('Clear filters'),
+                                    )
+                                  else
+                                    FilledButton.icon(
+                                      onPressed: widget.onAddTransaction,
+                                      icon: const Icon(Icons.add),
+                                      label: const Text('Add Transaction'),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          )
+                        else
+                          for (final date in dates) ...[
+                            TransactionDateHeader(
+                              date: date,
+                              dayTransactions: grouped[date]!,
+                              palette: widget.palette,
+                              currency: widget.currency,
+                            ),
+                            ...grouped[date]!.map(
+                              (tx) => TransactionTile(
+                                transaction: tx,
+                                palette: widget.palette,
+                                currency: widget.currency,
+                                selectable: !tx.isInvestment && !tx.isTransfer,
+                                selectionMode: _selectionMode,
+                                isSelected: _selectedIds.contains(tx.id),
+                                onToggleSelect: () => _toggleSelect(tx),
+                                onEditEmergency: () =>
+                                    widget.onEditEmergency(tx),
+                                onDelete: () => widget.onDeleteTransaction(tx),
+                              ),
+                            ),
+                          ],
                       ],
                     ),
             ),

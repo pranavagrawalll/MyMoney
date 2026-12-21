@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 import 'package:path/path.dart';
+import 'package:mymoney/database/transaction_deduplication_helper.dart';
 
 class AppDatabase {
   AppDatabase._privateConstructor();
@@ -12,6 +14,34 @@ class AppDatabase {
   static String? _databasePathOverride;
   static String? _activeAccountDatabasePath;
   static bool _enforceAccountScope = false;
+  static Future<void>? _platformInitialization;
+
+  /// Installs the appropriate SQLite factory exactly once, before any global
+  /// sqflite API is used. Web uses SQLite/WASM + IndexedDB; FFI is desktop
+  /// only, and Android/iOS retain the native sqflite plugin factory.
+  static Future<void> initializePlatform() {
+    return _platformInitialization ??= _initializePlatform();
+  }
+
+  static Future<void> _initializePlatform() async {
+    if (kIsWeb) {
+      databaseFactory = databaseFactoryFfiWeb;
+      return;
+    }
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.macOS:
+      case TargetPlatform.windows:
+      case TargetPlatform.linux:
+        sqfliteFfiInit();
+        databaseFactory = databaseFactoryFfi;
+        return;
+      case TargetPlatform.android:
+      case TargetPlatform.iOS:
+      case TargetPlatform.fuchsia:
+        // sqflite registers its native platform factory automatically.
+        return;
+    }
+  }
 
   /// Enables runtime strict guard blocking un-scoped SQLite access unless an
   /// authenticated user account vault (or explicit test path) is active.
@@ -36,7 +66,7 @@ class AppDatabase {
     _databasePathOverride = path;
   }
 
-  static const int _databaseVersion = 9;
+  static const int _databaseVersion = 11;
   static const String _databaseName = 'mymoney.db';
 
   static const String retentionSettingKey = 'trash_retention_days';
@@ -48,7 +78,7 @@ class AppDatabase {
         _databasePathOverride == null &&
         _activeAccountDatabasePath == null) {
       throw StateError(
-        'Unauthenticated SQLite access blocked: sign in before accessing My Money data.',
+        'Unauthenticated SQLite access blocked: sign in before accessing MyMoney data.',
       );
     }
 
@@ -72,11 +102,7 @@ class AppDatabase {
   }
 
   Future<Database> _initDatabase() async {
-    // Initialize SQLite FFI for macOS.
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
-      sqfliteFfiInit();
-      databaseFactory = databaseFactoryFfi;
-    }
+    await initializePlatform();
 
     final databasePath = await getDatabasesPath();
     final path =
@@ -176,6 +202,19 @@ class AppDatabase {
         category_id TEXT,
         budget_scope TEXT NOT NULL DEFAULT 'overall',
         category_name TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      )
+    ''');
+
+    batch.execute('''
+      CREATE TABLE savings_goals (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        target_amount REAL NOT NULL CHECK (target_amount > 0),
+        saved_amount REAL NOT NULL DEFAULT 0 CHECK (saved_amount >= 0),
+        target_date TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         deleted_at TEXT
@@ -681,6 +720,25 @@ class AppDatabase {
       await db.execute('''
         CREATE INDEX IF NOT EXISTS idx_detected_notifications_hash
         ON detected_notifications(dedup_hash, status)
+      ''');
+    }
+
+    if (oldVersion < 10) {
+      await TransactionDeduplicationHelper.deduplicateFinanceTransactions(db);
+    }
+
+    if (oldVersion < 11) {
+      await db.execute('''
+        CREATE TABLE savings_goals (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          target_amount REAL NOT NULL CHECK (target_amount > 0),
+          saved_amount REAL NOT NULL DEFAULT 0 CHECK (saved_amount >= 0),
+          target_date TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          deleted_at TEXT
+        )
       ''');
     }
   }

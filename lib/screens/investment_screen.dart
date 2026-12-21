@@ -25,12 +25,14 @@ class InvestmentScreen extends StatefulWidget {
   final Future<void> Function()? onChanged;
   final String? initialSectionMode;
   final String? initialSearchQuery;
+  final int navigationRequestId;
 
   const InvestmentScreen({
     super.key,
     this.onChanged,
     this.initialSectionMode,
     this.initialSearchQuery,
+    this.navigationRequestId = 0,
   });
 
   @override
@@ -83,6 +85,10 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
   @override
   void didUpdateWidget(covariant InvestmentScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.navigationRequestId != oldWidget.navigationRequestId &&
+        widget.initialSectionMode != null) {
+      _sectionMode = widget.initialSectionMode!;
+    }
     if (widget.initialSectionMode != null &&
         widget.initialSectionMode != oldWidget.initialSectionMode) {
       _sectionMode = widget.initialSectionMode!;
@@ -187,7 +193,9 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
       if (raw.isEmpty) continue;
 
       if (type == 'stocks' ||
-          (type == 'others' && h.symbol != null && h.symbol!.trim().isNotEmpty)) {
+          (type == 'others' &&
+              h.symbol != null &&
+              h.symbol!.trim().isNotEmpty)) {
         try {
           final ticker = _historicalService.normalizeIndianTicker(raw);
           var series = await _historicalService.readStoredStockSeries(
@@ -329,9 +337,8 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
       }
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
@@ -443,7 +450,10 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                   : _portfolioQuery.trim(),
             )
           : _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Padding(
+              padding: EdgeInsets.all(20),
+              child: FintechListLoadingSkeleton(),
+            )
           : _error != null
           ? Center(
               child: Padding(
@@ -477,8 +487,7 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                     decoration: InputDecoration(
                       isDense: true,
                       prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                      hintText:
-                          'Search investments (Gold, Silver, Stocks, Mutual Funds)...',
+                      hintText: 'Search investments (Gold, Silver, Stocks, Mutual Funds)...',
                       suffixIcon: _portfolioQuery.isNotEmpty
                           ? IconButton(
                               tooltip: 'Clear investment search',
@@ -700,9 +709,7 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
   @override
   void dispose() {
     if (_pendingDeleteEntry != null) {
-      unawaited(
-        _commitPendingEntryDelete(_pendingDeleteEntry!, reload: false),
-      );
+      unawaited(_commitPendingEntryDelete(_pendingDeleteEntry!, reload: false));
     }
     _searchController.dispose();
     _portfolioZoom.dispose();
@@ -959,7 +966,9 @@ class _PortfolioAllocationChart extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: AnimatedChartReveal(
-          revealKey: sorted.map((e) => '${e.assetName}_${e.investedAmount.round()}').join('_'),
+          revealKey: sorted
+              .map((e) => '${e.assetName}_${e.investedAmount.round()}')
+              .join('_'),
           builder: (context, progress) => InteractiveChartViewport(
             controller: zoomController,
             itemCount: sorted.length,
@@ -968,7 +977,8 @@ class _PortfolioAllocationChart extends StatelessWidget {
             leftPlotInset: 48,
             rightPlotInset: 10,
             title: 'Portfolio Cost vs Value',
-            subtitle: 'Compare invested cost and latest value per asset • Zoomable',
+            subtitle:
+                'Compare invested cost and latest value per asset • Zoomable',
             headerTrailing: [
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -980,7 +990,10 @@ class _PortfolioAllocationChart extends StatelessWidget {
               ),
             ],
             tooltipBuilder: (context, window, visIdx, anchorX) {
-              final slice = sorted.sublist(window.startIndex, window.endIndex + 1);
+              final slice = sorted.sublist(
+                window.startIndex,
+                window.endIndex + 1,
+              );
               final h = slice[visIdx];
               final current = currentValueFor(h);
               final diff = current == null ? null : current - h.investedAmount;
@@ -1108,8 +1121,10 @@ class _PortfolioAllocationPainter extends CustomPainter {
 
     final slot = w / holdings.length;
     final barW = math.min(20.0, math.max(5.0, slot * 0.28));
-    final ticks =
-        ChartMath.pickTickIndices(holdings.length, maxTicks: 6).toSet();
+    final ticks = ChartMath.pickTickIndices(
+      holdings.length,
+      maxTicks: 6,
+    ).toSet();
 
     final prog = revealProgress.clamp(0.0, 1.0);
     var lastLabelRight = -1000.0;
@@ -1128,7 +1143,8 @@ class _PortfolioAllocationPainter extends CustomPainter {
           topLeft: const Radius.circular(5),
           topRight: const Radius.circular(5),
         ),
-        Paint()..color = selected ? costColor : costColor.withValues(alpha: 0.8),
+        Paint()
+          ..color = selected ? costColor : costColor.withValues(alpha: 0.8),
       );
 
       if (current != null) {
@@ -1139,7 +1155,8 @@ class _PortfolioAllocationPainter extends CustomPainter {
             topLeft: const Radius.circular(5),
             topRight: const Radius.circular(5),
           ),
-          Paint()..color = selected ? valueColor : valueColor.withValues(alpha: 0.8),
+          Paint()
+            ..color = selected ? valueColor : valueColor.withValues(alpha: 0.8),
         );
       }
 
@@ -1369,7 +1386,10 @@ class _HoldingTile extends StatelessWidget {
                   AnimatedQuoteFlash(
                     numericValue: currentValue,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 1,
+                      ),
                       child: Text(
                         currentValue == null
                             ? 'Value unavailable'
@@ -1433,58 +1453,62 @@ class _ActivityTile extends StatelessWidget {
       child: isCollapsed
           ? const SizedBox.shrink()
           : Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: (isBuy ? Colors.orange : Colors.green).withValues(
-            alpha: 0.12,
-          ),
-          child: Icon(
-            isBuy ? Icons.south_west_rounded : Icons.north_east_rounded,
-            color: isBuy ? Colors.orange.shade800 : Colors.green.shade700,
-          ),
-        ),
-        title: Text(
-          '${isBuy ? 'Buy' : 'Sell'} • ${item.assetName}',
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-        subtitle: Text(
-          '${item.quantity} ${item.quantityUnit} × ₹${item.unitPrice.toStringAsFixed(2)}'
-          ' • ${item.date.day}/${item.date.month}/${item.date.year}'
-          '\n${item.paymentMethod}',
-        ),
-        isThreeLine: true,
-        trailing: SizedBox(
-          width: 105,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                CurrencyFormatter.formatSigned(
-                  item.totalAmount,
-                  isIncome: !isBuy,
-                  decimals: 2,
+              elevation: 0,
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: (isBuy ? Colors.orange : Colors.green)
+                      .withValues(alpha: 0.12),
+                  child: Icon(
+                    isBuy ? Icons.south_west_rounded : Icons.north_east_rounded,
+                    color: isBuy
+                        ? Colors.orange.shade800
+                        : Colors.green.shade700,
+                  ),
                 ),
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: isBuy
-                      ? theme.colorScheme.error
-                      : Colors.green.shade700,
+                title: Text(
+                  '${isBuy ? 'Buy' : 'Sell'} • ${item.assetName}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  '${item.quantity} ${item.quantityUnit} × ₹${item.unitPrice.toStringAsFixed(2)}'
+                  ' • ${item.date.day}/${item.date.month}/${item.date.year}'
+                  '\n${item.paymentMethod}',
+                ),
+                isThreeLine: true,
+                trailing: SizedBox(
+                  width: 105,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        CurrencyFormatter.formatSigned(
+                          item.totalAmount,
+                          isIncome: !isBuy,
+                          decimals: 2,
+                        ),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: isBuy
+                              ? theme.colorScheme.error
+                              : Colors.green.shade700,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Move to Trash',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: onDelete,
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 19,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              IconButton(
-                tooltip: 'Move to Trash',
-                visualDensity: VisualDensity.compact,
-                onPressed: onDelete,
-                icon: const Icon(Icons.delete_outline_rounded, size: 19),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
+            ),
     );
   }
 }
@@ -1614,8 +1638,7 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
       if (mounted) {
         setState(() {
           _lookingUpRate = false;
-          _historicalRateMessage =
-              'Amount-based entry: enter total ₹ invested in Amount invested (rate defaults to ₹1).';
+          _historicalRateMessage = 'Amount-based entry: enter total ₹ invested in Amount invested (rate defaults to ₹1).';
         });
       }
       return;
@@ -1658,8 +1681,7 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
       final historyRows = await db.query(
         'investment_price_history',
         columns: ['price', 'as_of', 'source', 'quote_side', 'purity'],
-        where:
-            'asset_type = ? AND market = ? AND quote_side = ? AND DATE(as_of) = DATE(?) AND (purity = ? OR (purity IS NULL AND ? IN (?, ?)))',
+        where: 'asset_type = ? AND market = ? AND quote_side = ? AND DATE(as_of) = DATE(?) AND (purity = ? OR (purity IS NULL AND ? IN (?, ?)))',
         whereArgs: [
           _assetType,
           'INDIA',
@@ -1699,9 +1721,7 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
         );
         final fetchedAt = cacheRows.isEmpty
             ? null
-            : DateTime.tryParse(
-                cacheRows.first['fetched_at'] as String? ?? '',
-              );
+            : DateTime.tryParse(cacheRows.first['fetched_at'] as String? ?? '');
         final needsLiveFetch =
             cacheRows.isEmpty ||
             fetchedAt == null ||
@@ -1712,8 +1732,9 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
             final nowIso = DateTime.now().toIso8601String();
             final asOfIso = snapshot.asOf.toIso8601String();
             final age = DateTime.now().difference(snapshot.asOf).inMinutes;
-            final status =
-                age <= 45 ? 'fresh' : (age <= 180 ? 'delayed' : 'stale');
+            final status = age <= 45
+                ? 'fresh'
+                : (age <= 180 ? 'delayed' : 'stale');
             final entries = [
               (asset: 'Gold', side: 'BUY', price: snapshot.goldBuy),
               (asset: 'Gold', side: 'SELL', price: snapshot.goldSell),
@@ -1811,8 +1832,7 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
       if (mounted && generation == _lookupGeneration) {
         setState(() {
           _lookingUpRate = false;
-          _historicalRateMessage =
-              'Enter a stock symbol or name (e.g. RELIANCE, TCS, Tata Motors) to auto-fetch its date-wise rate.';
+          _historicalRateMessage = 'Enter a stock symbol or name (e.g. RELIANCE, TCS, Tata Motors) to auto-fetch its date-wise rate.';
         });
       }
       return;
@@ -1874,8 +1894,7 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
       if (mounted && generation == _lookupGeneration) {
         setState(() {
           _lookingUpRate = false;
-          _historicalRateMessage =
-              'Search a Mutual Fund scheme name or AMFI code to auto-fetch its date-wise NAV.';
+          _historicalRateMessage = 'Search a Mutual Fund scheme name or AMFI code to auto-fetch its date-wise NAV.';
         });
       }
       return;
@@ -1916,8 +1935,7 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
     } catch (error) {
       if (!mounted || generation != _lookupGeneration) return;
       setState(() {
-        _historicalRateMessage =
-            'Could not fetch mutual fund NAV: $error';
+        _historicalRateMessage = 'Could not fetch mutual fund NAV: $error';
       });
     } finally {
       if (mounted && generation == _lookupGeneration) {
@@ -1943,31 +1961,28 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
       }
       return;
     }
-    _stockLookupDebounce = Timer(
-      const Duration(milliseconds: 450),
-      () async {
-        try {
-          if (_assetType == 'Mutual Funds') {
-            final results = await _historicalPrices.searchMutualFunds(trimmed);
-            if (!mounted) return;
-            setState(() => _mfSuggestions = results);
-            if (fromSymbol && RegExp(r'^\d{5,7}$').hasMatch(trimmed)) {
-              _lookupHistoricalRate();
-            }
-          } else {
-            final results = await _historicalPrices.searchStocks(trimmed);
-            if (!mounted) return;
-            setState(() => _stockSuggestions = results);
-            if (fromSymbol &&
-                RegExp(r'^[A-Za-z0-9._-]{2,20}$').hasMatch(trimmed)) {
-              _lookupHistoricalRate();
-            }
+    _stockLookupDebounce = Timer(const Duration(milliseconds: 450), () async {
+      try {
+        if (_assetType == 'Mutual Funds') {
+          final results = await _historicalPrices.searchMutualFunds(trimmed);
+          if (!mounted) return;
+          setState(() => _mfSuggestions = results);
+          if (fromSymbol && RegExp(r'^\d{5,7}$').hasMatch(trimmed)) {
+            _lookupHistoricalRate();
           }
-        } catch (_) {
-          // Ignore transient search errors while typing.
+        } else {
+          final results = await _historicalPrices.searchStocks(trimmed);
+          if (!mounted) return;
+          setState(() => _stockSuggestions = results);
+          if (fromSymbol &&
+              RegExp(r'^[A-Za-z0-9._-]{2,20}$').hasMatch(trimmed)) {
+            _lookupHistoricalRate();
+          }
         }
-      },
-    );
+      } catch (_) {
+        // Ignore transient search errors while typing.
+      }
+    });
   }
 
   String _formatRateDate(DateTime date) =>
@@ -2269,8 +2284,9 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
                         _assetType == 'Others') ...[
                       const SizedBox(width: 8),
                       FilledButton.tonalIcon(
-                        onPressed:
-                            _lookingUpRate ? null : _lookupHistoricalRate,
+                        onPressed: _lookingUpRate
+                            ? null
+                            : _lookupHistoricalRate,
                         icon: const Icon(Icons.sync_rounded, size: 18),
                         label: const Text('Fetch rate'),
                       ),
@@ -2327,7 +2343,9 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
                         return ListTile(
                           dense: true,
                           title: Text(item.schemeName),
-                          subtitle: Text('AMFI Scheme Code: ${item.schemeCode}'),
+                          subtitle: Text(
+                            'AMFI Scheme Code: ${item.schemeCode}',
+                          ),
                           onTap: () {
                             setState(() {
                               _nameController.text = item.schemeName;
@@ -2344,13 +2362,14 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 key: ValueKey('qty_unit_$_quantityUnit'),
-                initialValue: const [
-                  'gram',
-                  'kg',
-                  'share',
-                  'unit',
-                  'Amt.',
-                ].contains(_quantityUnit)
+                initialValue:
+                    const [
+                      'gram',
+                      'kg',
+                      'share',
+                      'unit',
+                      'Amt.',
+                    ].contains(_quantityUnit)
                     ? _quantityUnit
                     : 'unit',
                 decoration: const InputDecoration(

@@ -1,19 +1,16 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/core/motion/motion_tokens.dart';
 import 'package:mymoney/features/auth/services/otp_delivery_service.dart';
+import 'package:mymoney/features/auth/widgets/auth_motion_header.dart';
 import 'package:mymoney/features/auth/widgets/key_lock_painters.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
 
-enum _OtpVisualPhase {
-  entering,
-  verifying,
-  error,
-  success,
-}
+enum _OtpVisualPhase { entering, verifying, error, success }
 
 /// Animated 6-Digit Key-Cut & Pin-Tumbler Padlock OTP verification screen
 /// supporting both `verifyPhone` and `verifyEmail` modes.
@@ -43,6 +40,8 @@ class KeyLockOtpScreen extends StatefulWidget {
 
 class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
     with TickerProviderStateMixin {
+  static const _fallbackRateLimitCooldown = Duration(seconds: 60);
+
   static const List<double> _slotRatios = [0.10, 0.25, 0.40, 0.55, 0.70, 0.85];
 
   final TextEditingController _inputController = TextEditingController();
@@ -55,6 +54,7 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
   String? _deliveryError;
   bool _sendingChallenge = true;
   int _resendRemainingSeconds = 0;
+  int _resendTotalSeconds = 40;
   bool _isResending = false;
 
   Timer? _resendTimer;
@@ -70,6 +70,7 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
   late final AnimationController _shakeController;
   late final AnimationController _unlockController;
   late final AnimationController _sealController;
+  late final Listenable _visualAnimations;
 
   int? _activeBeamIndex;
   String _prevCode = '';
@@ -77,60 +78,51 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
   @override
   void initState() {
     super.initState();
-    _notchTicker = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 220),
-    )..addListener(() {
-        var needsUpdate = false;
-        for (var i = 0; i < 6; i++) {
-          final target = _notchTargets[i];
-          final current = _notchValues[i];
-          final next = current + (target - current) * 0.35;
-          if ((next - current).abs() > 0.002) {
-            _notchValues[i] = next;
-            needsUpdate = true;
-          } else if (current != target) {
-            _notchValues[i] = target;
-            needsUpdate = true;
+    _notchTicker =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 220),
+        )..addListener(() {
+          for (var i = 0; i < 6; i++) {
+            final target = _notchTargets[i];
+            final current = _notchValues[i];
+            final next = current + (target - current) * 0.35;
+            if ((next - current).abs() > 0.002) {
+              _notchValues[i] = next;
+            } else if (current != target) {
+              _notchValues[i] = target;
+            }
           }
-        }
-        if (needsUpdate && mounted) setState(() {});
-      });
+        });
 
     _beamController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 360),
-    )..addListener(() {
-        if (mounted) setState(() {});
-      });
-
+    );
     _pinTestController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
-    )..addListener(() {
-        if (mounted) setState(() {});
-      });
-
+    );
     _shakeController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 420),
-    )..addListener(() {
-        if (mounted) setState(() {});
-      });
-
+    );
     _unlockController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 420),
-    )..addListener(() {
-        if (mounted) setState(() {});
-      });
-
+    );
     _sealController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 620),
-    )..addListener(() {
-        if (mounted) setState(() {});
-      });
+    );
+    _visualAnimations = Listenable.merge([
+      _notchTicker,
+      _beamController,
+      _pinTestController,
+      _shakeController,
+      _unlockController,
+      _sealController,
+    ]);
 
     _sendInitialChallenge();
   }
@@ -178,29 +170,89 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
       });
     } on OtpConfigurationException catch (e) {
       if (!mounted) return;
-      setState(() {
-        _sendingChallenge = false;
-        _deliveryError = e.message;
-      });
+      debugPrint('OTP send configuration error: ${e.message}');
+      _showDeliveryFailure(e.message);
     } on OtpDeliveryException catch (e) {
       if (!mounted) return;
-      setState(() {
-        _sendingChallenge = false;
-        _deliveryError = e.message;
-      });
+      debugPrint(
+        'OTP send failed HTTP ${e.statusCode ?? 'network'}: ${e.message}',
+      );
+      _showDeliveryFailure(kDebugMode ? _debugDeliveryMessage(e) : e.message);
     } catch (e) {
       if (!mounted) return;
-      setState(() {
-        _sendingChallenge = false;
-        _deliveryError = 'Could not send OTP right now: $e';
-      });
+      debugPrint('OTP send unexpected failure: $e');
+      _showDeliveryFailure(
+        kDebugMode
+            ? 'Network/timeout: ${_compactError(e.toString())}'
+            : 'Could not send the code. Please try again.',
+      );
     }
+  }
+
+  String _debugDeliveryMessage(OtpDeliveryException error) {
+    final message = _compactError(error.message);
+    final status = error.statusCode;
+    if (status == 429 || message.toLowerCase().contains('rate limit')) {
+      return 'Rate limit: $message';
+    }
+    if (status != null) return 'HTTP $status: $message';
+    return message;
+  }
+
+  String _compactError(String value) {
+    final compact = value.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return compact.length <= 110 ? compact : compact.substring(0, 110);
+  }
+
+  void _showDeliveryFailure(String message) {
+    final cooldownSeconds = _cooldownSecondsFromMessage(message);
+    setState(() {
+      _sendingChallenge = false;
+      _deliveryError = cooldownSeconds == null ? message : null;
+      if (cooldownSeconds != null) {
+        _resendRemainingSeconds = cooldownSeconds;
+        _resendTotalSeconds = cooldownSeconds;
+      }
+    });
+    if (cooldownSeconds != null) {
+      _startResendCooldown(
+        DateTime.now().add(Duration(seconds: cooldownSeconds)),
+      );
+    }
+  }
+
+  int? _cooldownSecondsFromMessage(String message) {
+    final normalized = message.toLowerCase();
+    final isResendLimit =
+        normalized.contains('resend') ||
+        normalized.contains('request') ||
+        normalized.contains('rate limit') ||
+        normalized.contains('security purposes') ||
+        normalized.contains('too many');
+    if (!isResendLimit) return null;
+
+    final match = RegExp(
+      r'\b(\d+)\s*(?:seconds?|secs?|s)\b',
+      caseSensitive: false,
+    ).firstMatch(message);
+    final seconds = int.tryParse(match?.group(1) ?? '');
+    if (seconds != null && seconds > 0) return seconds;
+
+    // Supabase may reply with only "email rate limit exceeded", without a
+    // Retry-After value. Keep that response out of the large delivery-error
+    // card and prevent the resend control from immediately hitting the limit
+    // again. The next request remains subject to the provider's own limit.
+    return normalized.contains('rate limit') || normalized.contains('too many')
+        ? _fallbackRateLimitCooldown.inSeconds
+        : null;
   }
 
   void _startResendCooldown(DateTime nextResendAt) {
     _resendTimer?.cancel();
-    final diff = nextResendAt.difference(DateTime.now()).inSeconds;
+    final diff = (nextResendAt.difference(DateTime.now()).inMilliseconds / 1000)
+        .ceil();
     _resendRemainingSeconds = diff > 0 ? diff : 0;
+    _resendTotalSeconds = _resendRemainingSeconds;
     if (_resendRemainingSeconds <= 0) return;
 
     _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -220,12 +272,15 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
   }
 
   void _onCodeChanged(String raw) {
-    if (_phase == _OtpVisualPhase.verifying || _phase == _OtpVisualPhase.success) {
+    if (_phase == _OtpVisualPhase.verifying ||
+        _phase == _OtpVisualPhase.success) {
       return;
     }
 
     final digitsOnly = raw.replaceAll(RegExp(r'[^0-9]'), '');
-    final clamped = digitsOnly.length > 6 ? digitsOnly.substring(0, 6) : digitsOnly;
+    final clamped = digitsOnly.length > 6
+        ? digitsOnly.substring(0, 6)
+        : digitsOnly;
     if (_inputController.text != clamped) {
       _inputController.value = TextEditingValue(
         text: clamped,
@@ -278,7 +333,7 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
     final challenge = _challenge;
     final entered = _inputController.text.trim();
     if (challenge == null ||
-        entered.length < 6 ||
+        entered.length != 6 ||
         _phase == _OtpVisualPhase.verifying ||
         _phase == _OtpVisualPhase.success) {
       return;
@@ -307,7 +362,9 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
     );
     if (!mounted) return;
 
-    _challenge = challenge.copyWith(attemptsRemaining: result.attemptsRemaining);
+    _challenge = challenge.copyWith(
+      attemptsRemaining: result.attemptsRemaining,
+    );
 
     if (result.success) {
       widget.onVerifiedResult?.call(result);
@@ -341,25 +398,33 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
     if (!reduced) {
       unawaited(_shakeController.forward(from: 0.0));
     }
-    _retryResetTimer = Timer(
-      Duration(milliseconds: reduced ? 10 : 650),
-      () {
-        if (!mounted || _phase != _OtpVisualPhase.error) return;
-        _inputController.clear();
-        _prevCode = '';
-        for (var i = 0; i < 6; i++) {
-          _notchTargets[i] = 0.0;
-          if (reduced) _notchValues[i] = 0.0;
-        }
-        if (!reduced) _notchTicker.forward(from: 0.0);
-        setState(() {});
-        _inputFocusNode.requestFocus();
-      },
-    );
+    _retryResetTimer = Timer(Duration(milliseconds: reduced ? 10 : 650), () {
+      if (!mounted || _phase != _OtpVisualPhase.error) return;
+      _inputController.clear();
+      _prevCode = '';
+      for (var i = 0; i < 6; i++) {
+        _notchTargets[i] = 0.0;
+        if (reduced) _notchValues[i] = 0.0;
+      }
+      if (!reduced) _notchTicker.forward(from: 0.0);
+      setState(() {});
+      _inputFocusNode.requestFocus();
+    });
   }
 
   Future<void> _handleResend() async {
-    if (_resendRemainingSeconds > 0 || _isResending || _challenge == null) return;
+    if (_resendRemainingSeconds > 0 || _isResending || _sendingChallenge) {
+      return;
+    }
+
+    // The very first delivery can fail before a challenge is created. Keep the
+    // bottom resend control useful in that state instead of making the user
+    // hunt for a separate retry button.
+    if (_challenge == null) {
+      await _sendInitialChallenge();
+      return;
+    }
+
     setState(() {
       _isResending = true;
       _deliveryError = null;
@@ -383,9 +448,9 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
       _startResendCooldown(refreshed.nextResendAt);
       _inputFocusNode.requestFocus();
     } on OtpConfigurationException catch (e) {
-      if (mounted) setState(() => _deliveryError = e.message);
+      if (mounted) _showDeliveryFailure(e.message);
     } on OtpDeliveryException catch (e) {
-      if (mounted) setState(() => _deliveryError = e.message);
+      if (mounted) _showDeliveryFailure(e.message);
     } finally {
       if (mounted) setState(() => _isResending = false);
     }
@@ -395,19 +460,15 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final primaryAccent = const Color(0xFF5B6DF6);
-    final cardBg = isDark ? const Color(0xFF141820) : Colors.white;
-    final outerBg = isDark ? const Color(0xFF0A0D13) : const Color(0xFFDCE7FB);
+    final primaryAccent = isDark
+        ? const Color(0xFF82D9AF)
+        : const Color(0xFF064635);
+    final cardBg = isDark ? const Color(0xFF13201B) : const Color(0xFFFFFEFC);
+    final outerBg = isDark ? const Color(0xFF0B1510) : const Color(0xFFFAF8F4);
     final borderColor = isDark
         ? Colors.white.withValues(alpha: 0.12)
-        : const Color(0xFFE2E8F0);
+        : const Color(0xFFE3D8BD);
     final codeText = _inputController.text;
-
-    final shakeOffset = _phase == _OtpVisualPhase.error
-        ? math.sin(_shakeController.value * math.pi * 6) *
-              (1.0 - _shakeController.value) *
-              9.0
-        : 0.0;
 
     return Scaffold(
       backgroundColor: outerBg,
@@ -426,17 +487,30 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
                       color: cardBg,
                       borderRadius: BorderRadius.circular(28),
                       border: Border.all(color: borderColor),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.10),
-                          blurRadius: 34,
-                          offset: const Offset(0, 16),
-                        ),
-                      ],
+                      boxShadow: kIsWeb
+                          ? null
+                          : [
+                              BoxShadow(
+                                color: Colors.black.withValues(
+                                  alpha: isDark ? 0.45 : 0.10,
+                                ),
+                                blurRadius: 34,
+                                offset: const Offset(0, 16),
+                              ),
+                            ],
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        AuthMotionHeader(
+                          eyebrow: 'ACCOUNT VERIFICATION',
+                          title: widget.mode == OtpChannelMode.verifyEmail
+                              ? 'Check your email'
+                              : 'Verify your number',
+                          subtitle: 'A private, one-time step to protect your profile.',
+                          height: 112,
+                        ),
+                        const SizedBox(height: 12),
                         Align(
                           alignment: Alignment.centerLeft,
                           child: InkWell(
@@ -461,7 +535,7 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
                           decoration: BoxDecoration(
                             color: isDark
                                 ? Colors.white.withValues(alpha: 0.06)
-                                : const Color(0xFFF3F4F6),
+                                : const Color(0xFFF4F0E7),
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(color: borderColor),
                           ),
@@ -505,71 +579,31 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        if (_deliveryError != null) ...[
-                          const SizedBox(height: 16),
-                          Container(
-                            key: const ValueKey('otp_provider_error_box'),
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFEF3C7),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: const Color(0xFFF59E0B),
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Icon(
-                                      Icons.mark_email_unread_outlined,
-                                      color: Color(0xFFB45309),
-                                      size: 20,
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        _deliveryError!,
-                                        style: const TextStyle(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: Color(0xFF78350F),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 10),
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: OutlinedButton.icon(
-                                    onPressed: _sendingChallenge
-                                        ? null
-                                        : _sendInitialChallenge,
-                                    icon: const Icon(
-                                      Icons.refresh_rounded,
-                                      size: 16,
-                                    ),
-                                    label: const Text('Retry Send'),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
                         const SizedBox(height: 20),
 
                         // Interactive stage: Boxes + Key OR Padlock OR Verified Seal
-                        Transform.translate(
-                          offset: Offset(shakeOffset, 0),
-                          child: _buildStageContent(
-                            context: context,
-                            codeText: codeText,
-                            isDark: isDark,
-                            primaryAccent: primaryAccent,
-                          ),
+                        AnimatedBuilder(
+                          animation: _visualAnimations,
+                          builder: (context, _) {
+                            final shakeOffset = _phase == _OtpVisualPhase.error
+                                ? math.sin(
+                                        _shakeController.value * math.pi * 6,
+                                      ) *
+                                      (1.0 - _shakeController.value) *
+                                      9.0
+                                : 0.0;
+                            return Transform.translate(
+                              offset: Offset(shakeOffset, 0),
+                              child: RepaintBoundary(
+                                child: _buildStageContent(
+                                  context: context,
+                                  codeText: codeText,
+                                  isDark: isDark,
+                                  primaryAccent: primaryAccent,
+                                ),
+                              ),
+                            );
+                          },
                         ),
 
                         const SizedBox(height: 20),
@@ -614,37 +648,9 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
                         ),
                         const SizedBox(height: 14),
 
-                        // Resend code footer
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              "Didn't get it? ",
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            GestureDetector(
-                              onTap: _resendRemainingSeconds == 0 && !_isResending
-                                  ? _handleResend
-                                  : null,
-                              child: Text(
-                                _resendRemainingSeconds > 0
-                                    ? 'Resend in ${_resendRemainingSeconds}s'
-                                    : 'Resend code',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: _resendRemainingSeconds > 0
-                                      ? theme.colorScheme.onSurfaceVariant
-                                          .withValues(alpha: 0.5)
-                                      : primaryAccent,
-                                ),
-                              ),
-                            ),
-                          ],
+                        _buildResendFooter(
+                          primaryAccent: primaryAccent,
+                          theme: theme,
                         ),
                       ],
                     ),
@@ -671,15 +677,22 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
           alignment: Alignment.center,
           children: [
             Positioned.fill(
-              child: CustomPaint(
-                painter: OtpConfettiPainter(progress: _sealController.value),
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: OtpConfettiPainter(progress: _sealController.value),
+                ),
               ),
             ),
             SizedBox(
               width: 190,
               height: 190,
-              child: CustomPaint(
-                painter: VerifiedSealPainter(progress: _sealController.value),
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: VerifiedSealPainter(
+                    progress: _sealController.value,
+                    reduceEffects: kIsWeb,
+                  ),
+                ),
               ),
             ),
           ],
@@ -695,12 +708,15 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
       return SizedBox(
         height: 220,
         width: double.infinity,
-        child: CustomPaint(
-          painter: CutawayPadlockPainter(
-            digits: digits,
-            testProgress: _pinTestController.value,
-            unlockProgress: _unlockController.value,
-            isSuccess: _unlockController.value > 0.1,
+        child: RepaintBoundary(
+          child: CustomPaint(
+            painter: CutawayPadlockPainter(
+              digits: digits,
+              testProgress: _pinTestController.value,
+              unlockProgress: _unlockController.value,
+              isSuccess: _unlockController.value > 0.1,
+              reduceEffects: kIsWeb,
+            ),
           ),
         ),
       );
@@ -751,7 +767,8 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
                     final hasChar = i < codeText.length;
                     final digit = hasChar ? codeText[i] : '';
                     final isCurrentSlot =
-                        _inputFocusNode.hasFocus && i == codeText.length.clamp(0, 5);
+                        _inputFocusNode.hasFocus &&
+                        i == codeText.length.clamp(0, 5);
 
                     return Expanded(
                       child: Container(
@@ -762,22 +779,24 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
                               ? const Color(0xFFFEE2E2)
                               : (isDark
                                     ? const Color(0xFF1E2430)
-                                    : const Color(0xFFF8FAFC)),
+                                    : const Color(0xFFF8F6F0)),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             width: isCurrentSlot ? 1.8 : 1.1,
                             color: isErr
                                 ? const Color(0xFFF87171)
                                 : isCurrentSlot
-                                    ? primaryAccent
-                                    : (isDark
-                                          ? Colors.white.withValues(alpha: 0.14)
-                                          : const Color(0xFFDDE3EC)),
+                                ? primaryAccent
+                                : (isDark
+                                      ? Colors.white.withValues(alpha: 0.14)
+                                      : const Color(0xFFE3D8BD)),
                           ),
-                          boxShadow: isCurrentSlot && !isErr
+                          boxShadow: isCurrentSlot && !isErr && !kIsWeb
                               ? [
                                   BoxShadow(
-                                    color: primaryAccent.withValues(alpha: 0.22),
+                                    color: primaryAccent.withValues(
+                                      alpha: 0.22,
+                                    ),
                                     blurRadius: 10,
                                   ),
                                 ]
@@ -792,7 +811,9 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
                                     fontWeight: FontWeight.w800,
                                     color: isErr
                                         ? const Color(0xFFB91C1C)
-                                        : Theme.of(context).colorScheme.onSurface,
+                                        : Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
                                   ),
                                 )
                               : (isCurrentSlot && !isErr
@@ -812,11 +833,13 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
                   child: Stack(
                     children: [
                       Positioned.fill(
-                        child: CustomPaint(
-                          painter: _DashedGuidePainter(
-                            color: isDark
-                                ? Colors.white.withValues(alpha: 0.18)
-                                : const Color(0xFFCBD5E1),
+                        child: RepaintBoundary(
+                          child: CustomPaint(
+                            painter: _DashedGuidePainter(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.18)
+                                  : const Color(0xFFCBD5E1),
+                            ),
                           ),
                         ),
                       ),
@@ -825,13 +848,16 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
                         right: 0,
                         bottom: 0,
                         top: 22,
-                        child: CustomPaint(
-                          painter: GoldenKeyPainter(
-                            notchProgress: _notchValues,
-                            activeCutIndex: _activeBeamIndex,
-                            beamStrength: beamStrength,
-                            isError: isErr,
-                            slotCentersRatio: _slotRatios,
+                        child: RepaintBoundary(
+                          child: CustomPaint(
+                            painter: GoldenKeyPainter(
+                              notchProgress: _notchValues,
+                              activeCutIndex: _activeBeamIndex,
+                              beamStrength: beamStrength,
+                              isError: isErr,
+                              reduceEffects: kIsWeb,
+                              slotCentersRatio: _slotRatios,
+                            ),
                           ),
                         ),
                       ),
@@ -846,6 +872,153 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
     );
   }
 
+  Widget _buildResendPill({
+    required Color primaryAccent,
+    required ThemeData theme,
+  }) {
+    final showPill =
+        _resendRemainingSeconds > 0 || _isResending || _sendingChallenge;
+    if (!showPill) return const SizedBox.shrink();
+    final seconds = _resendRemainingSeconds;
+    return SizedBox(
+      width: 174,
+      child: Container(
+        key: const ValueKey('otp_resend_pill'),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: primaryAccent.withValues(alpha: 0.30)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_isResending || _sendingChallenge)
+              SizedBox(
+                width: 13,
+                height: 13,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: primaryAccent,
+                ),
+              )
+            else if (_resendRemainingSeconds > 0)
+              SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: primaryAccent,
+                  value: _cooldownProgress(),
+                ),
+              ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                _isResending || _sendingChallenge
+                    ? 'Sending...'
+                    : 'Wait ${seconds}s to resend',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildResendFooter({
+    required Color primaryAccent,
+    required ThemeData theme,
+  }) {
+    final waiting =
+        _resendRemainingSeconds > 0 || _isResending || _sendingChallenge;
+    return Column(
+      key: const ValueKey('otp_resend_footer'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_deliveryError != null) ...[
+          Container(
+            key: const ValueKey('otp_delivery_notice'),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF7ED),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: const Color(0xFFFDBA74)),
+            ),
+            child: Text(
+              _friendlyDeliveryError(_deliveryError!),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF9A3412),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              "Didn't get it? ",
+              style: TextStyle(
+                fontSize: 12.5,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            if (waiting)
+              _buildResendPill(primaryAccent: primaryAccent, theme: theme)
+            else
+              TextButton(
+                key: const ValueKey('otp_resend_button'),
+                onPressed: _handleResend,
+                style: TextButton.styleFrom(
+                  foregroundColor: primaryAccent,
+                  minimumSize: Size.zero,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text(
+                  'Resend code',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  String _friendlyDeliveryError(String message) {
+    final normalized = message.toLowerCase();
+    if (widget.mode == OtpChannelMode.verifyPhone &&
+        normalized.contains('unsupported phone provider')) {
+      return 'SMS OTP service is unavailable right now.';
+    }
+    if (widget.mode == OtpChannelMode.verifyEmail &&
+        (normalized.contains('not authorized') ||
+            normalized.contains('email provider'))) {
+      return 'Email OTP service is unavailable right now.';
+    }
+    return 'Could not send the code. Please try again.';
+  }
+
+  double _cooldownProgress() {
+    if (_resendRemainingSeconds <= 0) return 1.0;
+    final total = _resendTotalSeconds;
+    if (total <= 0) return 1.0;
+    return ((total - _resendRemainingSeconds) / total).clamp(0.0, 1.0);
+  }
+
   Widget _buildPrimaryButton({
     required Color primaryAccent,
     required int codeLength,
@@ -855,7 +1028,7 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
         key: const ValueKey('otp_continue_btn'),
         onPressed: () => Navigator.of(context).pop(true),
         style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFF22C55E),
+          backgroundColor: const Color(0xFF064635),
           foregroundColor: Colors.white,
           shape: const StadiumBorder(),
         ),
@@ -944,13 +1117,20 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
       return widget.titleOverride!;
     }
     return switch (_phase) {
-      _OtpVisualPhase.entering || _OtpVisualPhase.verifying => 'Enter your code',
+      _OtpVisualPhase.entering ||
+      _OtpVisualPhase.verifying => 'Enter your code',
       _OtpVisualPhase.error => "That key didn't fit",
       _OtpVisualPhase.success => "You're in",
     };
   }
 
   String get _subtitleText {
+    if (_sendingChallenge) {
+      return 'Sending 6 digits to ${widget.maskedDestination}';
+    }
+    if (_deliveryError != null) {
+      return 'We could not send a code to ${widget.maskedDestination}';
+    }
     return switch (_phase) {
       _OtpVisualPhase.entering || _OtpVisualPhase.verifying =>
         'We sent 6 digits to ${widget.maskedDestination}',

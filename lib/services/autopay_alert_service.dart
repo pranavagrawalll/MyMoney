@@ -84,8 +84,7 @@ class AutopayAlertService {
       const android = AndroidNotificationDetails(
         'mymoney_autopay_alerts',
         'Auto-Debit Alerts',
-        channelDescription:
-            'Reminders to maintain minimum required balance before recurring debits.',
+        channelDescription: 'Reminders to maintain minimum required balance before recurring debits.',
         importance: Importance.high,
         priority: Priority.high,
       );
@@ -95,7 +94,7 @@ class AutopayAlertService {
       );
       await _notifications.show(
         id: m.id.hashCode & 0x7fffffff,
-        title: 'My Money: Auto-debit $when',
+        title: 'MyMoney: Auto-debit $when',
         body:
             '${m.name} (₹${m.amount.toStringAsFixed(0)}) debits $when. Maintain at least ₹${m.amount.toStringAsFixed(0)} in $acctLabel.$shortfallNote',
         notificationDetails: const NotificationDetails(

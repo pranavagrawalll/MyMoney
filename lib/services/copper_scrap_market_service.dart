@@ -1,4 +1,5 @@
 import 'package:http/http.dart' as http;
+import 'package:mymoney/services/market_proxy_client.dart';
 
 /// A published recycler buying quote. This is a SELL reference for the user.
 /// When the publisher gives a range, [pricePerKg] is its midpoint and the
@@ -246,15 +247,14 @@ class CopperScrapMarketService {
   }
 
   Future<String> _getPage(Uri uri) async {
-    final response = await _client
-        .get(
-          uri,
-          headers: const {
-            'Accept': 'text/html,application/xhtml+xml',
-            'User-Agent': 'Mozilla/5.0 (compatible; MyMoneyMarketWatch/1.0)',
-          },
-        )
-        .timeout(const Duration(seconds: 25));
+    final response = await MarketProxyClient.get(
+      _client,
+      uri,
+      headers: const {
+        'Accept': 'text/html,application/xhtml+xml',
+        'User-Agent': 'Mozilla/5.0 (compatible; MyMoneyMarketWatch/1.0)',
+      },
+    ).timeout(const Duration(seconds: 25));
     if (response.statusCode == 429) {
       throw Exception(
         'National Recycling rate-limited the request (HTTP 429).',

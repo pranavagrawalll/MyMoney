@@ -20,6 +20,7 @@ class GoldenKeyPainter extends CustomPainter {
   final int? activeCutIndex;
   final double beamStrength;
   final bool isError;
+  final bool reduceEffects;
   final List<double> slotCentersRatio;
 
   GoldenKeyPainter({
@@ -27,6 +28,7 @@ class GoldenKeyPainter extends CustomPainter {
     required this.activeCutIndex,
     required this.beamStrength,
     this.isError = false,
+    this.reduceEffects = false,
     this.slotCentersRatio = const [0.10, 0.25, 0.40, 0.55, 0.70, 0.85],
   });
 
@@ -39,7 +41,12 @@ class GoldenKeyPainter extends CustomPainter {
     final bladeTop = size.height * 0.42;
     final bladeBottom = size.height * 0.86;
     final bladeHeight = bladeBottom - bladeTop;
-    final bladeRect = Rect.fromLTRB(bladeLeft, bladeTop, bladeRight, bladeBottom);
+    final bladeRect = Rect.fromLTRB(
+      bladeLeft,
+      bladeTop,
+      bladeRight,
+      bladeBottom,
+    );
 
     // Subtle soft ambient shadow under the golden key.
     final shadowPath = _buildBladePath(
@@ -47,12 +54,11 @@ class GoldenKeyPainter extends CustomPainter {
       notchProgress: notchProgress,
       slotCentersRatio: slotCentersRatio,
     );
-    canvas.drawPath(
-      shadowPath,
-      Paint()
-        ..color = Colors.black.withValues(alpha: 0.16)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
-    );
+    final shadowPaint = Paint()..color = Colors.black.withValues(alpha: 0.16);
+    if (!reduceEffects) {
+      shadowPaint.maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
+    }
+    canvas.drawPath(shadowPath, shadowPaint);
 
     // Carve top profile notches dynamically.
     final bladePath = _buildBladePath(
@@ -122,8 +128,11 @@ class GoldenKeyPainter extends CustomPainter {
         activeCutIndex! >= 0 &&
         activeCutIndex! < slotCentersRatio.length &&
         beamStrength > 0.01) {
-      final cutX = bladeLeft + (bladeRight - bladeLeft) * slotCentersRatio[activeCutIndex!];
-      final cutDepth = notchProgress[activeCutIndex!].clamp(0.0, 1.0) * (bladeHeight * 0.42);
+      final cutX =
+          bladeLeft +
+          (bladeRight - bladeLeft) * slotCentersRatio[activeCutIndex!];
+      final cutDepth =
+          notchProgress[activeCutIndex!].clamp(0.0, 1.0) * (bladeHeight * 0.42);
       final hitY = bladeTop + cutDepth * 0.65;
 
       // Vertical laser beam coming from digit box.
@@ -146,32 +155,40 @@ class GoldenKeyPainter extends CustomPainter {
         Offset(cutX, hitY),
         Paint()
           ..strokeWidth = 2.0
-          ..color = const Color(0xFF818CF8).withValues(alpha: 0.88 * beamStrength),
+          ..color = const Color(0xFF818CF8)
+              .withValues(alpha: 0.88 * beamStrength),
       );
 
       // Warm golden glow halo + radial sparks.
+      final glowPaint = Paint()
+        ..color = const Color(0xFFFF9F1C)
+            .withValues(alpha: 0.45 * beamStrength);
+      if (!reduceEffects) {
+        glowPaint.maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
+      }
       canvas.drawCircle(
         Offset(cutX, hitY),
-        14 * beamStrength,
-        Paint()
-          ..color = const Color(0xFFFF9F1C).withValues(alpha: 0.45 * beamStrength)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+        (reduceEffects ? 9 : 14) * beamStrength,
+        glowPaint,
       );
       canvas.drawCircle(
         Offset(cutX, hitY),
         4.2 * beamStrength,
-        Paint()..color = const Color(0xFFFFF3C4).withValues(alpha: beamStrength),
+        Paint()
+          ..color = const Color(0xFFFFF3C4).withValues(alpha: beamStrength),
       );
 
       final sparkPaint = Paint()..strokeCap = StrokeCap.round;
       for (var i = 0; i < 8; i++) {
-        final angle = -math.pi + (i / 7) * math.pi + (1.0 - beamStrength) * 0.35;
+        final angle =
+            -math.pi + (i / 7) * math.pi + (1.0 - beamStrength) * 0.35;
         final dist = 6.0 + (1.0 - beamStrength) * 18.0 + (i % 3) * 3.0;
         final sx = cutX + math.cos(angle) * dist;
         final sy = hitY + math.sin(angle) * dist;
         sparkPaint
-          ..color = (i.isEven ? const Color(0xFFFFB703) : const Color(0xFFFB8500))
-              .withValues(alpha: beamStrength.clamp(0.0, 1.0))
+          ..color =
+              (i.isEven ? const Color(0xFFFFB703) : const Color(0xFFFB8500))
+                  .withValues(alpha: beamStrength.clamp(0.0, 1.0))
           ..strokeWidth = 1.8;
         canvas.drawCircle(Offset(sx, sy), 1.6, sparkPaint);
       }
@@ -199,9 +216,17 @@ class GoldenKeyPainter extends CustomPainter {
     var cursorX = bladeRect.left + r;
     for (var i = 0; i < slotCentersRatio.length; i++) {
       final centerX = bladeRect.left + bladeRect.width * slotCentersRatio[i];
-      final progress = i < notchProgress.length ? notchProgress[i].clamp(0.0, 1.0) : 0.0;
-      final leftEdge = (centerX - halfNotchWidth).clamp(cursorX, bladeRect.right - 4);
-      final rightEdge = (centerX + halfNotchWidth).clamp(leftEdge, bladeRect.right - 2);
+      final progress = i < notchProgress.length
+          ? notchProgress[i].clamp(0.0, 1.0)
+          : 0.0;
+      final leftEdge = (centerX - halfNotchWidth).clamp(
+        cursorX,
+        bladeRect.right - 4,
+      );
+      final rightEdge = (centerX + halfNotchWidth).clamp(
+        leftEdge,
+        bladeRect.right - 2,
+      );
       final depth = maxNotchDepth * progress;
 
       path.lineTo(leftEdge, bladeRect.top);
@@ -264,11 +289,14 @@ class GoldenKeyPainter extends CustomPainter {
     );
 
     final bowFill = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFFFBE79D), Color(0xFFD8A53D), Color(0xFF9A6E1C)],
-      ).createShader(Rect.fromCircle(center: Offset(bowCenterX + 4, midY), radius: 22));
+      ..shader =
+          const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFFBE79D), Color(0xFFD8A53D), Color(0xFF9A6E1C)],
+          ).createShader(
+            Rect.fromCircle(center: Offset(bowCenterX + 4, midY), radius: 22),
+          );
     final bowStroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2
@@ -290,9 +318,15 @@ class GoldenKeyPainter extends CustomPainter {
       Offset(bowCenterX + 4, midY),
       5.2,
       Paint()
-        ..shader = const RadialGradient(
-          colors: [Color(0xFFFFF4C2), Color(0xFFE09F3E), Color(0xFF8C5A12)],
-        ).createShader(Rect.fromCircle(center: Offset(bowCenterX + 4, midY), radius: 5.5)),
+        ..shader =
+            const RadialGradient(
+              colors: [Color(0xFFFFF4C2), Color(0xFFE09F3E), Color(0xFF8C5A12)],
+            ).createShader(
+              Rect.fromCircle(
+                center: Offset(bowCenterX + 4, midY),
+                radius: 5.5,
+              ),
+            ),
     );
   }
 
@@ -310,6 +344,7 @@ class CutawayPadlockPainter extends CustomPainter {
   final double unlockProgress; // 0..1 shackle opening & green alignment
   final bool isError;
   final bool isSuccess;
+  final bool reduceEffects;
 
   CutawayPadlockPainter({
     required this.digits,
@@ -317,6 +352,7 @@ class CutawayPadlockPainter extends CustomPainter {
     required this.unlockProgress,
     this.isError = false,
     this.isSuccess = false,
+    this.reduceEffects = false,
   });
 
   @override
@@ -326,7 +362,12 @@ class CutawayPadlockPainter extends CustomPainter {
     final bodyLeft = 8.0;
     final bodyTop = size.height * 0.30;
     final bodyBottom = size.height - 10.0;
-    final bodyRect = Rect.fromLTRB(bodyLeft, bodyTop, bodyLeft + bodyW, bodyBottom);
+    final bodyRect = Rect.fromLTRB(
+      bodyLeft,
+      bodyTop,
+      bodyLeft + bodyW,
+      bodyBottom,
+    );
 
     // 1. Golden arched shackle (lifts cleanly on success!).
     final shackleLift = unlockProgress * 12.0;
@@ -346,15 +387,18 @@ class CutawayPadlockPainter extends CustomPainter {
       ..lineTo(shackleRight, bodyTop + 4 - (shackleLift * 0.75));
 
     // Shackle shadow & metallic tube.
-    canvas.drawPath(
-      shacklePath.shift(const Offset(0, 2)),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = shackleStrokeW + 2
-        ..strokeCap = StrokeCap.round
-        ..color = Colors.black.withValues(alpha: 0.16)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
-    );
+    final shackleShadowPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = shackleStrokeW + 2
+      ..strokeCap = StrokeCap.round
+      ..color = Colors.black.withValues(alpha: 0.16);
+    if (!reduceEffects) {
+      shackleShadowPaint.maskFilter = const MaskFilter.blur(
+        BlurStyle.normal,
+        4,
+      );
+    }
+    canvas.drawPath(shacklePath.shift(const Offset(0, 2)), shackleShadowPaint);
     canvas.drawPath(
       shacklePath,
       Paint()
@@ -369,21 +413,27 @@ class CutawayPadlockPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = shackleStrokeW - 3.2
         ..strokeCap = StrokeCap.round
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFDF0B6), Color(0xFFDFB252), Color(0xFF9F7120)],
-        ).createShader(Rect.fromLTRB(shackleLeft, shackleTop, shackleRight, bodyTop)),
+        ..shader =
+            const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFFDF0B6), Color(0xFFDFB252), Color(0xFF9F7120)],
+            ).createShader(
+              Rect.fromLTRB(shackleLeft, shackleTop, shackleRight, bodyTop),
+            ),
     );
 
     // 2. Padlock brass outer shell.
-    final outerRRect = RRect.fromRectAndRadius(bodyRect, const Radius.circular(18));
-    canvas.drawRRect(
-      outerRRect.shift(const Offset(0, 6)),
-      Paint()
-        ..color = Colors.black.withValues(alpha: 0.22)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12),
+    final outerRRect = RRect.fromRectAndRadius(
+      bodyRect,
+      const Radius.circular(18),
     );
+    final shellShadowPaint = Paint()
+      ..color = Colors.black.withValues(alpha: 0.22);
+    if (!reduceEffects) {
+      shellShadowPaint.maskFilter = const MaskFilter.blur(BlurStyle.normal, 12);
+    }
+    canvas.drawRRect(outerRRect.shift(const Offset(0, 6)), shellShadowPaint);
     canvas.drawRRect(
       outerRRect,
       Paint()
@@ -407,16 +457,17 @@ class CutawayPadlockPainter extends CustomPainter {
     );
 
     // Rivet dots around perimeter.
-    final rivetPaint = Paint()..color = const Color(0xFF7D5615).withValues(alpha: 0.65);
+    final rivetPaint = Paint()
+      ..color = const Color(0xFF7D5615).withValues(alpha: 0.65);
     for (var x = bodyLeft + 14; x <= bodyRect.right - 14; x += 12) {
       canvas.drawCircle(Offset(x, bodyTop + 5.5), 1.2, rivetPaint);
       canvas.drawCircle(Offset(x, bodyBottom - 5.5), 1.2, rivetPaint);
     }
 
-    // Engraved MY MONEY nameplate at bottom rim.
+    // Engraved MyMoney nameplate at bottom rim.
     final engraved = TextPainter(
       text: const TextSpan(
-        text: '•  M Y   M O N E Y  •',
+        text: '•  MyMoney  •',
         style: TextStyle(
           color: Color(0xFF6B470D),
           fontSize: 8.5,
@@ -438,7 +489,10 @@ class CutawayPadlockPainter extends CustomPainter {
       bodyRect.right - 11,
       bodyBottom - 19,
     );
-    final chamberRRect = RRect.fromRectAndRadius(chamberRect, const Radius.circular(11));
+    final chamberRRect = RRect.fromRectAndRadius(
+      chamberRect,
+      const Radius.circular(11),
+    );
     canvas.drawRRect(
       chamberRRect,
       Paint()
@@ -448,8 +502,8 @@ class CutawayPadlockPainter extends CustomPainter {
           colors: isSuccess
               ? const [Color(0xFF1A2F26), Color(0xFF233F32), Color(0xFF14241D)]
               : isError
-                  ? const [Color(0xFF331B1F), Color(0xFF422328), Color(0xFF281316)]
-                  : const [Color(0xFF202226), Color(0xFF32353B), Color(0xFF1C1E22)],
+              ? const [Color(0xFF331B1F), Color(0xFF422328), Color(0xFF281316)]
+              : const [Color(0xFF202226), Color(0xFF32353B), Color(0xFF1C1E22)],
         ).createShader(chamberRect),
     );
 
@@ -515,8 +569,8 @@ class CutawayPadlockPainter extends CustomPainter {
     final shearColor = isSuccess
         ? const Color(0xFF22C55E)
         : isError
-            ? const Color(0xFFEF4444)
-            : const Color(0xFFF43F5E).withValues(alpha: 0.72);
+        ? const Color(0xFFEF4444)
+        : const Color(0xFFF43F5E).withValues(alpha: 0.72);
     canvas.drawLine(
       Offset(chamberRect.left + 4, shearY),
       Offset(chamberRect.right - 4, shearY),
@@ -554,7 +608,10 @@ class CutawayPadlockPainter extends CustomPainter {
           ? keyBladeTop + notchDepth + 1.0
           : (keyBladeTop + notchDepth - 1.5 + bounce);
       final springTopY = chamberRect.top + 20.0;
-      final pinTopY = (pinBottomY - 26.0).clamp(springTopY + 12.0, chamberRect.bottom - 18.0);
+      final pinTopY = (pinBottomY - 26.0).clamp(
+        springTopY + 12.0,
+        chamberRect.bottom - 18.0,
+      );
 
       // Vertical laser test highlight while verifying.
       if (!isError && !isSuccess && phase > 0.05 && phase < 0.95) {
@@ -585,7 +642,12 @@ class CutawayPadlockPainter extends CustomPainter {
       );
 
       // Upper driver pin & lower key pin (tapered tip resting into notch).
-      final pinRect = Rect.fromLTRB(cx - 4.2, pinTopY, cx + 4.2, pinBottomY - 5);
+      final pinRect = Rect.fromLTRB(
+        cx - 4.2,
+        pinTopY,
+        cx + 4.2,
+        pinBottomY - 5,
+      );
       canvas.drawRRect(
         RRect.fromRectAndRadius(pinRect, const Radius.circular(2)),
         Paint()
@@ -593,10 +655,22 @@ class CutawayPadlockPainter extends CustomPainter {
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
             colors: isError
-                ? const [Color(0xFFFCA5A5), Color(0xFFEF4444), Color(0xFF991B1B)]
+                ? const [
+                    Color(0xFFFCA5A5),
+                    Color(0xFFEF4444),
+                    Color(0xFF991B1B),
+                  ]
                 : isSuccess
-                    ? const [Color(0xFFD1FAE5), Color(0xFF6EE7B7), Color(0xFF10B981)]
-                    : const [Color(0xFFE5E7EB), Color(0xFF9CA3AF), Color(0xFF4B5563)],
+                ? const [
+                    Color(0xFFD1FAE5),
+                    Color(0xFF6EE7B7),
+                    Color(0xFF10B981),
+                  ]
+                : const [
+                    Color(0xFFE5E7EB),
+                    Color(0xFF9CA3AF),
+                    Color(0xFF4B5563),
+                  ],
           ).createShader(pinRect),
       );
       // Tapered pin tip.
@@ -611,8 +685,8 @@ class CutawayPadlockPainter extends CustomPainter {
           ..color = isError
               ? const Color(0xFFDC2626)
               : isSuccess
-                  ? const Color(0xFF34D399)
-                  : const Color(0xFF9CA3AF),
+              ? const Color(0xFF34D399)
+              : const Color(0xFF9CA3AF),
       );
 
       // Small dark shear-split ring when aligned vs mismatched.
@@ -622,8 +696,8 @@ class CutawayPadlockPainter extends CustomPainter {
           ..color = isSuccess
               ? const Color(0xFF22C55E)
               : isError
-                  ? const Color(0xFFEF4444)
-                  : const Color(0xFF111827),
+              ? const Color(0xFFEF4444)
+              : const Color(0xFF111827),
       );
     }
 
@@ -650,14 +724,16 @@ class CutawayPadlockPainter extends CustomPainter {
 /// 12-scallop glowing green "Verified" checkmark seal shown on OTP success.
 class VerifiedSealPainter extends CustomPainter {
   final double progress;
+  final bool reduceEffects;
 
-  VerifiedSealPainter({required this.progress});
+  VerifiedSealPainter({required this.progress, this.reduceEffects = false});
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
     final p = progress.clamp(0.0, 1.0);
-    final radius = (math.min(size.width, size.height) * 0.36) * (0.65 + 0.35 * p);
+    final radius =
+        (math.min(size.width, size.height) * 0.36) * (0.65 + 0.35 * p);
 
     // Subtle concentric emerald aura rings.
     canvas.drawCircle(
@@ -668,13 +744,12 @@ class VerifiedSealPainter extends CustomPainter {
         ..strokeWidth = 2.0
         ..color = const Color(0xFF22C55E).withValues(alpha: 0.16 * p),
     );
-    canvas.drawCircle(
-      center,
-      radius * 1.16,
-      Paint()
-        ..color = const Color(0xFF22C55E).withValues(alpha: 0.22 * p)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14),
-    );
+    final auraPaint = Paint()
+      ..color = const Color(0xFF22C55E).withValues(alpha: 0.22 * p);
+    if (!reduceEffects) {
+      auraPaint.maskFilter = const MaskFilter.blur(BlurStyle.normal, 14);
+    }
+    canvas.drawCircle(center, radius * 1.16, auraPaint);
 
     // 12-petal scalloped rosette badge.
     const scallops = 12;
@@ -685,9 +760,18 @@ class VerifiedSealPainter extends CustomPainter {
       final a2 = ((i + 1) / scallops) * math.pi * 2;
       final rIn = radius * 0.88;
       final rOut = radius * 1.08;
-      final p1 = Offset(center.dx + math.cos(a1) * rIn, center.dy + math.sin(a1) * rIn);
-      final ctrl = Offset(center.dx + math.cos(aMid) * rOut, center.dy + math.sin(aMid) * rOut);
-      final p2 = Offset(center.dx + math.cos(a2) * rIn, center.dy + math.sin(a2) * rIn);
+      final p1 = Offset(
+        center.dx + math.cos(a1) * rIn,
+        center.dy + math.sin(a1) * rIn,
+      );
+      final ctrl = Offset(
+        center.dx + math.cos(aMid) * rOut,
+        center.dy + math.sin(aMid) * rOut,
+      );
+      final p2 = Offset(
+        center.dx + math.cos(a2) * rIn,
+        center.dy + math.sin(a2) * rIn,
+      );
       if (i == 0) {
         sealPath.moveTo(p1.dx, p1.dy);
       }
@@ -714,7 +798,10 @@ class VerifiedSealPainter extends CustomPainter {
     // Crisp animated white checkmark.
     if (p > 0.25) {
       final checkP = ((p - 0.25) / 0.75).clamp(0.0, 1.0);
-      final start = Offset(center.dx - radius * 0.28, center.dy + radius * 0.02);
+      final start = Offset(
+        center.dx - radius * 0.28,
+        center.dy + radius * 0.02,
+      );
       final mid = Offset(center.dx - radius * 0.05, center.dy + radius * 0.24);
       final end = Offset(center.dx + radius * 0.31, center.dy - radius * 0.19);
       final checkPath = Path()..moveTo(start.dx, start.dy);
@@ -756,16 +843,76 @@ class OtpConfettiPainter extends CustomPainter {
   OtpConfettiPainter({required this.progress});
 
   static const _particles = [
-    (angle: -2.6, dist: 1.05, size: 11.0, color: Color(0xFF374151), isTri: true),
-    (angle: -2.1, dist: 1.25, size: 9.0, color: Color(0xFFEAB308), isTri: false),
-    (angle: -1.6, dist: 0.98, size: 10.0, color: Color(0xFFD97706), isTri: false),
-    (angle: -0.95, dist: 1.20, size: 12.0, color: Color(0xFF1F2937), isTri: true),
-    (angle: -0.35, dist: 1.32, size: 11.0, color: Color(0xFFFACC15), isTri: false),
-    (angle: 0.25, dist: 1.12, size: 10.0, color: Color(0xFF22C55E), isTri: true),
-    (angle: 0.95, dist: 1.15, size: 12.0, color: Color(0xFF374151), isTri: true),
-    (angle: 1.75, dist: 1.02, size: 9.0, color: Color(0xFFEAB308), isTri: false),
-    (angle: 2.35, dist: 1.25, size: 11.0, color: Color(0xFF1F2937), isTri: true),
-    (angle: 2.85, dist: 1.18, size: 10.0, color: Color(0xFFF59E0B), isTri: false),
+    (
+      angle: -2.6,
+      dist: 1.05,
+      size: 11.0,
+      color: Color(0xFF374151),
+      isTri: true,
+    ),
+    (
+      angle: -2.1,
+      dist: 1.25,
+      size: 9.0,
+      color: Color(0xFFEAB308),
+      isTri: false,
+    ),
+    (
+      angle: -1.6,
+      dist: 0.98,
+      size: 10.0,
+      color: Color(0xFFD97706),
+      isTri: false,
+    ),
+    (
+      angle: -0.95,
+      dist: 1.20,
+      size: 12.0,
+      color: Color(0xFF1F2937),
+      isTri: true,
+    ),
+    (
+      angle: -0.35,
+      dist: 1.32,
+      size: 11.0,
+      color: Color(0xFFFACC15),
+      isTri: false,
+    ),
+    (
+      angle: 0.25,
+      dist: 1.12,
+      size: 10.0,
+      color: Color(0xFF22C55E),
+      isTri: true,
+    ),
+    (
+      angle: 0.95,
+      dist: 1.15,
+      size: 12.0,
+      color: Color(0xFF374151),
+      isTri: true,
+    ),
+    (
+      angle: 1.75,
+      dist: 1.02,
+      size: 9.0,
+      color: Color(0xFFEAB308),
+      isTri: false,
+    ),
+    (
+      angle: 2.35,
+      dist: 1.25,
+      size: 11.0,
+      color: Color(0xFF1F2937),
+      isTri: true,
+    ),
+    (
+      angle: 2.85,
+      dist: 1.18,
+      size: 10.0,
+      color: Color(0xFFF59E0B),
+      isTri: false,
+    ),
   ];
 
   @override
@@ -798,7 +945,11 @@ class OtpConfettiPainter extends CustomPainter {
       } else {
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset.zero, width: spec.size, height: spec.size * 0.52),
+            Rect.fromCenter(
+              center: Offset.zero,
+              width: spec.size,
+              height: spec.size * 0.52,
+            ),
             const Radius.circular(2),
           ),
           paint,

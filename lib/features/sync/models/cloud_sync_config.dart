@@ -12,12 +12,14 @@ class CloudSyncConfig {
   final String supabaseUrl;
   final String supabaseAnonKey;
   final String otpWebhookUrl;
+  final String whatsAppBusinessNumber;
   final bool autoSyncEnabled;
 
   const CloudSyncConfig({
     this.supabaseUrl = '',
     this.supabaseAnonKey = '',
     this.otpWebhookUrl = '',
+    this.whatsAppBusinessNumber = '',
     this.autoSyncEnabled = true,
   });
 
@@ -33,12 +35,17 @@ class CloudSyncConfig {
   static const String _envOtpWebhookUrl = String.fromEnvironment(
     'OTP_WEBHOOK_URL',
   );
+  static const String _envWhatsAppBusinessNumber = String.fromEnvironment(
+    'WHATSAPP_BUSINESS_NUMBER',
+  );
 
   static String get resolvedDefaultSupabaseUrl =>
       _envSupabaseUrl.isNotEmpty ? _envSupabaseUrl : defaultSupabaseUrl;
 
   static String get resolvedDefaultSupabaseAnonKey =>
-      _envSupabaseAnonKey.isNotEmpty ? _envSupabaseAnonKey : defaultSupabaseAnonKey;
+      _envSupabaseAnonKey.isNotEmpty
+      ? _envSupabaseAnonKey
+      : defaultSupabaseAnonKey;
 
   static const String _prefKey = 'mymoney_cloud_sync_config_v1';
 
@@ -46,6 +53,8 @@ class CloudSyncConfig {
       supabaseUrl.trim().isNotEmpty && supabaseAnonKey.trim().isNotEmpty;
 
   bool get hasWebhookOtp => otpWebhookUrl.trim().isNotEmpty;
+
+  bool get hasWhatsAppReverseOtp => whatsAppBusinessNumber.trim().isNotEmpty;
 
   bool get hasLiveOtpProvider => hasSupabase || hasWebhookOtp;
 
@@ -58,12 +67,15 @@ class CloudSyncConfig {
     String? supabaseUrl,
     String? supabaseAnonKey,
     String? otpWebhookUrl,
+    String? whatsAppBusinessNumber,
     bool? autoSyncEnabled,
   }) {
     return CloudSyncConfig(
       supabaseUrl: supabaseUrl ?? this.supabaseUrl,
       supabaseAnonKey: supabaseAnonKey ?? this.supabaseAnonKey,
       otpWebhookUrl: otpWebhookUrl ?? this.otpWebhookUrl,
+      whatsAppBusinessNumber:
+          whatsAppBusinessNumber ?? this.whatsAppBusinessNumber,
       autoSyncEnabled: autoSyncEnabled ?? this.autoSyncEnabled,
     );
   }
@@ -72,6 +84,7 @@ class CloudSyncConfig {
     'supabaseUrl': supabaseUrl.trim(),
     'supabaseAnonKey': supabaseAnonKey.trim(),
     'otpWebhookUrl': otpWebhookUrl.trim(),
+    'whatsAppBusinessNumber': whatsAppBusinessNumber.trim(),
     'autoSyncEnabled': autoSyncEnabled,
   };
 
@@ -79,13 +92,21 @@ class CloudSyncConfig {
     final storedUrl = (map['supabaseUrl'] as String? ?? '').trim();
     final storedKey = (map['supabaseAnonKey'] as String? ?? '').trim();
     final storedWebhook = (map['otpWebhookUrl'] as String? ?? '').trim();
+    final storedWhatsApp = (map['whatsAppBusinessNumber'] as String? ?? '')
+        .trim();
     return CloudSyncConfig(
-      supabaseUrl:
-          storedUrl.isNotEmpty ? storedUrl : resolvedDefaultSupabaseUrl,
-      supabaseAnonKey:
-          storedKey.isNotEmpty ? storedKey : resolvedDefaultSupabaseAnonKey,
-      otpWebhookUrl:
-          storedWebhook.isNotEmpty ? storedWebhook : _envOtpWebhookUrl,
+      supabaseUrl: storedUrl.isNotEmpty
+          ? storedUrl
+          : resolvedDefaultSupabaseUrl,
+      supabaseAnonKey: storedKey.isNotEmpty
+          ? storedKey
+          : resolvedDefaultSupabaseAnonKey,
+      otpWebhookUrl: storedWebhook.isNotEmpty
+          ? storedWebhook
+          : _envOtpWebhookUrl,
+      whatsAppBusinessNumber: storedWhatsApp.isNotEmpty
+          ? storedWhatsApp
+          : _envWhatsAppBusinessNumber,
       autoSyncEnabled: map['autoSyncEnabled'] as bool? ?? true,
     );
   }
@@ -98,6 +119,7 @@ class CloudSyncConfig {
         supabaseUrl: resolvedDefaultSupabaseUrl,
         supabaseAnonKey: resolvedDefaultSupabaseAnonKey,
         otpWebhookUrl: _envOtpWebhookUrl,
+        whatsAppBusinessNumber: _envWhatsAppBusinessNumber,
       );
     }
     try {
@@ -108,6 +130,7 @@ class CloudSyncConfig {
         supabaseUrl: resolvedDefaultSupabaseUrl,
         supabaseAnonKey: resolvedDefaultSupabaseAnonKey,
         otpWebhookUrl: _envOtpWebhookUrl,
+        whatsAppBusinessNumber: _envWhatsAppBusinessNumber,
       );
     }
   }

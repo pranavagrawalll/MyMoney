@@ -1,4 +1,4 @@
-# MyMoney / My Money — Workspace Rules
+# MyMoney — Workspace Rules
 
 Read `docs/HANDOVER.md` first and treat it as the source of truth for requirements, database schema (v8), and roadmap.
 
@@ -10,7 +10,7 @@ Read `docs/HANDOVER.md` first and treat it as the source of truth for requiremen
 - **Emergency Transactions:** Deduct from the selected account, require a non-empty reason, and are strictly excluded from standard budget limits/usage.
 
 ## Naming & Architecture
-- Keep internal project, package, import, and SQLite database (`mymoney.db`) names as `mymoney`. Use **My Money** only for user-facing display labels.
+- Keep internal project, package, import, and SQLite database (`mymoney.db`) names as `mymoney`. Use **MyMoney** for user-facing display labels.
 - Local-first SQLite architecture: repositories own all DB mutations inside atomic SQLite transactions; UI widgets never mutate balances directly.
 - Free market APIs/public sources only—no paid APIs, no synthetic/estimated quotes, and no unsupported locations (e.g., do not show Jalgaon or All India for Copper/Scrap unless backed by a verified live source).
 

@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Shared motion tokens for My Money ensuring crisp, consistent timing and
+/// Shared motion tokens for MyMoney ensuring crisp, consistent timing and
 /// curves while respecting system reduced-motion accessibility settings.
 abstract final class MotionTokens {
   static const Duration fast = Duration(milliseconds: 240);
-  static const Duration normal = Duration(milliseconds: 400);
-  static const Duration medium = Duration(milliseconds: 540);
+  static const Duration normal = Duration(milliseconds: 340);
+  static const Duration medium = Duration(milliseconds: 380);
   static const Duration slow = Duration(milliseconds: 720);
   static const Duration chart = Duration(milliseconds: 850);
   static const Duration staggerStep = Duration(milliseconds: 45);

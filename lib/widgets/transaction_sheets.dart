@@ -117,11 +117,13 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
         _categories.contains(widget.initialCategory)) {
       category = widget.initialCategory!;
     }
-    if (widget.initialMethod != null && _methods.contains(widget.initialMethod)) {
+    if (widget.initialMethod != null &&
+        _methods.contains(widget.initialMethod)) {
       method = widget.initialMethod!;
     }
     if (widget.accounts.isNotEmpty) {
-      _selectedAccountId = _matchInitialAccountId(method) ?? widget.accounts.first.id;
+      _selectedAccountId =
+          _matchInitialAccountId(method) ?? widget.accounts.first.id;
       _syncMethodFromSelectedAccount();
       _fromAccountId = widget.accounts.first.id;
       _toAccountId = widget.accounts.length > 1
@@ -204,14 +206,18 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
           _fromAccountId == _toAccountId) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Choose two different accounts or cards for transfer.'),
+            content: Text(
+              'Choose two different accounts or cards for transfer.',
+            ),
           ),
         );
         return;
       }
       if (widget.onSaveTransfer == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Account transfer handler unavailable.')),
+          const SnackBar(
+            content: Text('Account transfer handler unavailable.'),
+          ),
         );
         return;
       }
@@ -229,9 +235,9 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
       } catch (e) {
         if (!mounted) return;
         setState(() => isSaving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not save transfer: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not save transfer: $e')));
       }
       return;
     }
@@ -326,6 +332,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                   ),
                 ),
                 IconButton(
+                  tooltip: 'Close Add Transaction',
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close),
                 ),
@@ -334,39 +341,48 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
             const SizedBox(height: 14),
             LayoutBuilder(
               builder: (context, constraints) {
-                final options = <({AddEntryMode mode, String label, IconData icon, Color color})>[
-                  (
-                    mode: AddEntryMode.expense,
-                    label: 'Expense',
-                    icon: Icons.arrow_upward_rounded,
-                    color: theme.colorScheme.error,
-                  ),
-                  (
-                    mode: AddEntryMode.income,
-                    label: 'Income',
-                    icon: Icons.arrow_downward_rounded,
-                    color: const Color(0xFF159B70),
-                  ),
-                  if (widget.onSaveTransfer != null)
-                    (
-                      mode: AddEntryMode.transfer,
-                      label: 'Transfer',
-                      icon: Icons.sync_alt_rounded,
-                      color: theme.colorScheme.primary,
-                    ),
-                  if (widget.onSaveEmergency != null)
-                    (
-                      mode: AddEntryMode.emergency,
-                      label: 'Emergency',
-                      icon: Icons.emergency_rounded,
-                      color: theme.colorScheme.error,
-                    ),
-                ];
-                final useGrid = constraints.maxWidth < 430 && options.length > 2;
+                final options =
+                    <
+                      ({
+                        AddEntryMode mode,
+                        String label,
+                        IconData icon,
+                        Color color,
+                      })
+                    >[
+                      (
+                        mode: AddEntryMode.expense,
+                        label: 'Expense',
+                        icon: Icons.arrow_upward_rounded,
+                        color: theme.colorScheme.error,
+                      ),
+                      (
+                        mode: AddEntryMode.income,
+                        label: 'Income',
+                        icon: Icons.arrow_downward_rounded,
+                        color: const Color(0xFF159B70),
+                      ),
+                      if (widget.onSaveTransfer != null)
+                        (
+                          mode: AddEntryMode.transfer,
+                          label: 'Transfer',
+                          icon: Icons.sync_alt_rounded,
+                          color: theme.colorScheme.primary,
+                        ),
+                      if (widget.onSaveEmergency != null)
+                        (
+                          mode: AddEntryMode.emergency,
+                          label: 'Emergency',
+                          icon: Icons.emergency_rounded,
+                          color: theme.colorScheme.error,
+                        ),
+                    ];
+                final useGrid =
+                    constraints.maxWidth < 430 && options.length > 2;
                 final pillWidth = useGrid
                     ? (constraints.maxWidth - 8) / 2
                     : (constraints.maxWidth - (options.length - 1) * 8) /
-                        options.length;
+                          options.length;
                 return Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -453,118 +469,124 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-              Container(
-                padding: const EdgeInsets.all(11),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  'Moves money between Cash, Cards, and Bank/UPI accounts without affecting Total Balance, Total Income, or Total Expense.',
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-              const SizedBox(height: 14),
-              if (!hasMultiAccounts)
-                const Text(
-                  'Create at least two accounts or cards to record a transfer.',
-                )
-              else ...[
-                DropdownButtonFormField<String>(
-                  initialValue: _fromAccountId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'From Account / Card',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: widget.accounts
-                      .map(
-                        (a) => DropdownMenuItem(
-                          value: a.id,
-                          child: Text(
-                            '${a.name} (${a.type} • ₹${a.balance.toStringAsFixed(0)})',
-                            overflow: TextOverflow.ellipsis,
+                          Container(
+                            padding: const EdgeInsets.all(11),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary.withValues(
+                                alpha: 0.08,
+                              ),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              'Moves money between Cash, Cards, and Bank/UPI accounts without affecting Total Balance, Total Income, or Total Expense.',
+                              style: theme.textTheme.bodySmall,
+                            ),
                           ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value == null) return;
-                    setState(() {
-                      _fromAccountId = value;
-                      if (_toAccountId == value && widget.accounts.length > 1) {
-                        _toAccountId = widget.accounts
-                            .firstWhere((a) => a.id != value)
-                            .id;
-                      }
-                    });
-                  },
-                ),
-                const SizedBox(height: 10),
-                Center(
-                  child: IconButton.outlined(
-                    tooltip: 'Swap accounts',
-                    onPressed: () {
-                      setState(() {
-                        final tmp = _fromAccountId;
-                        _fromAccountId = _toAccountId;
-                        _toAccountId = tmp;
-                        _swapTurns += 0.5;
-                      });
-                    },
-                    icon: AnimatedRotation(
-                      turns: _swapTurns,
-                      duration: const Duration(milliseconds: 280),
-                      curve: Curves.easeOutCubic,
-                      child: const Icon(Icons.swap_vert_rounded),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: _toAccountId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'To Account / Card',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: widget.accounts
-                      .map(
-                        (a) => DropdownMenuItem(
-                          value: a.id,
-                          child: Text(
-                            '${a.name} (${a.type} • ₹${a.balance.toStringAsFixed(0)})',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) setState(() => _toAccountId = value);
-                  },
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: amountController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Amount (₹)',
-                    prefixText: '₹ ',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: noteController,
-                  decoration: const InputDecoration(
-                    labelText: 'Note (Optional)',
-                    hintText: 'e.g. ATM withdrawal, UPI top-up, Card payment',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ],
+                          const SizedBox(height: 14),
+                          if (!hasMultiAccounts)
+                            const Text(
+                              'Create at least two accounts or cards to record a transfer.',
+                            )
+                          else ...[
+                            DropdownButtonFormField<String>(
+                              initialValue: _fromAccountId,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'From Account / Card',
+                                border: OutlineInputBorder(),
+                              ),
+                              items: widget.accounts
+                                  .map(
+                                    (a) => DropdownMenuItem(
+                                      value: a.id,
+                                      child: Text(
+                                        '${a.name} (${a.type} • ₹${a.balance.toStringAsFixed(0)})',
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (value) {
+                                if (value == null) return;
+                                setState(() {
+                                  _fromAccountId = value;
+                                  if (_toAccountId == value &&
+                                      widget.accounts.length > 1) {
+                                    _toAccountId = widget.accounts
+                                        .firstWhere((a) => a.id != value)
+                                        .id;
+                                  }
+                                });
+                              },
+                            ),
+                            const SizedBox(height: 10),
+                            Center(
+                              child: IconButton.outlined(
+                                tooltip: 'Swap accounts',
+                                onPressed: () {
+                                  setState(() {
+                                    final tmp = _fromAccountId;
+                                    _fromAccountId = _toAccountId;
+                                    _toAccountId = tmp;
+                                    _swapTurns += 0.5;
+                                  });
+                                },
+                                icon: AnimatedRotation(
+                                  turns: _swapTurns,
+                                  duration: const Duration(milliseconds: 280),
+                                  curve: Curves.easeOutCubic,
+                                  child: const Icon(Icons.swap_vert_rounded),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            DropdownButtonFormField<String>(
+                              initialValue: _toAccountId,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'To Account / Card',
+                                border: OutlineInputBorder(),
+                              ),
+                              items: widget.accounts
+                                  .map(
+                                    (a) => DropdownMenuItem(
+                                      value: a.id,
+                                      child: Text(
+                                        '${a.name} (${a.type} • ₹${a.balance.toStringAsFixed(0)})',
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (value) {
+                                if (value != null) {
+                                  setState(() => _toAccountId = value);
+                                }
+                              },
+                            ),
+                            const SizedBox(height: 14),
+                            TextField(
+                              controller: amountController,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: const InputDecoration(
+                                labelText: 'Amount (₹)',
+                                prefixText: '₹ ',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            TextField(
+                              controller: noteController,
+                              decoration: const InputDecoration(
+                                labelText: 'Note (Optional)',
+                                hintText: 'e.g. ATM withdrawal, UPI top-up, Card payment',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                          ],
                         ],
                       )
                     : Column(
@@ -572,102 +594,108 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-              TextField(
-                controller: titleController,
-                decoration: const InputDecoration(
-                  labelText: 'Description',
-                  hintText: 'e.g. Lunch, Salary, Travel',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: amountController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Amount (₹)',
-                  prefixText: '₹ ',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 14),
-              DropdownButtonFormField<String>(
-                initialValue: category,
-                decoration: const InputDecoration(
-                  labelText: 'Category',
-                  border: OutlineInputBorder(),
-                ),
-                items: _categories
-                    .map(
-                      (value) =>
-                          DropdownMenuItem(value: value, child: Text(value)),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  if (value != null) setState(() => category = value);
-                },
-              ),
-              const SizedBox(height: 14),
-              if (widget.accounts.isNotEmpty) ...[
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedAccountId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Account / Card',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: widget.accounts
-                      .map(
-                        (a) => DropdownMenuItem(
-                          value: a.id,
-                          child: Text(
-                            '${a.name} (${a.type} • ₹${a.balance.toStringAsFixed(0)})',
-                            overflow: TextOverflow.ellipsis,
+                          TextField(
+                            controller: titleController,
+                            decoration: const InputDecoration(
+                              labelText: 'Description',
+                              hintText: 'e.g. Lunch, Salary, Travel',
+                              border: OutlineInputBorder(),
+                            ),
                           ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value == null) return;
-                    setState(() {
-                      _selectedAccountId = value;
-                      _syncMethodFromSelectedAccount();
-                    });
-                  },
-                ),
-                const SizedBox(height: 14),
-              ],
-              DropdownButtonFormField<String>(
-                initialValue: method,
-                decoration: const InputDecoration(
-                  labelText: 'Payment Channel',
-                  border: OutlineInputBorder(),
-                ),
-                items: _methods
-                    .map(
-                      (value) =>
-                          DropdownMenuItem(value: value, child: Text(value)),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  if (value != null) setState(() => method = value);
-                },
-              ),
-              if (_mode == AddEntryMode.emergency) ...[
-                const SizedBox(height: 14),
-                TextField(
-                  controller: reasonController,
-                  minLines: 2,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Emergency Reason (Required)',
-                    hintText: 'e.g. Medical checkup (excluded from regular budgets)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ],
+                          const SizedBox(height: 14),
+                          TextField(
+                            controller: amountController,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: const InputDecoration(
+                              labelText: 'Amount (₹)',
+                              prefixText: '₹ ',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          DropdownButtonFormField<String>(
+                            initialValue: category,
+                            decoration: const InputDecoration(
+                              labelText: 'Category',
+                              border: OutlineInputBorder(),
+                            ),
+                            items: _categories
+                                .map(
+                                  (value) => DropdownMenuItem(
+                                    value: value,
+                                    child: Text(value),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (value) {
+                              if (value != null) {
+                                setState(() => category = value);
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                          if (widget.accounts.isNotEmpty) ...[
+                            DropdownButtonFormField<String>(
+                              initialValue: _selectedAccountId,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Account / Card',
+                                border: OutlineInputBorder(),
+                              ),
+                              items: widget.accounts
+                                  .map(
+                                    (a) => DropdownMenuItem(
+                                      value: a.id,
+                                      child: Text(
+                                        '${a.name} (${a.type} • ₹${a.balance.toStringAsFixed(0)})',
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (value) {
+                                if (value == null) return;
+                                setState(() {
+                                  _selectedAccountId = value;
+                                  _syncMethodFromSelectedAccount();
+                                });
+                              },
+                            ),
+                            const SizedBox(height: 14),
+                          ],
+                          DropdownButtonFormField<String>(
+                            initialValue: method,
+                            decoration: const InputDecoration(
+                              labelText: 'Payment Channel',
+                              border: OutlineInputBorder(),
+                            ),
+                            items: _methods
+                                .map(
+                                  (value) => DropdownMenuItem(
+                                    value: value,
+                                    child: Text(value),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (value) {
+                              if (value != null) setState(() => method = value);
+                            },
+                          ),
+                          if (_mode == AddEntryMode.emergency) ...[
+                            const SizedBox(height: 14),
+                            TextField(
+                              controller: reasonController,
+                              minLines: 2,
+                              maxLines: 3,
+                              decoration: const InputDecoration(
+                                labelText: 'Emergency Reason (Required)',
+                                hintText: 'e.g. Medical checkup (excluded from regular budgets)',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
               ),

@@ -33,6 +33,17 @@ class RefundRepository {
     );
   }
 
+  Future<void> restoreRefund(String id) async {
+    final db = await _appDatabase.database;
+    final now = DateTime.now().toIso8601String();
+    await db.update(
+      'refund_trackers',
+      {'deleted_at': null, 'updated_at': now},
+      where: 'id = ? AND deleted_at IS NOT NULL',
+      whereArgs: [id],
+    );
+  }
+
   Future<void> deleteRefund(String id) async {
     final db = await _appDatabase.database;
     final now = DateTime.now().toIso8601String();

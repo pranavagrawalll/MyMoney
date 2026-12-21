@@ -8,15 +8,22 @@ import 'package:mymoney/features/account/widgets/account_screen.dart';
 import 'package:mymoney/features/account/widgets/global_account_avatar.dart';
 import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/features/auth/services/auth_service.dart';
-import 'package:mymoney/features/auth/widgets/welcome_auth_screen.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
+import 'package:mymoney/features/suggestions/models/finance_suggestion_snapshot.dart';
+import 'package:mymoney/features/auth/widgets/welcome_splash_screen.dart';
+import 'package:mymoney/features/auth/widgets/reset_password_screen.dart';
 import 'package:mymoney/models/finance_account.dart';
+import 'package:mymoney/models/autopay_mandate.dart';
 import 'package:mymoney/models/finance_transaction.dart';
 import 'package:mymoney/models/finance_transfer.dart';
 import 'package:mymoney/models/investment_transaction.dart';
+import 'package:mymoney/models/savings_goal.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/repositories/account_repository.dart';
+import 'package:mymoney/repositories/autopay_repository.dart';
 import 'package:mymoney/repositories/budget_repository.dart';
 import 'package:mymoney/repositories/investment_repository.dart';
+import 'package:mymoney/repositories/savings_goal_repository.dart';
 import 'package:mymoney/repositories/transaction_repository.dart';
 import 'package:mymoney/repositories/transfer_repository.dart';
 import 'package:mymoney/screens/accounts_manager_sheet.dart';
@@ -25,11 +32,15 @@ import 'package:mymoney/screens/autopay_screen.dart';
 import 'package:mymoney/screens/budget_screen.dart';
 import 'package:mymoney/screens/calendar_screen.dart';
 import 'package:mymoney/screens/emergency_screen.dart';
+import 'package:mymoney/screens/feedback_screen.dart';
+import 'package:mymoney/screens/finance_assistant_screen.dart';
 import 'package:mymoney/screens/investment_screen.dart';
 import 'package:mymoney/screens/more_screen.dart';
 import 'package:mymoney/screens/overview_screen.dart';
 import 'package:mymoney/screens/refund_tracker_screen.dart';
 import 'package:mymoney/screens/transactions_screen.dart';
+import 'package:mymoney/screens/suggestions_screen.dart';
+import 'package:mymoney/screens/terms_and_conditions_screen.dart';
 import 'package:mymoney/screens/trash_screen.dart';
 import 'package:mymoney/screens/tx_detector_settings_screen.dart';
 import 'package:mymoney/services/android_tx_detector_service.dart';
@@ -46,9 +57,12 @@ import 'package:mymoney/widgets/undo_delete_toast.dart';
 import 'package:mymoney/widgets/video_sidebar.dart';
 
 export 'package:mymoney/models/ui_transaction.dart';
-export 'package:mymoney/theme/app_theme.dart' show ThemeController, ThemePalette;
+export 'package:mymoney/theme/app_theme.dart'
+    show ThemeController, ThemePalette;
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await AppDatabase.initializePlatform();
   runApp(const MyMoneyApp());
 }
 
@@ -100,15 +114,14 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
         final activeAccount = _authService.currentAccount;
         Widget homeWidget;
         if (!_authService.isInitialized) {
-          homeWidget = Scaffold(
-            backgroundColor: palette.background,
-            body: Center(
-              child: CircularProgressIndicator(color: palette.accent),
-            ),
+          homeWidget = WelcomeSplashScreen(
+            key: const ValueKey('welcome_splash_bootstrap'),
+            authService: _authService,
+            isReady: false,
           );
         } else if (activeAccount == null) {
-          homeWidget = WelcomeAuthScreen(
-            key: const ValueKey('welcome_auth_screen'),
+          homeWidget = WelcomeSplashScreen(
+            key: const ValueKey('welcome_splash_screen'),
             authService: _authService,
           );
         } else {
@@ -119,33 +132,40 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
           );
         }
 
+        final routeName =
+            WidgetsBinding.instance.platformDispatcher.defaultRouteName;
         return MaterialApp(
           debugShowCheckedModeBanner: false,
-          title: 'My Money',
+          title: 'MyMoney',
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           supportedLocales: const [Locale('en', 'US')],
           theme: buildAppTheme(palette, Brightness.light),
           darkTheme: buildAppTheme(palette, Brightness.dark),
           themeMode: controller.mode,
-          onGenerateRoute: (_) => MaterialPageRoute(
-            builder: (_) => _authService.currentAccount == null
-                ? WelcomeAuthScreen(
-                    key: const ValueKey('welcome_auth_screen_route_guard'),
-                    authService: _authService,
-                  )
-                : MainScreen(
-                    key: ValueKey('main_${_authService.currentAccount!.id}'),
-                    controller: controller,
-                    authService: _authService,
-                  ),
+          // The normal home remains reactive to authentication changes. Only
+          // a browser that explicitly opens the recovery path gets a route.
+          home: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 320),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: homeWidget,
           ),
+          initialRoute: routeName == '/reset-password' ? routeName : null,
+          onGenerateRoute: (settings) {
+            if (settings.name == '/reset-password') {
+              return MaterialPageRoute(
+                settings: settings,
+                builder: (_) => ResetPasswordScreen(authService: _authService),
+              );
+            }
+            return null;
+          },
           onUnknownRoute: (_) => MaterialPageRoute(
-            builder: (_) => WelcomeAuthScreen(
-              key: const ValueKey('welcome_auth_screen_unknown_guard'),
+            builder: (_) => WelcomeSplashScreen(
+              key: const ValueKey('welcome_splash_screen_unknown_guard'),
               authService: _authService,
             ),
           ),
-          home: homeWidget,
         );
       },
     );
@@ -162,10 +182,12 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
 class MainScreen extends StatefulWidget {
   final ThemeController controller;
   final AuthService? authService;
+  final CloudSyncService? cloudSyncService;
   const MainScreen({
     super.key,
     required this.controller,
     this.authService,
+    this.cloudSyncService,
   });
 
   @override
@@ -174,6 +196,8 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   AuthService get _authService => widget.authService ?? AuthService.instance;
+  CloudSyncService get _cloudSyncService =>
+      widget.cloudSyncService ?? CloudSyncService.instance;
   int selectedIndex = 0;
   double _sidebarWidth = 242;
   bool _sidebarCollapsed = false;
@@ -189,6 +213,8 @@ class _MainScreenState extends State<MainScreen> {
   final TransactionRepository _transactionRepository = TransactionRepository();
   final TransferRepository _transferRepository = TransferRepository();
   final InvestmentRepository _investmentRepository = InvestmentRepository();
+  final SavingsGoalRepository _savingsGoalRepository = SavingsGoalRepository();
+  final AutopayRepository _autopayRepository = AutopayRepository();
   final BudgetRepository _budgetRepository = BudgetRepository();
   final BudgetAlertService _budgetAlertService = BudgetAlertService.instance;
   final AutopayAlertService _autopayAlertService = AutopayAlertService.instance;
@@ -201,14 +227,18 @@ class _MainScreenState extends State<MainScreen> {
   int _undoToastToken = 0;
   StreamSubscription<DetectedTransactionCandidate>? _txDetectorSub;
   BudgetRecord? _homeBudget;
+  SavingsGoal? _savingsGoal;
   bool _budgetOverviewLoading = true;
   String? _analysisInitialSection;
   String? _txSearchSeed;
   String? _investmentSearchSeed;
   String? _investmentInitialSectionMode;
+  int _investmentNavigationRequestId = 0;
 
   bool _isLoadingFinanceData = true;
   String? _loadError;
+  int _financeDataLoadGeneration = 0;
+  late int _cloudSyncDataRevision;
 
   double cashBalance = 0;
   double cardBalance = 0;
@@ -222,6 +252,7 @@ class _MainScreenState extends State<MainScreen> {
   final List<Transaction> transactions = [];
   final List<FinanceAccount> _accounts = [];
   final List<InvestmentHolding> _investmentHoldings = [];
+  final List<AutopayMandate> _autopayMandates = [];
   final Map<String, FinanceAccount> _accountsByType = {};
   final Set<String> _seenTxIds = {};
   final Set<String> _seenInvKeys = {};
@@ -238,12 +269,15 @@ class _MainScreenState extends State<MainScreen> {
     (icon: Icons.receipt_long_rounded, label: 'Transactions'),
     (icon: Icons.analytics_rounded, label: 'Analysis'),
     (icon: Icons.trending_up_rounded, label: 'Investment'),
+    (icon: Icons.lightbulb_outline_rounded, label: 'Suggestions'),
     (icon: Icons.grid_view_rounded, label: 'More'),
   ];
 
   @override
   void initState() {
     super.initState();
+    _cloudSyncDataRevision = _cloudSyncService.dataRevision;
+    _cloudSyncService.addListener(_onCloudSyncChanged);
     _budgetAlertService.onNotificationTap = () {
       if (mounted) _openBudget();
     };
@@ -254,13 +288,22 @@ class _MainScreenState extends State<MainScreen> {
     _initTxDetector();
   }
 
+  void _onCloudSyncChanged() {
+    final revision = _cloudSyncService.dataRevision;
+    if (revision == _cloudSyncDataRevision) return;
+    _cloudSyncDataRevision = revision;
+    unawaited(_loadFinanceData());
+  }
+
   String _holdingBadgeKey(InvestmentHolding h) =>
       '${h.assetType}|${h.symbol ?? ''}|${h.assetName}';
 
   Future<void> _loadSeenBadges() async {
     final prefs = await SharedPreferences.getInstance();
     final txKey = AccountStorageService.instance.scopedPrefKey(_prefSeenTxKey);
-    final invKey = AccountStorageService.instance.scopedPrefKey(_prefSeenInvKey);
+    final invKey = AccountStorageService.instance.scopedPrefKey(
+      _prefSeenInvKey,
+    );
     final txIds = prefs.getStringList(txKey) ?? const <String>[];
     final invKeys = prefs.getStringList(invKey) ?? const <String>[];
     if (!mounted) return;
@@ -283,7 +326,9 @@ class _MainScreenState extends State<MainScreen> {
 
   Future<void> _persistSeenInvKeys() async {
     final prefs = await SharedPreferences.getInstance();
-    final invKey = AccountStorageService.instance.scopedPrefKey(_prefSeenInvKey);
+    final invKey = AccountStorageService.instance.scopedPrefKey(
+      _prefSeenInvKey,
+    );
     await prefs.setStringList(invKey, _seenInvKeys.toList());
   }
 
@@ -311,6 +356,16 @@ class _MainScreenState extends State<MainScreen> {
     });
   }
 
+  void _openLiveMarketsFromHome() {
+    setState(() {
+      _investmentInitialSectionMode = 'Market Watch';
+      _investmentSearchSeed = null;
+      _investmentNavigationRequestId++;
+      selectedIndex = 3;
+      _markInvestmentsSeen();
+    });
+  }
+
   @override
   void dispose() {
     if (_pendingDeleteTx != null) {
@@ -322,6 +377,7 @@ class _MainScreenState extends State<MainScreen> {
       );
     }
     _txDetectorSub?.cancel();
+    _cloudSyncService.removeListener(_onCloudSyncChanged);
     super.dispose();
   }
 
@@ -363,8 +419,9 @@ class _MainScreenState extends State<MainScreen> {
 
   Future<void> _loadSidebarWidth() async {
     final prefs = await SharedPreferences.getInstance();
-    final widthKey =
-        AccountStorageService.instance.scopedPrefKey('mymoney_sidebar_width');
+    final widthKey = AccountStorageService.instance.scopedPrefKey(
+      'mymoney_sidebar_width',
+    );
     final savedWidth = prefs.getDouble(widthKey);
     if (!mounted || savedWidth == null) return;
     setState(() {
@@ -376,14 +433,74 @@ class _MainScreenState extends State<MainScreen> {
 
   Future<void> _saveSidebarWidth() async {
     final prefs = await SharedPreferences.getInstance();
-    final widthKey =
-        AccountStorageService.instance.scopedPrefKey('mymoney_sidebar_width');
+    final widthKey = AccountStorageService.instance.scopedPrefKey(
+      'mymoney_sidebar_width',
+    );
     await prefs.setDouble(widthKey, _sidebarWidth);
   }
 
   Future<void> _loadFinanceData() async {
+    final loadGeneration = ++_financeDataLoadGeneration;
     try {
-      var accounts = await _accountRepository.getAccounts();
+      final loadResults = await Future.wait<Object?>([
+        _accountRepository.getAccounts(),
+        _transactionRepository.getTransactions(),
+        _transferRepository
+            .getTransfers()
+            .then<Object?>((items) => items)
+            .catchError((Object error, StackTrace stackTrace) {
+              debugPrint('MYMONEY TRANSFERS LOAD ERROR: $error');
+              debugPrintStack(stackTrace: stackTrace);
+              return <FinanceTransfer>[];
+            }),
+        _investmentRepository
+            .getActivity()
+            .then<Object?>((items) => items)
+            .catchError((Object error, StackTrace stackTrace) {
+              debugPrint('MYMONEY INVESTMENT ACTIVITY LOAD ERROR: $error');
+              debugPrintStack(stackTrace: stackTrace);
+              return <InvestmentTransaction>[];
+            }),
+        _investmentRepository
+            .getHoldings()
+            .then<Object?>((items) => items)
+            .catchError((Object error, StackTrace stackTrace) {
+              debugPrint('MYMONEY INVESTMENT HOLDINGS LOAD ERROR: $error');
+              debugPrintStack(stackTrace: stackTrace);
+              return <InvestmentHolding>[];
+            }),
+        _savingsGoalRepository
+            .getPrimaryGoal()
+            .then<Object?>((goal) => goal)
+            .catchError((Object error, StackTrace stackTrace) {
+              debugPrint('MYMONEY SAVINGS GOAL LOAD ERROR: $error');
+              debugPrintStack(stackTrace: stackTrace);
+              return null;
+            }),
+        _autopayRepository
+            .getMandates()
+            .then<Object?>((items) => items)
+            .catchError((Object error, StackTrace stackTrace) {
+              debugPrint('MYMONEY AUTOPAY LOAD ERROR: $error');
+              debugPrintStack(stackTrace: stackTrace);
+              return <AutopayMandate>[];
+            }),
+      ]);
+
+      var accounts = loadResults[0] as List<FinanceAccount>;
+      final loadedTransactions = loadResults[1] as List<FinanceTransaction>;
+      final loadedTransfers = loadResults[2] as List<FinanceTransfer>;
+      final loadedInvestmentActivity =
+          loadResults[3] as List<InvestmentTransaction>;
+      final loadedInvestmentHoldings =
+          loadResults[4] as List<InvestmentHolding>;
+      final loadedSavingsGoal = loadResults[5] as SavingsGoal?;
+      final loadedAutopayMandates = loadResults[6] as List<AutopayMandate>;
+      final investedTotal = loadedInvestmentHoldings.fold<double>(
+        0.0,
+        (total, holding) => total + holding.investedAmount,
+      );
+
       if (accounts.isEmpty) {
         final starterAccounts = [
           const FinanceAccount(
@@ -409,38 +526,6 @@ class _MainScreenState extends State<MainScreen> {
           await _accountRepository.addAccount(account);
         }
         accounts = await _accountRepository.getAccounts();
-      }
-
-      final loadedTransactions = await _transactionRepository.getTransactions();
-
-      var loadedTransfers = <FinanceTransfer>[];
-      try {
-        loadedTransfers = await _transferRepository.getTransfers();
-      } catch (error, stackTrace) {
-        debugPrint('MYMONEY TRANSFERS LOAD ERROR: $error');
-        debugPrintStack(stackTrace: stackTrace);
-      }
-
-      var loadedInvestmentActivity = <InvestmentTransaction>[];
-      var investedTotal = 0.0;
-      try {
-        loadedInvestmentActivity = await _investmentRepository.getActivity();
-      } catch (error, stackTrace) {
-        debugPrint('MYMONEY INVESTMENT ACTIVITY LOAD ERROR: $error');
-        debugPrintStack(stackTrace: stackTrace);
-      }
-
-      var loadedInvestmentHoldings = <InvestmentHolding>[];
-      try {
-        loadedInvestmentHoldings =
-            await _investmentRepository.getHoldings();
-        investedTotal = loadedInvestmentHoldings.fold<double>(
-          0.0,
-          (total, holding) => total + holding.investedAmount,
-        );
-      } catch (error, stackTrace) {
-        debugPrint('MYMONEY INVESTMENT HOLDINGS LOAD ERROR: $error');
-        debugPrintStack(stackTrace: stackTrace);
       }
 
       final accountMap = <String, FinanceAccount>{};
@@ -524,7 +609,7 @@ class _MainScreenState extends State<MainScreen> {
         }
       }
 
-      if (!mounted) return;
+      if (!mounted || loadGeneration != _financeDataLoadGeneration) return;
       setState(() {
         _accounts
           ..clear()
@@ -532,6 +617,10 @@ class _MainScreenState extends State<MainScreen> {
         _investmentHoldings
           ..clear()
           ..addAll(loadedInvestmentHoldings);
+        _autopayMandates
+          ..clear()
+          ..addAll(loadedAutopayMandates);
+        _savingsGoal = loadedSavingsGoal;
         _accountsByType
           ..clear()
           ..addAll(accountMap);
@@ -579,8 +668,7 @@ class _MainScreenState extends State<MainScreen> {
               ...loadedTransfers.map((trf) {
                 final fromName =
                     accountById[trf.fromAccountId]?.name ?? 'Account';
-                final toName =
-                    accountById[trf.toAccountId]?.name ?? 'Account';
+                final toName = accountById[trf.toAccountId]?.name ?? 'Account';
                 final note = trf.description?.trim();
                 return Transaction(
                   id: trf.id,
@@ -606,12 +694,12 @@ class _MainScreenState extends State<MainScreen> {
         if (selectedIndex == 1) _markTransactionsSeen();
         if (selectedIndex == 3) _markInvestmentsSeen();
       });
-      await _loadBudgetOverview();
+      await _loadBudgetOverview(loadGeneration: loadGeneration);
       await _checkAutopayAlerts();
     } catch (error, stackTrace) {
       debugPrint('MYMONEY DATABASE ERROR: $error');
       debugPrintStack(stackTrace: stackTrace);
-      if (!mounted) return;
+      if (!mounted || loadGeneration != _financeDataLoadGeneration) return;
       setState(() {
         _isLoadingFinanceData = false;
         _loadError = error.toString();
@@ -619,7 +707,7 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
-  Future<void> _loadBudgetOverview() async {
+  Future<void> _loadBudgetOverview({required int loadGeneration}) async {
     try {
       final budgets = await _budgetRepository.getBudgets();
       final today = DateTime.now();
@@ -643,7 +731,7 @@ class _MainScreenState extends State<MainScreen> {
         return a.startDate.compareTo(b.startDate);
       });
       final fallback = budgets.isEmpty ? null : budgets.first;
-      if (!mounted) return;
+      if (!mounted || loadGeneration != _financeDataLoadGeneration) return;
       setState(() {
         _homeBudget = active.isNotEmpty ? active.first : fallback;
         _budgetOverviewLoading = false;
@@ -651,7 +739,7 @@ class _MainScreenState extends State<MainScreen> {
       await _checkBudgetAlerts();
     } catch (error) {
       debugPrint('MYMONEY BUDGET OVERVIEW ERROR: $error');
-      if (!mounted) return;
+      if (!mounted || loadGeneration != _financeDataLoadGeneration) return;
       setState(() {
         _homeBudget = null;
         _budgetOverviewLoading = false;
@@ -901,7 +989,29 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  void showAddTransaction() {
+  Future<void> _saveSavingsGoal({
+    String? id,
+    required String name,
+    required double targetAmount,
+    required double savedAmount,
+    DateTime? targetDate,
+  }) async {
+    final goal = await _savingsGoalRepository.saveGoal(
+      id: id,
+      name: name,
+      targetAmount: targetAmount,
+      savedAmount: savedAmount,
+      targetDate: targetDate,
+    );
+    if (mounted) setState(() => _savingsGoal = goal);
+  }
+
+  void showAddTransaction({
+    String? category,
+    String? method,
+    String? title,
+    bool isIncome = false,
+  }) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -910,6 +1020,10 @@ class _MainScreenState extends State<MainScreen> {
         accounts: _accounts,
         onSave: addTransaction,
         onSaveTransfer: _addTransfer,
+        initialMode: isIncome ? AddEntryMode.income : AddEntryMode.expense,
+        initialTitle: title,
+        initialCategory: category,
+        initialMethod: method,
         onSaveEmergency:
             ({
               required String title,
@@ -945,10 +1059,8 @@ class _MainScreenState extends State<MainScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: palette.card,
-      builder: (_) => AccountTransferSheet(
-        accounts: _accounts,
-        onSave: _addTransfer,
-      ),
+      builder: (_) =>
+          AccountTransferSheet(accounts: _accounts, onSave: _addTransfer),
     );
   }
 
@@ -1076,7 +1188,9 @@ class _MainScreenState extends State<MainScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not move selected transactions: $error')),
+          SnackBar(
+            content: Text('Could not move selected transactions: $error'),
+          ),
         );
       }
     }
@@ -1100,11 +1214,17 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   void _undoPendingDelete() {
-    if (_pendingDeleteTx == null && _pendingBulkDeleteIds == null) return;
+    final tx = _pendingDeleteTx;
+    final bulk = _pendingBulkDeleteIds;
+    if (tx == null && (bulk == null || bulk.isEmpty)) return;
     setState(() {
       _pendingDeleteTx = null;
       _pendingBulkDeleteIds = null;
     });
+    if (tx != null) unawaited(_commitPendingDelete(tx, reload: false));
+    if (bulk != null && bulk.isNotEmpty) {
+      unawaited(_commitPendingBulkDelete(bulk, reload: false));
+    }
   }
 
   Future<void> _deleteSelectedTransactions(List<String> ids) async {
@@ -1299,6 +1419,51 @@ class _MainScreenState extends State<MainScreen> {
         builder: (_) => AccountScreen(
           authService: _authService,
           palette: palette,
+          onOpenFeedback: _openFeedbackScreen,
+          onOpenTerms: _openTermsScreen,
+        ),
+      ),
+    );
+  }
+
+  FinanceSuggestionSnapshot _suggestionSnapshot() =>
+      FinanceSuggestionSnapshot.fromTransactions(
+        transactions: transactions,
+        monthlyIncome: monthlyIncome,
+        monthlyExpense: monthlyExpense,
+        remainingBalance: totalBalance,
+        budget: _homeBudget,
+        autopayMandates: _autopayMandates,
+        holdings: _investmentHoldings,
+      );
+
+  Future<void> _openTermsScreen() async {
+    await Navigator.of(context).push(
+      AnimatedScreenRoute(builder: (_) => const TermsAndConditionsScreen()),
+    );
+  }
+
+  Future<void> _openFeedbackScreen() async {
+    final account = _authService.currentAccount;
+    if (account == null) return;
+    await Navigator.of(context).push(
+      AnimatedScreenRoute(
+        builder: (_) => FeedbackScreen(account: account, palette: palette),
+      ),
+    );
+  }
+
+  Future<void> _openFinanceAssistant() async {
+    final account = _authService.currentAccount;
+    if (account == null) return;
+    await Navigator.of(context).push(
+      AnimatedScreenRoute(
+        builder: (_) => FinanceAssistantScreen(
+          account: account,
+          snapshot: _suggestionSnapshot(),
+          transactions: transactions,
+          palette: palette,
+          onOpenTerms: _openTermsScreen,
         ),
       ),
     );
@@ -1308,7 +1473,7 @@ class _MainScreenState extends State<MainScreen> {
     final shouldExit = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Exit My Money?'),
+        title: const Text('Exit MyMoney?'),
         content: const Text(
           'Your saved transactions and account data will remain safe. '
           'Are you sure you want to close the app?',
@@ -1353,7 +1518,7 @@ class _MainScreenState extends State<MainScreen> {
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
-                      'My Money',
+                      'MyMoney',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -1381,13 +1546,22 @@ class _MainScreenState extends State<MainScreen> {
               ),
             ),
           Tooltip(
-            message: 'Search anywhere in My Money',
+            message: 'Search anywhere in MyMoney',
             child: IconButton(
               visualDensity: VisualDensity.compact,
               onPressed: _openGlobalSearch,
               icon: const Icon(Icons.search_rounded, size: 20),
             ),
           ),
+          if (isDesktop)
+            Tooltip(
+              message: 'AI Finance Assistant',
+              child: IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: _openFinanceAssistant,
+                icon: const Icon(Icons.auto_awesome_outlined, size: 20),
+              ),
+            ),
           Tooltip(
             message: 'Record Emergency spend',
             child: IconButton(
@@ -1412,10 +1586,7 @@ class _MainScreenState extends State<MainScreen> {
               icon: const Icon(Icons.palette_outlined, size: 20),
             ),
           ),
-          GlobalAccountAvatar(
-            authService: _authService,
-            palette: palette,
-          ),
+          GlobalAccountAvatar(authService: _authService, palette: palette),
         ],
       ),
     );
@@ -1439,9 +1610,8 @@ class _MainScreenState extends State<MainScreen> {
           child: Center(
             child: Container(
               width: 2,
-              color: Theme.of(context).colorScheme.outline.withValues(
-                alpha: 0.35,
-              ),
+              color: Theme.of(context).colorScheme.outline
+                  .withValues(alpha: 0.35),
             ),
           ),
         ),
@@ -1497,9 +1667,7 @@ class _MainScreenState extends State<MainScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final unseenTxCount = !_seenStateLoaded
         ? 0
-        : visibleTransactions
-              .where((t) => !_seenTxIds.contains(t.id))
-              .length;
+        : visibleTransactions.where((t) => !_seenTxIds.contains(t.id)).length;
     final unseenInvCount = !_seenStateLoaded
         ? 0
         : _investmentHoldings
@@ -1512,11 +1680,18 @@ class _MainScreenState extends State<MainScreen> {
         label: 'Transactions',
         badgeCount: unseenTxCount > 0 ? unseenTxCount : null,
       ),
-      const VideoSidebarNavItem(icon: Icons.analytics_rounded, label: 'Analysis'),
+      const VideoSidebarNavItem(
+        icon: Icons.analytics_rounded,
+        label: 'Analysis',
+      ),
       VideoSidebarNavItem(
         icon: Icons.trending_up_rounded,
         label: 'Investment',
         badgeCount: unseenInvCount > 0 ? unseenInvCount : null,
+      ),
+      const VideoSidebarNavItem(
+        icon: Icons.lightbulb_outline_rounded,
+        label: 'Suggestions',
       ),
       const VideoSidebarNavItem(icon: Icons.grid_view_rounded, label: 'More'),
     ];
@@ -1550,7 +1725,8 @@ class _MainScreenState extends State<MainScreen> {
 
   List<Transaction> get visibleTransactions {
     final pendingIds = _pendingBulkDeleteIds?.toSet();
-    if (_pendingDeleteTx == null && (pendingIds == null || pendingIds.isEmpty)) {
+    if (_pendingDeleteTx == null &&
+        (pendingIds == null || pendingIds.isEmpty)) {
       return transactions;
     }
     return transactions.where((t) {
@@ -1567,8 +1743,8 @@ class _MainScreenState extends State<MainScreen> {
   @override
   Widget build(BuildContext context) {
     if (_authService.currentAccount == null) {
-      return WelcomeAuthScreen(
-        key: const ValueKey('main_screen_auth_guard'),
+      return WelcomeSplashScreen(
+        key: const ValueKey('main_screen_splash_guard'),
         authService: _authService,
       );
     }
@@ -1590,6 +1766,7 @@ class _MainScreenState extends State<MainScreen> {
         accounts: _accounts,
         homeBudget: _homeBudget,
         budgetOverviewLoading: _budgetOverviewLoading,
+        savingsGoal: _savingsGoal,
         recentTransactions: activeTransactions,
         onRetry: _loadFinanceData,
         onAddTransaction: showAddTransaction,
@@ -1602,6 +1779,9 @@ class _MainScreenState extends State<MainScreen> {
         onOpenAutopay: _openAutopay,
         onViewAllTransactions: () => _selectTab(1),
         onOpenInvestment: () => _selectTab(3),
+        onOpenLiveMarkets: _openLiveMarketsFromHome,
+        onQuickAddTransaction: showAddTransaction,
+        onSaveSavingsGoal: _saveSavingsGoal,
         onOpenCustomizeLayout: showThemeSettings,
         onEditEmergency: _editEmergencyTransaction,
         onDeleteTransaction: _deleteTransaction,
@@ -1643,11 +1823,31 @@ class _MainScreenState extends State<MainScreen> {
         onChanged: _loadFinanceData,
         initialSectionMode: _investmentInitialSectionMode,
         initialSearchQuery: _investmentSearchSeed,
+        navigationRequestId: _investmentNavigationRequestId,
+      ),
+      SuggestionsScreen(
+        palette: palette,
+        snapshot: _suggestionSnapshot(),
+        currency: currency,
+        onOpenBudget: _openBudget,
+        onOpenAutopay: _openAutopay,
+        onOpenCategory: (category) {
+          _txSearchSeed = category;
+          _selectTab(1);
+        },
+        onOpenTransactions: () {
+          _txSearchSeed = '';
+          _selectTab(1);
+        },
+        onOpenTerms: _openTermsScreen,
       ),
       MoreScreen(
         palette: palette,
         currentAccount: _authService.currentAccount,
         onOpenAccount: _openAccountScreen,
+        onOpenFeedback: _openFeedbackScreen,
+        onOpenTerms: _openTermsScreen,
+        onOpenAssistant: _openFinanceAssistant,
         onOpenStatementImport: _openStatementImport,
         onOpenManageAccounts: _openManageAccounts,
         onOpenRefunds: _openRefunds,
@@ -1752,6 +1952,8 @@ class _MainScreenState extends State<MainScreen> {
                 ? null
                 : NavigationBar(
                     selectedIndex: selectedIndex,
+                    labelBehavior:
+                        NavigationDestinationLabelBehavior.onlyShowSelected,
                     animationDuration: const Duration(milliseconds: 360),
                     onDestinationSelected: _selectTab,
                     backgroundColor: palette.card,
@@ -1772,6 +1974,17 @@ class _MainScreenState extends State<MainScreen> {
                     foregroundColor: Theme.of(context).colorScheme.onPrimary,
                     icon: const Icon(Icons.add),
                     label: const Text('Add Transaction'),
+                  )
+                : selectedIndex == 2 ||
+                      selectedIndex == 3 ||
+                      selectedIndex == 4 ||
+                      selectedIndex == 5
+                ? FloatingActionButton.small(
+                    tooltip: 'AI Finance Assistant',
+                    onPressed: _openFinanceAssistant,
+                    backgroundColor: palette.accent,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                    child: const Icon(Icons.auto_awesome_outlined),
                   )
                 : null,
           );

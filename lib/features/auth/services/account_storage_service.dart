@@ -7,7 +7,7 @@ import 'package:mymoney/features/auth/services/local_fs.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:sqflite/sqflite.dart';
 
 class VaultDirectoryRef {
   final String path;
@@ -21,7 +21,8 @@ class VaultFileRef {
   const VaultFileRef(this.path);
 
   Future<bool> exists() => LocalVaultFs.fileExists(path);
-  Future<String> readAsString() async => (await LocalVaultFs.readFile(path)) ?? '';
+  Future<String> readAsString() async =>
+      (await LocalVaultFs.readFile(path)) ?? '';
   Future<void> writeAsString(String contents) =>
       LocalVaultFs.writeFile(path, contents);
 }
@@ -77,10 +78,7 @@ class AccountStorageService {
   }
 
   Future<String> _fallbackDatabaseRootPath() async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
-      sqfliteFfiInit();
-      databaseFactory = databaseFactoryFfi;
-    }
+    await AppDatabase.initializePlatform();
     final dbRoot = await getDatabasesPath();
     final root = p.join(dbRoot, 'mymoney_storage');
     await LocalVaultFs.ensureDir(root);
@@ -123,7 +121,9 @@ class AccountStorageService {
 
   Future<Map<String, dynamic>> readAccountSettings(String accountId) async {
     final accDir = await accountDirectory(accountId);
-    final raw = await LocalVaultFs.readFile(p.join(accDir.path, 'settings.json'));
+    final raw = await LocalVaultFs.readFile(
+      p.join(accDir.path, 'settings.json'),
+    );
     if (raw == null) return {};
     try {
       return jsonDecode(raw) as Map<String, dynamic>;
@@ -164,10 +164,7 @@ class AccountStorageService {
 
   Future<String> legacyDatabasePath() async {
     if (kIsWeb) return 'mymoney.db';
-    if (defaultTargetPlatform == TargetPlatform.macOS) {
-      sqfliteFfiInit();
-      databaseFactory = databaseFactoryFfi;
-    }
+    await AppDatabase.initializePlatform();
     final dbDir = await getDatabasesPath();
     return p.join(dbDir, 'mymoney.db');
   }

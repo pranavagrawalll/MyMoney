@@ -1,10 +1,10 @@
-# MyMoney / My Money — Complete Project Handover
+# MyMoney — Complete Project Handover
 
 **Project status date:** 8 December 2026  
 **Document purpose:** Portable context pack for continuing development in a new ChatGPT conversation  
 **Primary implementation:** Flutter / Dart  
 **Current internal project identity:** `mymoney`  
-**Preferred user-facing name:** **My Money** (retain `mymoney` internally)
+**Preferred user-facing name:** **MyMoney** (retain `mymoney` internally)
 
 > **Status legend**  
 > **Code observed** = supported by a source file found in the saved project Library. It is evidence of code in a saved snapshot, not proof that the current local build runs or that the feature is production-ready.  
@@ -89,7 +89,7 @@ This is a reconstruction from available artifact timestamps, not a complete Git 
 - Main application `main.dart` saved with a dashboard, theme controller, account balances and navigation.
 - Investment screen and Market Watch screen/widget snapshots saved.
 - `widget_test.dart`, `transaction_repository_test.dart` and `app_database_test.dart` were saved.
-- `AndroidManifest.xml` declares Internet and Android 13+ notification permissions. Its app label is currently `mymoney`, not the preferred display text `My Money`.
+- `AndroidManifest.xml` declares Internet and Android 13+ notification permissions. Its saved app label was `mymoney`; the preferred display text is `MyMoney`.
 - Flutter environment export points to `/Users/localuser/Developer/mymoney`, Flutter root `/opt/homebrew/share/flutter`, Flutter 3.50.1 stable and Dart 3.14.0; build name 1.0.0, build number 1.
 
 ### 2 December 2026 — investment and market revisions
@@ -485,7 +485,7 @@ The current price manager's interval and cooldown logic is a starting point, not
 
 ## 12. UI/UX and branding requirements
 
-- User-facing name: **My Money** when a platform display-name setting supports it.
+- User-facing name: **MyMoney** when a platform display-name setting supports it.
 - Keep internal Flutter project/package/import/database identifiers as `mymoney` unless a platform requires a display-only change.
 - Saved Android manifest currently uses label `mymoney`; update display label later without casually renaming package/database paths.
 - Use a clean, professional style, clear text contrast and predictable spacing.
@@ -622,7 +622,7 @@ The current price manager's interval and cooldown logic is a starting point, not
 
 Paste or attach this handover report at the beginning of the new conversation, then use the following as operating instructions:
 
-> You are continuing development of my existing Flutter project MyMoney / My Money. Treat the attached handover as the project source of truth for requirements and prior decisions. Do not restart the project, redesign the architecture without reason, or ask me to repeat decisions already documented. Keep internal names/package/import/database paths as `mymoney`; use `My Money` only as the display name where supported. Preserve existing data and make a backup/checkpoint before risky edits. Before changing code, identify the actual current file/version and inspect the relevant source. Give complete replacement files or precise patch steps, not vague fragments. Do not ask me to upload the entire project repeatedly; request only the exact current files genuinely needed for the next task. After each meaningful change, provide commands to run `flutter analyze`, relevant tests and the target build, and help diagnose the exact output. Never claim a test/build passed unless its output confirms it. Respect the accounting invariant: Total Balance = Cash + Card + UPI; investments are separate; BUY reduces available money and is classified as investment expense where appropriate; emergency is excluded from normal budgets. Free market data only; no invented quotes or unsupported locations. Continue in small, verifiable steps and keep a concise change log.
+> You are continuing development of my existing Flutter project MyMoney. Treat the attached handover as the project source of truth for requirements and prior decisions. Do not restart the project, redesign the architecture without reason, or ask me to repeat decisions already documented. Keep internal names/package/import/database paths as `mymoney`; use `MyMoney` as the display name where supported. Preserve existing data and make a backup/checkpoint before risky edits. Before changing code, identify the actual current file/version and inspect the relevant source. Give complete replacement files or precise patch steps, not vague fragments. Do not ask me to upload the entire project repeatedly; request only the exact current files genuinely needed for the next task. After each meaningful change, provide commands to run `flutter analyze`, relevant tests and the target build, and help diagnose the exact output. Never claim a test/build passed unless its output confirms it. Respect the accounting invariant: Total Balance = Cash + Card + UPI; investments are separate; BUY reduces available money and is classified as investment expense where appropriate; emergency is excluded from normal budgets. Free market data only; no invented quotes or unsupported locations. Continue in small, verifiable steps and keep a concise change log.
 
 ### Suggested first message in the new chat
 

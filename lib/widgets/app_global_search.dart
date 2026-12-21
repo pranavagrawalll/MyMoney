@@ -127,7 +127,8 @@ List<GlobalSearchHit> queryMyMoneyApp({
     const GlobalSearchHit(
       kind: GlobalSearchKind.section,
       title: 'ETFs & Custom Stocks (Groww)',
-      subtitle: 'Market Watch • NIFTYBEES, GOLDBEES, TCS, RELIANCE & live lookup',
+      subtitle:
+          'Market Watch • NIFTYBEES, GOLDBEES, TCS, RELIANCE & live lookup',
       icon: Icons.candlestick_chart_rounded,
       targetTab: 3,
       subSectionHint: 'Market Watch',
@@ -188,7 +189,8 @@ List<GlobalSearchHit> queryMyMoneyApp({
         GlobalSearchHit(
           kind: GlobalSearchKind.account,
           title: '${acct.name} (${acct.type})',
-          subtitle: 'Account balance: $currency${acct.balance.toStringAsFixed(0)}',
+          subtitle:
+              'Account balance: $currency${acct.balance.toStringAsFixed(0)}',
           icon: acct.type == 'Card'
               ? Icons.credit_card
               : acct.type == 'UPI'
@@ -329,8 +331,7 @@ class _AppGlobalSearchDialogState extends State<_AppGlobalSearchDialog> {
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search_rounded),
-                  hintText:
-                      'Search transactions, stocks, budgets, refunds, themes...',
+                  hintText: 'Search transactions, stocks, budgets, refunds, themes...',
                   suffixIcon: _controller.text.isNotEmpty
                       ? IconButton(
                           tooltip: 'Clear search',
@@ -360,7 +361,7 @@ class _AppGlobalSearchDialogState extends State<_AppGlobalSearchDialog> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'No exact matches in My Money.',
+                              'No exact matches in MyMoney.',
                               style: theme.textTheme.bodyMedium,
                             ),
                           ],

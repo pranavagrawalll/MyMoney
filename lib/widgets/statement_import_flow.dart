@@ -209,33 +209,28 @@ Future<StatementImportMode?> showStatementImportModeDialog(
               icon: Icons.playlist_add_check_rounded,
               color: const Color(0xFF159B70),
               title: 'Auto feed',
-              subtitle:
-                  'Smart-sort categories, review duplicates, pick Cash / Card / UPI, and import directly into My Money.',
-              onTap: () => Navigator.of(
-                dialogContext,
-              ).pop(StatementImportMode.autoFeed),
+              subtitle: 'Smart-sort categories, review duplicates, pick Cash / Card / UPI, and import directly into MyMoney.',
+              onTap: () =>
+                  Navigator.of(dialogContext).pop(StatementImportMode.autoFeed),
             ),
             const SizedBox(height: 10),
             _ModeOptionCard(
               icon: Icons.analytics_outlined,
               color: const Color(0xFF2878B5),
               title: 'Analyse',
-              subtitle:
-                  'Review smart-sorted categories, generate visual charts & export PDF without changing any balances.',
-              onTap: () => Navigator.of(
-                dialogContext,
-              ).pop(StatementImportMode.analyse),
+              subtitle: 'Review smart-sorted categories, generate visual charts & export PDF without changing any balances.',
+              onTap: () =>
+                  Navigator.of(dialogContext).pop(StatementImportMode.analyse),
             ),
             const SizedBox(height: 10),
             _ModeOptionCard(
               icon: Icons.close_rounded,
               color: const Color(0xFF6B7280),
               title: 'Do nothing',
-              subtitle:
-                  'Close this file without importing transactions or running analysis.',
-              onTap: () => Navigator.of(
-                dialogContext,
-              ).pop(StatementImportMode.doNothing),
+              subtitle: 'Close this file without importing transactions or running analysis.',
+              onTap: () =>
+                  Navigator.of(dialogContext)
+                      .pop(StatementImportMode.doNothing),
             ),
           ],
         ),
@@ -339,52 +334,53 @@ class _StatementCategoryReviewScreenState
                           elevation: 0,
                           margin: const EdgeInsets.only(bottom: 10),
                           child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      tx.title,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 14.5,
+                            padding: const EdgeInsets.all(12),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        tx.title,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 14.5,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '${_fmtDate(tx.date)} • ${tx.isIncome ? '+' : '-'}₹${tx.amount.toStringAsFixed(0)}',
-                                      style: theme.textTheme.bodySmall,
-                                    ),
-                                  ],
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${_fmtDate(tx.date)} • ${tx.isIncome ? '+' : '-'}₹${tx.amount.toStringAsFixed(0)}',
+                                        style: theme.textTheme.bodySmall,
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              DropdownButton<String>(
-                                value: tx.category,
-                                isDense: true,
-                                items: cats
-                                    .map(
-                                      (c) => DropdownMenuItem(
-                                        value: c,
-                                        child: Text(c),
-                                      ),
-                                    )
-                                    .toList(),
-                                onChanged: (val) {
-                                  if (val != null) {
-                                    setState(() {
-                                      _rows[idx] = tx.copyWith(category: val);
-                                    });
-                                  }
-                                },
-                              ),
-                            ],
+                                const SizedBox(width: 8),
+                                DropdownButton<String>(
+                                  value: tx.category,
+                                  isDense: true,
+                                  items: cats
+                                      .map(
+                                        (c) => DropdownMenuItem(
+                                          value: c,
+                                          child: Text(c),
+                                        ),
+                                      )
+                                      .toList(),
+                                  onChanged: (val) {
+                                    if (val != null) {
+                                      setState(() {
+                                        _rows[idx] = tx.copyWith(category: val);
+                                      });
+                                    }
+                                  },
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
                       );
                     },
                   ),
@@ -578,7 +574,9 @@ class _StatementAutoFeedReviewScreenState
       );
       if (tx.suggestedMethod != null) {
         final suggested = selectable.where(
-          (a) => _methodLabel(a).toLowerCase() == tx.suggestedMethod!.toLowerCase(),
+          (a) =>
+              _methodLabel(a).toLowerCase() ==
+              tx.suggestedMethod!.toLowerCase(),
         );
         if (suggested.isNotEmpty) {
           item.accountOverrideId = suggested.first.id;
@@ -588,12 +586,13 @@ class _StatementAutoFeedReviewScreenState
     }).toList();
   }
 
-  String _methodLabel(FinanceAccount account) => switch (account.type.toLowerCase()) {
-    'cash' => 'Cash',
-    'card' => 'Card',
-    'upi' => 'UPI',
-    _ => account.name,
-  };
+  String _methodLabel(FinanceAccount account) =>
+      switch (account.type.toLowerCase()) {
+        'cash' => 'Cash',
+        'card' => 'Card',
+        'upi' => 'UPI',
+        _ => account.name,
+      };
 
   FinanceAccount _accountFor(_ReviewRowItem item) {
     final targetId = item.accountOverrideId ?? _defaultAccountId;
@@ -628,8 +627,7 @@ class _StatementAutoFeedReviewScreenState
       .where((i) => i.resolution == DuplicateResolution.replaceExisting)
       .length;
 
-  int get _duplicateCount =>
-      _items.where((i) => i.isFlaggedDuplicate).length;
+  int get _duplicateCount => _items.where((i) => i.isFlaggedDuplicate).length;
 
   int get _skippedCount =>
       _items.where((i) => i.resolution == DuplicateResolution.skip).length;
@@ -742,9 +740,7 @@ class _StatementAutoFeedReviewScreenState
     final otherCategoryCount = _items.length - autoSortedCount;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Review Statement Import'),
-      ),
+      appBar: AppBar(title: const Text('Review Statement Import')),
       body: Column(
         children: [
           Container(
@@ -753,7 +749,9 @@ class _StatementAutoFeedReviewScreenState
             decoration: BoxDecoration(
               color: widget.cardColor,
               border: Border(
-                bottom: BorderSide(color: theme.dividerColor.withValues(alpha: 0.5)),
+                bottom: BorderSide(
+                  color: theme.dividerColor.withValues(alpha: 0.5),
+                ),
               ),
             ),
             child: Column(
@@ -807,7 +805,8 @@ class _StatementAutoFeedReviewScreenState
                       ),
                     Chip(
                       label: Text('$_readyInsertCount New'),
-                      backgroundColor: const Color(0xFF159B70).withValues(alpha: 0.14),
+                      backgroundColor: const Color(0xFF159B70)
+                          .withValues(alpha: 0.14),
                     ),
                     if (_duplicateCount > 0)
                       Chip(
@@ -840,7 +839,8 @@ class _StatementAutoFeedReviewScreenState
                           onPressed: () => setState(() {
                             for (final i in _items) {
                               if (i.isFlaggedDuplicate) {
-                                i.resolution = DuplicateResolution.replaceExisting;
+                                i.resolution =
+                                    DuplicateResolution.replaceExisting;
                               }
                             }
                           }),
@@ -877,175 +877,187 @@ class _StatementAutoFeedReviewScreenState
                       borderRadius: BorderRadius.circular(14),
                       side: BorderSide(
                         color: item.isFlaggedDuplicate
-                          ? Colors.amber.shade700.withValues(alpha: 0.55)
-                          : theme.dividerColor.withValues(alpha: 0.35),
+                            ? Colors.amber.shade700.withValues(alpha: 0.55)
+                            : theme.dividerColor.withValues(alpha: 0.35),
+                      ),
                     ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (!item.isFlaggedDuplicate)
-                              Checkbox(
-                                value: !isSkipped,
-                                onChanged: (checked) {
-                                  setState(() {
-                                    item.resolution = (checked ?? false)
-                                        ? DuplicateResolution.importNew
-                                        : DuplicateResolution.skip;
-                                  });
-                                },
-                              ),
-                            Expanded(
-                              child: InkWell(
-                                onTap: () => _editTitle(item),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Flexible(
-                                          child: Text(
-                                            item.title,
-                                            style: TextStyle(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w700,
-                                              decoration: isSkipped
-                                                  ? TextDecoration.lineThrough
-                                                  : null,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (!item.isFlaggedDuplicate)
+                                Checkbox(
+                                  value: !isSkipped,
+                                  onChanged: (checked) {
+                                    setState(() {
+                                      item.resolution = (checked ?? false)
+                                          ? DuplicateResolution.importNew
+                                          : DuplicateResolution.skip;
+                                    });
+                                  },
+                                ),
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () => _editTitle(item),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              item.title,
+                                              style: TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w700,
+                                                decoration: isSkipped
+                                                    ? TextDecoration.lineThrough
+                                                    : null,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Icon(
-                                          Icons.edit_outlined,
-                                          size: 14,
-                                          color: theme.colorScheme.onSurfaceVariant,
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '${_fmtDate(parsed.date)} • ${parsed.rawDescription}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.bodySmall?.copyWith(
-                                        color: theme.colorScheme.onSurfaceVariant,
+                                          const SizedBox(width: 4),
+                                          Icon(
+                                            Icons.edit_outlined,
+                                            size: 14,
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                        ],
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              '${parsed.isIncome ? '+' : '-'}₹${parsed.amount.toStringAsFixed(2)}',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: parsed.isIncome
-                                    ? const Color(0xFF159B70)
-                                    : const Color(0xFFE16D55),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 6,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            DropdownButton<String>(
-                              value: item.category,
-                              isDense: true,
-                              items: categories
-                                  .map(
-                                    (c) => DropdownMenuItem(
-                                      value: c,
-                                      child: Text(c),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: (v) {
-                                if (v != null) setState(() => item.category = v);
-                              },
-                            ),
-                            DropdownButton<String>(
-                              value: selectable.any((a) => a.id == effectiveAcctId)
-                                  ? effectiveAcctId
-                                  : selectable.first.id,
-                              isDense: true,
-                              items: selectable
-                                  .map(
-                                    (a) => DropdownMenuItem(
-                                      value: a.id,
-                                      child: Text(_methodLabel(a)),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: (v) {
-                                if (v != null) {
-                                  setState(() => item.accountOverrideId = v);
-                                }
-                              },
-                            ),
-                          ],
-                        ),
-                        if (item.isFlaggedDuplicate) ...[
-                          const SizedBox(height: 10),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: Colors.amber.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Possible duplicate (${item.matches.first.isExactDate ? 'exact date' : '±1 day match'}): '
-                                  '"${item.matches.first.existing.title}" on ${_fmtDate(item.matches.first.existing.date)} '
-                                  '(₹${item.matches.first.existing.amount.toStringAsFixed(2)})',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${_fmtDate(parsed.date)} • ${parsed.rawDescription}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                const SizedBox(height: 8),
-                                SegmentedButton<DuplicateResolution>(
-                                  segments: const [
-                                    ButtonSegment(
-                                      value: DuplicateResolution.skip,
-                                      label: Text('Skip'),
-                                    ),
-                                    ButtonSegment(
-                                      value: DuplicateResolution.importAnyway,
-                                      label: Text('Import Anyway'),
-                                    ),
-                                    ButtonSegment(
-                                      value: DuplicateResolution.replaceExisting,
-                                      label: Text('Replace Existing'),
-                                    ),
-                                  ],
-                                  selected: {item.resolution},
-                                  onSelectionChanged: (value) => setState(
-                                    () => item.resolution = value.first,
-                                  ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                '${parsed.isIncome ? '+' : '-'}₹${parsed.amount.toStringAsFixed(2)}',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: parsed.isIncome
+                                      ? const Color(0xFF159B70)
+                                      : const Color(0xFFE16D55),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              DropdownButton<String>(
+                                value: item.category,
+                                isDense: true,
+                                items: categories
+                                    .map(
+                                      (c) => DropdownMenuItem(
+                                        value: c,
+                                        child: Text(c),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (v) {
+                                  if (v != null) {
+                                    setState(() => item.category = v);
+                                  }
+                                },
+                              ),
+                              DropdownButton<String>(
+                                value:
+                                    selectable.any(
+                                      (a) => a.id == effectiveAcctId,
+                                    )
+                                    ? effectiveAcctId
+                                    : selectable.first.id,
+                                isDense: true,
+                                items: selectable
+                                    .map(
+                                      (a) => DropdownMenuItem(
+                                        value: a.id,
+                                        child: Text(_methodLabel(a)),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (v) {
+                                  if (v != null) {
+                                    setState(() => item.accountOverrideId = v);
+                                  }
+                                },
+                              ),
+                            ],
+                          ),
+                          if (item.isFlaggedDuplicate) ...[
+                            const SizedBox(height: 10),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: Colors.amber.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Possible duplicate (${item.matches.first.isExactDate ? 'exact date' : '±1 day match'}): '
+                                    '"${item.matches.first.existing.title}" on ${_fmtDate(item.matches.first.existing.date)} '
+                                    '(₹${item.matches.first.existing.amount.toStringAsFixed(2)})',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  SegmentedButton<DuplicateResolution>(
+                                    segments: const [
+                                      ButtonSegment(
+                                        value: DuplicateResolution.skip,
+                                        label: Text('Skip'),
+                                      ),
+                                      ButtonSegment(
+                                        value: DuplicateResolution.importAnyway,
+                                        label: Text('Import Anyway'),
+                                      ),
+                                      ButtonSegment(
+                                        value:
+                                            DuplicateResolution.replaceExisting,
+                                        label: Text('Replace Existing'),
+                                      ),
+                                    ],
+                                    selected: {item.resolution},
+                                    onSelectionChanged: (value) => setState(
+                                      () => item.resolution = value.first,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
-                ),
                 );
               },
             ),
@@ -1057,7 +1069,9 @@ class _StatementAutoFeedReviewScreenState
               decoration: BoxDecoration(
                 color: widget.cardColor,
                 border: Border(
-                  top: BorderSide(color: theme.dividerColor.withValues(alpha: 0.5)),
+                  top: BorderSide(
+                    color: theme.dividerColor.withValues(alpha: 0.5),
+                  ),
                 ),
               ),
               child: Row(
@@ -1079,7 +1093,8 @@ class _StatementAutoFeedReviewScreenState
                     ),
                   ),
                   FilledButton.icon(
-                    onPressed: (_saving || (_readyInsertCount + _replaceCount == 0))
+                    onPressed:
+                        (_saving || (_readyInsertCount + _replaceCount == 0))
                         ? null
                         : _commitImport,
                     icon: _saving
@@ -1089,7 +1104,9 @@ class _StatementAutoFeedReviewScreenState
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.check_circle_outline),
-                    label: Text('Import (${_readyInsertCount + _replaceCount})'),
+                    label: Text(
+                      'Import (${_readyInsertCount + _replaceCount})',
+                    ),
                   ),
                 ],
               ),

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/widgets/charts/chart_zoom_controller.dart';
 
@@ -10,7 +11,7 @@ typedef ZoomableChartBuilder = Widget Function(
   int? hoveredVisibleIndex,
 );
 
-/// Universal zoom/pan/inspect wrapper for My Money charts.
+/// Universal zoom/pan/inspect wrapper for MyMoney charts.
 ///
 /// Supports:
 /// - Touch & trackpad pinch-to-zoom (`onScaleUpdate` / `PointerScaleEvent`)
@@ -32,7 +33,8 @@ class InteractiveChartViewport extends StatefulWidget {
     ChartVisibleWindow window,
     int visibleIndex,
     double anchorFractionX,
-  )? tooltipBuilder;
+  )?
+  tooltipBuilder;
   final String? title;
   final String? subtitle;
   final bool showZoomControls;
@@ -64,6 +66,7 @@ class InteractiveChartViewport extends StatefulWidget {
 class _InteractiveChartViewportState extends State<InteractiveChartViewport> {
   late ChartZoomController _internalController;
   int? _hoveredVisibleIndex;
+  bool _announceSelectedPoint = false;
   double _lastScale = 1.0;
   double? _lastPanFocalX;
   bool _isPinching = false;
@@ -99,12 +102,24 @@ class _InteractiveChartViewportState extends State<InteractiveChartViewport> {
     if (window.visibleCount == 1) return 0;
     final frac = ((localX - widget.leftPlotInset) / _plotWidth(totalWidth))
         .clamp(0.0, 0.99999);
-    return (frac * window.visibleCount).floor().clamp(0, window.visibleCount - 1);
+    return (frac * window.visibleCount).floor().clamp(
+      0,
+      window.visibleCount - 1,
+    );
   }
 
-  void _updateHover(int? visIdx, ChartVisibleWindow window) {
-    if (visIdx == _hoveredVisibleIndex) return;
-    setState(() => _hoveredVisibleIndex = visIdx);
+  void _updateHover(
+    int? visIdx,
+    ChartVisibleWindow window, {
+    bool announce = false,
+  }) {
+    if (visIdx == _hoveredVisibleIndex && announce == _announceSelectedPoint) {
+      return;
+    }
+    setState(() {
+      _hoveredVisibleIndex = visIdx;
+      _announceSelectedPoint = announce;
+    });
     if (widget.onGlobalIndexChanged != null) {
       if (visIdx == null || window.visibleCount <= 0) {
         widget.onGlobalIndexChanged!(null);
@@ -114,6 +129,25 @@ class _InteractiveChartViewportState extends State<InteractiveChartViewport> {
         );
       }
     }
+  }
+
+  int? _selectedGlobalIndex(ChartVisibleWindow window) {
+    final visibleIndex = _hoveredVisibleIndex;
+    if (visibleIndex == null || visibleIndex >= window.visibleCount) {
+      return null;
+    }
+    return window.startIndex + visibleIndex;
+  }
+
+  void _selectAccessiblePoint(int direction, ChartVisibleWindow window) {
+    if (window.visibleCount == 0) return;
+    final selectedIndex = _selectedGlobalIndex(window);
+    final nextIndex = selectedIndex == null
+        ? (direction > 0 ? window.startIndex : window.endIndex)
+        : (selectedIndex + direction)
+              .clamp(window.startIndex, window.endIndex)
+              .toInt();
+    _updateHover(nextIndex - window.startIndex, window, announce: true);
   }
 
   @override
@@ -126,12 +160,14 @@ class _InteractiveChartViewportState extends State<InteractiveChartViewport> {
           widget.itemCount,
           minVisibleItems: widget.minVisibleItems,
         );
-        final activeVisibleIdx = _hoveredVisibleIndex != null &&
+        final activeVisibleIdx =
+            _hoveredVisibleIndex != null &&
                 _hoveredVisibleIndex! < window.visibleCount
             ? _hoveredVisibleIndex
             : null;
         final canZoomOut = _zoom.isZoomed;
         final canZoomIn = window.visibleCount > widget.minVisibleItems;
+        final selectedGlobalIndex = _selectedGlobalIndex(window);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -193,9 +229,9 @@ class _InteractiveChartViewportState extends State<InteractiveChartViewport> {
                               icon: Icons.remove_rounded,
                               onPressed: canZoomOut
                                   ? () => _zoom.zoomOut(
-                                        totalCount: widget.itemCount,
-                                        minVisibleItems: widget.minVisibleItems,
-                                      )
+                                      totalCount: widget.itemCount,
+                                      minVisibleItems: widget.minVisibleItems,
+                                    )
                                   : null,
                             ),
                             Padding(
@@ -217,9 +253,9 @@ class _InteractiveChartViewportState extends State<InteractiveChartViewport> {
                               icon: Icons.add_rounded,
                               onPressed: canZoomIn
                                   ? () => _zoom.zoomIn(
-                                        totalCount: widget.itemCount,
-                                        minVisibleItems: widget.minVisibleItems,
-                                      )
+                                      totalCount: widget.itemCount,
+                                      minVisibleItems: widget.minVisibleItems,
+                                    )
                                   : null,
                             ),
                             if (_zoom.isZoomed)
@@ -240,171 +276,195 @@ class _InteractiveChartViewportState extends State<InteractiveChartViewport> {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final width = constraints.maxWidth;
-                  return Listener(
-                    onPointerSignal: (event) {
-                      if (widget.itemCount <= 1) return;
-                      if (event is PointerScrollEvent) {
-                        final dy = event.scrollDelta.dy;
-                        final dx = event.scrollDelta.dx;
-                        final isVertical = dy.abs() >= dx.abs();
-                        // Do not hijack unzoomed downward page scroll on desktop.
-                        if (isVertical && !_zoom.isZoomed && dy > 0) {
-                          return;
-                        }
-                        GestureBinding.instance.pointerSignalResolver.register(
-                          event,
-                          (resolved) {
-                            final scroll = resolved as PointerScrollEvent;
-                            if (scroll.scrollDelta.dy.abs() >=
-                                scroll.scrollDelta.dx.abs()) {
-                              final deltaY = scroll.scrollDelta.dy;
-                              if (deltaY == 0) return;
-                              final focal = _fractionForX(
-                                scroll.localPosition.dx,
-                                width,
-                              );
-                              // Scroll up (< 0) zooms in; scroll down (> 0) zooms out.
-                              final factor = deltaY < 0 ? 1.18 : 1.0 / 1.18;
-                              _zoom.zoomBy(
-                                factor,
-                                focalFraction: focal,
-                                totalCount: widget.itemCount,
-                                minVisibleItems: widget.minVisibleItems,
-                              );
-                            } else if (_zoom.isZoomed &&
-                                scroll.scrollDelta.dx != 0) {
-                              final dxFrac =
-                                  (scroll.scrollDelta.dx / _plotWidth(width)) *
+                  return Semantics(
+                    key: const Key('interactive-chart-data-semantics'),
+                    container: true,
+                    label: widget.title == null
+                        ? 'Interactive chart'
+                        : '${widget.title} chart',
+                    value: selectedGlobalIndex == null
+                        ? widget.subtitle ?? '${widget.itemCount} data points'
+                        : 'Data point ${selectedGlobalIndex + 1} of ${widget.itemCount}',
+                    hint: widget.itemCount > 1
+                        ? 'Use the previous and next data point accessibility actions to inspect the chart.'
+                        : null,
+                    liveRegion: _announceSelectedPoint,
+                    customSemanticsActions: widget.itemCount > 1
+                        ? {
+                            CustomSemanticsAction(
+                              label: 'Select previous data point',
+                            ): () =>
+                                _selectAccessiblePoint(-1, window),
+                            CustomSemanticsAction(
+                              label: 'Select next data point',
+                            ): () =>
+                                _selectAccessiblePoint(1, window),
+                          }
+                        : const {},
+                    child: Listener(
+                      onPointerSignal: (event) {
+                        if (widget.itemCount <= 1) return;
+                        if (event is PointerScrollEvent) {
+                          final dy = event.scrollDelta.dy;
+                          final dx = event.scrollDelta.dx;
+                          final isVertical = dy.abs() >= dx.abs();
+                          // Do not hijack unzoomed downward page scroll on desktop.
+                          if (isVertical && !_zoom.isZoomed && dy > 0) {
+                            return;
+                          }
+                          GestureBinding.instance.pointerSignalResolver
+                              .register(event, (resolved) {
+                                final scroll = resolved as PointerScrollEvent;
+                                if (scroll.scrollDelta.dy.abs() >=
+                                    scroll.scrollDelta.dx.abs()) {
+                                  final deltaY = scroll.scrollDelta.dy;
+                                  if (deltaY == 0) return;
+                                  final focal = _fractionForX(
+                                    scroll.localPosition.dx,
+                                    width,
+                                  );
+                                  // Scroll up (< 0) zooms in; scroll down (> 0) zooms out.
+                                  final factor = deltaY < 0 ? 1.18 : 1.0 / 1.18;
+                                  _zoom.zoomBy(
+                                    factor,
+                                    focalFraction: focal,
+                                    totalCount: widget.itemCount,
+                                    minVisibleItems: widget.minVisibleItems,
+                                  );
+                                } else if (_zoom.isZoomed &&
+                                    scroll.scrollDelta.dx != 0) {
+                                  final dxFrac =
+                                      (scroll.scrollDelta.dx /
+                                          _plotWidth(width)) *
                                       _zoom.span;
-                              _zoom.panByFraction(dxFrac);
-                            }
-                          },
-                        );
-                      } else if (event is PointerScaleEvent) {
-                        GestureBinding.instance.pointerSignalResolver.register(
-                          event,
-                          (resolved) {
-                            final scaleEvent = resolved as PointerScaleEvent;
-                            if (scaleEvent.scale.isFinite &&
-                                scaleEvent.scale > 0) {
-                              final focal = _fractionForX(
-                                scaleEvent.localPosition.dx,
-                                width,
-                              );
-                              _zoom.zoomBy(
-                                scaleEvent.scale,
-                                focalFraction: focal,
-                                totalCount: widget.itemCount,
-                                minVisibleItems: widget.minVisibleItems,
-                              );
-                            }
-                          },
-                        );
-                      }
-                    },
-                    child: MouseRegion(
-                      cursor: _zoom.isZoomed
-                          ? SystemMouseCursors.grab
-                          : SystemMouseCursors.precise,
-                      onExit: (_) => _updateHover(null, window),
-                      onHover: (event) {
-                        _updateHover(
-                          _visibleIndexForX(
-                            event.localPosition.dx,
-                            width,
-                            window,
-                          ),
-                          window,
-                        );
+                                  _zoom.panByFraction(dxFrac);
+                                }
+                              });
+                        } else if (event is PointerScaleEvent) {
+                          GestureBinding.instance.pointerSignalResolver
+                              .register(event, (resolved) {
+                                final scaleEvent =
+                                    resolved as PointerScaleEvent;
+                                if (scaleEvent.scale.isFinite &&
+                                    scaleEvent.scale > 0) {
+                                  final focal = _fractionForX(
+                                    scaleEvent.localPosition.dx,
+                                    width,
+                                  );
+                                  _zoom.zoomBy(
+                                    scaleEvent.scale,
+                                    focalFraction: focal,
+                                    totalCount: widget.itemCount,
+                                    minVisibleItems: widget.minVisibleItems,
+                                  );
+                                }
+                              });
+                        }
                       },
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTapDown: (details) => _updateHover(
-                          _visibleIndexForX(
-                            details.localPosition.dx,
-                            width,
+                      child: MouseRegion(
+                        cursor: _zoom.isZoomed
+                            ? SystemMouseCursors.grab
+                            : SystemMouseCursors.precise,
+                        onExit: (_) => _updateHover(null, window),
+                        onHover: (event) {
+                          _updateHover(
+                            _visibleIndexForX(
+                              event.localPosition.dx,
+                              width,
+                              window,
+                            ),
+                            window,
+                          );
+                        },
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTapDown: (details) => _updateHover(
+                            _visibleIndexForX(
+                              details.localPosition.dx,
+                              width,
+                              window,
+                            ),
                             window,
                           ),
-                          window,
-                        ),
-                        onDoubleTap: _zoom.isZoomed
-                            ? _zoom.reset
-                            : () => _zoom.zoomIn(
+                          onDoubleTap: _zoom.isZoomed
+                              ? _zoom.reset
+                              : () => _zoom.zoomIn(
                                   totalCount: widget.itemCount,
                                   minVisibleItems: widget.minVisibleItems,
                                 ),
-                        onScaleStart: (details) {
-                          _lastScale = 1.0;
-                          _lastPanFocalX = details.localFocalPoint.dx;
-                          _isPinching = details.pointerCount >= 2;
-                        },
-                        onScaleUpdate: (details) {
-                          if (details.pointerCount >= 2 ||
-                              (details.scale - 1.0).abs() > 0.015) {
-                            _isPinching = true;
-                            final stepScale = details.scale / _lastScale;
-                            _lastScale = details.scale;
-                            if (stepScale.isFinite && stepScale > 0) {
-                              final focal = _fractionForX(
-                                details.localFocalPoint.dx,
-                                width,
-                              );
-                              _zoom.zoomBy(
-                                stepScale,
-                                focalFraction: focal,
-                                totalCount: widget.itemCount,
-                                minVisibleItems: widget.minVisibleItems,
+                          onScaleStart: (details) {
+                            _lastScale = 1.0;
+                            _lastPanFocalX = details.localFocalPoint.dx;
+                            _isPinching = details.pointerCount >= 2;
+                          },
+                          onScaleUpdate: (details) {
+                            if (details.pointerCount >= 2 ||
+                                (details.scale - 1.0).abs() > 0.015) {
+                              _isPinching = true;
+                              final stepScale = details.scale / _lastScale;
+                              _lastScale = details.scale;
+                              if (stepScale.isFinite && stepScale > 0) {
+                                final focal = _fractionForX(
+                                  details.localFocalPoint.dx,
+                                  width,
+                                );
+                                _zoom.zoomBy(
+                                  stepScale,
+                                  focalFraction: focal,
+                                  totalCount: widget.itemCount,
+                                  minVisibleItems: widget.minVisibleItems,
+                                );
+                              }
+                              return;
+                            }
+                            if (!_isPinching && _zoom.isZoomed) {
+                              final prevX =
+                                  _lastPanFocalX ?? details.localFocalPoint.dx;
+                              final dx = details.localFocalPoint.dx - prevX;
+                              _lastPanFocalX = details.localFocalPoint.dx;
+                              final deltaFrac =
+                                  -(dx / _plotWidth(width)) * _zoom.span;
+                              _zoom.panByFraction(deltaFrac);
+                            } else if (!_isPinching) {
+                              _updateHover(
+                                _visibleIndexForX(
+                                  details.localFocalPoint.dx,
+                                  width,
+                                  window,
+                                ),
+                                window,
                               );
                             }
-                            return;
-                          }
-                          if (!_isPinching && _zoom.isZoomed) {
-                            final prevX =
-                                _lastPanFocalX ?? details.localFocalPoint.dx;
-                            final dx = details.localFocalPoint.dx - prevX;
-                            _lastPanFocalX = details.localFocalPoint.dx;
-                            final deltaFrac =
-                                -(dx / _plotWidth(width)) * _zoom.span;
-                            _zoom.panByFraction(deltaFrac);
-                          } else if (!_isPinching) {
-                            _updateHover(
-                              _visibleIndexForX(
-                                details.localFocalPoint.dx,
-                                width,
-                                window,
+                          },
+                          onScaleEnd: (_) {
+                            _lastScale = 1.0;
+                            _lastPanFocalX = null;
+                            _isPinching = false;
+                          },
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              RepaintBoundary(
+                                child: widget.builder(
+                                  context,
+                                  window,
+                                  activeVisibleIdx,
+                                ),
                               ),
-                              window,
-                            );
-                          }
-                        },
-                        onScaleEnd: (_) {
-                          _lastScale = 1.0;
-                          _lastPanFocalX = null;
-                          _isPinching = false;
-                        },
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            RepaintBoundary(
-                              child: widget.builder(
-                                context,
-                                window,
-                                activeVisibleIdx,
-                              ),
-                            ),
-                            if (activeVisibleIdx != null &&
-                                widget.tooltipBuilder != null &&
-                                window.visibleCount > 0)
-                              widget.tooltipBuilder!(
-                                context,
-                                window,
-                                activeVisibleIdx,
-                                window.visibleCount <= 1
-                                    ? 0.5
-                                    : activeVisibleIdx /
-                                        (window.visibleCount - 1),
-                              ),
-                          ],
+                              if (activeVisibleIdx != null &&
+                                  widget.tooltipBuilder != null &&
+                                  window.visibleCount > 0)
+                                widget.tooltipBuilder!(
+                                  context,
+                                  window,
+                                  activeVisibleIdx,
+                                  window.visibleCount <= 1
+                                      ? 0.5
+                                      : activeVisibleIdx /
+                                            (window.visibleCount - 1),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -434,17 +494,19 @@ class _ZoomIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(6),
-        onTap: onPressed,
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: Icon(
-            icon,
-            size: 16,
-            color: onPressed == null
-                ? Theme.of(context).disabledColor
-                : Theme.of(context).colorScheme.onSurface,
+      child: SizedBox.square(
+        dimension: 48,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: onPressed,
+          child: Center(
+            child: Icon(
+              icon,
+              size: 16,
+              color: onPressed == null
+                  ? Theme.of(context).disabledColor
+                  : Theme.of(context).colorScheme.onSurface,
+            ),
           ),
         ),
       ),

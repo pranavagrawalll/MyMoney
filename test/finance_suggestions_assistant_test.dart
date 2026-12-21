@@ -1,0 +1,285 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/features/assistant/services/finance_assistant_service.dart';
+import 'package:mymoney/features/auth/models/user_account.dart';
+import 'package:mymoney/features/suggestions/models/finance_suggestion_snapshot.dart';
+import 'package:mymoney/models/ui_transaction.dart';
+import 'package:mymoney/screens/feedback_screen.dart';
+import 'package:mymoney/screens/suggestions_screen.dart';
+import 'package:mymoney/screens/terms_and_conditions_screen.dart';
+import 'package:mymoney/theme/app_theme.dart';
+
+Transaction expense({
+  required String id,
+  required String category,
+  required double amount,
+  bool emergency = false,
+  bool investment = false,
+  bool transfer = false,
+}) => Transaction(
+  id: id,
+  accountId: null,
+  title: category,
+  category: category,
+  method: 'UPI',
+  amount: amount,
+  isIncome: false,
+  date: DateTime.now(),
+  isEmergency: emergency,
+  isInvestment: investment,
+  isTransfer: transfer,
+);
+
+void main() {
+  group('FinanceSuggestionSnapshot', () {
+    test('derives current-month categories and surplus conservatively', () {
+      final now = DateTime.now();
+      final snapshot = FinanceSuggestionSnapshot.fromTransactions(
+        transactions: [
+          expense(id: 'food', category: 'Food', amount: 400),
+          expense(id: 'rent', category: 'Rent', amount: 300),
+          expense(
+            id: 'emergency',
+            category: 'Other',
+            amount: 900,
+            emergency: true,
+          ),
+          expense(
+            id: 'investment',
+            category: 'Gold',
+            amount: 200,
+            investment: true,
+          ),
+          expense(
+            id: 'transfer',
+            category: 'Transfer',
+            amount: 100,
+            transfer: true,
+          ),
+          Transaction(
+            id: 'old',
+            accountId: null,
+            title: 'Old expense',
+            category: 'Food',
+            method: 'Cash',
+            amount: 1000,
+            isIncome: false,
+            date: DateTime(now.year, now.month - 1, 1),
+          ),
+        ],
+        monthlyIncome: 2500,
+        monthlyExpense: 700,
+        remainingBalance: 1500,
+        budget: null,
+        autopayMandates: const [],
+        holdings: const [],
+        now: now,
+      );
+
+      expect(snapshot.categorySpending, {'Food': 400, 'Rent': 300});
+      expect(snapshot.topCategories.first.key, 'Food');
+      expect(snapshot.savingsRatePercent, 72);
+      expect(snapshot.potentialSurplusReference, 1500);
+      expect(snapshot.emergencyBufferReference, 2100);
+      expect(snapshot.loggedSpendingDays, 1);
+    });
+  });
+
+  group('FinanceAssistantService local fallback', () {
+    final snapshot = FinanceSuggestionSnapshot(
+      monthlyIncome: 5000,
+      monthlyExpense: 1200,
+      remainingBalance: 2400,
+      categorySpending: const {'Food': 700, 'Transport': 500},
+      budget: null,
+      activeMandates: const [],
+      holdings: const [],
+      investmentActivityCount: 0,
+    );
+
+    test('answers category and balance questions from saved values', () {
+      expect(
+        FinanceAssistantService.answerLocally(
+          'How much did I spend on food this month?',
+          snapshot,
+        ),
+        contains('₹700.00'),
+      );
+      expect(
+        FinanceAssistantService.answerLocally(
+          'What is my remaining balance?',
+          snapshot,
+        ),
+        contains('₹2400.00'),
+      );
+      final combinedAnswer = FinanceAssistantService.answerLocally(
+        'What is my remaining balance and how can I save ₹2,000 more?',
+        snapshot,
+      );
+      expect(combinedAnswer, contains('₹2400.00'));
+      expect(combinedAnswer, contains('set aside ₹2000'));
+      expect(combinedAnswer, contains('per day'));
+    });
+
+    test('answers portfolio questions without inventing a valuation', () {
+      final answer = FinanceAssistantService.answerLocally(
+        'Summarize my investments',
+        snapshot,
+      );
+      expect(answer, contains('no active investment holdings'));
+      expect(answer, isNot(contains('return')));
+    });
+  });
+
+  test('terms acceptance metadata survives account serialization', () {
+    final acceptedAt = DateTime.utc(2026, 12, 21, 12);
+    final account = UserAccount(
+      id: 'account-1',
+      username: 'testuser',
+      fullName: 'Test User',
+      occupation: 'Tester',
+      email: 'test@example.com',
+      passwordHash: 'hash',
+      passwordSalt: 'salt',
+      termsVersion: 'Version 1.0',
+      termsAcceptedAt: acceptedAt,
+      createdAt: acceptedAt,
+      updatedAt: acceptedAt,
+    );
+
+    final restored = UserAccount.fromMap(account.toMap());
+    expect(restored.termsVersion, 'Version 1.0');
+    expect(restored.termsAcceptedAt, acceptedAt);
+  });
+
+  testWidgets(
+    'Suggestions repeats the risk disclaimer above and below content',
+    (tester) async {
+      final palette = ThemeController.builtInPresets['Emerald Green']!;
+      final snapshot = FinanceSuggestionSnapshot(
+        monthlyIncome: 5000,
+        monthlyExpense: 1200,
+        remainingBalance: 2400,
+        categorySpending: const {'Food': 700},
+        budget: null,
+        activeMandates: const [],
+        holdings: const [],
+        investmentActivityCount: 0,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(palette, Brightness.light),
+          home: SuggestionsScreen(
+            palette: palette,
+            snapshot: snapshot,
+            currency: '₹',
+            onOpenBudget: () {},
+            onOpenAutopay: () {},
+            onOpenCategory: (_) {},
+            onOpenTransactions: () {},
+            onOpenTerms: () {},
+            loadHistoricalTrends: () async => [
+              HistoricalMarketTrend(
+                assetType: 'Gold',
+                startDate: DateTime(2025, 12, 21),
+                endDate: DateTime(2026, 12, 21),
+                changePercent: 4.2,
+                source: 'Test fixture',
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Build a mindful-spending habit'), findsOneWidget);
+      await tester.tap(find.text('Grow Money'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Stocks'), findsOneWidget);
+      expect(find.textContaining('Gold: +4.2%'), findsOneWidget);
+      expect(find.text('Source: Test fixture'), findsOneWidget);
+      expect(
+        find.textContaining(
+          'not forecasts, expected returns, or a recommendation',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Investments are subject to market risk. All suggestions in MyMoney are for informational and educational purposes only—they do not constitute financial advice or guarantee any returns. Please do your own research or consult a SEBI-registered / qualified financial advisor before investing.',
+        ),
+        findsNWidgets(2),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Feedback form keeps profile email opt-in and private', (
+    tester,
+  ) async {
+    final acceptedAt = DateTime.utc(2026, 12, 21);
+    final account = UserAccount(
+      id: 'feedback-user',
+      username: 'testuser',
+      fullName: 'Test User',
+      occupation: 'Tester',
+      email: 'test@example.com',
+      passwordHash: 'hash',
+      passwordSalt: 'salt',
+      createdAt: acceptedAt,
+      updatedAt: acceptedAt,
+    );
+    final palette = ThemeController.builtInPresets['Emerald Green']!;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(palette, Brightness.light),
+        home: FeedbackScreen(account: account, palette: palette),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bug Report'), findsOneWidget);
+    expect(find.text('Optional rating'), findsOneWidget);
+    expect(find.text('test@example.com'), findsNothing);
+    final toggle = find.byType(SwitchListTile);
+    await tester.ensureVisible(toggle);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextFormField), findsNWidgets(3));
+    expect(
+      tester
+          .widget<TextFormField>(find.byType(TextFormField).last)
+          .controller!
+          .text,
+      'test@example.com',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Terms screen shows beta and financial-risk disclosures', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: TermsAndConditionsScreen()),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Terms & Risk Disclosure'), findsOneWidget);
+    expect(
+      find.textContaining('active development and beta testing'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('not a SEBI-registered investment adviser'),
+      findsOneWidget,
+    );
+    await tester.scrollUntilVisible(
+      find.textContaining('maximum extent permitted by applicable law'),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      find.textContaining('maximum extent permitted by applicable law'),
+      findsOneWidget,
+    );
+  });
+}

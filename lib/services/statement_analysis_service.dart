@@ -264,7 +264,9 @@ class StatementAnalysisReport {
         : (expenseAmounts[expenseAmounts.length ~/ 2 - 1] +
                   expenseAmounts[expenseAmounts.length ~/ 2]) /
               2.0;
-    final avgExp = expenseAmounts.isEmpty ? 0.0 : expense / expenseAmounts.length;
+    final avgExp = expenseAmounts.isEmpty
+        ? 0.0
+        : expense / expenseAmounts.length;
 
     final net = income - expense;
     final savingsRate = income > 0 ? (net / income) * 100.0 : 0.0;
@@ -375,7 +377,10 @@ class StatementAnalysisReport {
 
     // Top merchants aggregated by normalized title + spend priority.
     final merchantAgg =
-        <String, ({String display, String cat, int count, double total, bool inc})>{};
+        <
+          String,
+          ({String display, String cat, int count, double total, bool inc})
+        >{};
     for (final t in sorted) {
       final key = '${t.isIncome ? 'IN' : 'OUT'}:${t.title.toLowerCase()}';
       final prev = merchantAgg[key];
@@ -525,9 +530,10 @@ class StatementAnalysisReport {
     final step = (maxVal - minVal) / binCount;
     final counts = List<int>.filled(binCount, 0);
     for (final a in amounts) {
-      final idx = (((a - minVal) / (maxVal - minVal)) * binCount)
-          .floor()
-          .clamp(0, binCount - 1);
+      final idx = (((a - minVal) / (maxVal - minVal)) * binCount).floor().clamp(
+        0,
+        binCount - 1,
+      );
       counts[idx]++;
     }
     return [
@@ -590,8 +596,8 @@ class StatementPdfExporter {
   }) async {
     final cfg = configOverride ?? report.config;
     final doc = pw.Document(
-      title: 'My Money - Financial Audit Report (${report.fileName})',
-      author: 'My Money',
+      title: 'MyMoney - Financial Audit Report (${report.fileName})',
+      author: 'MyMoney',
     );
 
     const accent = PdfColor.fromInt(0xFF193B66);
@@ -615,7 +621,7 @@ class StatementPdfExporter {
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
                     pw.Text(
-                      'My Money - Statement Financial Report (${report.fileName})',
+                      'MyMoney - Statement Financial Report (${report.fileName})',
                       style: const pw.TextStyle(
                         fontSize: 8.5,
                         color: PdfColors.grey600,
@@ -640,8 +646,11 @@ class StatementPdfExporter {
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Text(
-                'Generated locally by My Money on ${_fmtDate(generatedAt)} (Read-only report)',
-                style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600),
+                'Generated locally by MyMoney on ${_fmtDate(generatedAt)} (Read-only report)',
+                style: const pw.TextStyle(
+                  fontSize: 8,
+                  color: PdfColors.grey600,
+                ),
               ),
               pw.Text(
                 'Page ${ctx.pageNumber} of ${ctx.pagesCount}',
@@ -671,7 +680,7 @@ class StatementPdfExporter {
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
                       pw.Text(
-                        'MY MONEY  |  EXECUTIVE STATEMENT AUDIT',
+                        'MyMoney  |  EXECUTIVE STATEMENT AUDIT',
                         style: const pw.TextStyle(
                           fontSize: 8.5,
                           color: PdfColor.fromInt(0xFFAEC7E6),
@@ -793,7 +802,9 @@ class StatementPdfExporter {
               pw.SizedBox(width: 8),
               _statBox(
                 'Peak Cumulative',
-                report.peakCashflow == null ? '-' : _fmtRs(report.peakCashflow!),
+                report.peakCashflow == null
+                    ? '-'
+                    : _fmtRs(report.peakCashflow!),
                 green,
                 lightBg,
                 border,
@@ -861,7 +872,9 @@ class StatementPdfExporter {
               ),
             ),
 
-          if (selectedSections.contains(StatementReportSection.incomeExpenseBar))
+          if (selectedSections.contains(
+            StatementReportSection.incomeExpenseBar,
+          ))
             _pdfCard(
               title: 'Income vs. Expense by Period',
               subtitle:
@@ -890,7 +903,9 @@ class StatementPdfExporter {
                     ),
             ),
 
-          if (selectedSections.contains(StatementReportSection.categoryDonutPie))
+          if (selectedSections.contains(
+            StatementReportSection.categoryDonutPie,
+          ))
             _pdfCard(
               title: 'Category-Wise Spending Breakdown',
               subtitle:
@@ -963,7 +978,9 @@ class StatementPdfExporter {
                             '${i + 1}',
                             report.topMerchants[i].merchant,
                             report.topMerchants[i].category,
-                            report.topMerchants[i].isIncome ? 'Credit' : 'Debit',
+                            report.topMerchants[i].isIncome
+                                ? 'Credit'
+                                : 'Debit',
                             '${report.topMerchants[i].count}',
                             _fmtRs(report.topMerchants[i].totalAmount),
                           ],
@@ -974,7 +991,8 @@ class StatementPdfExporter {
           if (cfg.includeLargestTransactions &&
               report.largestTransactions.isNotEmpty)
             _pdfCard(
-              title: 'Top ${report.largestTransactions.length} Largest Transactions',
+              title:
+                  'Top ${report.largestTransactions.length} Largest Transactions',
               subtitle: 'Highest single-ticket inflows & outflows in period',
               border: border,
               child: pw.TableHelper.fromTextArray(
@@ -986,9 +1004,7 @@ class StatementPdfExporter {
                   color: accent,
                 ),
                 cellStyle: const pw.TextStyle(fontSize: 8.8),
-                cellAlignments: {
-                  4: pw.Alignment.centerRight,
-                },
+                cellAlignments: {4: pw.Alignment.centerRight},
                 border: pw.TableBorder.all(color: border, width: 0.6),
                 headers: const ['Date', 'Title', 'Category', 'Type', 'Amount'],
                 data: [
@@ -1111,15 +1127,24 @@ class StatementPdfExporter {
                 children: [
                   pw.Text(
                     _fmtCompactRs(maxVal),
-                    style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700),
+                    style: const pw.TextStyle(
+                      fontSize: 7.5,
+                      color: PdfColors.grey700,
+                    ),
                   ),
                   pw.Text(
                     _fmtCompactRs(maxVal * 0.5),
-                    style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700),
+                    style: const pw.TextStyle(
+                      fontSize: 7.5,
+                      color: PdfColors.grey700,
+                    ),
                   ),
                   pw.Text(
                     'Rs.0',
-                    style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700),
+                    style: const pw.TextStyle(
+                      fontSize: 7.5,
+                      color: PdfColors.grey700,
+                    ),
                   ),
                 ],
               ),
@@ -1156,12 +1181,7 @@ class StatementPdfExporter {
                       );
                       canvas.fillPath();
                       canvas.setFillColor(red);
-                      canvas.drawRect(
-                        cx + 1,
-                        padB,
-                        barW,
-                        math.max(1.0, expH),
-                      );
+                      canvas.drawRect(cx + 1, padB, barW, math.max(1.0, expH));
                       canvas.fillPath();
                     }
                   },
@@ -1231,15 +1251,24 @@ class StatementPdfExporter {
                 children: [
                   pw.Text(
                     _fmtCompactRs(maxV),
-                    style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700),
+                    style: const pw.TextStyle(
+                      fontSize: 7.5,
+                      color: PdfColors.grey700,
+                    ),
                   ),
                   pw.Text(
                     _fmtCompactRs((maxV + minV) / 2),
-                    style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700),
+                    style: const pw.TextStyle(
+                      fontSize: 7.5,
+                      color: PdfColors.grey700,
+                    ),
                   ),
                   pw.Text(
                     _fmtCompactRs(minV),
-                    style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700),
+                    style: const pw.TextStyle(
+                      fontSize: 7.5,
+                      color: PdfColors.grey700,
+                    ),
                   ),
                 ],
               ),
@@ -1316,11 +1345,17 @@ class StatementPdfExporter {
           children: [
             pw.Text(
               'Start: ${series.first.label} (${_fmtRs(series.first.cumulative)})',
-              style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700),
+              style: const pw.TextStyle(
+                fontSize: 8.5,
+                color: PdfColors.grey700,
+              ),
             ),
             pw.Text(
               'Peak: ${_fmtRs(maxV)}',
-              style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700),
+              style: const pw.TextStyle(
+                fontSize: 8.5,
+                color: PdfColors.grey700,
+              ),
             ),
             pw.Text(
               'End Net: ${series.last.label} (${_fmtRs(series.last.cumulative)})',
@@ -1452,7 +1487,8 @@ class StatementPdfExporter {
                 () {
                   final s = top[i];
                   final avg = s.count > 0 ? s.amount / s.count : 0.0;
-                  final sliceColor = _pdfSliceColors[i % _pdfSliceColors.length];
+                  final sliceColor =
+                      _pdfSliceColors[i % _pdfSliceColors.length];
                   return pw.Padding(
                     padding: const pw.EdgeInsets.only(bottom: 5),
                     child: pw.Column(
@@ -1460,7 +1496,11 @@ class StatementPdfExporter {
                       children: [
                         pw.Row(
                           children: [
-                            pw.Container(width: 8, height: 8, color: sliceColor),
+                            pw.Container(
+                              width: 8,
+                              height: 8,
+                              color: sliceColor,
+                            ),
                             pw.SizedBox(width: 6),
                             pw.Expanded(
                               child: pw.Text(
@@ -1534,15 +1574,24 @@ class StatementPdfExporter {
                 children: [
                   pw.Text(
                     '$maxCount',
-                    style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700),
+                    style: const pw.TextStyle(
+                      fontSize: 7.5,
+                      color: PdfColors.grey700,
+                    ),
                   ),
                   pw.Text(
                     '${(maxCount / 2).round()}',
-                    style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700),
+                    style: const pw.TextStyle(
+                      fontSize: 7.5,
+                      color: PdfColors.grey700,
+                    ),
                   ),
                   pw.Text(
                     '0',
-                    style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700),
+                    style: const pw.TextStyle(
+                      fontSize: 7.5,
+                      color: PdfColors.grey700,
+                    ),
                   ),
                 ],
               ),
@@ -1620,7 +1669,10 @@ class StatementPdfExporter {
     List<WeekdaySpendBucket> days,
     PdfColor accent,
   ) {
-    final maxExp = days.fold<double>(1.0, (m, d) => math.max(m, d.totalExpense));
+    final maxExp = days.fold<double>(
+      1.0,
+      (m, d) => math.max(m, d.totalExpense),
+    );
     return pw.Column(
       children: [
         pw.SizedBox(

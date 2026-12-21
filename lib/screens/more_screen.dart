@@ -7,6 +7,9 @@ class MoreScreen extends StatelessWidget {
   final ThemePalette palette;
   final UserAccount? currentAccount;
   final VoidCallback? onOpenAccount;
+  final VoidCallback? onOpenFeedback;
+  final VoidCallback? onOpenTerms;
+  final VoidCallback? onOpenAssistant;
   final VoidCallback onOpenStatementImport;
   final VoidCallback onOpenManageAccounts;
   final VoidCallback onOpenRefunds;
@@ -24,6 +27,9 @@ class MoreScreen extends StatelessWidget {
     required this.palette,
     this.currentAccount,
     this.onOpenAccount,
+    this.onOpenFeedback,
+    this.onOpenTerms,
+    this.onOpenAssistant,
     required this.onOpenStatementImport,
     required this.onOpenManageAccounts,
     required this.onOpenRefunds,
@@ -51,6 +57,27 @@ class MoreScreen extends StatelessWidget {
           icon: Icons.manage_accounts_rounded,
           onTap: onOpenAccount!,
         ),
+      if (onOpenAssistant != null)
+        (
+          title: 'AI Finance Assistant',
+          subtitle: 'Ask questions about your saved finance records',
+          icon: Icons.auto_awesome_outlined,
+          onTap: onOpenAssistant!,
+        ),
+      if (onOpenFeedback != null)
+        (
+          title: 'Feedback & Feature Requests',
+          subtitle: 'Send a private report or suggestion to the developer',
+          icon: Icons.feedback_outlined,
+          onTap: onOpenFeedback!,
+        ),
+      if (onOpenTerms != null)
+        (
+          title: 'Terms & Risk Disclosure',
+          subtitle: 'Beta notice, financial risk information, and terms',
+          icon: Icons.policy_outlined,
+          onTap: onOpenTerms!,
+        ),
       (
         title: 'Cards & Accounts Manager',
         subtitle: 'Create & manage named Cash, Cards, and Bank/UPI accounts',
@@ -77,7 +104,8 @@ class MoreScreen extends StatelessWidget {
       ),
       (
         title: 'Bank Statement Import & PDF Analysis',
-        subtitle: 'Smart-sort CSV, Excel (.xlsx) or PDF statements & export reports',
+        subtitle:
+            'Smart-sort CSV, Excel (.xlsx) or PDF statements & export reports',
         icon: Icons.upload_file_rounded,
         onTap: onOpenStatementImport,
       ),
@@ -112,7 +140,7 @@ class MoreScreen extends StatelessWidget {
         onTap: onOpenThemeSettings,
       ),
       (
-        title: 'Exit My Money',
+        title: 'Exit MyMoney',
         subtitle: 'Close the application safely (data stays local)',
         icon: Icons.logout,
         onTap: onConfirmExit,
@@ -157,7 +185,11 @@ class MoreScreen extends StatelessWidget {
                   ),
                   leading: CircleAvatar(
                     backgroundColor: palette.accent.withValues(alpha: 0.12),
-                    child: Icon(entry.value.icon, color: palette.accent, size: 20),
+                    child: Icon(
+                      entry.value.icon,
+                      color: palette.accent,
+                      size: 20,
+                    ),
                   ),
                   title: Text(
                     entry.value.title,
@@ -180,7 +212,7 @@ class MoreScreen extends StatelessWidget {
         const SizedBox(height: 18),
         Center(
           child: Text(
-            'My Money • Educational Purpose Only\nDeveloper: MyMoney Contributor',
+            'MyMoney • Educational Purpose Only\nDeveloper: MyMoney Contributor',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: theme.colorScheme.onSurfaceVariant,

@@ -49,7 +49,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
   Future<void> _load() async {
     try {
       final now = DateTime.now();
-      final rangeStart = DateTime(now.year, now.month - (_monthsLookback - 1), 1);
+      final rangeStart = DateTime(
+        now.year,
+        now.month - (_monthsLookback - 1),
+        1,
+      );
       final rangeEnd = DateTime(now.year, now.month + 1, 0);
       final results = await Future.wait([
         _repository.getBudgets(),
@@ -102,9 +106,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
       widget.onChanged?.call();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not delete budget: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not delete budget: $e')));
       }
     }
   }
@@ -130,7 +134,10 @@ class _BudgetScreenState extends State<BudgetScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final body = _loading
-        ? const Center(child: CircularProgressIndicator())
+        ? const Padding(
+            padding: EdgeInsets.all(20),
+            child: FintechListLoadingSkeleton(),
+          )
         : _error != null
         ? Center(
             child: Padding(
@@ -189,9 +196,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 const SizedBox(height: 18),
                 if (_analytics != null) _analyticsSection(_analytics!),
                 const SizedBox(height: 18),
-                if (_budgets
-                    .where((b) => _pendingDelete?.id != b.id)
-                    .isEmpty)
+                if (_budgets.where((b) => _pendingDelete?.id != b.id).isEmpty)
                   Container(
                     padding: const EdgeInsets.all(28),
                     decoration: BoxDecoration(
@@ -504,7 +509,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
       final month = DateTime(now.year, now.month - (count - 1) + index, 1);
       final key =
           '${month.year.toString().padLeft(4, '0')}-${month.month.toString().padLeft(2, '0')}';
-      final suffix = count > 6 ? " '${(month.year % 100).toString().padLeft(2, '0')}" : '';
+      final suffix = count > 6
+          ? " '${(month.year % 100).toString().padLeft(2, '0')}"
+          : '';
       return _MonthValue('${labels[month.month - 1]}$suffix', totals[key] ?? 0);
     });
   }
@@ -530,104 +537,104 @@ class _BudgetScreenState extends State<BudgetScreen> {
         margin: const EdgeInsets.only(bottom: 13),
         child: Padding(
           padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.name,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '${item.categoryName ?? 'Overall budget'} • ${_date(item.startDate)} – ${_date(item.endDate)}',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                PopupMenuButton<String>(
-                  onSelected: (v) =>
-                      v == 'edit' ? _openForm(budget: item) : _delete(item),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Edit')),
-                    PopupMenuItem(value: 'delete', child: Text('Delete')),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Spent  ${_money(item.spent)}',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                Text(
-                  'Limit  ${_money(item.amount)}',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ],
-            ),
-            const SizedBox(height: 9),
-            AnimatedFractionBar(
-              fraction: ratio.clamp(0.0, 1.0),
-              color: progressColor,
-              trackColor: theme.colorScheme.surfaceContainerHighest,
-              height: 10,
-            ),
-            const SizedBox(height: 9),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  item.remaining >= 0
-                      ? '${_money(item.remaining)} remaining'
-                      : '${_money(item.remaining.abs())} over limit',
-                  style: TextStyle(
-                    color: item.remaining < 0
-                        ? theme.colorScheme.error
-                        : theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text('${(ratio * 100).round()}%'),
-              ],
-            ),
-            if (warning != null) ...[
-              const SizedBox(height: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Row(
                 children: [
-                  Icon(
-                    Icons.warning_amber_rounded,
-                    color: progressColor,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 6),
                   Expanded(
-                    child: Text(
-                      warning,
-                      style: TextStyle(
-                        color: progressColor,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.name,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${item.categoryName ?? 'Overall budget'} • ${_date(item.startDate)} – ${_date(item.endDate)}',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
                     ),
+                  ),
+                  PopupMenuButton<String>(
+                    onSelected: (v) =>
+                        v == 'edit' ? _openForm(budget: item) : _delete(item),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'edit', child: Text('Edit')),
+                      PopupMenuItem(value: 'delete', child: Text('Delete')),
+                    ],
                   ),
                 ],
               ),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Spent  ${_money(item.spent)}',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  Text(
+                    'Limit  ${_money(item.amount)}',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 9),
+              AnimatedFractionBar(
+                fraction: ratio.clamp(0.0, 1.0),
+                color: progressColor,
+                trackColor: theme.colorScheme.surfaceContainerHighest,
+                height: 10,
+              ),
+              const SizedBox(height: 9),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    item.remaining >= 0
+                        ? '${_money(item.remaining)} remaining'
+                        : '${_money(item.remaining.abs())} over limit',
+                    style: TextStyle(
+                      color: item.remaining < 0
+                          ? theme.colorScheme.error
+                          : theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text('${(ratio * 100).round()}%'),
+                ],
+              ),
+              if (warning != null) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      color: progressColor,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        warning,
+                        style: TextStyle(
+                          color: progressColor,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
-    ),
     );
   }
 }

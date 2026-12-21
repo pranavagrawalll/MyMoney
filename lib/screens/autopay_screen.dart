@@ -428,8 +428,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
                                 daysBefore < 0 ||
                                 daysBefore > 60) {
                               setModalState(
-                                () => validationError =
-                                    'Alert days before must be between 0 and 60.',
+                                () => validationError = 'Alert days before must be between 0 and 60.',
                               );
                               return;
                             }
@@ -556,7 +555,10 @@ class _AutopayScreenState extends State<AutopayScreen> {
     );
 
     final body = _loading
-        ? const Center(child: CircularProgressIndicator())
+        ? const Padding(
+            padding: EdgeInsets.all(20),
+            child: FintechListLoadingSkeleton(),
+          )
         : _error != null
         ? Center(
             child: Column(
@@ -633,7 +635,9 @@ class _AutopayScreenState extends State<AutopayScreen> {
                 ],
                 const SizedBox(height: 14),
                 if (visibleMandates.isEmpty)
-                  _buildEmptyState(context, palette)
+                  FintechEmptyStateMotion(
+                    child: _buildEmptyState(context, palette),
+                  )
                 else
                   ..._mandates.asMap().entries.map(
                     (e) => AnimatedDeletableItem(

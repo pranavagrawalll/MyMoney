@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/account/widgets/account_actions.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
@@ -5,6 +7,13 @@ import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/features/auth/services/auth_service.dart';
 import 'package:mymoney/features/auth/services/otp_delivery_service.dart';
 import 'package:mymoney/features/auth/widgets/phone_link_dialog.dart';
+import 'package:mymoney/features/auth/widgets/change_password_screen.dart';
+import 'package:mymoney/features/auth/widgets/reverse_whatsapp_verification_dialog.dart';
+import 'package:mymoney/features/auth/widgets/totp_setup_dialog.dart';
+import 'package:mymoney/features/auth/widgets/welcome_auth_screen.dart';
+import 'package:mymoney/screens/feedback_screen.dart';
+import 'package:mymoney/screens/terms_and_conditions_screen.dart';
+import 'package:mymoney/features/sync/services/supabase_auth_bridge.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/theme/app_theme.dart';
@@ -15,12 +24,16 @@ class AccountScreen extends StatefulWidget {
   final AuthService authService;
   final ThemePalette palette;
   final OtpDeliveryGateway? otpGateway;
+  final VoidCallback? onOpenFeedback;
+  final VoidCallback? onOpenTerms;
 
   const AccountScreen({
     super.key,
     required this.authService,
     required this.palette,
     this.otpGateway,
+    this.onOpenFeedback,
+    this.onOpenTerms,
   });
 
   @override
@@ -30,6 +43,9 @@ class AccountScreen extends StatefulWidget {
 class _AccountScreenState extends State<AccountScreen> {
   String? _vaultPath;
   CloudSyncConfig _syncConfig = const CloudSyncConfig();
+  TotpFactor? _totpFactor;
+  bool _totpLoading = true;
+  bool _autoSyncSaving = false;
 
   @override
   void initState() {
@@ -38,6 +54,7 @@ class _AccountScreenState extends State<AccountScreen> {
     CloudSyncService.instance.addListener(_onSyncChanged);
     _loadVaultPath();
     _loadSyncConfig();
+    _loadTotp();
   }
 
   @override
@@ -57,6 +74,49 @@ class _AccountScreenState extends State<AccountScreen> {
     if (mounted) setState(() => _syncConfig = cfg);
   }
 
+  Future<void> _loadTotp() async {
+    try {
+      final factors = await widget.authService.listTotpFactors();
+      if (mounted) {
+        setState(() {
+          _totpFactor = factors
+              .where((factor) => factor.isVerified)
+              .firstOrNull;
+          _totpLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _totpLoading = false);
+    }
+  }
+
+  Future<void> _toggleTotp(bool enabled) async {
+    if (enabled) {
+      final didEnable = await showTotpSetupDialog(
+        context: context,
+        authService: widget.authService,
+      );
+      if (didEnable) await _loadTotp();
+      return;
+    }
+    final factor = _totpFactor;
+    if (factor == null) return;
+    try {
+      await widget.authService.unenrollTotp(factor.id);
+      if (mounted) setState(() => _totpFactor = null);
+    } on AuthException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } on SupabaseAuthRequestException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    }
+  }
+
   void _onAuthChanged() {
     if (mounted) {
       setState(() {});
@@ -68,133 +128,38 @@ class _AccountScreenState extends State<AccountScreen> {
     final acc = widget.authService.currentAccount;
     if (acc == null) return;
     final dir = await AccountStorageService.instance.accountDirectory(acc.id);
-    if (mounted) setState(() => _vaultPath = dir.path);
+    if (!mounted || widget.authService.currentAccount?.id != acc.id) return;
+    setState(() => _vaultPath = dir.path);
   }
 
   Future<void> _openEditProfile(UserAccount account) async {
-    final fullNameCtrl = TextEditingController(text: account.fullName);
-    final ageCtrl = TextEditingController(text: account.age?.toString() ?? '');
-    final occupationCtrl = TextEditingController(text: account.occupation);
-    final emailCtrl = TextEditingController(text: account.email);
-    final phoneCtrl = TextEditingController(text: account.phoneNumber ?? '');
-    final bioCtrl = TextEditingController(text: account.bioOrNotes ?? '');
-    DateTime? dob = account.dateOfBirth;
-
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (context, setModalState) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
-          ),
-          title: const Text('Edit Profile'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: fullNameCtrl,
-                  decoration: const InputDecoration(labelText: 'Full Name'),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    SizedBox(
-                      width: 80,
-                      child: TextField(
-                        controller: ageCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Age'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          final picked = await showDatePicker(
-                            context: context,
-                            initialDate: dob ?? DateTime(2000, 1, 1),
-                            firstDate: DateTime(1920),
-                            lastDate: DateTime.now(),
-                          );
-                          if (picked != null) {
-                            setModalState(() => dob = picked);
-                          }
-                        },
-                        icon: const Icon(Icons.cake_outlined, size: 16),
-                        label: Text(
-                          dob == null
-                              ? 'Set DOB'
-                              : '${dob!.day.toString().padLeft(2, '0')}/${dob!.month.toString().padLeft(2, '0')}/${dob!.year}',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: occupationCtrl,
-                  decoration: const InputDecoration(labelText: 'Occupation'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: emailCtrl,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(labelText: 'Email ID'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: phoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: InputDecoration(
-                    labelText: 'Phone Number (${account.phoneCountryCode ?? '+91'})',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: bioCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Goal / Notes (Optional)',
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogCtx).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogCtx).pop(true),
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (saved == true) {
-      await widget.authService.updateProfile(
-        fullName: fullNameCtrl.text,
-        age: int.tryParse(ageCtrl.text.trim()),
-        clearAge: ageCtrl.text.trim().isEmpty,
-        dateOfBirth: dob,
-        occupation: occupationCtrl.text,
-        email: emailCtrl.text,
-        phoneNumber: phoneCtrl.text.trim().isEmpty ? null : phoneCtrl.text,
-        clearPhone: phoneCtrl.text.trim().isEmpty,
-        bioOrNotes: bioCtrl.text.trim().isEmpty ? null : bioCtrl.text.trim(),
+    try {
+      final draft = await showDialog<_ProfileEditDraft>(
+        context: context,
+        builder: (_) => _EditProfileDialog(account: account),
       );
-    }
 
-    fullNameCtrl.dispose();
-    ageCtrl.dispose();
-    occupationCtrl.dispose();
-    emailCtrl.dispose();
-    phoneCtrl.dispose();
-    bioCtrl.dispose();
+      if (!mounted || draft == null) return;
+      if (widget.authService.currentAccount?.id != account.id) return;
+
+      await widget.authService.updateProfile(
+        fullName: draft.fullName,
+        age: draft.age,
+        clearAge: draft.clearAge,
+        dateOfBirth: draft.dateOfBirth,
+        occupation: draft.occupation,
+        email: draft.email,
+        phoneNumber: draft.phoneNumber,
+        clearPhone: draft.clearPhone,
+        bioOrNotes: draft.bioOrNotes,
+      );
+      if (!mounted) return;
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not save profile: $error')));
+    }
   }
 
   Future<void> _verifyEmail(UserAccount account) async {
@@ -206,13 +171,12 @@ class _AccountScreenState extends State<AccountScreen> {
       gateway: widget.otpGateway,
       onVerifiedResult: (res) => captured = res,
     );
-    if (verified) {
-      await widget.authService.markEmailVerified(
-        cloudUserId: captured?.cloudUserId,
-        accessToken: captured?.accessToken,
-        refreshToken: captured?.refreshToken,
-      );
-    }
+    if (!mounted || !verified) return;
+    await widget.authService.markEmailVerified(
+      cloudUserId: captured?.cloudUserId,
+      accessToken: captured?.accessToken,
+      refreshToken: captured?.refreshToken,
+    );
   }
 
   Future<void> _verifyOrLinkPhone(UserAccount account) async {
@@ -224,15 +188,38 @@ class _AccountScreenState extends State<AccountScreen> {
       );
       return;
     }
-    final verified = await launchPhoneOrEmailOtpScreen(
+    final verified = await showReverseWhatsAppVerificationDialog(
       context: context,
-      account: account,
-      mode: OtpChannelMode.verifyPhone,
-      gateway: widget.otpGateway,
+      authService: widget.authService,
+      phoneE164: account.e164Phone,
     );
-    if (verified) {
-      await widget.authService.markPhoneVerified();
+    if (!mounted || !verified) return;
+    await widget.authService.markPhoneVerified();
+  }
+
+  void _openFeedback(UserAccount account) {
+    final callback = widget.onOpenFeedback;
+    if (callback != null) {
+      callback();
+      return;
     }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            FeedbackScreen(account: account, palette: widget.palette),
+      ),
+    );
+  }
+
+  void _openTerms() {
+    final callback = widget.onOpenTerms;
+    if (callback != null) {
+      callback();
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const TermsAndConditionsScreen()),
+    );
   }
 
   @override
@@ -384,13 +371,18 @@ class _AccountScreenState extends State<AccountScreen> {
                   'Occupation',
                   account.occupation,
                 ),
-                _detailRow(Icons.mail_outline_rounded, 'Email ID', account.email),
+                _detailRow(
+                  Icons.mail_outline_rounded,
+                  'Email ID',
+                  account.email,
+                ),
                 _detailRow(
                   Icons.phone_outlined,
-                  'Phone Number',
+                  'Phone Number (optional)',
                   account.hasPhone ? account.formattedPhone : 'Not linked',
                 ),
-                if (account.bioOrNotes != null && account.bioOrNotes!.isNotEmpty)
+                if (account.bioOrNotes != null &&
+                    account.bioOrNotes!.isNotEmpty)
                   _detailRow(
                     Icons.notes_rounded,
                     'Goal / Notes',
@@ -403,6 +395,59 @@ class _AccountScreenState extends State<AccountScreen> {
                     _vaultPath!,
                   ),
               ],
+            ),
+          ),
+
+          const SizedBox(height: 16),
+          Card(
+            color: palette.card,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(
+                color: theme.colorScheme.outline.withValues(alpha: 0.25),
+              ),
+            ),
+            child: SwitchListTile.adaptive(
+              key: const ValueKey('totp_security_toggle'),
+              secondary: const Icon(Icons.security_rounded),
+              title: const Text('Authenticator app'),
+              subtitle: Text(
+                _totpLoading
+                    ? 'Checking security settings...'
+                    : (_totpFactor == null
+                          ? 'Optional two-factor authentication'
+                          : 'Enabled · your authenticator app protects this account'),
+              ),
+              value: _totpFactor != null,
+              onChanged: _totpLoading ? null : _toggleTotp,
+            ),
+          ),
+
+          const SizedBox(height: 10),
+          Card(
+            color: palette.card,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(
+                color: theme.colorScheme.outline.withValues(alpha: 0.25),
+              ),
+            ),
+            child: ListTile(
+              key: const ValueKey('change_password_tile'),
+              leading: const Icon(Icons.password_rounded),
+              title: const Text('Change Password'),
+              subtitle: const Text(
+                'Verify your current password and choose a new one',
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () async {
+                await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        ChangePasswordScreen(authService: widget.authService),
+                  ),
+                );
+              },
             ),
           ),
 
@@ -459,8 +504,9 @@ class _AccountScreenState extends State<AccountScreen> {
                         trailing: isCurrent
                             ? Chip(
                                 label: const Text('Active'),
-                                backgroundColor:
-                                    palette.accent.withValues(alpha: 0.14),
+                                backgroundColor: palette.accent.withValues(
+                                  alpha: 0.14,
+                                ),
                               )
                             : const Icon(Icons.swap_horiz_rounded),
                         onTap: isCurrent
@@ -525,10 +571,14 @@ class _AccountScreenState extends State<AccountScreen> {
                                       ? 'Saved locally on this device · Cloud sync standby'
                                       : (!account.emailVerified
                                             ? 'Verify your email above to sync across macOS, Android & Web'
-                                            : (CloudSyncService.instance.pendingCount >
+                                            : (CloudSyncService
+                                                          .instance
+                                                          .pendingCount >
                                                       0
                                                   ? '${CloudSyncService.instance.pendingCount} changes ready to sync across devices'
                                                   : 'Ready to sync across macOS, Android & Web'))),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 12,
                                 color: theme.colorScheme.onSurfaceVariant,
@@ -550,11 +600,16 @@ class _AccountScreenState extends State<AccountScreen> {
                               : () async {
                                   final result = await CloudSyncService.instance
                                       .syncNow(account: account);
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text(result.message)),
-                                    );
-                                  }
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        result.success
+                                            ? 'Cloud sync complete'
+                                            : result.message,
+                                      ),
+                                    ),
+                                  );
                                 },
                           style: FilledButton.styleFrom(
                             backgroundColor: palette.accent,
@@ -584,6 +639,13 @@ class _AccountScreenState extends State<AccountScreen> {
                     key: const ValueKey('account_auto_sync_switch'),
                     contentPadding: EdgeInsets.zero,
                     dense: true,
+                    secondary: _autoSyncSaving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : null,
                     title: const Text(
                       'Auto-sync when online',
                       style: TextStyle(
@@ -592,15 +654,32 @@ class _AccountScreenState extends State<AccountScreen> {
                       ),
                     ),
                     value: _syncConfig.autoSyncEnabled,
-                    onChanged: (enabled) async {
-                      final updated = _syncConfig.copyWith(
-                        autoSyncEnabled: enabled,
-                      );
-                      await updated.save();
-                      if (mounted) {
-                        setState(() => _syncConfig = updated);
-                      }
-                    },
+                    onChanged: _autoSyncSaving
+                        ? null
+                        : (enabled) async {
+                            setState(() => _autoSyncSaving = true);
+                            try {
+                              final updated = _syncConfig.copyWith(
+                                autoSyncEnabled: enabled,
+                              );
+                              await updated.save();
+                              if (!mounted) return;
+                              setState(() => _syncConfig = updated);
+                            } catch (_) {
+                              if (!mounted || !context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Could not update auto-sync settings.',
+                                  ),
+                                ),
+                              );
+                            } finally {
+                              if (mounted) {
+                                setState(() => _autoSyncSaving = false);
+                              }
+                            }
+                          },
                   ),
                 ],
               ),
@@ -608,6 +687,42 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
 
           const SizedBox(height: 14),
+
+          ...[
+            Text(
+              'HELP & LEGAL',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.1,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Card(
+              color: palette.card,
+              child: ListTile(
+                key: const ValueKey('account_feedback_tile'),
+                leading: const Icon(Icons.feedback_outlined),
+                title: const Text('Feedback & Feature Requests'),
+                subtitle: const Text('Send a private note to the developer'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => _openFeedback(account),
+              ),
+            ),
+            Card(
+              color: palette.card,
+              child: ListTile(
+                key: const ValueKey('account_terms_tile'),
+                leading: const Icon(Icons.policy_outlined),
+                title: const Text('Terms & Risk Disclosure'),
+                subtitle: const Text('Beta notice, risks, and terms of use'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: _openTerms,
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
 
           // Required Sub-Option 1: Add another account
           Card(
@@ -715,12 +830,43 @@ class _AccountScreenState extends State<AccountScreen> {
                 'Permanently delete this profile, credentials & account vault folder',
               ),
               onTap: () async {
-                final deleted = await confirmAndDeleteAccount(
-                  context: context,
-                  authService: widget.authService,
-                );
-                if (deleted && context.mounted) {
-                  await Navigator.of(context).maybePop();
+                try {
+                  final deleted = await confirmAndDeleteAccount(
+                    context: context,
+                    authService: widget.authService,
+                  );
+                  if (!mounted || !context.mounted || !deleted) return;
+                  final authService = widget.authService;
+                  final loginRoute = MaterialPageRoute<void>(
+                    builder: (_) => WelcomeAuthScreen(
+                      authService: authService,
+                      initialMode: AuthInitialMode.login,
+                    ),
+                  );
+                  unawaited(
+                    Navigator.of(
+                      context,
+                      rootNavigator: true,
+                    ).pushAndRemoveUntil<void>(loginRoute, (_) => false),
+                  );
+                  await Future<void>.delayed(
+                    loginRoute.transitionDuration +
+                        const Duration(milliseconds: 50),
+                  );
+                  authService.notifyAuthListeners();
+                } on AuthException catch (error) {
+                  if (!mounted || !context.mounted) return;
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(error.message)));
+                } catch (_) {
+                  if (!mounted || !context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Could not delete this account. Please try again.',
+                      ),
+                    ),
+                  );
                 }
               },
             ),
@@ -741,7 +887,11 @@ class _AccountScreenState extends State<AccountScreen> {
         : const Color(0xFFF59E0B).withValues(alpha: 0.16);
     final fg = verified ? const Color(0xFF15803D) : const Color(0xFFB45309);
     return ActionChip(
-      avatar: Icon(verified ? Icons.verified_rounded : icon, size: 16, color: fg),
+      avatar: Icon(
+        verified ? Icons.verified_rounded : icon,
+        size: 16,
+        color: fg,
+      ),
       backgroundColor: bg,
       label: Text(
         label,
@@ -784,6 +934,189 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ProfileEditDraft {
+  const _ProfileEditDraft({
+    required this.fullName,
+    required this.age,
+    required this.clearAge,
+    required this.dateOfBirth,
+    required this.occupation,
+    required this.email,
+    required this.phoneNumber,
+    required this.clearPhone,
+    required this.bioOrNotes,
+  });
+
+  final String fullName;
+  final int? age;
+  final bool clearAge;
+  final DateTime? dateOfBirth;
+  final String occupation;
+  final String email;
+  final String? phoneNumber;
+  final bool clearPhone;
+  final String? bioOrNotes;
+}
+
+class _EditProfileDialog extends StatefulWidget {
+  const _EditProfileDialog({required this.account});
+
+  final UserAccount account;
+
+  @override
+  State<_EditProfileDialog> createState() => _EditProfileDialogState();
+}
+
+class _EditProfileDialogState extends State<_EditProfileDialog> {
+  late final TextEditingController _fullNameCtrl;
+  late final TextEditingController _ageCtrl;
+  late final TextEditingController _occupationCtrl;
+  late final TextEditingController _emailCtrl;
+  late final TextEditingController _phoneCtrl;
+  late final TextEditingController _bioCtrl;
+  DateTime? _dateOfBirth;
+
+  @override
+  void initState() {
+    super.initState();
+    final account = widget.account;
+    _fullNameCtrl = TextEditingController(text: account.fullName);
+    _ageCtrl = TextEditingController(text: account.age?.toString() ?? '');
+    _occupationCtrl = TextEditingController(text: account.occupation);
+    _emailCtrl = TextEditingController(text: account.email);
+    _phoneCtrl = TextEditingController(text: account.phoneNumber ?? '');
+    _bioCtrl = TextEditingController(text: account.bioOrNotes ?? '');
+    _dateOfBirth = account.dateOfBirth;
+  }
+
+  @override
+  void dispose() {
+    _fullNameCtrl.dispose();
+    _ageCtrl.dispose();
+    _occupationCtrl.dispose();
+    _emailCtrl.dispose();
+    _phoneCtrl.dispose();
+    _bioCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDateOfBirth() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _dateOfBirth ?? DateTime(2000, 1, 1),
+      firstDate: DateTime(1920),
+      lastDate: DateTime.now(),
+    );
+    if (!mounted || picked == null) return;
+    setState(() => _dateOfBirth = picked);
+  }
+
+  void _save() {
+    final phone = _phoneCtrl.text.trim();
+    final bio = _bioCtrl.text.trim();
+    Navigator.of(context).pop(
+      _ProfileEditDraft(
+        fullName: _fullNameCtrl.text,
+        age: int.tryParse(_ageCtrl.text.trim()),
+        clearAge: _ageCtrl.text.trim().isEmpty,
+        dateOfBirth: _dateOfBirth,
+        occupation: _occupationCtrl.text,
+        email: _emailCtrl.text,
+        phoneNumber: phone.isEmpty ? null : _phoneCtrl.text,
+        clearPhone: phone.isEmpty,
+        bioOrNotes: bio.isEmpty ? null : bio,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final account = widget.account;
+    final dob = _dateOfBirth;
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      title: const Text('Edit Profile'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              key: const ValueKey('profile_full_name_field'),
+              controller: _fullNameCtrl,
+              decoration: const InputDecoration(labelText: 'Full Name'),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                SizedBox(
+                  width: 80,
+                  child: TextField(
+                    controller: _ageCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Age'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('profile_dob_button'),
+                    onPressed: _pickDateOfBirth,
+                    icon: const Icon(Icons.cake_outlined, size: 16),
+                    label: Text(
+                      dob == null
+                          ? 'Set DOB'
+                          : '${dob.day.toString().padLeft(2, '0')}/${dob.month.toString().padLeft(2, '0')}/${dob.year}',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _occupationCtrl,
+              decoration: const InputDecoration(labelText: 'Occupation'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'Email ID'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: InputDecoration(
+                labelText:
+                    'Phone Number (optional, ${account.phoneCountryCode ?? '+91'})',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _bioCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Goal / Notes (Optional)',
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('profile_save_button'),
+          onPressed: _save,
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }

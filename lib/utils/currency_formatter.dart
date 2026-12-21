@@ -1,4 +1,4 @@
-/// Shared Indian currency & number formatter for My Money.
+/// Shared Indian currency & number formatter for MyMoney.
 /// Always places `-` before the currency symbol (`-₹13,000.00` / `-₹13,000`).
 class CurrencyFormatter {
   const CurrencyFormatter._();
@@ -28,9 +28,7 @@ class CurrencyFormatter {
     bool showPositiveSign = false,
   }) {
     final safe = amount.isFinite ? amount : 0.0;
-    final sign = safe < 0
-        ? '-'
-        : (showPositiveSign && safe > 0 ? '+' : '');
+    final sign = safe < 0 ? '-' : (showPositiveSign && safe > 0 ? '+' : '');
     final absVal = safe.abs();
     final fixed = absVal.toStringAsFixed(decimals);
     final parts = fixed.split('.');
@@ -62,9 +60,7 @@ class CurrencyFormatter {
     bool showPositiveSign = false,
   }) {
     final safe = amount.isFinite ? amount : 0.0;
-    final sign = safe < 0
-        ? '-'
-        : (showPositiveSign && safe > 0 ? '+' : '');
+    final sign = safe < 0 ? '-' : (showPositiveSign && safe > 0 ? '+' : '');
     final absVal = safe.abs();
     if (absVal >= 10000000) {
       return '$sign$currency${(absVal / 10000000).toStringAsFixed(1)}Cr';

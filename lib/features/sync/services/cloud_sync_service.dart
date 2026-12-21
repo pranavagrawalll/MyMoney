@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/database/transaction_deduplication_helper.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/auth/services/secure_session_storage.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
@@ -53,11 +54,13 @@ class CloudSyncService extends ChangeNotifier {
   DateTime? _lastSyncedAt;
   String? _lastStatusMessage;
   int _pendingCount = 0;
+  int _dataRevision = 0;
 
   bool get isSyncing => _isSyncing;
   DateTime? get lastSyncedAt => _lastSyncedAt;
   String? get lastStatusMessage => _lastStatusMessage;
   int get pendingCount => _pendingCount;
+  int get dataRevision => _dataRevision;
 
   static const List<String> _syncedTables = [
     'accounts',
@@ -173,6 +176,7 @@ class CloudSyncService extends ChangeNotifier {
 
       final prefs = await SharedPreferences.getInstance();
       final lastSyncIso = prefs.getString('$_prefLastSyncPrefix${account.id}');
+      final isFirstSync = lastSyncIso == null || lastSyncIso.isEmpty;
 
       // Keep cloud profile in sync when authenticated with Supabase Auth.
       if (cloudSession != null && cloudSession.userId.isNotEmpty) {
@@ -186,17 +190,127 @@ class CloudSyncService extends ChangeNotifier {
 
       var pushed = 0;
       var pulled = 0;
+      var localDataChanged = false;
+      void recordLocalDataChange() {
+        if (localDataChanged) return;
+        localDataChanged = true;
+        _dataRevision++;
+      }
 
-      // 1. Push local rows scoped to owner_account_id = ownerId (auth.uid)
+      // 1. Pull remote changes before pushing local rows. This prevents a new
+      // device's seeded defaults from overwriting accounts already in the cloud.
+      for (final table in _syncedTables) {
+        final queryParams = <String, String>{
+          'owner_account_id': 'eq.$ownerId',
+          'select': '*',
+        };
+        if (!isFirstSync) {
+          queryParams['updated_at'] = 'gt.$lastSyncIso';
+        }
+        final uri = Uri.parse('${config.normalizedSupabaseUrl}/rest/v1/$table')
+            .replace(queryParameters: queryParams);
+
+        final res = await _client
+            .get(
+              uri,
+              headers: {
+                'apikey': config.supabaseAnonKey.trim(),
+                'Authorization': 'Bearer $token',
+              },
+            )
+            .timeout(const Duration(seconds: 20));
+
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          final list = jsonDecode(res.body) as List<dynamic>;
+          for (final item in list.whereType<Map<String, dynamic>>()) {
+            final clean = Map<String, dynamic>.from(item)
+              ..remove('owner_account_id');
+            final id = clean['id']?.toString();
+            if (id == null || id.trim().isEmpty) {
+              throw FormatException(
+                'Cloud row in $table is missing its stable id.',
+              );
+            }
+            clean['id'] = id;
+            if (table == 'finance_transactions' ||
+                table == 'transfers' ||
+                table == 'investment_transactions') {
+              clean['sync_status'] = 'synced';
+            }
+
+            final existing = await db.query(
+              table,
+              where: 'id = ?',
+              whereArgs: [clean['id']],
+              limit: 1,
+            );
+            if (existing.isEmpty) {
+              await db.insert(
+                table,
+                clean,
+                conflictAlgorithm: ConflictAlgorithm.replace,
+              );
+              recordLocalDataChange();
+              pulled++;
+            } else {
+              final localUpdated = DateTime.tryParse(
+                existing.first['updated_at']?.toString() ?? '',
+              );
+              final remoteUpdated = DateTime.tryParse(
+                clean['updated_at']?.toString() ?? '',
+              );
+              final isSeededDefaultAccount =
+                  isFirstSync &&
+                  table == 'accounts' &&
+                  const {
+                    'default_cash',
+                    'default_card',
+                    'default_upi',
+                  }.contains(clean['id']) &&
+                  (existing.first['balance'] as num?)?.toDouble() == 0;
+              if (isSeededDefaultAccount ||
+                  (remoteUpdated != null &&
+                      (localUpdated == null ||
+                          remoteUpdated.isAfter(localUpdated)))) {
+                await db.update(
+                  table,
+                  clean,
+                  where: 'id = ?',
+                  whereArgs: [clean['id']],
+                );
+                recordLocalDataChange();
+                pulled++;
+              }
+            }
+          }
+        }
+      }
+
+      final removedDuplicateTransactions =
+          await TransactionDeduplicationHelper.deduplicateFinanceTransactions(
+            db,
+          );
+      if (removedDuplicateTransactions > 0) recordLocalDataChange();
+
+      // 2. Push local rows scoped to owner_account_id = ownerId (auth.uid).
       for (final table in _syncedTables) {
         final rows = await db.query(table);
         if (rows.isEmpty) continue;
 
         final payload = rows.map((row) {
           final copy = Map<String, dynamic>.from(row);
+          final id = copy['id']?.toString();
+          if (id == null || id.trim().isEmpty) {
+            throw StateError('Cannot sync a $table row without a stable id.');
+          }
+          copy['id'] = id;
           copy['owner_account_id'] = ownerId;
           copy.remove('sync_status');
-          for (final tsCol in const ['created_at', 'updated_at', 'deleted_at']) {
+          for (final tsCol in const [
+            'created_at',
+            'updated_at',
+            'deleted_at',
+          ]) {
             if (copy[tsCol] != null) {
               copy[tsCol] = _toUtcIso(copy[tsCol].toString());
             }
@@ -224,7 +338,11 @@ class CloudSyncService extends ChangeNotifier {
             ownerId = refreshed.userId;
             await _sessionStorage.writeCloudSession(account.id, refreshed);
             res = await _client
-                .post(uri, headers: writeHeaders(token), body: jsonEncode(payload))
+                .post(
+                  uri,
+                  headers: writeHeaders(token),
+                  body: jsonEncode(payload),
+                )
                 .timeout(const Duration(seconds: 20));
           }
         }
@@ -240,72 +358,6 @@ class CloudSyncService extends ChangeNotifier {
             table == 'transfers' ||
             table == 'investment_transactions') {
           await db.update(table, {'sync_status': 'synced'});
-        }
-      }
-
-      // 2. Pull remote changes updated after last sync (LWW by updated_at)
-      for (final table in _syncedTables) {
-        final queryParams = <String, String>{
-          'owner_account_id': 'eq.$ownerId',
-          'select': '*',
-        };
-        if (lastSyncIso != null && lastSyncIso.isNotEmpty) {
-          queryParams['updated_at'] = 'gt.$lastSyncIso';
-        }
-        final uri = Uri.parse(
-          '${config.normalizedSupabaseUrl}/rest/v1/$table',
-        ).replace(queryParameters: queryParams);
-
-        final res = await _client
-            .get(uri, headers: {
-              'apikey': config.supabaseAnonKey.trim(),
-              'Authorization': 'Bearer $token',
-            })
-            .timeout(const Duration(seconds: 20));
-
-        if (res.statusCode >= 200 && res.statusCode < 300) {
-          final list = jsonDecode(res.body) as List<dynamic>;
-          for (final item in list.whereType<Map<String, dynamic>>()) {
-            final clean = Map<String, dynamic>.from(item)
-              ..remove('owner_account_id');
-            if (table == 'finance_transactions' ||
-                table == 'transfers' ||
-                table == 'investment_transactions') {
-              clean['sync_status'] = 'synced';
-            }
-
-            final existing = await db.query(
-              table,
-              where: 'id = ?',
-              whereArgs: [clean['id']],
-              limit: 1,
-            );
-            if (existing.isEmpty) {
-              await db.insert(
-                table,
-                clean,
-                conflictAlgorithm: ConflictAlgorithm.replace,
-              );
-              pulled++;
-            } else {
-              final localUpdated = DateTime.tryParse(
-                existing.first['updated_at']?.toString() ?? '',
-              );
-              final remoteUpdated = DateTime.tryParse(
-                clean['updated_at']?.toString() ?? '',
-              );
-              if (remoteUpdated != null &&
-                  (localUpdated == null || remoteUpdated.isAfter(localUpdated))) {
-                await db.update(
-                  table,
-                  clean,
-                  where: 'id = ?',
-                  whereArgs: [clean['id']],
-                );
-                pulled++;
-              }
-            }
-          }
         }
       }
 
@@ -329,7 +381,7 @@ class CloudSyncService extends ChangeNotifier {
         timestamp: _lastSyncedAt!,
       );
     } catch (error) {
-      final errMsg = 'Sync paused: $error';
+      final errMsg = _friendlySyncError(error);
       _lastStatusMessage = errMsg;
       return CloudSyncResult(
         success: false,
@@ -342,6 +394,22 @@ class CloudSyncService extends ChangeNotifier {
       _isSyncing = false;
       notifyListeners();
     }
+  }
+
+  String _friendlySyncError(Object error) {
+    final text = error.toString().toLowerCase();
+    if (text.contains('timeout') ||
+        text.contains('socket') ||
+        text.contains('network')) {
+      return 'Sync paused: check your internet connection and try again.';
+    }
+    if (text.contains('401') || text.contains('403') || text.contains('jwt')) {
+      return 'Sync paused: sign out and sign in again to reconnect securely.';
+    }
+    if (text.contains('429') || text.contains('rate limit')) {
+      return 'Sync paused: too many requests. Please try again shortly.';
+    }
+    return 'Sync paused: your data is safe on this device. Try again shortly.';
   }
 
   static String _toUtcIso(String raw) {

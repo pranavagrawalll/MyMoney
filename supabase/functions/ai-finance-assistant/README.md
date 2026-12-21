@@ -1,0 +1,13 @@
+# AI Finance Assistant deployment
+
+1. Apply `supabase/migrations/20261222000000_app_feedback.sql` to the project before using feedback submissions.
+2. Deploy the assistant function with the Supabase CLI:
+
+   ```sh
+   supabase functions deploy ai-finance-assistant
+   ```
+
+3. If Gemini responses are desired, configure `GEMINI_API_KEY` as a Supabase Function secret (and optionally set `GEMINI_MODEL`). Never add the provider key to Flutter configuration, source code, or a client environment variable. The function verifies the user's Supabase access token before sending the user's compact finance summary and question to Gemini.
+4. The provider secret is optional. If it is absent or the function/provider is unavailable, the Flutter client falls back to its local read-only finance analyzer.
+
+Feedback submissions are stored in `public.app_feedback`. Authenticated users can insert only their own rows; the migration grants no client read policy. Private screenshot objects are stored under the submitting user's folder and are not readable through an authenticated client. Developers should review submissions through a trusted Supabase dashboard/service-role workflow.

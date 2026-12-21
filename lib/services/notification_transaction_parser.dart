@@ -187,11 +187,20 @@ class NotificationTransactionParser {
   static String _inferPaymentMethod(String text, String appName) {
     final t = text.toLowerCase();
     if (t.contains('credit card')) return 'Credit Card';
-    if (t.contains('debit card') || t.contains('pos ') || t.contains('visa') || t.contains('mastercard') || t.contains('rupay')) {
+    if (t.contains('debit card') ||
+        t.contains('pos ') ||
+        t.contains('visa') ||
+        t.contains('mastercard') ||
+        t.contains('rupay')) {
       return 'Debit Card';
     }
     if (t.contains('atm') || t.contains('cash withdrawn')) return 'Cash';
-    if (appName == 'GPay' || appName == 'PhonePe' || appName == 'Paytm' || appName == 'BHIM' || t.contains('upi') || t.contains('vpa')) {
+    if (appName == 'GPay' ||
+        appName == 'PhonePe' ||
+        appName == 'Paytm' ||
+        appName == 'BHIM' ||
+        t.contains('upi') ||
+        t.contains('vpa')) {
       return 'UPI';
     }
     if (t.contains('card')) return 'Debit Card';
@@ -218,7 +227,13 @@ class NotificationTransactionParser {
       final m = re.firstMatch(text);
       if (m != null) {
         var candidate = (m.group(1) ?? '')
-            .replaceAll(RegExp(r'\b(upi|a/c|acct|account|xx+\d+)\b', caseSensitive: false), '')
+            .replaceAll(
+              RegExp(
+                r'\b(upi|a/c|acct|account|xx+\d+)\b',
+                caseSensitive: false,
+              ),
+              '',
+            )
             .replaceAll(RegExp(r'\s+'), ' ')
             .trim();
         if (candidate.length >= 2 && !RegExp(r'^\d+$').hasMatch(candidate)) {
@@ -253,13 +268,28 @@ class NotificationTransactionParser {
     final base =
         '${sourcePackage.toLowerCase()}|${isIncome ? 'CR' : 'DR'}|${amount.toStringAsFixed(2)}|'
         '${merchant.toLowerCase()}|$normalizedDayMinute|${normalizedText.hashCode}';
-    // Simple deterministic FNV-1a 64-bit hex signature
-    var hash = 0xcbf29ce484222325;
+    // FNV-1a 32-bit: every literal and intermediate stays JavaScript-safe.
+    // Keep the uint32 mask so native and web produce the same dedup key.
+    const offset = 0x811c9dc5;
+    const prime = 0x01000193;
+    const mask = 0xffffffff;
+    var hash = offset;
     for (final code in base.codeUnits) {
       hash ^= code;
-      hash = (hash * 0x100000001b3) & 0x7fffffffffffffff;
+      hash = _multiplyUint32(hash, prime) & mask;
     }
     return 'txd_${hash.toRadixString(16)}';
+  }
+
+  /// Computes `(left * right) mod 2^32` without a precision-losing 64-bit
+  /// product when compiled to JavaScript.
+  static int _multiplyUint32(int left, int right) {
+    final low = (left & 0xffff) * (right & 0xffff);
+    final cross =
+        (((left >>> 16) * (right & 0xffff)) +
+            ((left & 0xffff) * (right >>> 16))) &
+        0xffff;
+    return (low + (cross << 16)) & 0xffffffff;
   }
 }
 
@@ -292,8 +322,7 @@ class DetectedNotificationRepository {
     final rows = await db.query(
       'finance_transactions',
       columns: ['id', 'amount', 'is_income', 'transaction_date', 'title'],
-      where:
-          'deleted_at IS NULL AND is_income = ? AND ABS(amount - ?) < 0.01 AND transaction_date BETWEEN ? AND ?',
+      where: 'deleted_at IS NULL AND is_income = ? AND ABS(amount - ?) < 0.01 AND transaction_date BETWEEN ? AND ?',
       whereArgs: [
         candidate.isIncome ? 1 : 0,
         candidate.amount,
@@ -326,8 +355,7 @@ class DetectedNotificationRepository {
     bool skipLedgerMatch = false,
   }) async {
     if (await hasBeenSeen(candidate.dedupHash)) return false;
-    if (!skipLedgerMatch &&
-        await matchesExistingLedgerTransaction(candidate)) {
+    if (!skipLedgerMatch && await matchesExistingLedgerTransaction(candidate)) {
       return false;
     }
     final db = await _appDatabase.database;
@@ -355,7 +383,9 @@ class DetectedNotificationRepository {
     return rows.map(DetectedTransactionCandidate.fromMap).toList();
   }
 
-  Future<List<DetectedTransactionCandidate>> getHistory({int limit = 40}) async {
+  Future<List<DetectedTransactionCandidate>> getHistory({
+    int limit = 40,
+  }) async {
     final db = await _appDatabase.database;
     final rows = await db.query(
       'detected_notifications',

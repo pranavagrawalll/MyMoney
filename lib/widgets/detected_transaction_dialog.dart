@@ -190,6 +190,7 @@ Future<DetectedTransactionAction?> handleDetectedTransactionPrompt({
       initialAmount: candidate.amount,
       initialCategory: candidate.category,
       initialMethod: candidate.paymentMethod,
+      onSaveTransfer: null,
       onSave: ({
         required String title,
         required String category,

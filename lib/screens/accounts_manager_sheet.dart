@@ -269,6 +269,7 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
                   ),
                   const SizedBox(width: 4),
                   IconButton(
+                    tooltip: 'Close accounts',
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close),
                   ),

@@ -64,13 +64,16 @@ class TransactionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final incomeColor =
-        isDark ? const Color(0xFF4CD995) : const Color(0xFF159B70);
-    final expenseColor =
-        isDark ? const Color(0xFFFF7A6B) : const Color(0xFFE16D55);
+    final incomeColor = isDark
+        ? const Color(0xFF4CD995)
+        : const Color(0xFF159B70);
+    final expenseColor = isDark
+        ? const Color(0xFFFF7A6B)
+        : const Color(0xFFE16D55);
     final color = transaction.isTransfer
         ? palette.chart
         : (transaction.isIncome ? incomeColor : expenseColor);
+    final canSelect = selectable && onToggleSelect != null;
 
     const icons = {
       'Food': Icons.restaurant_rounded,
@@ -100,139 +103,167 @@ class TransactionTile extends StatelessWidget {
             isIncome: transaction.isIncome,
             currency: currency,
           );
+    final semanticValue = [
+      metaLabel,
+      if (transaction.isEmergency) 'Emergency',
+      if (transaction.isInvestment) 'Investment',
+      if (transaction.isTransfer) 'Transfer',
+      formattedAmount,
+    ].join(', ');
 
     return AnimatedDeletableItem(
       isDeleted: isCollapsed,
       child: Container(
-              margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: theme.colorScheme.outline.withValues(alpha: 0.35),
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: palette.card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: theme.colorScheme.outline.withValues(alpha: 0.35),
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          if (selectable && selectionMode)
-            Checkbox(
-              value: isSelected,
-              onChanged: (_) => onToggleSelect?.call(),
-            )
-          else
-            GestureDetector(
-              onLongPress: selectable ? onToggleSelect : null,
-              child: CircleAvatar(
-                backgroundColor: color.withValues(alpha: 0.14),
-                child: Icon(
-                  transaction.isTransfer
-                      ? Icons.sync_alt_rounded
-                      : transaction.isEmergency
-                      ? Icons.emergency_rounded
-                      : transaction.isInvestment
-                      ? Icons.trending_up_rounded
-                      : (icons[transaction.category] ?? Icons.receipt_long),
-                  color: color,
-                  size: 20,
+        child: Row(
+          children: [
+            if (selectable && selectionMode)
+              Checkbox(
+                value: isSelected,
+                semanticLabel: 'Select ${transaction.title}',
+                onChanged: canSelect ? (_) => onToggleSelect!() : null,
+              )
+            else
+              GestureDetector(
+                onLongPress: canSelect ? onToggleSelect : null,
+                child: CircleAvatar(
+                  backgroundColor: color.withValues(alpha: 0.14),
+                  child: Icon(
+                    transaction.isTransfer
+                        ? Icons.sync_alt_rounded
+                        : transaction.isEmergency
+                        ? Icons.emergency_rounded
+                        : transaction.isInvestment
+                        ? Icons.trending_up_rounded
+                        : (icons[transaction.category] ?? Icons.receipt_long),
+                    color: color,
+                    size: 20,
+                  ),
+                ),
+              ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onLongPress: canSelect ? onToggleSelect : null,
+                child: Semantics(
+                  key: ValueKey('transaction-selection-${transaction.id}'),
+                  label: transaction.title,
+                  value: semanticValue,
+                  button: canSelect,
+                  selected: canSelect ? isSelected : null,
+                  hint: canSelect
+                      ? isSelected
+                            ? 'Activate to remove this transaction from the selection'
+                            : 'Activate to select this transaction'
+                      : null,
+                  onTap: canSelect ? onToggleSelect : null,
+                  child: ExcludeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          transaction.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              metaLabel,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            if (transaction.isTransfer)
+                              _Badge(label: 'TRANSFER', color: palette.chart),
+                            if (transaction.isEmergency)
+                              _Badge(label: 'EMERGENCY', color: expenseColor),
+                            if (transaction.isInvestment)
+                              _Badge(
+                                label: 'INVESTMENT',
+                                color: palette.accent,
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onLongPress: selectable ? onToggleSelect : null,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    transaction.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 4),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        metaLabel,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      if (transaction.isTransfer)
-                        _Badge(label: 'TRANSFER', color: palette.chart),
-                      if (transaction.isEmergency)
-                        _Badge(label: 'EMERGENCY', color: expenseColor),
-                      if (transaction.isInvestment)
-                        _Badge(label: 'INVESTMENT', color: palette.accent),
-                    ],
-                  ),
-                ],
+            const SizedBox(width: 8),
+            ExcludeSemantics(
+              child: Text(
+                formattedAmount,
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14.5,
+                  color: color,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            formattedAmount,
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 14.5,
-              color: color,
-            ),
-          ),
-          if (!transaction.isInvestment && !(selectionMode && selectable))
-            PopupMenuButton<String>(
-              tooltip: 'Transaction options',
-              onSelected: (value) {
-                if (value == 'edit' && transaction.isEmergency) {
-                  onEditEmergency?.call();
-                } else if (value == 'delete') {
-                  onDelete?.call();
-                }
-              },
-              itemBuilder: (context) => [
-                if (transaction.isEmergency)
+            if (!transaction.isInvestment && !(selectionMode && selectable))
+              PopupMenuButton<String>(
+                tooltip: 'Transaction options',
+                onSelected: (value) {
+                  if (value == 'edit' && transaction.isEmergency) {
+                    onEditEmergency?.call();
+                  } else if (value == 'delete') {
+                    onDelete?.call();
+                  }
+                },
+                itemBuilder: (context) => [
+                  if (transaction.isEmergency)
+                    const PopupMenuItem<String>(
+                      value: 'edit',
+                      child: Row(
+                        children: [
+                          Icon(Icons.edit_outlined),
+                          SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              'Edit emergency payment',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   const PopupMenuItem<String>(
-                    value: 'edit',
+                    value: 'delete',
                     child: Row(
                       children: [
-                        Icon(Icons.edit_outlined),
+                        Icon(Icons.delete_outline),
                         SizedBox(width: 10),
                         Flexible(
                           child: Text(
-                            'Edit emergency payment',
+                            'Move to Trash',
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
                     ),
                   ),
-                const PopupMenuItem<String>(
-                  value: 'delete',
-                  child: Row(
-                    children: [
-                      Icon(Icons.delete_outline),
-                      SizedBox(width: 10),
-                      Flexible(
-                        child: Text(
-                          'Move to Trash',
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-        ],
+                ],
+              ),
+          ],
+        ),
       ),
-    ),
     );
   }
 }
@@ -280,10 +311,12 @@ class TransactionDateHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final incomeColor =
-        isDark ? const Color(0xFF4CD995) : const Color(0xFF159B70);
-    final expenseColor =
-        isDark ? const Color(0xFFFF7A6B) : const Color(0xFFE16D55);
+    final incomeColor = isDark
+        ? const Color(0xFF4CD995)
+        : const Color(0xFF159B70);
+    final expenseColor = isDark
+        ? const Color(0xFFFF7A6B)
+        : const Color(0xFFE16D55);
 
     final income = dayTransactions
         .where((t) => t.isIncome && !t.isInvestment && !t.isTransfer)
