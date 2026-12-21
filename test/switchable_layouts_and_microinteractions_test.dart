@@ -41,6 +41,29 @@ void main() {
     'Step 1: Switchable Color Palettes, Dashboard Layouts & Sidebar Styles',
     () {
       test(
+        'defaults to light Emerald Green and preserves saved theme mode',
+        () async {
+          final controller = ThemeController();
+          addTearDown(controller.dispose);
+
+          expect(controller.mode, ThemeMode.light);
+          expect(controller.globalPalette.accent, const Color(0xFF064635));
+          expect(controller.globalPalette.background, const Color(0xFFFAF8F4));
+
+          await controller.load();
+          expect(controller.mode, ThemeMode.light);
+
+          controller.setMode(ThemeMode.dark);
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+
+          final reloaded = ThemeController();
+          addTearDown(reloaded.dispose);
+          await reloaded.load();
+          expect(reloaded.mode, ThemeMode.dark);
+        },
+      );
+
+      test(
         'curated palettes maintain WCAG contrast and default to Emerald Green',
         () async {
           const expectedPalettes = [

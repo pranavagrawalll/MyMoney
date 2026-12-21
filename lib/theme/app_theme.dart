@@ -324,7 +324,7 @@ extension SidebarStyleX on SidebarStyle {
 }
 
 class ThemeController extends ChangeNotifier {
-  ThemeMode mode = ThemeMode.system;
+  ThemeMode mode = ThemeMode.light;
   DashboardLayoutPreset dashboardLayout = DashboardLayoutPreset.cleanBento;
   SidebarStyle sidebarStyle = SidebarStyle.collapsibleFlyOut;
   ThemePalette globalPalette = ThemeController.builtInPresets['Emerald Green']!;
@@ -376,8 +376,8 @@ class ThemeController extends ChangeNotifier {
       chart: Color(0xFF3D78B8),
     ),
     'Emerald Green': ThemePalette(
-      accent: Color(0xFF176B55),
-      background: Color(0xFFF2F7F4),
+      accent: Color(0xFF064635),
+      background: Color(0xFFFAF8F4),
       card: Colors.white,
       chart: Color(0xFF20A477),
     ),
@@ -452,7 +452,7 @@ class ThemeController extends ChangeNotifier {
       .scopedPrefKey(baseKey, accountId: accountId);
 
   Future<void> load({String? accountId}) async {
-    mode = ThemeMode.system;
+    mode = ThemeMode.light;
     dashboardLayout = DashboardLayoutPreset.cleanBento;
     sidebarStyle = SidebarStyle.collapsibleFlyOut;
     globalPalette = ThemeController.builtInPresets['Emerald Green']!;
@@ -467,7 +467,7 @@ class ThemeController extends ChangeNotifier {
     if (savedMode != null) {
       mode = ThemeMode.values.firstWhere(
         (e) => e.name == savedMode,
-        orElse: () => ThemeMode.system,
+        orElse: () => ThemeMode.light,
       );
     }
     final global = prefs.getString(
