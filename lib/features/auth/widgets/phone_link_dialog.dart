@@ -143,7 +143,7 @@ class _PhoneLinkDialogState extends State<_PhoneLinkDialog> {
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: InputDecoration(
                       labelText: 'Phone Number (optional)',
-                      hintText: '0000000000',
+                      hintText: '10-digit mobile number',
                       errorText: _errorText,
                       filled: true,
                       fillColor: isDark
