@@ -124,8 +124,7 @@ new_method = """  Future<void> _openTrash() async {
         const SizedBox(height: 20),
         Center(
           child: Text(
-            'MyMoney • Educational Purpose Only\\n'
-            'Developer: MyMoney Contributor',
+            'MyMoney • Educational Purpose Only',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Theme.of(context).colorScheme.onSurfaceVariant,

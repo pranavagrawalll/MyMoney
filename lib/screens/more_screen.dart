@@ -212,7 +212,7 @@ class MoreScreen extends StatelessWidget {
         const SizedBox(height: 18),
         Center(
           child: Text(
-            'MyMoney • Educational Purpose Only\nDeveloper: MyMoney Contributor',
+            'MyMoney • Educational Purpose Only',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: theme.colorScheme.onSurfaceVariant,

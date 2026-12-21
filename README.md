@@ -114,16 +114,53 @@ The function has no secrets. Native builds continue to fetch the publishers
 directly, while Web falls back to previously saved prices if the proxy or an
 upstream source is unavailable.
 
-## Getting Started
+## Run locally
 
-This project is a starting point for a Flutter application.
+MyMoney is a Flutter personal-finance tracker. Install the Flutter SDK, then run
+`flutter pub get` followed by `flutter run`. Platform release builds can be
+created with `flutter build web --release`, `flutter build apk --release`, or
+`flutter build macos --release` on a supported macOS environment.
 
-A few resources to get you started if this is your first Flutter project:
+Supabase URL and publishable key can be supplied with `SUPABASE_URL` and
+`SUPABASE_ANON_KEY` Dart defines. The app also has a public client configuration
+for its Supabase project. A publishable/anon key is intentionally visible in
+client apps and browser bundles; it is **not** an API secret or an authorization
+boundary. Protect user data with correctly configured Row Level Security (RLS)
+and least-privilege policies. Never put a Supabase `service_role`/secret key,
+SMTP password, Gemini key, WhatsApp token, or other provider credential in
+Flutter source or any client build configuration. Use Supabase Function secrets
+for deployed server-side credentials.
 
+## Security and privacy
+
+- Keep real local credentials in an untracked `.env` file. `.env.example` must
+  contain placeholders only. The repository ignores `.env*` except that example.
+- Set Edge Function credentials with Supabase Function secrets, for example
+  `supabase secrets set GEMINI_API_KEY='...'`; do not commit secret values or
+  paste them into client build arguments. Rotate any provider secret that was
+  ever committed or shared.
+- Generated `.nexus/` indexes and `supabase/.temp/` CLI metadata are local-only;
+  do not add them to version control. Never commit SQLite databases, exports,
+  backups, logs, screenshots, or real transaction/account data.
+- Feedback contact details and screenshots are optional user-submitted data.
+  Review the feedback migration's RLS and private storage policies before
+  deploying. When configured, the AI assistant forwards a compact finance
+  summary and the user's question to Gemini; do not enable a provider without
+  reviewing its privacy terms.
+- Git history and commit metadata can retain information after a file is
+  removed from the latest revision. This repository's existing history contains
+  a non-noreply author address, older developer/contact labels, and local
+  machine-path metadata. Fully removing those requires a coordinated history
+  rewrite and force-push; changing files in a new commit alone does not erase
+  the old public objects. Use GitHub's
+  private noreply address for future commits and coordinate history cleanup
+  with every repository collaborator before rewriting.
+
+No repository scan can prove that already-public GitHub objects, forks, caches,
+or clones have been erased. If a genuine credential was exposed, revoke/rotate
+it first, then coordinate history cleanup and verify the public repository.
+
+## Flutter resources
+
+- [Flutter documentation](https://docs.flutter.dev/)
 - [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.

@@ -1,13 +1,13 @@
 # MyMoney — Complete Project Handover
 
 **Project status date:** 8 December 2026  
-**Document purpose:** Portable context pack for continuing development in a new ChatGPT conversation  
+**Document purpose:** Portable project handover for continuing development<br>
 **Primary implementation:** Flutter / Dart  
 **Current internal project identity:** `mymoney`  
 **Preferred user-facing name:** **MyMoney** (retain `mymoney` internally)
 
 > **Status legend**  
-> **Code observed** = supported by a source file found in the saved project Library. It is evidence of code in a saved snapshot, not proof that the current local build runs or that the feature is production-ready.  
+> **Code observed** = supported by an inspected source snapshot, not proof that the feature is production-ready.<br>
 > **Confirmed requirement** = a decision or desired behaviour recorded in project history/memory.  
 > **Needs verification** = the evidence is partial, snapshots differ, or the feature must be tested in the current working tree.  
 > **Planned** = part of the product scope, but no reliable implementation evidence was found.
@@ -20,8 +20,8 @@ MyMoney is intended to be a privacy-conscious, cross-platform personal money and
 
 The project began as a Flutter application with a local SQLite database and is being expanded toward a shared-account product across:
 
-- **macOS:** downloadable desktop application for the user's macOS device.
-- **Android:** app for the user's Android device, including a future notification-assisted transaction-capture workflow.
+- **macOS:** downloadable desktop application.
+- **Android:** mobile app, including a future notification-assisted transaction-capture workflow.
 - **Web:** professional website/application using the same account and synced data as the apps.
 - **Later:** Windows and iOS, after the Mac/Android/Web scope is stable.
 
@@ -37,11 +37,11 @@ This rule takes precedence over any older or ambiguous display calculation.
 
 ## 2. What was examined and confidence limits
 
-This report consolidates saved project decisions, user requirements preserved in memory, recent project conversation context and source files found in the ChatGPT Library. Relevant stored source artifacts include `main.dart`, `main_calendar_fixed.dart`, `app_database.dart`, account/transaction/budget/investment repositories, budget alert code, Trash service/screens, investment screens, market price services, price refresh managers, historical-price code, Copper/Scrap UI/service code, Android manifest, Flutter build-environment files and tests.
+This report consolidates project decisions, requirements, and inspected source artifacts. Relevant artifacts include `main.dart`, `main_calendar_fixed.dart`, `app_database.dart`, account/transaction/budget/investment repositories, budget alert code, Trash service/screens, investment screens, market price services, price refresh managers, historical-price code, Copper/Scrap UI/service code, Android manifest, Flutter build-environment files and tests.
 
-The most useful source snapshots were dated **30 November–3 December 2026**. The Library also contains multiple revisions of some files. The exact current Git branch, current Mac working-tree state and live database contents were not accessible from this chat. No build log or terminal transcript proving a successful latest build/test run was available. Therefore:
+The most useful source snapshots were dated **30 November–3 December 2026**. Multiple revisions of some files exist. The exact current Git branch, working-tree state and live database contents were not accessible during preparation. No build log or terminal transcript proving a successful latest build/test run was available. Therefore:
 
-1. A file being present proves that a code snapshot was saved, not that it is the version currently installed on the Mac.
+1. A file being present proves that a code snapshot was saved, not that it is the version currently installed on a device.
 2. A test file proves that a test was written, not that the test passed.
 3. Requirements stored in memory are not automatically implemented.
 4. Before editing, compare the live repository with the source snapshots listed in Section 17. Do not blindly overwrite newer files with older Library copies.
@@ -71,7 +71,7 @@ MyMoney should not silently move money, initiate a payment, trade an investment,
 | Platform | Scope | Evidence / status |
 |---|---|---|
 | macOS | First desktop target; downloadable app | Flutter macOS build environment is present in saved artifacts; release packaging still needs verification |
-| Android | First mobile target; Android device | Android manifest and Flutter environment exist; notification permission is declared; notification parsing workflow is planned |
+| Android | First mobile target | Android manifest and Flutter environment exist; notification permission is declared; notification parsing workflow is planned |
 | Web | Shared account and database experience | Planned; no completed web/cloud implementation verified |
 | Windows | Later expansion | Planned after current scope |
 | iOS | Later expansion | Planned after current scope |
@@ -90,7 +90,7 @@ This is a reconstruction from available artifact timestamps, not a complete Git 
 - Investment screen and Market Watch screen/widget snapshots saved.
 - `widget_test.dart`, `transaction_repository_test.dart` and `app_database_test.dart` were saved.
 - `AndroidManifest.xml` declares Internet and Android 13+ notification permissions. Its saved app label was `mymoney`; the preferred display text is `MyMoney`.
-- Flutter environment export points to `/Users/localuser/Developer/mymoney`, Flutter root `/opt/homebrew/share/flutter`, Flutter 3.50.1 stable and Dart 3.14.0; build name 1.0.0, build number 1.
+- Flutter environment export recorded Flutter 3.50.1 stable and Dart 3.14.0; build name 1.0.0, build number 1.
 
 ### 2 December 2026 — investment and market revisions
 
@@ -229,7 +229,7 @@ Test balance invariants, not only screens:
 
 **Important control:** Emergency transactions are excluded from normal budget totals/limits. A reason is required and emergency activity has its own analysis. Add anti-abuse review/visibility so Emergency cannot become an easy bypass for ordinary spending.
 
-**Needs verification:** budget progress visual logic, repeat-alert behaviour when a budget period/amount changes, notification permission handling on each target OS and whether notifications are tested on a physical Vivo device.
+**Needs verification:** budget progress visual logic, repeat-alert behaviour when a budget period/amount changes, notification permission handling on each target OS and whether notifications are tested on a physical Android device.
 
 ### 7.5 Emergency Transactions
 
@@ -292,7 +292,7 @@ Test balance invariants, not only screens:
 
 ### 7.11 More / utility features
 
-**Confirmed target:** budgets, Trash, Settings, feedback/suggestions, educational-purpose disclaimer, developer credit **Sample Member**, exit button, device management and other secondary tools should be placed in a restrained secondary area.
+**Confirmed target:** budgets, Trash, Settings, feedback/suggestions, educational-purpose disclaimer, a non-personal developer credit, exit button, device management and other secondary tools should be placed in a restrained secondary area.
 
 The current saved code has Trash and Budget screens imported and wired; do not assume all planned settings/utility features exist just because the navigation includes More.
 
@@ -497,7 +497,7 @@ The current price manager's interval and cooldown logic is a starting point, not
 - Add an exit button where appropriate for desktop app behaviour.
 - Feedback/suggestions and About/Disclaimer should be easy to find without occupying main navigation.
 - Disclaimer: MyMoney is for educational/personal tracking purposes and is not a bank, broker or financial adviser.
-- Developer credit: **Sample Member**.
+- Avoid publishing a developer's personal name or contact details in the app UI or repository documentation.
 
 ---
 
@@ -505,7 +505,7 @@ The current price manager's interval and cooldown logic is a starting point, not
 
 ### Phase 0 — establish the actual source of truth
 
-1. Open the live project at `/Users/localuser/Developer/mymoney` and confirm the Git branch/status.
+1. Open the live project checkout and confirm the Git branch/status.
 2. Make one clean backup/commit before editing. Avoid generating duplicate timestamped backup files unless a meaningful checkpoint is needed.
 3. Compare live `lib/main.dart`, `lib/database/app_database.dart`, models, repositories and services with the saved snapshots listed in Section 17.
 4. Confirm which `main.dart` variant is actually active. `main_calendar_fixed.dart` is a saved separate file; do not assume it has replaced `lib/main.dart`.
@@ -558,7 +558,7 @@ The current price manager's interval and cooldown logic is a starting point, not
 4. Implement offline-first sync queue processing, retries, conflict resolution, idempotency and migrations.
 5. Add device list and remote logout/revocation.
 6. Add PIN/biometric lock and explain local notification privacy.
-7. Test same-account consistency across Mac, Vivo Android and Web.
+7. Test same-account consistency across macOS, Android and Web.
 
 ### Phase 6 — Android notification-assisted capture
 
@@ -566,12 +566,12 @@ The current price manager's interval and cooldown logic is a starting point, not
 2. Parse only supported transaction notification templates.
 3. Show a confirmation/edit popup; do not auto-commit without user confirmation.
 4. Add duplicate detection and false-positive handling.
-5. Test with real bank/UPI apps on the Android device and document Android OS limitations.
+5. Test with real bank/UPI apps on an Android device and document OS limitations.
 
 ### Phase 7 — package and release
 
 1. Produce a signed/notarized macOS distributable and test fresh install, update and restore.
-2. Build and install Android release on the Android device.
+2. Build and install the Android release on a target device.
 3. Build/deploy Web with the same authentication and synced database.
 4. Add automated smoke tests and backup/restore release checks.
 5. Only then start Windows/iOS port verification.

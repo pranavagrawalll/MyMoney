@@ -51,3 +51,8 @@ app.*.map.json
 .env
 .env.*
 !.env.example
+
+# Generated local indexes and Supabase CLI linkage/cache metadata.
+# These can contain absolute machine paths or project identifiers.
+.nexus/
+supabase/.temp/

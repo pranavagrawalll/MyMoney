@@ -175,17 +175,17 @@ Date Transaction Details Type Amount
 Dec 15, 2026
 08:42 pm
 Paid to Swiggy
-Transaction ID T261215204200123456
-UTR No. 634912345678
-Paid by XXXXXX1234
+Transaction ID T000000000000000000
+UTR No. 000000000000
+Paid by XXXXXX0000
 DEBIT
 INR 450
 Dec 14, 2026
 01:15 pm
-Received from Rahul Sharma
-Transaction ID T261214131500987654
-UTR No. 634898765432
-Credited to XX1234
+Received from Sample User
+Transaction ID T000000000000000000
+UTR No. 000000000000
+Credited to XX0000
 CREDIT
 ?1,500
 Dec 12, 2026 Paid to Uber India DEBIT 280.50
@@ -206,7 +206,7 @@ This is a system generated statement
       expect(result.transactions[0].suggestedMethod, 'UPI');
 
       expect(result.transactions[1].date, DateTime(2026, 12, 14));
-      expect(result.transactions[1].title, 'Received from Rahul Sharma');
+      expect(result.transactions[1].title, 'Received from Sample User');
       expect(result.transactions[1].isIncome, isTrue);
       expect(result.transactions[1].amount, 1500.0);
       expect(result.transactions[1].suggestedMethod, 'UPI');

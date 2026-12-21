@@ -557,7 +557,7 @@ void main() {
                             builder: (_) => KeyLockOtpScreen(
                               mode: OtpChannelMode.verifyPhone,
                               destination: '+91 0000000000',
-                              maskedDestination: '+91 98••• ••210',
+                              maskedDestination: '+91 00••• ••000',
                               gateway: gateway,
                               autoSubmitOnSixthDigit: false,
                             ),
@@ -737,7 +737,7 @@ void main() {
             home: KeyLockOtpScreen(
               mode: OtpChannelMode.verifyPhone,
               destination: '+910000000000',
-              maskedDestination: '+91 98••• ••210',
+              maskedDestination: '+91 00••• ••000',
               gateway: gateway,
             ),
           ),
@@ -802,12 +802,12 @@ void main() {
 
         await tester.runAsync(() async {
           final account = await auth.signUp(
-            username: 'pranav',
+            username: 'demo_owner',
             password: 'MyPassword1',
             email: 'owner@example.com',
             fullName: 'Demo Owner',
-            age: 23,
-            occupation: 'Developer',
+            age: 30,
+            occupation: 'Tester',
           );
           await auth.markEmailVerified(accountId: account.id);
           await auth.linkAndVerifyPhone(
@@ -838,7 +838,7 @@ void main() {
 
         await tester.enterText(
           find.byKey(const ValueKey('login_username_field')),
-          'pranav',
+          'demo_owner',
         );
         await tester.enterText(
           find.byKey(const ValueKey('login_password_field')),
@@ -885,9 +885,9 @@ void main() {
             password: 'MyPassword1',
             email: 'member@example.com',
             fullName: 'Sample Member',
-            age: 24,
-            dateOfBirth: DateTime(2002, 5, 10),
-            occupation: 'Builder',
+            age: 30,
+            dateOfBirth: DateTime(1996, 5, 10),
+            occupation: 'Test Analyst',
           );
           await auth.markEmailVerified(accountId: account.id);
         });
@@ -905,8 +905,8 @@ void main() {
 
         expect(find.text('Sample Member'), findsWidgets);
         expect(find.text('@sample_member'), findsOneWidget);
-        expect(find.text('24 yrs'), findsOneWidget);
-        expect(find.text('Builder'), findsOneWidget);
+        expect(find.text('30 yrs'), findsOneWidget);
+        expect(find.text('Test Analyst'), findsOneWidget);
         expect(find.text('member@example.com'), findsOneWidget);
         await tester.scrollUntilVisible(
           find.byKey(const ValueKey('account_add_another_tile')),
@@ -1992,8 +1992,8 @@ void main() {
                   'username': 'cloud_sample',
                   'email': 'sample@cloud.test',
                   'full_name': 'Sample Cloud User',
-                  'age': 24,
-                  'occupation': 'Founder',
+                  'age': 30,
+                  'occupation': 'Tester',
                   'email_verified': true,
                   'phone_verified': false,
                 },
