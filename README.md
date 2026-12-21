@@ -147,14 +147,11 @@ for deployed server-side credentials.
   deploying. When configured, the AI assistant forwards a compact finance
   summary and the user's question to Gemini; do not enable a provider without
   reviewing its privacy terms.
-- Git history and commit metadata can retain information after a file is
-  removed from the latest revision. This repository's existing history contains
-  a non-noreply author address, older developer/contact labels, and local
-  machine-path metadata. Fully removing those requires a coordinated history
-  rewrite and force-push; changing files in a new commit alone does not erase
-  the old public objects. Use GitHub's
-  private noreply address for future commits and coordinate history cleanup
-  with every repository collaborator before rewriting.
+- Git history can retain information from older revisions after files are
+  removed. If sensitive information is exposed, rotate credentials and
+  coordinate any history rewrite/force-push with collaborators; a normal new
+  commit does not erase old public objects. Use GitHub's private noreply address
+  for future commits.
 
 No repository scan can prove that already-public GitHub objects, forks, caches,
 or clones have been erased. If a genuine credential was exposed, revoke/rotate
