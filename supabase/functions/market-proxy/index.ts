@@ -1,32 +1,81 @@
-/// Secure CORS proxy for the three public market publishers used by MyMoney.
-/// It is deliberately not a general-purpose proxy.
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'GET, OPTIONS',
-};
-
-const targets: Record<string, string> = {
-  westmetall: 'https://www.westmetall.com/en/markdaten.php?action=table&field=LME_Cu_cash',
-  nationalrecycling: 'https://www.nationalrecycling.in/scrap-rates/',
-  groww: 'https://groww.in/',
-};
-
-const allowedHosts = new Set([
-  'www.westmetall.com',
-  'www.nationalrecycling.in',
-  'groww.in',
+/// CORS proxy for the public market-data endpoints used by MyMoney.
+/// Hosts and paths are allowlisted; this is not a general-purpose proxy.
+const allowedOrigins = new Set([
+  'https://pranavagrawalll.github.io',
 ]);
+const rateWindows = new Map<string, { startedAt: number; count: number }>();
+const maxBodyBytes = 5 * 1024 * 1024;
+
+function originAllowed(origin: string): boolean {
+  if (allowedOrigins.has(origin)) return true;
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+}
+
+function corsHeaders(origin: string | null): Headers {
+  const headers = new Headers({
+    'Access-Control-Allow-Headers': 'apikey, content-type',
+    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Vary': 'Origin',
+  });
+  if (origin && originAllowed(origin)) {
+    headers.set('Access-Control-Allow-Origin', origin);
+  }
+  return headers;
+}
+
+function jsonResponse(
+  status: number,
+  error: string,
+  cors: Headers,
+): Response {
+  cors.set('Content-Type', 'application/json; charset=utf-8');
+  return new Response(JSON.stringify({ error }), { status, headers: cors });
+}
+
+function allowlistedPath(upstream: URL): boolean {
+  const { hostname, pathname, searchParams } = upstream;
+  if (hostname === 'api.oropocket.com') return pathname === '/public/prices';
+  if (hostname === 'www.westmetall.com') {
+    return pathname === '/en/markdaten.php' &&
+      searchParams.get('action') === 'table' &&
+      searchParams.get('field') === 'LME_Cu_cash';
+  }
+  if (hostname === 'api.frankfurter.app') {
+    return (pathname === '/latest' ||
+      /^\/\d{4}-\d{2}-\d{2}\.\.\d{4}-\d{2}-\d{2}$/.test(pathname)) &&
+      searchParams.get('from') === 'USD' && searchParams.get('to') === 'INR';
+  }
+  if (hostname === 'www.nationalrecycling.in') {
+    return pathname === '/scrap-rates/' || pathname === '/scrap-rates/industrial/';
+  }
+  if (hostname === 'groww.in') {
+    return pathname.startsWith('/v1/api/charting_service/v2/chart/delayed/') ||
+      pathname.startsWith('/v1/api/search/');
+  }
+  if (hostname === 'api.mfapi.in') {
+    return pathname === '/mf/search' || /^\/mf\/\d+$/.test(pathname);
+  }
+  if (hostname === 'trackliveprice.com') {
+    return /^\/api\/(gold\/(999|916|750)|silver)\.(json|csv)$/.test(pathname);
+  }
+  if (hostname === 'api.dharun.dev') {
+    return pathname === '/v1/bullion/history';
+  }
+  return false;
+}
 
 function resolveTarget(requestUrl: URL): URL | null {
-  const named = requestUrl.searchParams.get('target');
-  if (named && targets[named]) return new URL(targets[named]);
-
   const raw = requestUrl.searchParams.get('url');
-  if (!raw) return null;
+  if (!raw || raw.length > 2048) return null;
   try {
     const upstream = new URL(raw);
-    if (upstream.protocol !== 'https:' || !allowedHosts.has(upstream.hostname)) {
+    if (
+      upstream.protocol !== 'https:' ||
+      upstream.username ||
+      upstream.password ||
+      upstream.hash ||
+      !allowlistedPath(upstream)
+    ) {
       return null;
     }
     return upstream;
@@ -35,38 +84,105 @@ function resolveTarget(requestUrl: URL): URL | null {
   }
 }
 
+function clientKey(request: Request): string {
+  return request.headers.get('cf-connecting-ip') ??
+    request.headers.get('x-real-ip') ??
+    request.headers.get('x-forwarded-for')?.split(',')[0].trim() ??
+    'unknown';
+}
+
+function underRateLimit(key: string): boolean {
+  const now = Date.now();
+  const current = rateWindows.get(key);
+  if (!current || now - current.startedAt >= 60_000) {
+    rateWindows.set(key, { startedAt: now, count: 1 });
+  } else {
+    current.count += 1;
+    if (current.count > 30) return false;
+  }
+  if (rateWindows.size > 2000) {
+    for (const [entryKey, window] of rateWindows) {
+      if (now - window.startedAt >= 60_000) rateWindows.delete(entryKey);
+    }
+  }
+  return true;
+}
+
+async function readLimitedBody(response: Response): Promise<Uint8Array | null> {
+  if (!response.body) return new Uint8Array();
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBodyBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
 Deno.serve(async (request) => {
-  if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  const origin = request.headers.get('origin');
+  const cors = corsHeaders(origin);
+  if (origin && !originAllowed(origin)) {
+    return jsonResponse(403, 'Origin not allowed', cors);
+  }
+  if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
   if (request.method !== 'GET') {
-    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-      status: 405,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    return jsonResponse(405, 'Method not allowed', cors);
+  }
+  if (request.url.length > 4096) {
+    return jsonResponse(414, 'Market target is too long', cors);
+  }
+  if (!underRateLimit(clientKey(request))) {
+    cors.set('Retry-After', '60');
+    return jsonResponse(429, 'Market data refresh limit reached', cors);
   }
 
   const upstream = resolveTarget(new URL(request.url));
   if (!upstream) {
-    return new Response(JSON.stringify({ error: 'Unsupported market target' }), {
-      status: 400,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    return jsonResponse(400, 'Unsupported market target', cors);
   }
 
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12_000);
   try {
     const response = await fetch(upstream, {
+      redirect: 'manual',
+      signal: controller.signal,
       headers: {
-        'Accept': 'application/json,text/html,application/xhtml+xml,*/*;q=0.8',
+        'Accept': upstream.pathname.endsWith('.csv')
+          ? 'text/csv'
+          : 'application/json,text/html,application/xhtml+xml,*/*;q=0.8',
         'User-Agent': 'MyMoneyMarketProxy/1.0',
       },
     });
-    const headers = new Headers(corsHeaders);
-    headers.set('Content-Type', response.headers.get('content-type') ?? 'text/plain; charset=utf-8');
-    headers.set('Cache-Control', 'public, max-age=300');
-    return new Response(response.body, { status: response.status, headers });
+    const body = await readLimitedBody(response);
+    if (body == null) return jsonResponse(413, 'Market source response is too large', cors);
+    const headers = new Headers(cors);
+    const contentType = response.headers.get('content-type')?.split(';')[0];
+    headers.set(
+      'Content-Type',
+      contentType && /^(application\/json|text\/html|text\/csv|text\/plain)$/.test(contentType)
+        ? contentType
+        : 'application/octet-stream',
+    );
+    if (response.status === 200) headers.set('Cache-Control', 'public, max-age=300');
+    return new Response(body, { status: response.status, headers });
   } catch (_) {
-    return new Response(JSON.stringify({ error: 'Upstream market source unavailable' }), {
-      status: 502,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    return jsonResponse(502, 'Upstream market source unavailable', cors);
+  } finally {
+    clearTimeout(timeout);
   }
 });

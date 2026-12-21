@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:developer' as developer;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -28,6 +29,9 @@ Future<({String name, Uint8List bytes})?> _pickStatementFile() async {
     final name = res['name'] as String?;
     final rawBytes = res['bytes'];
     if (name == null || rawBytes is! Uint8List) return null;
+    if (rawBytes.length > BankStatementParserService.maxImportFileBytes) {
+      throw ArgumentError('Statement file must be 20 MB or smaller.');
+    }
     return (name: name, bytes: rawBytes);
   }
 
@@ -37,6 +41,11 @@ Future<({String name, Uint8List bytes})?> _pickStatementFile() async {
   );
   if (picked.isEmpty) return null;
   final file = picked.first;
+  final fileSize = await file.length();
+  if (fileSize != null &&
+      fileSize > BankStatementParserService.maxImportFileBytes) {
+    throw ArgumentError('Statement file must be 20 MB or smaller.');
+  }
   final bytes = await file.readAsBytes();
   return (name: file.name, bytes: bytes);
 }
@@ -155,11 +164,20 @@ Future<void> startBankStatementImportFlow({
     if (imported == true) {
       await onDatabaseUpdated();
     }
-  } catch (error) {
-    if (!context.mounted) return;
-    messenger.showSnackBar(
-      SnackBar(content: Text('Bank statement import failed: $error')),
+  } catch (error, stackTrace) {
+    developer.log(
+      'Bank statement import failed.',
+      name: 'MyMoney.StatementImport',
+      error: error,
+      stackTrace: stackTrace,
     );
+    if (!context.mounted) return;
+    final message =
+        error is ArgumentError &&
+            error.message == 'Statement file must be 20 MB or smaller.'
+        ? error.message as String
+        : 'Could not import statement. Check that the file is a supported PDF, Excel, or CSV statement and try again.';
+    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 }
 

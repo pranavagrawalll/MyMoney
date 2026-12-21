@@ -31,10 +31,12 @@ jobs:
         run: flutter pub get
 
       - name: Build Flutter Web
+        env:
+          WHATSAPP_BUSINESS_NUMBER: ${{ secrets.WHATSAPP_BUSINESS_NUMBER }}
         run: |
           flutter build web --release \
             --base-href "/MyMoney/" \
-            --dart-define=WHATSAPP_BUSINESS_NUMBER=17372508034
+            --dart-define=WHATSAPP_BUSINESS_NUMBER="$WHATSAPP_BUSINESS_NUMBER"
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

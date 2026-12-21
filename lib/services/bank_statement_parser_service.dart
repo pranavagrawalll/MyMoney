@@ -6,12 +6,7 @@ import 'package:excel/excel.dart';
 import 'package:mymoney/models/finance_transaction.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 
-enum DuplicateResolution {
-  importNew,
-  skip,
-  importAnyway,
-  replaceExisting,
-}
+enum DuplicateResolution { importNew, skip, importAnyway, replaceExisting }
 
 class ParsedStatementTransaction {
   final String tempId;
@@ -81,10 +76,7 @@ class DuplicateMatch {
   final FinanceTransaction existing;
   final int dayDifference;
 
-  const DuplicateMatch({
-    required this.existing,
-    required this.dayDifference,
-  });
+  const DuplicateMatch({required this.existing, required this.dayDifference});
 
   bool get isExactDate => dayDifference == 0;
 }
@@ -94,6 +86,16 @@ class DuplicateMatch {
 /// `finance_transactions` rows.
 class BankStatementParserService {
   const BankStatementParserService._();
+
+  static const int maxImportFileBytes = 20 * 1024 * 1024;
+  static const int maxImportRows = 100000;
+  static const int maxPdfPages = 500;
+
+  static void _validateFileSize(int byteLength) {
+    if (byteLength > maxImportFileBytes) {
+      throw ArgumentError('Statement file must be 20 MB or smaller.');
+    }
+  }
 
   static const List<String> supportedCategories = [
     'Food',
@@ -119,6 +121,7 @@ class BankStatementParserService {
     required Uint8List bytes,
     required String fileName,
   }) async {
+    _validateFileSize(bytes.length);
     final ext = fileName.trim().toLowerCase().split('.').last;
     switch (ext) {
       case 'csv':
@@ -143,6 +146,9 @@ class BankStatementParserService {
     String content, {
     String fileName = 'statement.csv',
   }) {
+    if (content.length > maxImportFileBytes) {
+      throw ArgumentError('Statement content must be 20 MB or smaller.');
+    }
     final normalized = content
         .replaceFirst('\uFEFF', '')
         .replaceAll('\r\n', '\n')
@@ -154,17 +160,14 @@ class BankStatementParserService {
         .toList();
     final delimiter = _detectDelimiter(nonEmptyLines);
     final rows = _parseDelimitedRows(normalized, delimiter: delimiter);
-    return _parseTabularRows(
-      rows,
-      fileName: fileName,
-      fileType: 'csv',
-    );
+    return _parseTabularRows(rows, fileName: fileName, fileType: 'csv');
   }
 
   static ParsedStatementResult parseExcelBytes(
     Uint8List bytes, {
     String fileName = 'statement.xlsx',
   }) {
+    _validateFileSize(bytes.length);
     final excel = Excel.decodeBytes(bytes);
     if (excel.tables.isEmpty) {
       return ParsedStatementResult(
@@ -177,10 +180,12 @@ class BankStatementParserService {
 
     ParsedStatementResult? bestResult;
     for (final entry in excel.tables.entries) {
-      final rawRows = entry.value.rows
-          .map(
-            (row) => row.map((cell) => _excelCellToString(cell)).toList(),
-          )
+      final sheetRows = entry.value.rows;
+      if (sheetRows.length > maxImportRows) {
+        throw ArgumentError('Statement contains more than 100,000 rows.');
+      }
+      final rawRows = sheetRows
+          .map((row) => row.map((cell) => _excelCellToString(cell)).toList())
           .toList();
       final candidate = _parseTabularRows(
         rawRows,
@@ -199,6 +204,7 @@ class BankStatementParserService {
     Uint8List bytes, {
     String fileName = 'statement.pdf',
   }) {
+    _validateFileSize(bytes.length);
     late final PdfDocument document;
     try {
       document = PdfDocument(inputBytes: bytes);
@@ -217,6 +223,9 @@ class BankStatementParserService {
       rethrow;
     }
     try {
+      if (document.pages.count > maxPdfPages) {
+        throw ArgumentError('PDF statements must contain 500 pages or fewer.');
+      }
       final extractor = PdfTextExtractor(document);
       final visualText = _extractVisualRows(extractor, document.pages.count);
       final layoutBuffer = StringBuffer();
@@ -303,6 +312,15 @@ class BankStatementParserService {
     String rawText, {
     String fileName = 'statement.pdf',
   }) {
+    if (rawText.length > maxImportFileBytes) {
+      throw ArgumentError('Extracted statement text must be 20 MB or smaller.');
+    }
+    var lineCount = 1;
+    for (final codeUnit in rawText.codeUnits) {
+      if (codeUnit == 10 && ++lineCount > maxImportRows) {
+        throw ArgumentError('Statement contains more than 100,000 rows.');
+      }
+    }
     final lines = rawText
         .replaceAll('\r\n', '\n')
         .replaceAll('\r', '\n')
@@ -500,6 +518,9 @@ class BankStatementParserService {
     required String fileName,
     required String fileType,
   }) {
+    if (rows.length > maxImportRows) {
+      throw ArgumentError('Statement contains more than 100,000 rows.');
+    }
     final headerIndex = _findHeaderRowIndex(rows);
     if (headerIndex < 0) {
       return ParsedStatementResult(
@@ -552,8 +573,10 @@ class BankStatementParserService {
       if (date == null) {
         // Ignore footer totals / page break notes cleanly.
         if (dateStr.isNotEmpty &&
-            !RegExp(r'^(opening|closing|total|balance|statement)', caseSensitive: false)
-                .hasMatch(dateStr)) {
+            !RegExp(
+              r'^(opening|closing|total|balance|statement)',
+              caseSensitive: false,
+            ).hasMatch(dateStr)) {
           warnings.add('Row ${r + 1}: unrecognised date "$dateStr"');
         }
         continue;
@@ -684,14 +707,16 @@ class BankStatementParserService {
       return null;
     }
 
-    final dateCol = findCol(
-      (h) =>
-          h == 'date' ||
-          h.contains('txn date') ||
-          h.contains('transaction date') ||
-          h.contains('posting date') ||
-          (h.contains('date') && !h.contains('value')),
-    ) ?? findCol((h) => h.contains('date'));
+    final dateCol =
+        findCol(
+          (h) =>
+              h == 'date' ||
+              h.contains('txn date') ||
+              h.contains('transaction date') ||
+              h.contains('posting date') ||
+              (h.contains('date') && !h.contains('value')),
+        ) ??
+        findCol((h) => h.contains('date'));
 
     final descCol = findCol(
       (h) =>
@@ -724,9 +749,14 @@ class BankStatementParserService {
           h.contains('cr amt') ||
           h.contains('paid in'),
     );
-    final amountCol = findCol(
-      (h) => h == 'amount' || h.contains('txn amount') || h.contains('amount ('),
-    ) ?? findCol((h) => h.contains('amount'));
+    final amountCol =
+        findCol(
+          (h) =>
+              h == 'amount' ||
+              h.contains('txn amount') ||
+              h.contains('amount ('),
+        ) ??
+        findCol((h) => h.contains('amount'));
     final typeCol = findCol(
       (h) =>
           h == 'type' ||
@@ -736,7 +766,8 @@ class BankStatementParserService {
     );
     final categoryCol = findCol((h) => h.contains('category'));
     final methodCol = findCol(
-      (h) => h.contains('mode') || h.contains('method') || h.contains('channel'),
+      (h) =>
+          h.contains('mode') || h.contains('method') || h.contains('channel'),
     );
 
     return (
@@ -794,6 +825,9 @@ class BankStatementParserService {
         row.add(cell.toString().trim());
         cell.clear();
         rows.add(row);
+        if (rows.length > maxImportRows) {
+          throw ArgumentError('Statement contains more than 100,000 rows.');
+        }
         row = <String>[];
       } else {
         cell.write(ch);
@@ -959,7 +993,9 @@ class BankStatementParserService {
     final first = _startsWithDateToken(line);
     if (first == null) return false;
     final rest = line.substring(first.endIndex).trimLeft();
-    if (!rest.startsWith('-') && !rest.startsWith('–') && !rest.startsWith('to ')) {
+    if (!rest.startsWith('-') &&
+        !rest.startsWith('–') &&
+        !rest.startsWith('to ')) {
       return false;
     }
     final afterSep = rest.replaceFirst(RegExp(r'^[-–]|^to\s+'), '').trimLeft();
@@ -981,10 +1017,7 @@ class BankStatementParserService {
     for (final p in patterns) {
       final m = p.firstMatch(trimmed);
       if (m != null) {
-        return (
-          dateText: m.group(1)!,
-          endIndex: leadingSpaces + m.end,
-        );
+        return (dateText: m.group(1)!, endIndex: leadingSpaces + m.end);
       }
     }
     return null;
@@ -1008,9 +1041,13 @@ class BankStatementParserService {
       if (parsed == null) continue;
       final marker = trailingMarker ?? leadingMarker;
       bool? explicitCredit;
-      if (marker == 'cr' || marker == 'credit' || numStr.trim().startsWith('+')) {
+      if (marker == 'cr' ||
+          marker == 'credit' ||
+          numStr.trim().startsWith('+')) {
         explicitCredit = true;
-      } else if (marker == 'dr' || marker == 'debit' || numStr.trim().startsWith('-')) {
+      } else if (marker == 'dr' ||
+          marker == 'debit' ||
+          numStr.trim().startsWith('-')) {
         explicitCredit = false;
       }
       results.add((
@@ -1049,9 +1086,8 @@ class BankStatementParserService {
     ).hasMatch(lower)) {
       return true;
     }
-    if (RegExp(
-      r'\b(debit|debited|dr|paid to|payment to|sent to|withdrawal)\b',
-    ).hasMatch(lower)) {
+    if (RegExp(r'\b(debit|debited|dr|paid to|payment to|sent to|withdrawal)\b')
+        .hasMatch(lower)) {
       return false;
     }
     return false;
@@ -1060,23 +1096,38 @@ class BankStatementParserService {
   static String _cleanMerchantTitle(String desc) {
     var title = desc
         .replaceAll(
-          RegExp(r'\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?\b', caseSensitive: false),
+          RegExp(
+            r'\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?\b',
+            caseSensitive: false,
+          ),
           '',
         )
         .replaceAll(
-          RegExp(r'\b(?:Transaction\s*ID|Txn\s*ID|Order\s*ID)\s*:?\s*[A-Z0-9-]+\b', caseSensitive: false),
+          RegExp(
+            r'\b(?:Transaction\s*ID|Txn\s*ID|Order\s*ID)\s*:?\s*[A-Z0-9-]+\b',
+            caseSensitive: false,
+          ),
           '',
         )
         .replaceAll(
-          RegExp(r'\bUTR\s*(?:No\.?)?\s*:?\s*[A-Z0-9]+\b', caseSensitive: false),
+          RegExp(
+            r'\bUTR\s*(?:No\.?)?\s*:?\s*[A-Z0-9]+\b',
+            caseSensitive: false,
+          ),
           '',
         )
         .replaceAll(
-          RegExp(r'\b(?:Paid\s*by|Credited\s*to)\s+[A-Z0-9*Xx-]+\b', caseSensitive: false),
+          RegExp(
+            r'\b(?:Paid\s*by|Credited\s*to)\s+[A-Z0-9*Xx-]+\b',
+            caseSensitive: false,
+          ),
           '',
         )
         .replaceAll(
-          RegExp(r'\b(UPI|IMPS|NEFT|RTGS|POS|ATM|ACH|NACH|DEBIT|CREDIT)[/-]?', caseSensitive: false),
+          RegExp(
+            r'\b(UPI|IMPS|NEFT|RTGS|POS|ATM|ACH|NACH|DEBIT|CREDIT)[/-]?',
+            caseSensitive: false,
+          ),
           '',
         )
         .replaceAll(RegExp(r'\b\d{8,}\b'), '')

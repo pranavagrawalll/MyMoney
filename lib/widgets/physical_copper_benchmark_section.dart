@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -35,7 +37,9 @@ class _PhysicalCopperBenchmarkSectionState
   Future<void> _initialize() async {
     await _loadSaved();
     if (!mounted) return;
-    final fetchedAt = DateTime.tryParse(_cached?['fetched_at'] as String? ?? '');
+    final fetchedAt = DateTime.tryParse(
+      _cached?['fetched_at'] as String? ?? '',
+    );
     final shouldAutoFetch =
         _cached == null ||
         fetchedAt == null ||
@@ -73,10 +77,16 @@ class _PhysicalCopperBenchmarkSectionState
         _history = history;
         _loading = false;
       });
-    } catch (error) {
+    } catch (error, stackTrace) {
+      developer.log(
+        'Could not load saved copper benchmark.',
+        name: 'MyMoney.MarketWatch',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!mounted) return;
       setState(() {
-        _message = 'Could not load saved copper benchmark: $error';
+        _message = 'Could not load saved copper benchmark.';
         _loading = false;
       });
     }
@@ -148,8 +158,18 @@ class _PhysicalCopperBenchmarkSectionState
         });
       }
       widget.onUpdated?.call();
-    } catch (error) {
-      if (mounted) setState(() => _message = 'Refresh failed: $error');
+    } catch (error, stackTrace) {
+      developer.log(
+        'Could not refresh the copper benchmark.',
+        name: 'MyMoney.MarketWatch',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (mounted) {
+        setState(
+          () => _message = 'Refresh unavailable. Showing the last saved price, if one is available.',
+        );
+      }
     } finally {
       if (mounted) {
         setState(() => _refreshing = false);
@@ -163,15 +183,21 @@ class _PhysicalCopperBenchmarkSectionState
 
   String _price(Map<String, Object?>? row) {
     final value = row?['price'];
-    if (value is! num) return '—';
+    if (value is! num) return 'No saved benchmark yet';
     return '₹${value.toStringAsFixed(2)} / kg';
   }
+
+  String _dateTime(DateTime value) =>
+      '${_date(value)} ${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final source = _cached?['source'] as String?;
     final asOf = DateTime.tryParse(_cached?['as_of'] as String? ?? '');
+    final fetchedAt = DateTime.tryParse(
+      _cached?['fetched_at'] as String? ?? '',
+    );
 
     return Card(
       elevation: 0,
@@ -219,6 +245,27 @@ class _PhysicalCopperBenchmarkSectionState
                   fontWeight: FontWeight.bold,
                 ),
               ),
+            if (fetchedAt != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.circle,
+                      size: 7,
+                      color: theme.colorScheme.tertiary,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Last saved price from ${_dateTime(fetchedAt)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (asOf != null)
               Text(
                 'LME publication date: ${_date(asOf)}',
@@ -233,7 +280,7 @@ class _PhysicalCopperBenchmarkSectionState
               Text(
                 _message!,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: _message!.startsWith('Refresh failed')
+                  color: _message!.startsWith('Refresh unavailable')
                       ? theme.colorScheme.error
                       : theme.colorScheme.primary,
                 ),

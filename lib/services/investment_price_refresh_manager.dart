@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -213,8 +214,14 @@ class InvestmentPriceRefreshManager extends ChangeNotifier {
       cooldownUntil = DateTime.now().add(const Duration(minutes: 15));
       await prefs.setString(_cooldownKey, cooldownUntil!.toIso8601String());
       return false;
-    } catch (error) {
-      errorMessage = 'Could not refresh prices: $error';
+    } catch (error, stackTrace) {
+      developer.log(
+        'Could not refresh Indian gold and silver prices.',
+        name: 'MyMoney.MarketWatch',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      errorMessage = 'Could not refresh prices. Saved prices are still available; please try again later.';
       cooldownUntil = DateTime.now().add(const Duration(minutes: 15));
       await prefs.setString(_cooldownKey, cooldownUntil!.toIso8601String());
       return false;

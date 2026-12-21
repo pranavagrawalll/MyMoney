@@ -67,6 +67,22 @@ class MainFlutterWindow: NSWindow {
             }
           }
           do {
+            let attributes = try FileManager.default.attributesOfItem(
+              atPath: url.path
+            )
+            if let fileSize = attributes[.size] as? NSNumber,
+               fileSize.int64Value > 20 * 1024 * 1024 {
+              DispatchQueue.main.async {
+                result(
+                  FlutterError(
+                    code: "FILE_TOO_LARGE",
+                    message: "Statement file must be 20 MB or smaller.",
+                    details: nil
+                  )
+                )
+              }
+              return
+            }
             let data = try Data(contentsOf: url)
             DispatchQueue.main.async {
               result([

@@ -55,6 +55,11 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
   InvestmentHistoricalPriceService? _historicalPriceService;
   late Future<List<HistoricalMarketTrend>> _historicalTrends;
   bool _historyLoaded = false;
+  bool _refreshingHistoricalTrends = false;
+  int _cutbackPercent = 10;
+  final Set<String> _completedTips = {};
+  final Set<String> _dismissedTips = {};
+  String? _historicalLoadMessage;
 
   @override
   void dispose() {
@@ -62,9 +67,11 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
     super.dispose();
   }
 
-  void _reloadHistoricalTrends() {
-    _historicalTrends =
+  Future<List<HistoricalMarketTrend>> _reloadHistoricalTrends() {
+    final future =
         widget.loadHistoricalTrends?.call() ?? _readStoredHistoricalTrends();
+    _historicalTrends = future;
+    return future;
   }
 
   void _loadHistoricalTrends() {
@@ -79,52 +86,112 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
   Future<List<HistoricalMarketTrend>> _readStoredHistoricalTrends() async {
     final service = _historicalPriceService;
     if (service == null) return const [];
-    try {
-      final now = DateTime.now();
-      final since = DateTime(now.year - 1, now.month, now.day);
-      final series = await Future.wait([
-        service.readStoredSeries(
-          assetType: 'Gold',
-          purity: '24K',
-          from: since,
-          to: now,
+    final now = DateTime.now();
+    final since = DateTime(now.year - 1, now.month, now.day);
+    final series = await Future.wait([
+      service.readStoredSeries(
+        assetType: 'Gold',
+        purity: '24K',
+        from: since,
+        to: now,
+      ),
+      service.readStoredSeries(
+        assetType: 'Silver',
+        purity: '999',
+        from: since,
+        to: now,
+      ),
+    ]);
+    final trends = <HistoricalMarketTrend>[];
+    for (final (index, assetType) in ['Gold', 'Silver'].indexed) {
+      final points = series[index]
+          .where((point) => !point.isIntraday && point.price > 0)
+          .toList();
+      if (points.length < 2) continue;
+      final first = points.first;
+      final last = points.last;
+      trends.add(
+        HistoricalMarketTrend(
+          assetType: assetType,
+          startDate: first.date,
+          endDate: last.date,
+          changePercent: ((last.price - first.price) / first.price) * 100,
+          source: last.source,
         ),
-        service.readStoredSeries(
-          assetType: 'Silver',
-          purity: '999',
-          from: since,
-          to: now,
-        ),
-      ]);
-      final trends = <HistoricalMarketTrend>[];
-      for (final (index, assetType) in ['Gold', 'Silver'].indexed) {
-        final points = series[index]
-            .where((point) => !point.isIntraday && point.price > 0)
-            .toList();
-        if (points.length < 2) continue;
-        final first = points.first;
-        final last = points.last;
-        trends.add(
-          HistoricalMarketTrend(
-            assetType: assetType,
-            startDate: first.date,
-            endDate: last.date,
-            changePercent: ((last.price - first.price) / first.price) * 100,
-            source: last.source,
-          ),
-        );
+      );
+    }
+    return trends;
+  }
+
+  Future<void> _refreshHistoricalTrends() async {
+    if (_refreshingHistoricalTrends) return;
+    setState(() {
+      _refreshingHistoricalTrends = true;
+      _historicalLoadMessage = null;
+      if (widget.loadHistoricalTrends == null) {
+        _historicalPriceService ??= InvestmentHistoricalPriceService();
       }
-      return trends;
+    });
+    try {
+      if (widget.loadHistoricalTrends == null) {
+        await _historicalPriceService!.ensureDailyHistorySynced(force: true);
+      }
+      final refreshedTrends = _reloadHistoricalTrends();
+      if (mounted) setState(() {});
+      final trends = await refreshedTrends;
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(
+            trends.isEmpty
+                ? 'No historical prices are available yet. Check your connection; saved records remain unchanged.'
+                : 'Historical prices checked. Showing ${trends.length} saved series.',
+          ),
+        ),
+      );
     } catch (_) {
-      return const [];
+      if (!mounted) return;
+      setState(() {
+        _historicalLoadMessage = 'Could not refresh market history. Check your connection; saved records remain unchanged.';
+        _historicalTrends = Future.value(const []);
+      });
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not refresh historical prices. Please try again.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _refreshingHistoricalTrends = false);
     }
   }
 
-  void _refreshHistoricalTrends() {
-    setState(_reloadHistoricalTrends);
+  String money(double value) {
+    if (!value.isFinite) return '${widget.currency}0';
+    final rounded = value.round();
+    final digits = rounded.abs().toString();
+    if (digits.length <= 3) {
+      return '${widget.currency}${rounded < 0 ? '-' : ''}$digits';
+    }
+    final prefix = digits.substring(0, digits.length - 3);
+    final groups = <String>[];
+    var end = prefix.length;
+    while (end > 0) {
+      final start = (end - 2).clamp(0, end);
+      groups.insert(0, prefix.substring(start, end));
+      end = start;
+    }
+    return '${widget.currency}${rounded < 0 ? '-' : ''}${groups.join(',')},${digits.substring(digits.length - 3)}';
   }
 
-  String money(double value) => '${widget.currency}${value.toStringAsFixed(0)}';
+  void _completeTip(String id) {
+    setState(() {
+      if (!_completedTips.add(id)) _completedTips.remove(id);
+    });
+  }
+
+  void _dismissTip(String id) => setState(() => _dismissedTips.add(id));
 
   @override
   Widget build(BuildContext context) {
@@ -218,6 +285,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
           title: 'This month, so far',
           body:
               'Tracked income ${money(snapshot.monthlyIncome)} · tracked spending ${money(snapshot.monthlyExpense)}.',
+          supportingContent: _savingsRateIndicator(savingsRate),
           footnote: savingsRate == null
               ? 'Add income records to calculate a personal savings rate.'
               : 'Recorded savings rate: ${savingsRate.toStringAsFixed(1)}% (income less recorded spending).',
@@ -232,14 +300,54 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
         else
           ...topCategories.asMap().entries.map((entry) {
             final item = entry.value;
-            final illustrativeCut = item.value * 0.10;
+            final tipId = 'category:${item.key}';
+            if (_dismissedTips.contains(tipId)) return const SizedBox.shrink();
+            final illustrativeCut = item.value * _cutbackPercent / 100;
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: _metricCard(
                 icon: Icons.tune_rounded,
                 title: 'Review ${item.key}',
                 body:
-                    'You recorded ${money(item.value)} in ${item.key} this month. A self-chosen 10% reduction would free about ${money(illustrativeCut)}; this is arithmetic, not a promised saving.',
+                    'Recorded ${money(item.value)} this month. If it suits you, a $_cutbackPercent% cut would be about ${money(illustrativeCut)}—a simple estimate, not a promised saving.',
+                categoryBadge: true,
+                supportingContent: Wrap(
+                  spacing: 7,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const Text('What-if:'),
+                    for (final percent in [5, 10, 15, 20])
+                      ChoiceChip(
+                        label: Text('$percent%'),
+                        selected: _cutbackPercent == percent,
+                        onSelected: (_) =>
+                            setState(() => _cutbackPercent = percent),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                  ],
+                ),
+                tipActions: Wrap(
+                  alignment: WrapAlignment.end,
+                  children: [
+                    TextButton.icon(
+                      onPressed: () => _completeTip(tipId),
+                      icon: Icon(
+                        _completedTips.contains(tipId)
+                            ? Icons.check_circle_rounded
+                            : Icons.check_circle_outline_rounded,
+                      ),
+                      label: Text(
+                        _completedTips.contains(tipId) ? 'Done' : 'Mark done',
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _dismissTip(tipId),
+                      icon: const Icon(Icons.close_rounded),
+                      label: const Text('Dismiss'),
+                    ),
+                  ],
+                ),
                 actionLabel: 'Review category',
                 onAction: () => widget.onOpenCategory(item.key),
               ),
@@ -254,6 +362,12 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
           body: snapshot.budget == null
               ? 'Create a budget to compare this month’s spending with a limit you choose.'
               : '${snapshot.budget!.name} has ${money(snapshot.budget!.remaining)} remaining of ${money(snapshot.budget!.amount)}. Review the planner before discretionary spending.',
+          supportingContent: snapshot.budget == null
+              ? null
+              : _budgetProgress(
+                  spent: snapshot.budget!.spent,
+                  amount: snapshot.budget!.amount,
+                ),
           actionLabel: 'Open Budget Planner',
           onAction: widget.onOpenBudget,
         ),
@@ -287,6 +401,12 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
           footnote: snapshot.remainingBalance > 0
               ? 'Current ledger balance: ${money(snapshot.remainingBalance)}. It may already be needed for bills or obligations.'
               : 'Add or review account balances to see the current ledger balance.',
+          supportingContent: snapshot.emergencyBufferReference > 0
+              ? _bufferProgress(
+                  balance: snapshot.remainingBalance,
+                  reference: snapshot.emergencyBufferReference,
+                )
+              : null,
           actionLabel: 'Plan a buffer in Budget Planner',
           onAction: widget.onOpenBudget,
         ),
@@ -297,35 +417,54 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
   Widget _growSection({required Key key}) {
     final snapshot = widget.snapshot;
     const categories =
-        <({String name, String risk, String notes, IconData icon})>[
+        <
+          ({
+            String name,
+            String howItWorks,
+            String risk,
+            String liquidity,
+            String research,
+            IconData icon,
+          })
+        >[
           (
             name: 'Stocks',
+            howItWorks: 'A share represents a small ownership interest in a listed company.',
             risk: 'Market risk: higher',
-            notes: 'Ownership in listed companies; prices can fluctuate and losses are possible.',
+            liquidity: 'Listed shares can often be sold during exchange hours, but the price and execution are not guaranteed.',
+            research: 'Read the company’s business model, financial statements, debt, governance disclosures, valuation assumptions, and exchange filings.',
             icon: Icons.show_chart_rounded,
           ),
           (
             name: 'IPOs',
+            howItWorks: 'A company offers shares to the public before or during its listing; allotment may be partial or unavailable.',
             risk: 'Market risk: high',
-            notes: 'New listings can be volatile; an offer price is not a guarantee of later value.',
+            liquidity: 'After listing, trading depends on exchange liquidity; lock-in rules can apply to some holders.',
+            research: 'Review the offer document, use of proceeds, promoter and shareholder selling, financial history, risks, valuation, and applicable dates.',
             icon: Icons.rocket_launch_outlined,
           ),
           (
             name: 'Gold & Silver',
+            howItWorks: 'Exposure may come from physical metal, exchange-traded products, or other products with different terms.',
             risk: 'Market risk: variable',
-            notes: 'Commodity prices move; spreads, storage, product structure, and taxes can matter.',
+            liquidity: 'Selling time and cost vary by form; physical metal can involve dealer spreads, delivery, and storage.',
+            research: 'Check purity, buy/sell spread, custody or storage, product structure, fees, tax treatment, and whether a quote is local or a benchmark.',
             icon: Icons.workspace_premium_outlined,
           ),
           (
             name: 'Mutual / Index Funds',
+            howItWorks: 'A fund pools contributions and follows a stated investment mandate; an index fund aims to track an index before costs.',
             risk: 'Market risk: depends on fund',
-            notes: 'Diversification does not remove market risk; check costs, mandate, and time horizon.',
+            liquidity: 'Redemption timing, settlement, exit loads, and dealing hours depend on the fund and product.',
+            research: 'Read the scheme information document, benchmark, holdings, tracking difference, total costs, exit load, and risk label.',
             icon: Icons.donut_small_rounded,
           ),
           (
             name: 'FDs / RDs',
+            howItWorks: 'A fixed deposit places a lump sum for a term; a recurring deposit generally accepts scheduled contributions.',
             risk: 'Terms and provider risk',
-            notes: 'Review rate, lock-in, premature withdrawal terms, provider protection, and tax treatment.',
+            liquidity: 'Early withdrawal may be restricted or incur a penalty; maturity dates and renewal terms matter.',
+            research: 'Compare effective rate, compounding, premature-withdrawal rules, institution protection limits, tax treatment, and renewal instructions.',
             icon: Icons.account_balance_outlined,
           ),
         ];
@@ -370,11 +509,35 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
             padding: const EdgeInsets.only(bottom: 9),
             child: AnimatedEntrance(
               index: entry.key,
-              child: _metricCard(
-                icon: item.icon,
-                title: item.name,
-                body: item.notes,
-                footnote: item.risk,
+              child: Card(
+                color: widget.palette.card,
+                margin: EdgeInsets.zero,
+                child: ExpansionTile(
+                  leading: CircleAvatar(
+                    backgroundColor: widget.palette.accent.withValues(
+                      alpha: 0.12,
+                    ),
+                    child: Icon(item.icon, color: widget.palette.accent),
+                  ),
+                  title: Text(
+                    item.name,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: Text(item.risk),
+                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  children: [
+                    _educationDetail('How it works', item.howItWorks),
+                    _educationDetail('Typical risk', item.risk),
+                    _educationDetail('Liquidity', item.liquidity),
+                    _educationDetail('What to research', item.research),
+                    Text(
+                      'Educational overview only. Product terms and risks vary; no return is promised.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           );
@@ -392,18 +555,39 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       if (result.connectionState == ConnectionState.waiting) {
         return _metricCard(
           icon: Icons.history_rounded,
-          title: 'Stored market history',
-          body: 'Reading locally stored Gold and Silver price history…',
+          title: _refreshingHistoricalTrends
+              ? 'Refreshing market history'
+              : 'Stored market history',
+          body: _refreshingHistoricalTrends
+              ? 'Checking available historical sources and saved Gold and Silver records…'
+              : 'Reading saved Gold and Silver price history…',
+          supportingContent: const LinearProgressIndicator(minHeight: 2),
+        );
+      }
+      if (result.hasError) {
+        return _metricCard(
+          icon: Icons.error_outline_rounded,
+          title: 'Market history could not be read',
+          body: 'Saved history could not be loaded. Try refreshing; no saved prices were changed.',
+          actionLabel: 'Refresh historical prices',
+          onAction: _refreshHistoricalTrends,
         );
       }
       final trends = result.data ?? const <HistoricalMarketTrend>[];
       if (trends.isEmpty) {
         return _metricCard(
           icon: Icons.history_rounded,
-          title: 'No stored Gold/Silver history yet',
-          body: 'No historical benchmark is shown because this device has no saved daily series available. Open Investment → Market Watch to load supported history, then refresh here.',
-          actionLabel: 'Refresh stored history',
-          onAction: _refreshHistoricalTrends,
+          title: 'No saved Gold/Silver history yet',
+          body: _historicalLoadMessage ?? 'No historical benchmark is shown until a daily series is available. Refresh to check supported sources and saved records.',
+          supportingContent: _refreshingHistoricalTrends
+              ? const LinearProgressIndicator(minHeight: 2)
+              : null,
+          actionLabel: _refreshingHistoricalTrends
+              ? 'Refreshing…'
+              : 'Refresh historical prices',
+          onAction: _refreshingHistoricalTrends
+              ? null
+              : _refreshHistoricalTrends,
         );
       }
       return Card(
@@ -442,9 +626,19 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
-                  onPressed: _refreshHistoricalTrends,
-                  icon: const Icon(Icons.refresh_rounded, size: 17),
-                  label: const Text('Refresh'),
+                  onPressed: _refreshingHistoricalTrends
+                      ? null
+                      : _refreshHistoricalTrends,
+                  icon: _refreshingHistoricalTrends
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh_rounded, size: 17),
+                  label: Text(
+                    _refreshingHistoricalTrends ? 'Refreshing…' : 'Refresh',
+                  ),
                 ),
               ),
             ],
@@ -456,6 +650,106 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
 
   String _shortDate(DateTime date) =>
       '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
+  Widget _savingsRateIndicator(double? savingsRate) {
+    final theme = Theme.of(context);
+    if (savingsRate == null) {
+      return Text(
+        'Savings rate appears after income is recorded.',
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        LinearProgressIndicator(
+          value: (savingsRate / 100).clamp(0, 1).toDouble(),
+          minHeight: 6,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          savingsRate < 0 || savingsRate > 100
+              ? 'Scale shown from 0% to 100%; recorded rate is not capped.'
+              : 'Recorded savings rate',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _budgetProgress({required double spent, required double amount}) {
+    final theme = Theme.of(context);
+    if (!amount.isFinite || amount <= 0 || !spent.isFinite) {
+      return Text(
+        'A progress comparison is unavailable for this budget amount.',
+        style: theme.textTheme.bodySmall,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        LinearProgressIndicator(
+          value: (spent / amount).clamp(0, 1).toDouble(),
+          minHeight: 6,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '${money(spent)} recorded of ${money(amount)} budgeted',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _bufferProgress({required double balance, required double reference}) {
+    final theme = Theme.of(context);
+    if (!reference.isFinite || reference <= 0 || !balance.isFinite) {
+      return const SizedBox.shrink();
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        LinearProgressIndicator(
+          value: (balance / reference).clamp(0, 1).toDouble(),
+          minHeight: 6,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Ledger balance compared with the reference only; bills and obligations are not deducted.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _educationDetail(String label, String detail) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 2),
+          Text(
+            detail,
+            style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _riskBanner() {
     final theme = Theme.of(context);
@@ -490,6 +784,9 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
     String? footnote,
     String? actionLabel,
     VoidCallback? onAction,
+    Widget? supportingContent,
+    Widget? tipActions,
+    bool categoryBadge = false,
   }) {
     final theme = Theme.of(context);
     return Card(
@@ -508,7 +805,16 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
           children: [
             Row(
               children: [
-                Icon(icon, color: widget.palette.accent),
+                if (categoryBadge)
+                  CircleAvatar(
+                    radius: 17,
+                    backgroundColor: widget.palette.accent.withValues(
+                      alpha: 0.12,
+                    ),
+                    child: Icon(icon, color: widget.palette.accent, size: 19),
+                  )
+                else
+                  Icon(icon, color: widget.palette.accent),
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
@@ -525,6 +831,10 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
               body,
               style: theme.textTheme.bodyMedium?.copyWith(height: 1.4),
             ),
+            if (supportingContent != null) ...[
+              const SizedBox(height: 10),
+              supportingContent,
+            ],
             if (footnote != null) ...[
               const SizedBox(height: 6),
               Text(
@@ -535,6 +845,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                 ),
               ),
             ],
+            if (tipActions != null) ...[const SizedBox(height: 2), tipActions],
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 6),
               Align(

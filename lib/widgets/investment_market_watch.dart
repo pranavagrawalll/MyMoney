@@ -155,7 +155,7 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
     'fresh' => 'Fresh quote',
     'delayed' => 'Delayed quote',
     'stale' => 'Stale quote',
-    _ => 'Waiting for first update',
+    _ => 'No saved quote yet',
   };
 
   Color _statusColor(BuildContext context, String? status) {
@@ -199,36 +199,37 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
     final latest = _manager.lastUpdated;
 
     final q = _searchQuery.trim().toLowerCase();
-    final builtinHits = <({String label, String sub, String asset, String? symbol})>[
-      if (q.isEmpty || 'gold 24k 22k bullion'.contains(q))
-        (
-          label: 'Gold (24K / 22K)',
-          sub: 'Live Indian bullion rate & chart',
-          asset: 'Gold',
-          symbol: null,
-        ),
-      if (q.isEmpty || 'silver bullion'.contains(q))
-        (
-          label: 'Silver',
-          sub: 'Live Indian silver rate & chart',
-          asset: 'Silver',
-          symbol: null,
-        ),
-      if (q.isEmpty || 'copper physical lme'.contains(q))
-        (
-          label: 'Physical Copper',
-          sub: 'LME/INR copper benchmark & chart',
-          asset: 'Copper',
-          symbol: null,
-        ),
-      if (q.isEmpty || 'niftybees etf goldbees silverbees'.contains(q))
-        (
-          label: 'NIFTYBEES (ETF)',
-          sub: 'Groww live ETF rate & candles',
-          asset: 'ETFs',
-          symbol: 'NIFTYBEES.NS',
-        ),
-    ];
+    final builtinHits =
+        <({String label, String sub, String asset, String? symbol})>[
+          if (q.isEmpty || 'gold 24k 22k bullion'.contains(q))
+            (
+              label: 'Gold (24K / 22K)',
+              sub: 'Live Indian bullion rate & chart',
+              asset: 'Gold',
+              symbol: null,
+            ),
+          if (q.isEmpty || 'silver bullion'.contains(q))
+            (
+              label: 'Silver',
+              sub: 'Live Indian silver rate & chart',
+              asset: 'Silver',
+              symbol: null,
+            ),
+          if (q.isEmpty || 'copper physical lme'.contains(q))
+            (
+              label: 'Physical Copper',
+              sub: 'LME/INR copper benchmark & chart',
+              asset: 'Copper',
+              symbol: null,
+            ),
+          if (q.isEmpty || 'niftybees etf goldbees silverbees'.contains(q))
+            (
+              label: 'NIFTYBEES (ETF)',
+              sub: 'Groww live ETF rate & candles',
+              asset: 'ETFs',
+              symbol: 'NIFTYBEES.NS',
+            ),
+        ];
 
     return SingleChildScrollView(
       child: Padding(
@@ -253,7 +254,8 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                       onSubmitted: (value) {
                         if (_symbolMatches.isNotEmpty) {
                           final first = _symbolMatches.first;
-                          final isEtf = first.title.toUpperCase().contains('ETF') ||
+                          final isEtf =
+                              first.title.toUpperCase().contains('ETF') ||
                               first.symbol.toUpperCase().contains('BEES');
                           _jumpToChart(
                             isEtf ? 'ETFs' : 'Stocks',
@@ -269,8 +271,7 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                       decoration: InputDecoration(
                         isDense: true,
                         prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                        hintText:
-                            'Search stocks, ETFs, Gold, Silver, Copper for live rates & graphs...',
+                        hintText: 'Search stocks, ETFs, Gold, Silver, Copper for live rates & graphs...',
                         suffixIcon: _searchQuery.isNotEmpty
                             ? IconButton(
                                 tooltip: 'Clear search',
@@ -495,10 +496,7 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
               ),
             ),
             const SizedBox(height: 16),
-            const ScrollReveal(
-              index: 2,
-              child: CopperScrapMarketSection(),
-            ),
+            const ScrollReveal(index: 2, child: CopperScrapMarketSection()),
             const SizedBox(height: 16),
             ScrollReveal(
               index: 3,
@@ -538,6 +536,15 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
     InvestmentMarketPrice? sell,
   ) {
     final status = buy?.status ?? sell?.status;
+    final lastSavedAt = buy?.fetchedAt ?? sell?.fetchedAt;
+    final hasSavedQuote = buy != null || sell != null;
+    final usingSavedQuote =
+        !_manager.isRefreshing &&
+        _manager.errorMessage != null &&
+        hasSavedQuote;
+    final statusColor = usingSavedQuote
+        ? Theme.of(context).colorScheme.tertiary
+        : _statusColor(context, status);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -549,13 +556,20 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
-            Text(
-              _statusLabel(status),
-              style: TextStyle(
-                fontSize: 11,
-                color: _statusColor(context, status),
-                fontWeight: FontWeight.w600,
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.circle, size: 7, color: statusColor),
+                const SizedBox(width: 5),
+                Text(
+                  usingSavedQuote ? 'Saved quote' : _statusLabel(status),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: statusColor,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -565,19 +579,28 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
             Expanded(
               child: _priceCell(
                 'Buy / gram',
-                buy?.formattedPrice ?? '—',
+                buy?.formattedPrice ?? 'No saved quote',
                 numericPrice: buy?.price,
               ),
             ),
             Expanded(
               child: _priceCell(
                 'Sell / gram',
-                sell?.formattedPrice ?? '—',
+                sell?.formattedPrice ?? 'No saved quote',
                 numericPrice: sell?.price,
               ),
             ),
           ],
         ),
+        if (lastSavedAt != null) ...[
+          const SizedBox(height: 5),
+          Text(
+            'Last saved price from ${_formatDateTime(lastSavedAt)}',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -611,9 +634,9 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
             else
               Text(
                 value,
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
+                style: TextStyle(
+                  fontSize: numericPrice == null ? 13 : 17,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
           ],

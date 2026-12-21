@@ -80,12 +80,6 @@ set -a; . ./.env; set +a
 flutter run --dart-define=WHATSAPP_BUSINESS_NUMBER="$WHATSAPP_BUSINESS_NUMBER"
 ```
 
-For Twilio Sandbox testing, the direct command is:
-
-```sh
-flutter run --dart-define=WHATSAPP_BUSINESS_NUMBER=17372508034
-```
-
 In Meta's webhook configuration, use
 `https://<project-ref>.supabase.co/functions/v1/whatsapp-reverse-otp` and the
 same verify token. Keep `.env` local; only [`.env.example`](.env.example)
@@ -99,20 +93,66 @@ Enable Supabase MFA in the project before using it. The app stores no TOTP
 secret—the secret is displayed once by Supabase for the user to add to their
 authenticator app.
 
+## Apply the feedback migration
+
+The feedback client inserts into `public.app_feedback`. Link the CLI to the live
+project and apply the checked-in migration:
+
+```sh
+supabase link --project-ref sqfmybmrgkjygxnvwwyo
+supabase db push --linked
+```
+
+The migration grants authenticated users insert access only for rows whose
+`user_id` matches `auth.uid()`; it grants no authenticated read access. Verify
+the migration history and table in the Supabase Dashboard after the push.
+The cloud-sync hardening migration also replaces policies on any existing
+MyMoney sync tables with a single authenticated-owner policy. The original
+cloud-sync table-creation schema is not checked into this repository; if the
+migration reports a missing table, deploy that schema first, then rerun
+`supabase db push --linked`. Confirm every table name in
+`cloud_sync_service.dart` exists and has its expected owner column.
+
 ## Web market-data proxy
 
-Browser builds use the included `market-proxy` Edge Function for the three
-publishers that do not allow direct browser CORS requests (Westmetall,
-National Recycling, and Groww). It only permits HTTPS URLs on those exact
-domains; it is not an open proxy. Deploy it with:
+Browser builds route market requests through the included `market-proxy` Edge
+Function because direct publisher requests are blocked by CORS. Its exact
+host/path allowlist covers OroPocket, Westmetall, Frankfurter, National
+Recycling, Groww, MFAPI, TrackLivePrice, and Dharun; it is not an open proxy.
+Deploy with:
 
 ```sh
 supabase functions deploy market-proxy --no-verify-jwt
 ```
 
-The function has no secrets. Native builds continue to fetch the publishers
-directly, while Web falls back to previously saved prices if the proxy or an
-upstream source is unavailable.
+The function needs no third-party secrets; the client sends the public Supabase
+publishable/anon key as the Edge Function `apikey`. Configure the app's public
+Supabase URL and publishable/anon key in the Web build. The function limits
+origins, target paths, request rate, duration, and upstream body size. Native
+builds keep their direct provider requests, and saved prices remain visible
+when a live source or the proxy is unavailable.
+For GitHub Pages reverse-WhatsApp setup, add `WHATSAPP_BUSINESS_NUMBER` as a
+repository Actions secret before running the Pages workflow; use a public
+business destination, not a private personal number. Configure it under
+**Repository Settings → Secrets and variables → Actions**. The build embeds the
+destination so it is publicly recoverable from the deployed app; it must not be
+treated as an authentication secret.
+
+## Edge Function secrets checklist
+
+- `ai-finance-assistant`: set `GEMINI_API_KEY` (optionally `GEMINI_MODEL`) with
+  `supabase secrets set`, then deploy `supabase functions deploy
+  ai-finance-assistant`. The function validates the user's bearer token and
+  keeps provider credentials server-side.
+- `whatsapp-reverse-otp`: set only the credentials for the selected provider:
+  `META_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, and optionally
+  `WHATSAPP_ACCESS_TOKEN`/`WHATSAPP_PHONE_NUMBER_ID` for Meta; or
+  `TWILIO_AUTH_TOKEN` for Twilio. Deploy with
+  `supabase functions deploy whatsapp-reverse-otp --no-verify-jwt` because
+  webhook signatures are verified inside the function.
+- `market-proxy` requires no custom secret. Never put a service-role key,
+  Gemini key, SMTP password, or WhatsApp provider token in Dart defines, GitHub
+  Pages artifacts, or app configuration.
 
 ## Run locally
 

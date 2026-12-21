@@ -6,12 +6,62 @@ const twilioAuthToken = Deno.env.get('TWILIO_AUTH_TOKEN') ?? '';
 const whatsappAccessToken = Deno.env.get('WHATSAPP_ACCESS_TOKEN') ?? '';
 const whatsappPhoneNumberId = Deno.env.get('WHATSAPP_PHONE_NUMBER_ID') ?? '';
 const graphApiVersion = Deno.env.get('WHATSAPP_GRAPH_API_VERSION') ?? 'v22.0';
+const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
 const twilioWebhookUrl =
-  'https://sqfmybmrgkjygxnvwwyo.supabase.co/functions/v1/whatsapp-reverse-otp';
+  `${supabaseUrl.replace(/\/$/, '')}/functions/v1/whatsapp-reverse-otp`;
 const supabase = createClient(
-  Deno.env.get('SUPABASE_URL') ?? '',
+  supabaseUrl,
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
 );
+const webhookRateWindows = new Map<string, { startedAt: number; count: number }>();
+const maxWebhookBodyBytes = 64 * 1024;
+
+function underWebhookRateLimit(request: Request) {
+  const key = request.headers.get('cf-connecting-ip') ??
+    request.headers.get('x-real-ip') ??
+    request.headers.get('x-forwarded-for')?.split(',')[0].trim() ??
+    'unknown';
+  const now = Date.now();
+  const current = webhookRateWindows.get(key);
+  if (!current || now - current.startedAt >= 60_000) {
+    if (webhookRateWindows.size >= 2000) {
+      for (const [entryKey, window] of webhookRateWindows) {
+        if (now - window.startedAt >= 60_000) webhookRateWindows.delete(entryKey);
+      }
+    }
+    if (webhookRateWindows.size >= 2000) return false;
+    webhookRateWindows.set(key, { startedAt: now, count: 1 });
+    return true;
+  }
+  current.count += 1;
+  return current.count <= 120;
+}
+
+async function readLimitedBody(request: Request): Promise<string | null> {
+  const declaredLength = Number(request.headers.get('content-length') ?? 0);
+  if (declaredLength > maxWebhookBodyBytes) return null;
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxWebhookBodyBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(body);
+}
 
 const encoder = new TextEncoder();
 declare const EdgeRuntime: {
@@ -64,6 +114,7 @@ async function replyToSender(phoneNumber: string) {
     await fetch(
       `https://graph.facebook.com/${graphApiVersion}/${whatsappPhoneNumberId}/messages`,
       {
+        signal: AbortSignal.timeout(8_000),
         method: 'POST',
         headers: {
           Authorization: `Bearer ${whatsappAccessToken}`,
@@ -139,9 +190,9 @@ async function processMessage(sender: unknown, messageBody: unknown) {
 }
 
 async function processMessages(payload: any) {
-  for (const entry of payload.entry ?? []) {
-    for (const change of entry.changes ?? []) {
-      for (const message of change.value?.messages ?? []) {
+  for (const entry of (payload.entry ?? []).slice(0, 50)) {
+    for (const change of (entry.changes ?? []).slice(0, 50)) {
+      for (const message of (change.value?.messages ?? []).slice(0, 100)) {
         await processMessage(message.from, message.text?.body);
       }
     }
@@ -170,7 +221,14 @@ Deno.serve(async (request) => {
   }
 
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
-  const raw = await request.text();
+  if (!underWebhookRateLimit(request)) {
+    return new Response('Too many requests', {
+      status: 429,
+      headers: { 'Retry-After': '60' },
+    });
+  }
+  const raw = await readLimitedBody(request);
+  if (raw == null) return new Response('Payload too large', { status: 413 });
   const contentType = request.headers.get('content-type')?.toLowerCase() ?? '';
   if (contentType.includes('application/x-www-form-urlencoded')) {
     const params = new URLSearchParams(raw);
@@ -189,11 +247,7 @@ Deno.serve(async (request) => {
     }
     const expectedSignature = await expectedTwilioSignature(params);
     if (!signaturesMatch(expectedSignature, suppliedSignature)) {
-      console.error('Twilio webhook signature mismatch', {
-        url: twilioWebhookUrl,
-        computedSignature: expectedSignature,
-        receivedSignature: suppliedSignature,
-      });
+      console.error('Twilio webhook signature mismatch.');
       return new Response('Invalid signature', { status: 401 });
     }
     EdgeRuntime.waitUntil(
@@ -218,24 +272,24 @@ Deno.serve(async (request) => {
     return new Response('Invalid signature', { status: 401 });
   }
   if (!suppliedMetaSignature.startsWith('sha256=')) {
-    console.error('Meta webhook signature rejected: invalid X-Hub-Signature-256 format', {
-      url: request.url,
-      receivedSignature: suppliedMetaSignature,
-    });
+    console.error('Meta webhook signature rejected: invalid signature format.');
     return new Response('Invalid signature', { status: 401 });
   }
   const computedMetaSignature = await expectedMetaSignature(raw);
   if (!signaturesMatch(computedMetaSignature, suppliedMetaSignature)) {
-    console.error('Meta webhook signature mismatch', {
-      url: request.url,
-      computedSignature: computedMetaSignature,
-      receivedSignature: suppliedMetaSignature,
-    });
+    console.error('Meta webhook signature mismatch.');
     return new Response('Invalid signature', { status: 401 });
   }
 
   try {
     const payload = JSON.parse(raw);
+    if (
+      payload?.object !== 'whatsapp_business_account' ||
+      !Array.isArray(payload.entry) ||
+      payload.entry.length > 50
+    ) {
+      return new Response('EVENT_RECEIVED', { status: 200 });
+    }
     EdgeRuntime.waitUntil(
       processMessages(payload).catch((error) => {
         console.error('Meta WhatsApp webhook processing failed:', error);

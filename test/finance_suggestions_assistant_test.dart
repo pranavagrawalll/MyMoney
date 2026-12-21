@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/assistant/services/finance_assistant_service.dart';
@@ -213,6 +215,209 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('Save More formats Indian currency and offers adjustable tips', (
+    tester,
+  ) async {
+    final palette = ThemeController.builtInPresets['Emerald Green']!;
+    final snapshot = FinanceSuggestionSnapshot(
+      monthlyIncome: 112200,
+      monthlyExpense: 49099,
+      remainingBalance: 147297,
+      categorySpending: const {'Food': 4910},
+      budget: null,
+      activeMandates: const [],
+      holdings: const [],
+      investmentActivityCount: 0,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(palette, Brightness.light),
+        home: SuggestionsScreen(
+          palette: palette,
+          snapshot: snapshot,
+          currency: '₹',
+          onOpenBudget: () {},
+          onOpenAutopay: () {},
+          onOpenCategory: (_) {},
+          onOpenTransactions: () {},
+          onOpenTerms: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('₹1,12,200'), findsOneWidget);
+    expect(find.textContaining('₹49,099'), findsAtLeastNWidgets(1));
+    expect(find.textContaining('₹4,910'), findsOneWidget);
+    expect(find.textContaining('₹1,47,297'), findsAtLeastNWidgets(1));
+    expect(find.widgetWithText(ChoiceChip, '5%'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, '10%'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, '15%'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, '20%'), findsOneWidget);
+  });
+
+  testWidgets('Save More tips can be completed, dismissed, and opened', (
+    tester,
+  ) async {
+    final palette = ThemeController.builtInPresets['Emerald Green']!;
+    final snapshot = FinanceSuggestionSnapshot(
+      monthlyIncome: 5000,
+      monthlyExpense: 1200,
+      remainingBalance: 2400,
+      categorySpending: const {'Food': 700},
+      budget: null,
+      activeMandates: const [],
+      holdings: const [],
+      investmentActivityCount: 0,
+    );
+    String? openedCategory;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(palette, Brightness.light),
+        home: SuggestionsScreen(
+          palette: palette,
+          snapshot: snapshot,
+          currency: '₹',
+          onOpenBudget: () {},
+          onOpenAutopay: () {},
+          onOpenCategory: (category) => openedCategory = category,
+          onOpenTransactions: () {},
+          onOpenTerms: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final reviewButton = find.text('Review category');
+    await tester.ensureVisible(reviewButton);
+    await tester.tap(reviewButton);
+    expect(openedCategory, 'Food');
+
+    final markDoneButton = find.text('Mark done');
+    await tester.ensureVisible(markDoneButton);
+    await tester.tap(markDoneButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Done'), findsOneWidget);
+
+    final dismissButton = find.text('Dismiss');
+    await tester.ensureVisible(dismissButton);
+    await tester.tap(dismissButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Review Food'), findsNothing);
+  });
+
+  testWidgets('Grow Money cards expand and terms link navigates', (
+    tester,
+  ) async {
+    final palette = ThemeController.builtInPresets['Emerald Green']!;
+    final snapshot = FinanceSuggestionSnapshot(
+      monthlyIncome: 5000,
+      monthlyExpense: 1200,
+      remainingBalance: 2400,
+      categorySpending: const {'Food': 700},
+      budget: null,
+      activeMandates: const [],
+      holdings: const [],
+      investmentActivityCount: 0,
+    );
+    var openedTerms = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(palette, Brightness.light),
+        home: SuggestionsScreen(
+          palette: palette,
+          snapshot: snapshot,
+          currency: '₹',
+          onOpenBudget: () {},
+          onOpenAutopay: () {},
+          onOpenCategory: (_) {},
+          onOpenTransactions: () {},
+          onOpenTerms: () => openedTerms = true,
+          loadHistoricalTrends: () async => const [],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grow Money'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('Investments are subject to market risk'),
+      findsAtLeastNWidgets(1),
+    );
+    final stocks = find.text('Stocks');
+    await tester.ensureVisible(stocks);
+    await tester.tap(stocks);
+    await tester.pumpAndSettle();
+    expect(find.text('How it works'), findsOneWidget);
+    expect(find.text('What to research'), findsOneWidget);
+
+    final terms = find.text('Read Terms & Risk Disclosure');
+    await tester.ensureVisible(terms);
+    await tester.tap(terms);
+    expect(openedTerms, isTrue);
+  });
+
+  testWidgets('Historical price refresh shows progress and feedback', (
+    tester,
+  ) async {
+    final palette = ThemeController.builtInPresets['Emerald Green']!;
+    final snapshot = FinanceSuggestionSnapshot(
+      monthlyIncome: 5000,
+      monthlyExpense: 1200,
+      remainingBalance: 2400,
+      categorySpending: const {'Food': 700},
+      budget: null,
+      activeMandates: const [],
+      holdings: const [],
+      investmentActivityCount: 0,
+    );
+    final reloads = <Completer<List<HistoricalMarketTrend>>>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(palette, Brightness.light),
+        home: Scaffold(
+          body: SuggestionsScreen(
+            palette: palette,
+            snapshot: snapshot,
+            currency: '₹',
+            onOpenBudget: () {},
+            onOpenAutopay: () {},
+            onOpenCategory: (_) {},
+            onOpenTransactions: () {},
+            onOpenTerms: () {},
+            loadHistoricalTrends: () {
+              final completer = Completer<List<HistoricalMarketTrend>>();
+              reloads.add(completer);
+              return completer.future;
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grow Money'));
+    await tester.pump();
+    expect(reloads, hasLength(1));
+    expect(find.byType(LinearProgressIndicator), findsAtLeastNWidgets(1));
+    reloads.first.complete(const []);
+    await tester.pumpAndSettle();
+
+    final refreshButton = find.text('Refresh historical prices');
+    await tester.ensureVisible(refreshButton);
+    await tester.tap(refreshButton);
+    await tester.pump();
+    expect(reloads, hasLength(2));
+    expect(find.byType(LinearProgressIndicator), findsAtLeastNWidgets(1));
+
+    reloads.last.complete(const []);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('No historical prices are available yet'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('Feedback form keeps profile email opt-in and private', (
     tester,

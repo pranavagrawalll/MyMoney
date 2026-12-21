@@ -128,15 +128,14 @@ class CopperBenchmarkService {
     required DateTime fallbackLatestDate,
   }) async {
     try {
-      final response = await _client
-          .get(
-            uri,
-            headers: const {
-              'Accept': 'application/json',
-              'User-Agent': 'MyMoneyMarketWatch/1.0',
-            },
-          )
-          .timeout(const Duration(seconds: 20));
+      final response = await MarketProxyClient.get(
+        _client,
+        uri,
+        headers: const {
+          'Accept': 'application/json',
+          'User-Agent': 'MyMoneyMarketWatch/1.0',
+        },
+      ).timeout(const Duration(seconds: 20));
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);
         if (decoded is Map<String, dynamic> &&
@@ -159,15 +158,14 @@ class CopperBenchmarkService {
       // Fall back to latest FX endpoint below.
     }
 
-    final latestResponse = await _client
-        .get(
-          Uri.parse('https://api.frankfurter.app/latest?from=USD&to=INR'),
-          headers: const {
-            'Accept': 'application/json',
-            'User-Agent': 'MyMoneyMarketWatch/1.0',
-          },
-        )
-        .timeout(const Duration(seconds: 20));
+    final latestResponse = await MarketProxyClient.get(
+      _client,
+      Uri.parse('https://api.frankfurter.app/latest?from=USD&to=INR'),
+      headers: const {
+        'Accept': 'application/json',
+        'User-Agent': 'MyMoneyMarketWatch/1.0',
+      },
+    ).timeout(const Duration(seconds: 20));
     if (latestResponse.statusCode != 200) {
       throw Exception(
         'USD/INR source returned HTTP ${latestResponse.statusCode}.',

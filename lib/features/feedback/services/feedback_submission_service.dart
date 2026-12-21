@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:developer' as developer;
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -32,6 +33,14 @@ class FeedbackSubmissionService {
   }) async {
     final cleanTitle = title.trim();
     final cleanMessage = message.trim();
+    if (!const {
+      'Bug Report',
+      'Feature Request',
+      'UI/UX Suggestion',
+      'General Feedback',
+    }.contains(type)) {
+      throw ArgumentError('Choose a valid feedback type.');
+    }
     if (cleanTitle.length < 3 || cleanTitle.length > 120) {
       throw ArgumentError('Title must be between 3 and 120 characters.');
     }
@@ -41,6 +50,13 @@ class FeedbackSubmissionService {
     if (rating != null && (rating < 1 || rating > 5)) {
       throw ArgumentError('Rating must be between 1 and 5.');
     }
+    final cleanEmail = contactEmail?.trim();
+    if (cleanEmail != null &&
+        cleanEmail.isNotEmpty &&
+        (cleanEmail.length > 254 ||
+            !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(cleanEmail))) {
+      throw ArgumentError('Enter a valid contact email address.');
+    }
     if (screenshot != null && screenshot.length > 3 * 1024 * 1024) {
       throw ArgumentError('Screenshot must be 3 MB or smaller.');
     }
@@ -48,6 +64,9 @@ class FeedbackSubmissionService {
     if (screenshot != null &&
         !const {'png', 'jpg', 'jpeg', 'webp'}.contains(extension)) {
       throw ArgumentError('Screenshot must be a PNG, JPG, or WebP image.');
+    }
+    if (screenshot != null && !_hasImageSignature(screenshot, extension!)) {
+      throw ArgumentError('The selected screenshot is not a valid image file.');
     }
 
     final config = await CloudSyncConfig.load();
@@ -101,9 +120,7 @@ class FeedbackSubmissionService {
       'rating': rating,
       'title': cleanTitle,
       'message': cleanMessage,
-      'contact_email': contactEmail?.trim().isNotEmpty == true
-          ? contactEmail!.trim()
-          : null,
+      'contact_email': cleanEmail?.isNotEmpty == true ? cleanEmail : null,
       'attachment_path': attachmentPath,
     });
     Future<http.Response> send(String token) => _client
@@ -200,6 +217,57 @@ class FeedbackSubmissionService {
     if (response.statusCode >= 500) {
       return 'Feedback service is temporarily unavailable. Your submission was not saved; try again later.';
     }
+    if (response.statusCode == 404) {
+      final details = _postgrestErrorDetails(response.body);
+      developer.log(
+        'Feedback insert returned 404 for public.app_feedback. '
+        'Apply migration 20261222000000_app_feedback.sql. '
+        'PostgREST code: ${details.$1 ?? 'unknown'}; '
+        'message: ${details.$2 ?? 'no PostgREST error details'}',
+        name: 'MyMoney.Feedback',
+      );
+      return 'Feedback is not set up on this server yet. The required Supabase migration may not be deployed; please try again later.';
+    }
     return 'Feedback could not be saved (${response.statusCode}). Check your connection and try again.';
+  }
+
+  (String?, String?) _postgrestErrorDetails(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map) {
+        final code = decoded['code']?.toString();
+        final message = decoded['message']?.toString();
+        return (
+          code?.substring(0, min(code.length, 80)),
+          message?.substring(0, min(message.length, 400)),
+        );
+      }
+    } catch (_) {
+      // Avoid exposing a malformed response body in the user-facing message.
+    }
+    return (null, null);
+  }
+
+  bool _hasImageSignature(Uint8List bytes, String? extension) {
+    bool startsWith(List<int> signature) {
+      if (bytes.length < signature.length) return false;
+      for (var index = 0; index < signature.length; index += 1) {
+        if (bytes[index] != signature[index]) return false;
+      }
+      return true;
+    }
+
+    return switch (extension) {
+      'png' => startsWith(const [137, 80, 78, 71, 13, 10, 26, 10]),
+      'jpg' || 'jpeg' => startsWith(const [255, 216, 255]),
+      'webp' =>
+        bytes.length >= 12 &&
+            startsWith(const [82, 73, 70, 70]) &&
+            bytes[8] == 87 &&
+            bytes[9] == 69 &&
+            bytes[10] == 66 &&
+            bytes[11] == 80,
+      _ => false,
+    };
   }
 }

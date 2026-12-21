@@ -1,6 +1,8 @@
 # AI Finance Assistant deployment
 
-1. Apply `supabase/migrations/20261222000000_app_feedback.sql` to the project before using feedback submissions.
+1. Apply migrations with `supabase db push --linked` from the repository root.
+   For a new local CLI link, use
+   `supabase link --project-ref sqfmybmrgkjygxnvwwyo` first.
 2. Deploy the assistant function with the Supabase CLI:
 
    ```sh

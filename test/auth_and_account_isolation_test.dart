@@ -1769,7 +1769,7 @@ void main() {
       final config = const CloudSyncConfig(
         supabaseUrl: 'https://demo.supabase.co',
         supabaseAnonKey: 'anon_key',
-        whatsAppBusinessNumber: '17372508034',
+        whatsAppBusinessNumber: '15555550199',
       );
       final before = DateTime.now();
       final challenge = await service.create(
@@ -1800,7 +1800,7 @@ void main() {
         code: challenge.code,
       );
       expect(messageUri.host, 'wa.me');
-      expect(messageUri.path, '/17372508034');
+      expect(messageUri.path, '/15555550199');
       expect(
         messageUri.queryParameters['text'],
         'Verify MyMoney Code: ${challenge.code}',
@@ -1843,7 +1843,7 @@ void main() {
           config: const CloudSyncConfig(
             supabaseUrl: 'https://demo.supabase.co',
             supabaseAnonKey: 'anon_key',
-            whatsAppBusinessNumber: '17372508034',
+            whatsAppBusinessNumber: '15555550199',
           ),
           refreshSession: () async {
             refreshAttempts++;
@@ -1889,7 +1889,7 @@ void main() {
             config: const CloudSyncConfig(
               supabaseUrl: 'https://demo.supabase.co',
               supabaseAnonKey: 'anon_key',
-              whatsAppBusinessNumber: '17372508034',
+              whatsAppBusinessNumber: '15555550199',
             ),
           ),
           throwsA(

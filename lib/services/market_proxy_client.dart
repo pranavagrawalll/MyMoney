@@ -25,7 +25,13 @@ class MarketProxyClient {
       '${config.normalizedSupabaseUrl}/functions/v1/market-proxy',
     ).replace(queryParameters: {'url': upstream.toString()});
     try {
-      return await client.get(proxy, headers: headers);
+      return await client.get(
+        proxy,
+        headers: {
+          'apikey': config.supabaseAnonKey.trim(),
+          'Accept': headers?['Accept'] ?? '*/*',
+        },
+      );
     } catch (_) {
       throw const MarketProxyException(
         'Market data could not be refreshed. Saved prices are still available.',

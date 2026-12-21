@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:mymoney/services/market_proxy_client.dart';
 
 class MetalPriceSnapshot {
   final double goldBuy;
@@ -30,9 +31,11 @@ class MarketPriceService {
   MarketPriceService({http.Client? client}) : _client = client ?? http.Client();
 
   Future<MetalPriceSnapshot> fetchIndianGoldSilver() async {
-    final response = await _client
-        .get(_indiaMetalsUri, headers: const {'Accept': 'application/json'})
-        .timeout(const Duration(seconds: 12));
+    final response = await MarketProxyClient.get(
+      _client,
+      _indiaMetalsUri,
+      headers: const {'Accept': 'application/json'},
+    ).timeout(const Duration(seconds: 12));
 
     if (response.statusCode == 429) {
       throw const MarketPriceException(

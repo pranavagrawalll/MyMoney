@@ -362,9 +362,11 @@ class InvestmentHistoricalPriceService {
     final clean = query.trim();
     if (clean.isEmpty) return [];
     final uri = Uri.https('api.mfapi.in', '/mf/search', {'q': clean});
-    final response = await _client
-        .get(uri, headers: const {'Accept': 'application/json'})
-        .timeout(const Duration(seconds: 12));
+    final response = await MarketProxyClient.get(
+      _client,
+      uri,
+      headers: const {'Accept': 'application/json'},
+    ).timeout(const Duration(seconds: 12));
     if (response.statusCode != 200) {
       throw Exception(
         'Mutual fund search returned HTTP ${response.statusCode}.',
@@ -407,9 +409,11 @@ class InvestmentHistoricalPriceService {
 
     try {
       final uri = Uri.https('api.mfapi.in', '/mf/$cleanCode');
-      final response = await _client
-          .get(uri, headers: const {'Accept': 'application/json'})
-          .timeout(const Duration(seconds: 20));
+      final response = await MarketProxyClient.get(
+        _client,
+        uri,
+        headers: const {'Accept': 'application/json'},
+      ).timeout(const Duration(seconds: 20));
       if (response.statusCode != 200) {
         throw Exception('MFAPI returned HTTP ${response.statusCode}.');
       }
@@ -1102,12 +1106,11 @@ class InvestmentHistoricalPriceService {
     List<dynamic> rows = [];
 
     try {
-      final response = await _client
-          .get(
-            Uri.parse('$endpoint.json'),
-            headers: const {'Accept': 'application/json'},
-          )
-          .timeout(const Duration(seconds: 15));
+      final response = await MarketProxyClient.get(
+        _client,
+        Uri.parse('$endpoint.json'),
+        headers: const {'Accept': 'application/json'},
+      ).timeout(const Duration(seconds: 15));
       if (response.statusCode != 200) {
         throw Exception('JSON endpoint returned HTTP ${response.statusCode}.');
       }
@@ -1119,12 +1122,11 @@ class InvestmentHistoricalPriceService {
     } catch (error) {
       remoteFailure = error;
       try {
-        final response = await _client
-            .get(
-              Uri.parse('$endpoint.csv'),
-              headers: const {'Accept': 'text/csv'},
-            )
-            .timeout(const Duration(seconds: 15));
+        final response = await MarketProxyClient.get(
+          _client,
+          Uri.parse('$endpoint.csv'),
+          headers: const {'Accept': 'text/csv'},
+        ).timeout(const Duration(seconds: 15));
         if (response.statusCode != 200) {
           throw Exception('CSV endpoint returned HTTP ${response.statusCode}.');
         }
@@ -1167,9 +1169,11 @@ class InvestmentHistoricalPriceService {
           'purity': purityCode,
           'days': '90',
         });
-        final response = await _client
-            .get(fallbackUri, headers: const {'Accept': 'application/json'})
-            .timeout(const Duration(seconds: 15));
+        final response = await MarketProxyClient.get(
+          _client,
+          fallbackUri,
+          headers: const {'Accept': 'application/json'},
+        ).timeout(const Duration(seconds: 15));
         if (response.statusCode != 200) {
           throw Exception(
             'Secondary historical source returned HTTP ${response.statusCode}.',
