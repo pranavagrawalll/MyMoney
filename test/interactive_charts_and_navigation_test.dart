@@ -167,82 +167,137 @@ void main() {
       }
     });
 
-    testWidgets(
-      'supports button zoom (+/-/Reset), scroll wheel zoom, and synced controllers',
-      (WidgetTester tester) async {
-        final shared = ChartZoomController();
-        addTearDown(shared.dispose);
-        int? lastVisibleCountA;
-        int? lastVisibleCountB;
+    testWidgets('supports button zoom (+/-/Reset) and synced controllers', (
+      WidgetTester tester,
+    ) async {
+      final shared = ChartZoomController();
+      addTearDown(shared.dispose);
+      int? lastVisibleCountA;
+      int? lastVisibleCountB;
 
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: Column(
-                children: [
-                  InteractiveChartViewport(
-                    controller: shared,
-                    itemCount: 40,
-                    minVisibleItems: 4,
-                    height: 180,
-                    title: 'Synced Main',
-                    builder: (context, window, _) {
-                      lastVisibleCountA = window.visibleCount;
-                      return const ColoredBox(color: Colors.blueGrey);
-                    },
-                  ),
-                  InteractiveChartViewport(
-                    controller: shared,
-                    itemCount: 40,
-                    minVisibleItems: 4,
-                    height: 90,
-                    showZoomControls: false,
-                    builder: (context, window, _) {
-                      lastVisibleCountB = window.visibleCount;
-                      return const ColoredBox(color: Colors.teal);
-                    },
-                  ),
-                ],
-              ),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                InteractiveChartViewport(
+                  controller: shared,
+                  itemCount: 40,
+                  minVisibleItems: 4,
+                  height: 180,
+                  title: 'Synced Main',
+                  builder: (context, window, _) {
+                    lastVisibleCountA = window.visibleCount;
+                    return const ColoredBox(color: Colors.blueGrey);
+                  },
+                ),
+                InteractiveChartViewport(
+                  controller: shared,
+                  itemCount: 40,
+                  minVisibleItems: 4,
+                  height: 90,
+                  showZoomControls: false,
+                  builder: (context, window, _) {
+                    lastVisibleCountB = window.visibleCount;
+                    return const ColoredBox(color: Colors.teal);
+                  },
+                ),
+              ],
             ),
           ),
-        );
-        await tester.pump();
+        ),
+      );
+      await tester.pump();
 
-        expect(lastVisibleCountA, 40);
-        expect(lastVisibleCountB, 40);
-        expect(find.text('1.0x'), findsOneWidget);
+      expect(lastVisibleCountA, 40);
+      expect(lastVisibleCountB, 40);
+      expect(find.text('1.0x'), findsOneWidget);
 
-        // Zoom in via + button
-        await tester.tap(find.byIcon(Icons.add_rounded));
-        await tester.pump();
-        expect(shared.isZoomed, isTrue);
-        expect(lastVisibleCountA, lessThan(40));
-        expect(lastVisibleCountB, lastVisibleCountA);
-        expect(find.byIcon(Icons.fit_screen_rounded), findsOneWidget);
+      // Zoom in via + button
+      await tester.tap(find.byIcon(Icons.add_rounded));
+      await tester.pump();
+      expect(shared.isZoomed, isTrue);
+      expect(lastVisibleCountA, lessThan(40));
+      expect(lastVisibleCountB, lastVisibleCountA);
+      expect(find.byIcon(Icons.fit_screen_rounded), findsOneWidget);
 
-        // Mouse wheel scroll up zooms in further
-        final center = tester.getCenter(
-          find.byType(InteractiveChartViewport).first,
-        );
-        final pointer = TestPointer(1, PointerDeviceKind.mouse);
-        tester.binding.handlePointerEvent(pointer.hover(center));
-        tester.binding.handlePointerEvent(
-          pointer.scroll(const Offset(0, -120)),
-        );
-        await tester.pump();
-        final afterWheelCount = lastVisibleCountA!;
-        expect(afterWheelCount, lessThanOrEqualTo(30));
+      // Reset zoom restores 1.0x and full 40 items across both synced panes
+      await tester.tap(find.byIcon(Icons.fit_screen_rounded));
+      await tester.pump();
+      expect(shared.isZoomed, isFalse);
+      expect(lastVisibleCountA, 40);
+      expect(lastVisibleCountB, 40);
+      expect(find.text('1.0x'), findsOneWidget);
+    });
 
-        // Reset zoom restores 1.0x and full 40 items across both synced panes
-        await tester.tap(find.byIcon(Icons.fit_screen_rounded));
-        await tester.pump();
-        expect(shared.isZoomed, isFalse);
-        expect(lastVisibleCountA, 40);
-        expect(lastVisibleCountB, 40);
-        expect(find.text('1.0x'), findsOneWidget);
-      },
-    );
+    testWidgets('vertical mouse and trackpad scroll page without chart zoom', (
+      WidgetTester tester,
+    ) async {
+      final pageController = ScrollController();
+      final chartController = ChartZoomController();
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      addTearDown(pageController.dispose);
+      addTearDown(chartController.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListView(
+              controller: pageController,
+              children: [
+                const SizedBox(height: 180),
+                InteractiveChartViewport(
+                  controller: chartController,
+                  itemCount: 40,
+                  height: 180,
+                  builder: (context, window, _) =>
+                      const ColoredBox(color: Colors.blueGrey),
+                ),
+                const SizedBox(height: 600),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      var center = tester.getCenter(find.byType(InteractiveChartViewport));
+      tester.binding.handlePointerEvent(pointer.hover(center));
+      tester.binding.handlePointerEvent(pointer.scroll(const Offset(0, 120)));
+      await tester.pump();
+
+      expect(pageController.offset, greaterThan(0));
+      expect(chartController.isZoomed, isFalse);
+
+      chartController.zoomIn(totalCount: 40, minVisibleItems: 4);
+      await tester.pump();
+      final zoomLevel = chartController.zoomLevel;
+      final pageOffset = pageController.offset;
+      center = tester.getCenter(find.byType(InteractiveChartViewport));
+      tester.binding.handlePointerEvent(pointer.hover(center));
+      tester.binding.handlePointerEvent(pointer.scroll(const Offset(0, 120)));
+      await tester.pump();
+
+      expect(pageController.offset, greaterThan(pageOffset));
+      expect(chartController.zoomLevel, zoomLevel);
+
+      final trackpadPageOffset = pageController.offset;
+      center = tester.getCenter(find.byType(InteractiveChartViewport));
+      final trackpad = TestPointer(2, PointerDeviceKind.trackpad);
+      tester.binding.handlePointerEvent(trackpad.panZoomStart(center));
+      await tester.pump();
+      tester.binding.handlePointerEvent(
+        trackpad.panZoomUpdate(center, pan: const Offset(0, -120)),
+      );
+      await tester.pump();
+      tester.binding.handlePointerEvent(trackpad.panZoomEnd());
+      await tester.pump();
+
+      expect(pageController.offset, greaterThan(trackpadPageOffset));
+      expect(chartController.zoomLevel, zoomLevel);
+    });
   });
 
   group('Consolidated 5-section MyMoney shell', () {

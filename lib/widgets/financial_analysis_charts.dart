@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
@@ -66,6 +67,10 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
   final ChartZoomController _weekdayZoom = ChartZoomController();
   final TransformationController _pieTransform = TransformationController();
   double _pieScale = 1.0;
+
+  bool get _supportsTouchScaleGestures =>
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
 
   @override
   void dispose() {
@@ -556,7 +561,8 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                     'Add transactions to render the bar graph.',
                   )
                 : AnimatedChartReveal(
-                    revealKey: 'bar_${_scope}_${_granularity.name}_${periods.length}',
+                    revealKey:
+                        'bar_${_scope}_${_granularity.name}_${periods.length}',
                     builder: (context, progress) => InteractiveChartViewport(
                       controller: _barZoom,
                       itemCount: periods.length,
@@ -588,12 +594,14 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                           rows: [
                             (
                               label: 'Income',
-                              value: '${widget.currency}${m.income.toStringAsFixed(0)}',
+                              value:
+                                  '${widget.currency}${m.income.toStringAsFixed(0)}',
                               color: up,
                             ),
                             (
                               label: 'Expense',
-                              value: '${widget.currency}${m.expense.toStringAsFixed(0)}',
+                              value:
+                                  '${widget.currency}${m.expense.toStringAsFixed(0)}',
                               color: down,
                             ),
                             (
@@ -654,7 +662,8 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                     'Add transactions to render the line graph.',
                   )
                 : AnimatedChartReveal(
-                    revealKey: 'line_${_scope}_${_granularity.name}_$_cumulativeLineMode',
+                    revealKey:
+                        'line_${_scope}_${_granularity.name}_$_cumulativeLineMode',
                     builder: (context, progress) => InteractiveChartViewport(
                       controller: _lineZoom,
                       itemCount: periods.length,
@@ -740,8 +749,7 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
               _PieBreakdownMode.income =>
                 'Pie Chart • Income Sources ($_scope)',
             },
-            subtitle:
-                'Pinch/scroll/tap slices to zoom or inspect share & ticket averages',
+            subtitle: 'Pinch/scroll/tap slices to zoom or inspect share & ticket averages',
             trailing: SegmentedButton<_PieBreakdownMode>(
               segments: const [
                 ButtonSegment(
@@ -858,41 +866,25 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                       LayoutBuilder(
                         builder: (context, constraints) {
                           const chartSize = Size(205, 205);
-                          final chart = ClipRRect(
-                            borderRadius: BorderRadius.circular(14),
-                            child: SizedBox(
-                              width: chartSize.width,
-                              height: chartSize.height,
-                              child: InteractiveViewer(
-                                transformationController: _pieTransform,
-                                minScale: 1.0,
-                                maxScale: 2.8,
-                                panEnabled: _pieScale > 1.02,
-                                onInteractionEnd: (_) {
-                                  final scale = _pieTransform.value
-                                      .getMaxScaleOnAxis();
-                                  if ((scale - _pieScale).abs() > 0.02) {
-                                    setState(() => _pieScale = scale);
-                                  }
-                                },
-                                child: MouseRegion(
-                                  cursor: SystemMouseCursors.click,
-                                  onHover: (e) {
-                                    final hit = _hitTestPieSlice(
-                                      e.localPosition,
-                                      chartSize,
-                                      pie,
-                                      totalPie,
-                                    );
-                                    if (hit != _selectedPieSlice) {
-                                      setState(() => _selectedPieSlice = hit);
-                                    }
-                                  },
-                                  onExit: (_) =>
-                                      setState(() => _selectedPieSlice = null),
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTapDown: (d) {
+                          final pieContent = MouseRegion(
+                            cursor: SystemMouseCursors.click,
+                            onHover: (e) {
+                              final hit = _hitTestPieSlice(
+                                e.localPosition,
+                                chartSize,
+                                pie,
+                                totalPie,
+                              );
+                              if (hit != _selectedPieSlice) {
+                                setState(() => _selectedPieSlice = hit);
+                              }
+                            },
+                            onExit: (_) =>
+                                setState(() => _selectedPieSlice = null),
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTapDown: _supportsTouchScaleGestures
+                                  ? (d) {
                                       final hit = _hitTestPieSlice(
                                         d.localPosition,
                                         chartSize,
@@ -900,32 +892,60 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                                         totalPie,
                                       );
                                       setState(() {
-                                        _selectedPieSlice = (hit != null &&
+                                        _selectedPieSlice =
+                                            (hit != null &&
                                                 hit == _selectedPieSlice)
                                             ? null
                                             : hit;
                                       });
-                                    },
-                                    child: AnimatedChartReveal(
-                                      revealKey: 'pie_${_scope}_${_pieMode.name}_$_donutStyle',
-                                      builder: (context, progress) => CustomPaint(
-                                        painter: _PieChartPainter(
-                                          slices: pie,
-                                          total: totalPie,
-                                          selectedIndex: _selectedPieSlice,
-                                          donutStyle: _donutStyle,
-                                          centerColor: widget.cardColor,
-                                          textColor: theme.colorScheme.onSurface,
-                                          subTextColor:
-                                              theme.colorScheme.onSurfaceVariant,
-                                          currency: widget.currency,
-                                          revealProgress: progress,
-                                        ),
-                                      ),
-                                    ),
+                                    }
+                                  : null,
+                              child: AnimatedChartReveal(
+                                revealKey:
+                                    'pie_${_scope}_${_pieMode.name}_$_donutStyle',
+                                builder: (context, progress) => CustomPaint(
+                                  painter: _PieChartPainter(
+                                    slices: pie,
+                                    total: totalPie,
+                                    selectedIndex: _selectedPieSlice,
+                                    donutStyle: _donutStyle,
+                                    centerColor: widget.cardColor,
+                                    textColor: theme.colorScheme.onSurface,
+                                    subTextColor:
+                                        theme.colorScheme.onSurfaceVariant,
+                                    currency: widget.currency,
+                                    revealProgress: progress,
                                   ),
                                 ),
                               ),
+                            ),
+                          );
+                          final pieView = _supportsTouchScaleGestures
+                              ? InteractiveViewer(
+                                  transformationController: _pieTransform,
+                                  minScale: 1.0,
+                                  maxScale: 2.8,
+                                  panEnabled: _pieScale > 1.02,
+                                  trackpadScrollCausesScale: false,
+                                  onInteractionEnd: (_) {
+                                    final scale = _pieTransform.value
+                                        .getMaxScaleOnAxis();
+                                    if ((scale - _pieScale).abs() > 0.02) {
+                                      setState(() => _pieScale = scale);
+                                    }
+                                  },
+                                  child: pieContent,
+                                )
+                              : Transform(
+                                  transform: _pieTransform.value,
+                                  child: pieContent,
+                                );
+                          final chart = ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: SizedBox(
+                              width: chartSize.width,
+                              height: chartSize.height,
+                              child: pieView,
                             ),
                           );
                           final legend = Column(
@@ -985,8 +1005,9 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                                           fraction: (pie[i].amount / totalPie)
                                               .clamp(0.0, 1.0),
                                           color: pie[i].color,
-                                          trackColor: pie[i].color
-                                              .withValues(alpha: 0.14),
+                                          trackColor: pie[i].color.withValues(
+                                            alpha: 0.14,
+                                          ),
                                           height: 4,
                                         ),
                                       ],
@@ -1017,7 +1038,8 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                       const SizedBox(height: 10),
                       Builder(
                         builder: (context) {
-                          final idx = (_selectedPieSlice != null &&
+                          final idx =
+                              (_selectedPieSlice != null &&
                                   _selectedPieSlice! < pie.length)
                               ? _selectedPieSlice!
                               : 0;
@@ -1131,8 +1153,7 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
           _chartCard(
             context,
             title: 'Weekday Pattern • Spending by Day ($_scope)',
-            subtitle:
-                'Mon–Fri vs weekend (Sat–Sun) outflow intensity across active days',
+            subtitle: 'Mon–Fri vs weekend (Sat–Sun) outflow intensity across active days',
             child: AnimatedChartReveal(
               revealKey: 'weekday_$_scope',
               builder: (context, progress) => InteractiveChartViewport(
@@ -1154,7 +1175,8 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                     rows: [
                       (
                         label: 'Spend',
-                        value: '${widget.currency}${d.total.toStringAsFixed(0)}',
+                        value:
+                            '${widget.currency}${d.total.toStringAsFixed(0)}',
                         color: widget.accentColor,
                       ),
                       (
@@ -1209,42 +1231,42 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
           color: widget.cardColor,
           borderRadius: BorderRadius.circular(18),
         ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 10,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            alignment: WrapAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: widget.accentColor,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 10,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: widget.accentColor,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              ?trailing,
-            ],
-          ),
-          const SizedBox(height: 14),
-          child,
-        ],
+                  ],
+                ),
+                ?trailing,
+              ],
+            ),
+            const SizedBox(height: 14),
+            child,
+          ],
+        ),
       ),
-    ),
     );
   }
 }
@@ -1305,7 +1327,9 @@ class _HistogramBucket {
 String _compactMoney(String currency, double v) {
   final sign = v < 0 ? '-' : '';
   final abs = v.abs();
-  if (abs >= 100000) return '$sign$currency${(abs / 100000).toStringAsFixed(1)}L';
+  if (abs >= 100000) {
+    return '$sign$currency${(abs / 100000).toStringAsFixed(1)}L';
+  }
   if (abs >= 1000) return '$sign$currency${(abs / 1000).toStringAsFixed(1)}k';
   return '$sign$currency${abs.toStringAsFixed(0)}';
 }
@@ -1418,7 +1442,8 @@ class _GroupedBarPainter extends CustomPainter {
           const Radius.circular(3),
         ),
         Paint()
-          ..color = const Color(0xFF159B70).withValues(alpha: isSel ? 1.0 : 0.8),
+          ..color = const Color(0xFF159B70)
+              .withValues(alpha: isSel ? 1.0 : 0.8),
       );
       canvas.drawRRect(
         RRect.fromRectAndRadius(
@@ -1426,7 +1451,8 @@ class _GroupedBarPainter extends CustomPainter {
           const Radius.circular(3),
         ),
         Paint()
-          ..color = const Color(0xFFE16D55).withValues(alpha: isSel ? 1.0 : 0.8),
+          ..color = const Color(0xFFE16D55)
+              .withValues(alpha: isSel ? 1.0 : 0.8),
       );
 
       if (ticks.contains(i)) {
@@ -1520,7 +1546,8 @@ class _SavingsLinePainter extends CustomPainter {
     );
 
     final slot = rect.width / values.length;
-    Offset at(int i) => Offset(rect.left + slot * i + slot / 2, yFor(values[i]));
+    Offset at(int i) =>
+        Offset(rect.left + slot * i + slot / 2, yFor(values[i]));
 
     if (values.length > 1) {
       final prog = revealProgress.clamp(0.0, 1.0);
@@ -1558,7 +1585,10 @@ class _SavingsLinePainter extends CustomPainter {
       canvas.restore();
     }
 
-    final lineTicks = ChartMath.pickTickIndices(values.length, maxTicks: 6).toSet();
+    final lineTicks = ChartMath.pickTickIndices(
+      values.length,
+      maxTicks: 6,
+    ).toSet();
     var lastLabelRight = -1000.0;
     for (var i = 0; i < values.length; i++) {
       final pt = at(i);
@@ -1690,9 +1720,7 @@ class _PieChartPainter extends CustomPainter {
       canvas.drawCircle(center, radius * 0.54, Paint()..color = centerColor);
 
       final hasSel = selectedIndex != null && selectedIndex! < slices.length;
-      final focusTitle = hasSel
-          ? slices[selectedIndex!].label
-          : 'Total';
+      final focusTitle = hasSel ? slices[selectedIndex!].label : 'Total';
       final focusAmt = hasSel
           ? '$currency${slices[selectedIndex!].amount.toStringAsFixed(0)}'
           : '$currency${total.toStringAsFixed(0)}';
@@ -1707,7 +1735,8 @@ class _PieChartPainter extends CustomPainter {
         text: TextSpan(
           children: [
             TextSpan(
-              text: '${focusTitle.length > 13 ? '${focusTitle.substring(0, 11)}..' : focusTitle}\n',
+              text:
+                  '${focusTitle.length > 13 ? '${focusTitle.substring(0, 11)}..' : focusTitle}\n',
               style: TextStyle(
                 fontSize: 9.5,
                 fontWeight: FontWeight.w600,
@@ -1734,7 +1763,10 @@ class _PieChartPainter extends CustomPainter {
         ),
         textDirection: TextDirection.ltr,
       )..layout(maxWidth: radius * 0.95);
-      tp.paint(canvas, Offset(center.dx - tp.width / 2, center.dy - tp.height / 2));
+      tp.paint(
+        canvas,
+        Offset(center.dx - tp.width / 2, center.dy - tp.height / 2),
+      );
     }
   }
 
@@ -1832,7 +1864,10 @@ class _HistogramPainter extends CustomPainter {
           canvas,
           Offset(
             (cx - countTp.width / 2)
-                .clamp(rect.left, math.max(rect.left, rect.right - countTp.width))
+                .clamp(
+                  rect.left,
+                  math.max(rect.left, rect.right - countTp.width),
+                )
                 .toDouble(),
             math.max(0.0, rect.bottom - h - 14),
           ),
@@ -1895,10 +1930,7 @@ class _AnalysisWeekdayPainter extends CustomPainter {
       math.max(1.0, size.width - leftAxis),
       math.max(1.0, size.height - padTop - padBottom),
     );
-    final maxExp = math.max(
-      1.0,
-      days.map((d) => d.total).reduce(math.max),
-    );
+    final maxExp = math.max(1.0, days.map((d) => d.total).reduce(math.max));
     for (var i = 0; i <= 2; i++) {
       final y = rect.top + rect.height * i / 2;
       canvas.drawLine(
@@ -1931,8 +1963,9 @@ class _AnalysisWeekdayPainter extends CustomPainter {
           const Radius.circular(4),
         ),
         Paint()
-          ..color = (globalDay >= 5 ? weekendColor : weekdayColor)
-              .withValues(alpha: isSel ? 1.0 : 0.84),
+          ..color = (globalDay >= 5 ? weekendColor : weekdayColor).withValues(
+            alpha: isSel ? 1.0 : 0.84,
+          ),
       );
       lastLabelRight = ChartMath.paintCenteredXLabel(
         canvas,

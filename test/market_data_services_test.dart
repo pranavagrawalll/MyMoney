@@ -5,12 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/services/copper_benchmark_service.dart';
 import 'package:mymoney/services/copper_scrap_market_service.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
+import 'package:mymoney/services/investment_price_refresh_manager.dart';
+import 'package:mymoney/services/market_price_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -44,41 +47,122 @@ void main() {
     await AppDatabase.instance.close();
   });
 
-  test('CopperBenchmarkService parses Westmetall + Frankfurter into INR/kg', () async {
-    final mockClient = MockClient((request) async {
-      if (request.url.host.contains('westmetall.com')) {
-        return http.Response('''
+  test('MarketPriceService parses the current OroPocket response', () async {
+    final service = MarketPriceService(
+      client: MockClient((_) async {
+        return http.Response(
+          jsonEncode({
+            'statusCode': 200,
+            'message': 'Asset prices retrieved successfully',
+            'data': {
+              'gold': {'buy': 12934.67, 'sell': 12485.1},
+              'silver': {'buy': 153.66, 'sell': 145.23},
+              'timestamp': '2026-12-21T18:50:00.324Z',
+            },
+          }),
+          200,
+        );
+      }),
+    );
+
+    final snapshot = await service.fetchIndianGoldSilver();
+
+    expect(snapshot.goldBuy, 12934.67);
+    expect(snapshot.goldSell, 12485.1);
+    expect(snapshot.silverBuy, 153.66);
+    expect(snapshot.silverSell, 145.23);
+    expect(snapshot.asOf, DateTime.parse('2026-12-21T18:50:00.324Z').toLocal());
+    service.close();
+  });
+
+  test(
+    'failed manual metal refresh does not impose a 15-minute cooldown',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final manager = InvestmentPriceRefreshManager(
+        database: AppDatabase.instance,
+        service: MarketPriceService(
+          client: MockClient((_) async => http.Response('{}', 502)),
+        ),
+      );
+      addTearDown(manager.dispose);
+
+      expect(await manager.refresh(), isFalse);
+
+      expect(manager.cooldownUntil, isNotNull);
+      expect(
+        manager.cooldownUntil!.difference(DateTime.now()).inSeconds,
+        inInclusiveRange(0, 60),
+      );
+    },
+  );
+
+  test(
+    'existing long metal refresh cooldown is shortened on startup',
+    () async {
+      final now = DateTime.now();
+      SharedPreferences.setMockInitialValues({
+        'investment_market_cooldown_until': now
+            .add(const Duration(minutes: 13))
+            .toIso8601String(),
+        'investment_market_last_attempt': now.toIso8601String(),
+      });
+      final manager = InvestmentPriceRefreshManager(
+        database: AppDatabase.instance,
+        service: MarketPriceService(
+          client: MockClient((_) async => http.Response('{}', 502)),
+        ),
+      );
+      addTearDown(manager.dispose);
+
+      await manager.start();
+
+      expect(manager.cooldownUntil, isNotNull);
+      expect(
+        manager.cooldownUntil!.difference(DateTime.now()).inSeconds,
+        inInclusiveRange(0, 60),
+      );
+    },
+  );
+
+  test(
+    'CopperBenchmarkService parses Westmetall + Frankfurter into INR/kg',
+    () async {
+      final mockClient = MockClient((request) async {
+        if (request.url.host.contains('westmetall.com')) {
+          return http.Response('''
           <table>
             <tr><th>date</th><th>LME Copper Cash-Settlement</th><th>LME Copper 3-month</th></tr>
             <tr><td>14. December 2026</td><td>11,696.00</td><td>11,758.00</td></tr>
             <tr><td>11. December 2026</td><td>12,007.00</td><td>12,055.50</td></tr>
           </table>
         ''', 200);
-      }
-      if (request.url.host.contains('frankfurter.app')) {
-        return http.Response(
-          jsonEncode({
-            'amount': 1.0,
-            'base': 'USD',
-            'rates': {
-              '2026-12-11': {'INR': 92.42},
-              '2026-12-14': {'INR': 92.19},
-            },
-          }),
-          200,
-        );
-      }
-      return http.Response('Not found', 404);
-    });
+        }
+        if (request.url.host.contains('frankfurter.app')) {
+          return http.Response(
+            jsonEncode({
+              'amount': 1.0,
+              'base': 'USD',
+              'rates': {
+                '2026-12-11': {'INR': 92.42},
+                '2026-12-14': {'INR': 92.19},
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response('Not found', 404);
+      });
 
-    final service = CopperBenchmarkService(client: mockClient);
-    final series = await service.fetchWithHistory();
-    expect(series.dailyQuotes.length, 2);
-    expect(series.latest.lmeDate, DateTime(2026, 12, 14));
-    expect(series.latest.cashUsdPerTonne, 11696.0);
-    expect(series.latest.usdInr, 92.19);
-    expect(series.latest.inrPerKg, closeTo(11696.0 * 92.19 / 1000, 0.001));
-  });
+      final service = CopperBenchmarkService(client: mockClient);
+      final series = await service.fetchWithHistory();
+      expect(series.dailyQuotes.length, 2);
+      expect(series.latest.lmeDate, DateTime(2026, 12, 14));
+      expect(series.latest.cashUsdPerTonne, 11696.0);
+      expect(series.latest.usdInr, 92.19);
+      expect(series.latest.inrPerKg, closeTo(11696.0 * 92.19 / 1000, 0.001));
+    },
+  );
 
   test('CopperScrapMarketService parses Copper, Iron Scrap & Steel Scrap without prose false matches', () async {
     final mockClient = MockClient((request) async {
@@ -134,6 +218,48 @@ void main() {
     expect(mumbaiCombined.rangeLow, 26.0);
     expect(mumbaiCombined.rangeHigh, 33.0);
   });
+
+  test(
+    'CopperScrapMarketService parses the embedded Stainless Steel rate and age',
+    () async {
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/scrap-rates/') {
+          return http.Response.bytes(
+            utf8.encode('''
+          <html><body>
+            <p>Rates as on 21 December 2026.</p>
+            <div>Copper ₹935.71 /kg</div>
+            <script type="bv_inline_delayed_js">
+              window.NRC_RATES={"rates":{"ss":{"label":"Stainless steel","rate":90,"low":85.5,"high":94.5,"source":"manual","updated":1795151547,"stale":true}},"asOf":"21 Dec 2026"};
+            </script>
+          </body></html>
+        '''),
+            200,
+          );
+        }
+        return http.Response('Not found', 404);
+      });
+
+      final service = CopperScrapMarketService(client: mockClient);
+      final quotes = await service.fetchNationalRecyclingRates();
+      final stainless = quotes.firstWhere(
+        (quote) =>
+            quote.area == 'Mumbai' && quote.material == 'Stainless Steel Scrap',
+      );
+
+      expect(stainless.pricePerKg, 90);
+      expect(stainless.rangeLow, 85.5);
+      expect(stainless.rangeHigh, 94.5);
+      expect(stainless.isStale, isTrue);
+      expect(
+        stainless.publishedAt,
+        DateTime.fromMillisecondsSinceEpoch(
+          1795151547 * 1000,
+          isUtc: true,
+        ).toLocal(),
+      );
+    },
+  );
 
   test('InvestmentHistoricalPriceService parses Dharun + TrackLivePrice and auto-fetches date rates', () async {
     final mockClient = MockClient((request) async {
@@ -287,23 +413,27 @@ void main() {
           200,
         );
       }
-      if (request.url.host == 'api.mfapi.in' && request.url.path == '/mf/search') {
+      if (request.url.host == 'api.mfapi.in' &&
+          request.url.path == '/mf/search') {
         return http.Response(
           jsonEncode([
             {
               'schemeCode': 122639,
-              'schemeName': 'Parag Parikh Flexi Cap Fund - Direct Plan - Growth',
+              'schemeName':
+                  'Parag Parikh Flexi Cap Fund - Direct Plan - Growth',
             },
           ]),
           200,
         );
       }
-      if (request.url.host == 'api.mfapi.in' && request.url.path == '/mf/122639') {
+      if (request.url.host == 'api.mfapi.in' &&
+          request.url.path == '/mf/122639') {
         return http.Response(
           jsonEncode({
             'meta': {
               'scheme_code': 122639,
-              'scheme_name': 'Parag Parikh Flexi Cap Fund - Direct Plan - Growth',
+              'scheme_name':
+                  'Parag Parikh Flexi Cap Fund - Direct Plan - Growth',
             },
             'data': [
               {'date': '14-12-2026', 'nav': '97.01230'},

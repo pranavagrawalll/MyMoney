@@ -102,7 +102,18 @@ class InvestmentPriceRefreshManager extends ChangeNotifier {
     final last = prefs.getString(_lastSuccessKey);
     if (last != null) lastUpdated = DateTime.tryParse(last);
     final cooldown = prefs.getString(_cooldownKey);
-    if (cooldown != null) cooldownUntil = DateTime.tryParse(cooldown);
+    final storedCooldown = cooldown == null
+        ? null
+        : DateTime.tryParse(cooldown);
+    if (storedCooldown != null) {
+      final latestAllowedCooldown = DateTime.now().add(_manualCooldown);
+      cooldownUntil = storedCooldown.isAfter(latestAllowedCooldown)
+          ? latestAllowedCooldown
+          : storedCooldown;
+      if (cooldownUntil != storedCooldown) {
+        await prefs.setString(_cooldownKey, cooldownUntil!.toIso8601String());
+      }
+    }
     final attempt = prefs.getString(_lastAttemptKey);
     if (attempt != null) _lastAttemptAt = DateTime.tryParse(attempt);
     await loadCachedPrices();
@@ -199,20 +210,9 @@ class InvestmentPriceRefreshManager extends ChangeNotifier {
       return true;
     } on MarketPriceException catch (error) {
       errorMessage = error.message;
-      if (error.statusCode == 429 ||
-          error.statusCode == 500 ||
-          error.statusCode == 502 ||
-          error.statusCode == 503 ||
-          error.statusCode == 504) {
-        // Respect provider failures; never spin on a zero-delay retry loop.
-        cooldownUntil = DateTime.now().add(const Duration(minutes: 15));
-        await prefs.setString(_cooldownKey, cooldownUntil!.toIso8601String());
-      }
       return false;
     } on TimeoutException {
       errorMessage = 'The price source took too long to respond. Saved prices are still available.';
-      cooldownUntil = DateTime.now().add(const Duration(minutes: 15));
-      await prefs.setString(_cooldownKey, cooldownUntil!.toIso8601String());
       return false;
     } catch (error, stackTrace) {
       developer.log(
@@ -222,8 +222,6 @@ class InvestmentPriceRefreshManager extends ChangeNotifier {
         stackTrace: stackTrace,
       );
       errorMessage = 'Could not refresh prices. Saved prices are still available; please try again later.';
-      cooldownUntil = DateTime.now().add(const Duration(minutes: 15));
-      await prefs.setString(_cooldownKey, cooldownUntil!.toIso8601String());
       return false;
     } finally {
       isRefreshing = false;

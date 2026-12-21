@@ -136,6 +136,10 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
   final TransformationController _pieTransform = TransformationController();
   double _pieScale = 1.0;
 
+  bool get _supportsTouchScaleGestures =>
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
+
   @override
   void dispose() {
     _barZoom.dispose();
@@ -288,8 +292,9 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Donut ring style (off = full Pie)'),
                       value: draft.donutStyle,
-                      onChanged: (v) =>
-                          setModalState(() => draft = draft.copyWith(donutStyle: v)),
+                      onChanged: (v) => setModalState(
+                        () => draft = draft.copyWith(donutStyle: v),
+                      ),
                     ),
                     SwitchListTile(
                       dense: true,
@@ -438,12 +443,12 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
         }
       } else {
         if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
-          final savedPath = await const MethodChannel(
-            'mymoney/native_file_dialog',
-          ).invokeMethod<String>('savePdfFile', {
-            'fileName': outName,
-            'bytes': bytes,
-          });
+          final savedPath =
+              await const MethodChannel('mymoney/native_file_dialog')
+                  .invokeMethod<String>('savePdfFile', {
+                    'fileName': outName,
+                    'bytes': bytes,
+                  });
           if (savedPath != null && mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text('PDF report saved: $savedPath')),
@@ -468,9 +473,9 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not export PDF: $error')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not export PDF: $error')));
       }
     } finally {
       if (mounted) setState(() => _exportingPdf = false);
@@ -591,9 +596,8 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                             ),
                             visualDensity: VisualDensity.compact,
                             selected: _config.granularity == g,
-                            onSelected: (_) => _applyConfig(
-                              _config.copyWith(granularity: g),
-                            ),
+                            onSelected: (_) =>
+                                _applyConfig(_config.copyWith(granularity: g)),
                           ),
                         ActionChip(
                           avatar: const Icon(Icons.tune_rounded, size: 15),
@@ -666,8 +670,7 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
           if (_config.includeExecutiveInsights && report.insights.isNotEmpty)
             _sectionCard(
               title: 'Executive Financial Insights',
-              subtitle:
-                  'Key cashflow, merchant & spending patterns computed automatically from this file',
+              subtitle: 'Key cashflow, merchant & spending patterns computed automatically from this file',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -704,11 +707,15 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
               child: report.periodBuckets.isEmpty
                   ? const Text('No transactions to plot.')
                   : AnimatedChartReveal(
-                      revealKey: 'stmt_bar_${report.periodBuckets.length}_${_config.granularity.name}',
+                      revealKey:
+                          'stmt_bar_${report.periodBuckets.length}_${_config.granularity.name}',
                       builder: (context, progress) => InteractiveChartViewport(
                         controller: _barZoom,
                         itemCount: report.periodBuckets.length,
-                        minVisibleItems: math.min(2, report.periodBuckets.length),
+                        minVisibleItems: math.min(
+                          2,
+                          report.periodBuckets.length,
+                        ),
                         height: 225,
                         leftPlotInset: 50,
                         rightPlotInset: 6,
@@ -718,8 +725,9 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                             window.endIndex + 1,
                           );
                           final b = visible[visIdx];
-                          final margin =
-                              b.income > 0 ? (b.net / b.income) * 100 : null;
+                          final margin = b.income > 0
+                              ? (b.net / b.income) * 100
+                              : null;
                           return ChartFloatingTooltip(
                             title: b.label,
                             anchorFractionX: anchorX,
@@ -770,9 +778,7 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                       ),
                     ),
             ),
-          if (_sections.contains(
-            StatementReportSection.cumulativeCashflowLine,
-          ))
+          if (_sections.contains(StatementReportSection.cumulativeCashflowLine))
             _sectionCard(
               title: StatementReportSection.cumulativeCashflowLine.title,
               subtitle: report.cumulativeCashflow.isEmpty
@@ -781,7 +787,8 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
               child: report.cumulativeCashflow.isEmpty
                   ? const Text('No data to plot.')
                   : AnimatedChartReveal(
-                      revealKey: 'stmt_line_${report.cumulativeCashflow.length}',
+                      revealKey:
+                          'stmt_line_${report.cumulativeCashflow.length}',
                       builder: (context, progress) => InteractiveChartViewport(
                         controller: _lineZoom,
                         itemCount: report.cumulativeCashflow.length,
@@ -859,6 +866,84 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                   : LayoutBuilder(
                       builder: (context, constraints) {
                         const chartSize = Size(205, 205);
+                        final pieContent = MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          onHover: (e) {
+                            final hit = _hitTestCategorySlice(
+                              e.localPosition,
+                              chartSize,
+                              report.categoryBreakdown,
+                              report.totalExpense,
+                            );
+                            if (hit != _selectedPieIndex) {
+                              setState(() => _selectedPieIndex = hit);
+                            }
+                          },
+                          onExit: (_) =>
+                              setState(() => _selectedPieIndex = null),
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTapDown: _supportsTouchScaleGestures
+                                ? (d) {
+                                    final hit = _hitTestCategorySlice(
+                                      d.localPosition,
+                                      chartSize,
+                                      report.categoryBreakdown,
+                                      report.totalExpense,
+                                    );
+                                    setState(() {
+                                      _selectedPieIndex =
+                                          (hit != null &&
+                                              hit == _selectedPieIndex)
+                                          ? null
+                                          : hit;
+                                    });
+                                  }
+                                : null,
+                            child: AnimatedChartReveal(
+                              revealKey:
+                                  'stmt_pie_${report.categoryBreakdown.length}_${_config.donutStyle}',
+                              builder: (context, progress) => CustomPaint(
+                                painter: _CategoryDonutPainter(
+                                  slices: report.categoryBreakdown,
+                                  palette: _piePalette,
+                                  selectedIndex: _selectedPieSliceOrDefault(
+                                    _selectedPieIndex,
+                                    report.categoryBreakdown.length,
+                                  ),
+                                  donutStyle: _config.donutStyle,
+                                  separatorColor: widget.cardColor,
+                                  textColor: theme.colorScheme.onSurface,
+                                  subTextColor:
+                                      theme.colorScheme.onSurfaceVariant,
+                                  totalAmount: report.totalExpense,
+                                  totalCount: report.expenseCount,
+                                  revealProgress: progress,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                        final pieView = _supportsTouchScaleGestures
+                            ? InteractiveViewer(
+                                transformationController: _pieTransform,
+                                minScale: 1.0,
+                                maxScale: 2.8,
+                                panEnabled: _pieScale > 1.02,
+                                trackpadScrollCausesScale: false,
+                                onInteractionEnd: (_) {
+                                  final scale = _pieTransform.value
+                                      .getMaxScaleOnAxis();
+                                  if ((scale - _pieScale).abs() > 0.02) {
+                                    setState(() => _pieScale = scale);
+                                  }
+                                },
+                                child: pieContent,
+                              )
+                            : Transform(
+                                transform: _pieTransform.value,
+                                child: pieContent,
+                              );
                         final donut = Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -945,74 +1030,7 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                               child: SizedBox(
                                 width: chartSize.width,
                                 height: chartSize.height,
-                                child: InteractiveViewer(
-                                  transformationController: _pieTransform,
-                                  minScale: 1.0,
-                                  maxScale: 2.8,
-                                  panEnabled: _pieScale > 1.02,
-                                  onInteractionEnd: (_) {
-                                    final scale = _pieTransform.value
-                                        .getMaxScaleOnAxis();
-                                    if ((scale - _pieScale).abs() > 0.02) {
-                                      setState(() => _pieScale = scale);
-                                    }
-                                  },
-                                  child: MouseRegion(
-                                    cursor: SystemMouseCursors.click,
-                                    onHover: (e) {
-                                      final hit = _hitTestCategorySlice(
-                                        e.localPosition,
-                                        chartSize,
-                                        report.categoryBreakdown,
-                                        report.totalExpense,
-                                      );
-                                      if (hit != _selectedPieIndex) {
-                                        setState(() => _selectedPieIndex = hit);
-                                      }
-                                    },
-                                    onExit: (_) =>
-                                        setState(() => _selectedPieIndex = null),
-                                    child: GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTapDown: (d) {
-                                        final hit = _hitTestCategorySlice(
-                                          d.localPosition,
-                                          chartSize,
-                                          report.categoryBreakdown,
-                                          report.totalExpense,
-                                        );
-                                        setState(() {
-                                          _selectedPieIndex = (hit != null &&
-                                                  hit == _selectedPieIndex)
-                                              ? null
-                                              : hit;
-                                        });
-                                      },
-                                      child: AnimatedChartReveal(
-                                        revealKey: 'stmt_pie_${report.categoryBreakdown.length}_${_config.donutStyle}',
-                                        builder: (context, progress) => CustomPaint(
-                                          painter: _CategoryDonutPainter(
-                                            slices: report.categoryBreakdown,
-                                            palette: _piePalette,
-                                            selectedIndex:
-                                                _selectedPieSliceOrDefault(
-                                                  _selectedPieIndex,
-                                                  report.categoryBreakdown.length,
-                                                ),
-                                            donutStyle: _config.donutStyle,
-                                            separatorColor: widget.cardColor,
-                                            textColor: theme.colorScheme.onSurface,
-                                            subTextColor:
-                                                theme.colorScheme.onSurfaceVariant,
-                                            totalAmount: report.totalExpense,
-                                            totalCount: report.expenseCount,
-                                            revealProgress: progress,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                                child: pieView,
                               ),
                             ),
                           ],
@@ -1131,7 +1149,10 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                       builder: (context, progress) => InteractiveChartViewport(
                         controller: _histZoom,
                         itemCount: report.histogramBins.length,
-                        minVisibleItems: math.min(2, report.histogramBins.length),
+                        minVisibleItems: math.min(
+                          2,
+                          report.histogramBins.length,
+                        ),
                         height: 190,
                         leftPlotInset: 34,
                         rightPlotInset: 6,
@@ -1177,8 +1198,7 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
           if (_config.includeWeekdayBreakdown && report.weekdaySpend.isNotEmpty)
             _sectionCard(
               title: 'Day-of-Week Outflow Pattern',
-              subtitle:
-                  'Weekday vs weekend spending distribution (Mon – Sun) • Zoomable',
+              subtitle: 'Weekday vs weekend spending distribution (Mon – Sun) • Zoomable',
               child: AnimatedChartReveal(
                 revealKey: 'stmt_weekday_${report.weekdaySpend.length}',
                 builder: (context, progress) => InteractiveChartViewport(
@@ -1203,11 +1223,7 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                           value: '₹${d.totalExpense.toStringAsFixed(0)}',
                           color: widget.accentColor,
                         ),
-                        (
-                          label: 'Debits',
-                          value: '${d.count}',
-                          color: null,
-                        ),
+                        (label: 'Debits', value: '${d.count}', color: null),
                       ],
                     );
                   },
@@ -1385,33 +1401,33 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
         color: widget.cardColor,
         elevation: 0,
         margin: const EdgeInsets.only(bottom: 14),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: widget.accentColor,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: widget.accentColor,
+                ),
               ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              subtitle,
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              const SizedBox(height: 3),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            child,
-          ],
+              const SizedBox(height: 12),
+              child,
+            ],
+          ),
         ),
       ),
-    ),
     );
   }
 }
@@ -1516,7 +1532,10 @@ class _PeriodBarChartPainter extends CustomPainter {
 
     final slot = rect.width / buckets.length;
     final barW = math.max(4.0, math.min(20.0, slot * 0.3));
-    final ticks = ChartMath.pickTickIndices(buckets.length, maxTicks: 6).toSet();
+    final ticks = ChartMath.pickTickIndices(
+      buckets.length,
+      maxTicks: 6,
+    ).toSet();
     final prog = revealProgress.clamp(0.0, 1.0);
     var lastLabelRight = -1000.0;
     for (var i = 0; i < buckets.length; i++) {
@@ -1630,10 +1649,8 @@ class _CumulativeCashflowLinePainter extends CustomPainter {
     );
 
     final slot = rect.width / points.length;
-    Offset ptAt(int i) => Offset(
-      rect.left + slot * i + slot / 2,
-      yFor(points[i].cumulative),
-    );
+    Offset ptAt(int i) =>
+        Offset(rect.left + slot * i + slot / 2, yFor(points[i].cumulative));
 
     final prog = revealProgress.clamp(0.0, 1.0);
     canvas.save();
@@ -1650,10 +1667,7 @@ class _CumulativeCashflowLinePainter extends CustomPainter {
       }
       fill.lineTo(ptAt(points.length - 1).dx, zeroY);
       fill.close();
-      canvas.drawPath(
-        fill,
-        Paint()..color = lineColor.withValues(alpha: 0.14),
-      );
+      canvas.drawPath(fill, Paint()..color = lineColor.withValues(alpha: 0.14));
     }
 
     final path = Path();
@@ -1808,7 +1822,8 @@ class _CategoryDonutPainter extends CustomPainter {
         text: TextSpan(
           children: [
             TextSpan(
-              text: '${focusTitle.length > 13 ? '${focusTitle.substring(0, 11)}..' : focusTitle}\n',
+              text:
+                  '${focusTitle.length > 13 ? '${focusTitle.substring(0, 11)}..' : focusTitle}\n',
               style: TextStyle(
                 fontSize: 9.5,
                 fontWeight: FontWeight.w600,
@@ -1995,7 +2010,10 @@ class _WeekdayBarPainter extends CustomPainter {
       math.max(1.0, size.width - leftAxis),
       math.max(1.0, size.height - padTop - padBottom),
     );
-    final maxExp = days.fold<double>(1.0, (m, d) => math.max(m, d.totalExpense));
+    final maxExp = days.fold<double>(
+      1.0,
+      (m, d) => math.max(m, d.totalExpense),
+    );
     for (var g = 0; g <= 2; g++) {
       final y = rect.top + rect.height * g / 2;
       if (showGrid) {

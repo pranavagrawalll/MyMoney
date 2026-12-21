@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:http/http.dart' as http;
 import 'package:mymoney/services/market_proxy_client.dart';
 
@@ -123,13 +125,11 @@ class CopperScrapMarketService {
       // Keep the verified non-ferrous rates if the industrial page is down.
     }
 
-    // Stainless steel is published on the main rates page only when the
-    // publisher adds it; otherwise leave it unavailable rather than guessing.
-    final stainless = _findMaterialRate(
-      mainText,
-      'Stainless steel',
-      date: mainDate,
-    );
+    // The publisher exposes stainless rates in its embedded data rather than
+    // the visible page text used by the other material cards.
+    final stainless =
+        _findEmbeddedStainlessRate(mainHtml, fallbackDate: mainDate) ??
+        _findMaterialRate(mainText, 'Stainless steel', date: mainDate);
     if (stainless != null) parsed['Stainless Steel Scrap'] = stainless;
 
     if (parsed.isEmpty) {
@@ -193,7 +193,8 @@ class CopperScrapMarketService {
             rangeHigh: rate.rangeHigh,
             publishedAt: rate.date,
             source: _source,
-            isStale: DateTime.now().difference(rate.date).inDays > 2,
+            isStale:
+                rate.isStale || DateTime.now().difference(rate.date).inDays > 2,
           ),
         );
       }
@@ -244,6 +245,68 @@ class CopperScrapMarketService {
       );
     }
     return null;
+  }
+
+  _ParsedRate? _findEmbeddedStainlessRate(
+    String html, {
+    required DateTime fallbackDate,
+  }) {
+    final dataMatch = RegExp(
+      r'window\.NRC_RATES\s*=\s*(\{.*?\})\s*;',
+      caseSensitive: false,
+      dotAll: true,
+    ).firstMatch(html);
+    if (dataMatch == null) return null;
+
+    try {
+      final decoded = jsonDecode(dataMatch.group(1)!);
+      if (decoded is! Map) return null;
+      final rates = decoded['rates'];
+      if (rates is! Map) return null;
+      final stainless = rates['ss'];
+      if (stainless is! Map ||
+          !(stainless['label']?.toString().toLowerCase().contains(
+                'stainless',
+              ) ??
+              false)) {
+        return null;
+      }
+
+      double? readNumber(dynamic raw) {
+        if (raw is num && raw.isFinite) return raw.toDouble();
+        return double.tryParse(raw?.toString().replaceAll(',', '') ?? '');
+      }
+
+      final value = readNumber(stainless['rate']);
+      if (value == null || !value.isFinite || value <= 0) return null;
+      final low = readNumber(stainless['low']);
+      final high = readNumber(stainless['high']);
+      if ((low != null && (!low.isFinite || low <= 0)) ||
+          (high != null && (!high.isFinite || high <= 0)) ||
+          (low != null && high != null && high < low)) {
+        return null;
+      }
+
+      final rawUpdated = readNumber(stainless['updated']);
+      final date = rawUpdated == null || rawUpdated <= 0
+          ? _extractDate('updated ${decoded['asOf'] ?? ''}') ?? fallbackDate
+          : DateTime.fromMillisecondsSinceEpoch(
+              rawUpdated > 1000000000000
+                  ? rawUpdated.round()
+                  : (rawUpdated * 1000).round(),
+              isUtc: true,
+            ).toLocal();
+
+      return _ParsedRate(
+        value: value,
+        rangeLow: low,
+        rangeHigh: high,
+        date: date,
+        isStale: stainless['stale'] == true,
+      );
+    } on FormatException {
+      return null;
+    }
   }
 
   Future<String> _getPage(Uri uri) async {
@@ -328,11 +391,13 @@ class _ParsedRate {
   final double? rangeLow;
   final double? rangeHigh;
   final DateTime date;
+  final bool isStale;
 
   const _ParsedRate({
     required this.value,
     this.rangeLow,
     this.rangeHigh,
     required this.date,
+    this.isStale = false,
   });
 }
