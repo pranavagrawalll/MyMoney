@@ -1657,12 +1657,9 @@ void main() {
       expect(secondSync.success, isTrue);
       expect(localTransactions, hasLength(1));
       expect(localTransactions.single['id'], 'remote_tx_duplicate_a');
-      expect(pushedTransactionBatches, hasLength(2));
-      expect(pushedTransactionBatches.last, hasLength(1));
-      expect(
-        pushedTransactionBatches.last.single['id'],
-        'remote_tx_duplicate_a',
-      );
+      // Dirty-row hashing skips re-uploading the unchanged row on the second sync.
+      expect(pushedTransactionBatches, hasLength(1));
+      expect(syncService.lastSkippedWriteCount, greaterThanOrEqualTo(1));
     });
 
     test(

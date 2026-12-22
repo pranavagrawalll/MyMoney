@@ -10,6 +10,10 @@ class FinanceTransaction {
   final String? description;
   final bool isEmergency;
   final String? emergencyReason;
+  final String? billAttachmentPath;
+  final String? billAttachmentName;
+  final String? billFingerprint;
+  final bool isBillScanned;
 
   const FinanceTransaction({
     required this.id,
@@ -23,6 +27,10 @@ class FinanceTransaction {
     this.description,
     this.isEmergency = false,
     this.emergencyReason,
+    this.billAttachmentPath,
+    this.billAttachmentName,
+    this.billFingerprint,
+    this.isBillScanned = false,
   });
 
   // Convert transaction into SQLite-compatible data.
@@ -41,6 +49,10 @@ class FinanceTransaction {
       'description': description,
       'is_emergency': isEmergency ? 1 : 0,
       'emergency_reason': emergencyReason,
+      'bill_attachment_path': billAttachmentPath,
+      'bill_attachment_name': billAttachmentName,
+      'bill_fingerprint': billFingerprint,
+      'is_bill_scanned': isBillScanned ? 1 : 0,
       'created_at': now,
       'updated_at': now,
       'sync_status': 'pending',
@@ -61,6 +73,10 @@ class FinanceTransaction {
       description: map['description'] as String?,
       isEmergency: ((map['is_emergency'] as num?)?.toInt() ?? 0) == 1,
       emergencyReason: map['emergency_reason'] as String?,
+      billAttachmentPath: map['bill_attachment_path'] as String?,
+      billAttachmentName: map['bill_attachment_name'] as String?,
+      billFingerprint: map['bill_fingerprint'] as String?,
+      isBillScanned: ((map['is_bill_scanned'] as num?)?.toInt() ?? 0) == 1,
     );
   }
 }

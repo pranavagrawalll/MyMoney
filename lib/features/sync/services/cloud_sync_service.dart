@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:mymoney/database/app_database.dart';
@@ -86,6 +87,10 @@ class CloudSyncService extends ChangeNotifier {
   String? _lastStatusMessage;
   int _pendingCount = 0;
   int _dataRevision = 0;
+  final Set<String> _pendingRealtimeTables = <String>{};
+  final Map<String, String> _lastSyncedRowHashes = <String, String>{};
+  int _lastPulledTableCount = 0;
+  int _lastSkippedWriteCount = 0;
 
   bool get isSyncing => _isSyncing;
   CloudSyncState get syncState => _syncState;
@@ -94,13 +99,15 @@ class CloudSyncService extends ChangeNotifier {
   int get pendingCount => _pendingCount;
   int get dataRevision => _dataRevision;
   bool get isRealtimeConnected => _isRealtimeSubscribed;
+  int get lastPulledTableCount => _lastPulledTableCount;
+  int get lastSkippedWriteCount => _lastSkippedWriteCount;
   bool get hasPendingAutoSync =>
       _debounceTimer?.isActive == true ||
       _pendingResyncAfterCurrent ||
       _hasQueuedChanges;
 
-  static const Duration defaultDebounceDelay = Duration(milliseconds: 300);
-  static const Duration _realtimePullDelay = Duration(milliseconds: 250);
+  static const Duration defaultDebounceDelay = Duration(milliseconds: 180);
+  static const Duration _realtimePullDelay = Duration(milliseconds: 120);
   static const Duration _fullPullInterval = Duration(minutes: 10);
   static const Duration _incrementalCursorOverlap = Duration(minutes: 2);
   static const int _deleteBatchSize = 100;
@@ -162,6 +169,8 @@ class CloudSyncService extends ChangeNotifier {
       _lastStatusMessage = null;
       _lastSyncedAt = null;
       _pendingCount = 0;
+      _pendingRealtimeTables.clear();
+      _lastSyncedRowHashes.clear();
       stopRealtimeSubscription();
     }
     _activeAccount = account;
@@ -187,6 +196,8 @@ class CloudSyncService extends ChangeNotifier {
     _activeAccount = null;
     _activeConfigOverride = null;
     _syncState = CloudSyncState.idle;
+    _pendingRealtimeTables.clear();
+    _lastSyncedRowHashes.clear();
     stopRealtimeSubscription();
   }
 
@@ -300,6 +311,7 @@ class CloudSyncService extends ChangeNotifier {
             value: ownerId,
           ),
           callback: (_) {
+            _pendingRealtimeTables.add(table);
             if (_isSyncing) {
               _pendingResyncAfterCurrent = true;
               return;
@@ -377,6 +389,7 @@ class CloudSyncService extends ChangeNotifier {
     required UserAccount account,
     CloudSyncConfig? configOverride,
     String? bearerTokenOverride,
+    Set<String>? tablesFilter,
   }) async {
     if (!AppRemoteConfig.instance.cloudSyncEnabled) {
       const message =
@@ -523,6 +536,23 @@ class CloudSyncService extends ChangeNotifier {
                 .toIso8601String()
           : null;
 
+      final queuedRealtimeTables = Set<String>.from(_pendingRealtimeTables);
+      _pendingRealtimeTables.clear();
+      final validExplicitFilter = tablesFilter
+          ?.where(_syncedTables.contains)
+          .toSet();
+      final targetTables = (validExplicitFilter != null &&
+              validExplicitFilter.isNotEmpty)
+          ? _syncedTables.where(validExplicitFilter.contains).toList()
+          : (useIncrementalCursor &&
+                  !_hasQueuedChanges &&
+                  queuedRealtimeTables.isNotEmpty)
+          ? _syncedTables.where(queuedRealtimeTables.contains).toList()
+          : _syncedTables;
+      final isPartialTablePull = targetTables.length < _syncedTables.length;
+      _lastPulledTableCount = targetTables.length;
+      _lastSkippedWriteCount = 0;
+
       var pushed = 0;
       var pulled = 0;
       var localDataChanged = false;
@@ -555,7 +585,7 @@ class CloudSyncService extends ChangeNotifier {
           : Future<void>.value();
 
       final pullResults = await Future.wait(
-        _syncedTables.map((table) async {
+        targetTables.map((table) async {
           final queryParams = <String, String>{
             'owner_account_id': 'eq.$ownerId',
             'select': '*',
@@ -623,6 +653,7 @@ class CloudSyncService extends ChangeNotifier {
                 clean,
                 conflictAlgorithm: ConflictAlgorithm.replace,
               );
+              _lastSyncedRowHashes['$table:$id'] = _computeRowHash(clean);
               recordLocalDataChange();
               pulled++;
             } else {
@@ -635,6 +666,7 @@ class CloudSyncService extends ChangeNotifier {
               if (isSeededDefaultAccount || _shouldRemoteWin(localRow, clean)) {
                 await txn.update(table, clean, where: 'id = ?', whereArgs: [id]);
                 pulledFromRemoteKeys.add('$table:$id');
+                _lastSyncedRowHashes['$table:$id'] = _computeRowHash(clean);
                 recordLocalDataChange();
                 pulled++;
               }
@@ -727,13 +759,16 @@ class CloudSyncService extends ChangeNotifier {
 
       // 3. Push local rows that are missing remotely or not older than remote.
       // Payloads are prepared from local SQLite and sent concurrently per table.
-      final pushPayloads = <({String table, List<Map<String, dynamic>> rows})>[];
-      for (final table in _syncedTables) {
+      final pushPayloads =
+          <({String table, List<Map<String, dynamic>> rows, Map<String, String> hashes})>[];
+      final tablesToPush = isPartialTablePull ? targetTables : _syncedTables;
+      for (final table in tablesToPush) {
         final rows = await db.query(table);
         if (rows.isEmpty) continue;
         final remoteMap = remoteByTableAndId[table] ?? const {};
 
         final payload = <Map<String, dynamic>>[];
+        final hashes = <String, String>{};
         for (final row in rows) {
           final id = row['id']?.toString();
           if (id == null || id.trim().isEmpty) {
@@ -756,6 +791,7 @@ class CloudSyncService extends ChangeNotifier {
                   (pulledFromRemoteKeys.contains('$table:$id') &&
                       removedDuplicateTransactions == 0 &&
                       !balancesCorrected))) {
+            _lastSkippedWriteCount++;
             continue;
           }
 
@@ -768,6 +804,7 @@ class CloudSyncService extends ChangeNotifier {
                   table == 'investment_transactions') &&
               row['sync_status'] == 'synced' &&
               removedDuplicateTransactions == 0) {
+            _lastSkippedWriteCount++;
             continue;
           }
 
@@ -775,6 +812,12 @@ class CloudSyncService extends ChangeNotifier {
           copy['id'] = id;
           copy['owner_account_id'] = ownerId;
           copy.remove('sync_status');
+          if (table == 'finance_transactions') {
+            copy.remove('bill_attachment_path');
+            copy.remove('bill_attachment_name');
+            copy.remove('bill_fingerprint');
+            copy.remove('is_bill_scanned');
+          }
           for (final tsCol in const [
             'created_at',
             'updated_at',
@@ -797,11 +840,24 @@ class CloudSyncService extends ChangeNotifier {
             }
             copy['updated_at'] = bump.toIso8601String();
           }
+
+          final rowHash = _computeRowHash(copy);
+          final cachedHash = _lastSyncedRowHashes['$table:$id'];
+          final isUnchangedFromRemote =
+              remoteRow != null && rowHash == _computeRowHash(remoteRow);
+          if (!forcePushCorrectedAccount &&
+              (isUnchangedFromRemote ||
+                  (cachedHash != null && cachedHash == rowHash))) {
+            _lastSkippedWriteCount++;
+            continue;
+          }
+
+          hashes[id] = rowHash;
           payload.add(copy);
         }
 
         if (payload.isNotEmpty) {
-          pushPayloads.add((table: table, rows: payload));
+          pushPayloads.add((table: table, rows: payload, hashes: hashes));
         }
       }
 
@@ -826,17 +882,37 @@ class CloudSyncService extends ChangeNotifier {
                 'Cloud push failed for ${entry.table} (HTTP ${res.statusCode}): ${res.body}',
               );
             }
-            return (table: entry.table, count: entry.rows.length);
+            return (
+              table: entry.table,
+              count: entry.rows.length,
+              hashes: entry.hashes,
+            );
           }),
         );
 
         await db.transaction((txn) async {
           for (final res in pushedTables) {
             pushed += res.count;
+            for (final entry in res.hashes.entries) {
+              _lastSyncedRowHashes['${res.table}:${entry.key}'] = entry.value;
+            }
             if (res.table == 'finance_transactions' ||
                 res.table == 'transfers' ||
                 res.table == 'investment_transactions') {
-              await txn.update(res.table, {'sync_status': 'synced'});
+              final ids = res.hashes.keys.toList();
+              for (var i = 0; i < ids.length; i += _deleteBatchSize) {
+                final chunk = ids.sublist(
+                  i,
+                  (i + _deleteBatchSize).clamp(0, ids.length),
+                );
+                final placeholders = List.filled(chunk.length, '?').join(',');
+                await txn.update(
+                  res.table,
+                  {'sync_status': 'synced'},
+                  where: 'id IN ($placeholders)',
+                  whereArgs: chunk,
+                );
+              }
             }
           }
         });
@@ -867,7 +943,7 @@ class CloudSyncService extends ChangeNotifier {
         '$_prefLastSyncPrefix${account.id}',
         now.toIso8601String(),
       );
-      if (!useIncrementalCursor) {
+      if (!useIncrementalCursor && !isPartialTablePull) {
         await prefs.setString(
           '$_prefLastFullSyncPrefix${account.id}',
           now.toIso8601String(),
@@ -1043,6 +1119,36 @@ class CloudSyncService extends ChangeNotifier {
     return parsed.toUtc().toIso8601String();
   }
 
+  static String _computeRowHash(Map<String, dynamic> row) {
+    final normalized = <String, dynamic>{};
+    final keys = row.keys
+        .where(
+          (k) =>
+              k != 'sync_status' &&
+              k != 'owner_account_id' &&
+              k != 'bill_attachment_path' &&
+              k != 'bill_attachment_name' &&
+              k != 'bill_fingerprint' &&
+              k != 'is_bill_scanned',
+        )
+        .toList()
+      ..sort();
+    for (final key in keys) {
+      final value = row[key];
+      if (value is num) {
+        normalized[key] = value.toDouble();
+      } else if ((key == 'created_at' ||
+              key == 'updated_at' ||
+              key == 'deleted_at') &&
+          value != null) {
+        normalized[key] = _toUtcIso(value.toString());
+      } else {
+        normalized[key] = value;
+      }
+    }
+    return sha256.convert(utf8.encode(jsonEncode(normalized))).toString();
+  }
+
   @visibleForTesting
   void resetForTesting() {
     detachActiveAccount();
@@ -1051,6 +1157,10 @@ class CloudSyncService extends ChangeNotifier {
     _lastStatusMessage = null;
     _pendingCount = 0;
     _dataRevision = 0;
+    _pendingRealtimeTables.clear();
+    _lastSyncedRowHashes.clear();
+    _lastPulledTableCount = 0;
+    _lastSkippedWriteCount = 0;
   }
 
   /// PostgreSQL Row Level Security schema deployed on Supabase (`sqfmybmrgkjygxnvwwyo`)

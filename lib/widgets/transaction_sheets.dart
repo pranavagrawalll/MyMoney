@@ -3,6 +3,7 @@ import 'package:mymoney/core/motion/motion_graphics.dart';
 import 'package:mymoney/core/motion/motion_tokens.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/finance_transaction.dart';
+import 'package:mymoney/services/bill_scan_service.dart';
 
 enum AddEntryMode { expense, income, transfer, emergency }
 
@@ -33,6 +34,18 @@ class AddTransactionSheet extends StatefulWidget {
     String? accountId,
   })?
   onSaveEmergency;
+  final Future<void> Function({
+    required String title,
+    required String category,
+    required String method,
+    required double amount,
+    required bool isIncome,
+    String? accountId,
+    String? billAttachmentPath,
+    String? billAttachmentName,
+  })?
+  onSaveWithBill;
+  final VoidCallback? onScanBill;
   final AddEntryMode initialMode;
   final String? initialTitle;
   final double? initialAmount;
@@ -42,6 +55,8 @@ class AddTransactionSheet extends StatefulWidget {
   const AddTransactionSheet({
     super.key,
     required this.onSave,
+    this.onSaveWithBill,
+    this.onScanBill,
     this.accounts = const [],
     this.onSaveTransfer,
     this.onSaveEmergency,
@@ -71,6 +86,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   bool isSaving = false;
   bool _savedSuccess = false;
   double _swapTurns = 0.0;
+  PickedBillAttachment? _attachedBill;
 
   static const List<String> _categories = [
     'Food',
@@ -289,14 +305,27 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
 
     setState(() => isSaving = true);
     try {
-      await widget.onSave(
-        title: title,
-        category: category,
-        method: method,
-        amount: amount,
-        isIncome: _mode == AddEntryMode.income,
-        accountId: _selectedAccountId,
-      );
+      if (widget.onSaveWithBill != null) {
+        await widget.onSaveWithBill!(
+          title: title,
+          category: category,
+          method: method,
+          amount: amount,
+          isIncome: _mode == AddEntryMode.income,
+          accountId: _selectedAccountId,
+          billAttachmentPath: _attachedBill?.path,
+          billAttachmentName: _attachedBill?.name,
+        );
+      } else {
+        await widget.onSave(
+          title: title,
+          category: category,
+          method: method,
+          amount: amount,
+          isIncome: _mode == AddEntryMode.income,
+          accountId: _selectedAccountId,
+        );
+      }
       await _finishWithSuccessPulse();
     } catch (error) {
       if (!mounted) return;
@@ -331,6 +360,28 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                     style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                   ),
                 ),
+                if (widget.onScanBill != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 38),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        widget.onScanBill!();
+                      },
+                      icon: const Icon(
+                        Icons.document_scanner_outlined,
+                        size: 16,
+                      ),
+                      label: const Text(
+                        'Scan Bill',
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                    ),
+                  ),
                 IconButton(
                   tooltip: 'Close Add Transaction',
                   onPressed: () => Navigator.pop(context),
@@ -695,6 +746,59 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                                 border: OutlineInputBorder(),
                               ),
                             ),
+                          ],
+                          if (_mode == AddEntryMode.expense ||
+                              _mode == AddEntryMode.income) ...[
+                            const SizedBox(height: 14),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 44,
+                              child: OutlinedButton.icon(
+                                onPressed: () async {
+                                  try {
+                                    final picked = await BillScanService()
+                                        .pickBillAttachment();
+                                    if (picked != null && mounted) {
+                                      setState(() => _attachedBill = picked);
+                                    }
+                                  } catch (error) {
+                                    if (!context.mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          error.toString().replaceFirst(
+                                            'Invalid argument(s): ',
+                                            '',
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                },
+                                icon: Icon(
+                                  _attachedBill == null
+                                      ? Icons.attach_file_rounded
+                                      : Icons.check_circle_outline_rounded,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  _attachedBill == null
+                                      ? 'Attach Bill / Receipt (Optional)'
+                                      : _attachedBill!.name,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                            if (_attachedBill != null)
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton.icon(
+                                  onPressed: () =>
+                                      setState(() => _attachedBill = null),
+                                  icon: const Icon(Icons.close_rounded, size: 16),
+                                  label: const Text('Remove bill'),
+                                ),
+                              ),
                           ],
                         ],
                       ),

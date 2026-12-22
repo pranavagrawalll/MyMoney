@@ -66,7 +66,7 @@ class AppDatabase {
     _databasePathOverride = path;
   }
 
-  static const int _databaseVersion = 11;
+  static const int _databaseVersion = 12;
   static const String _databaseName = 'mymoney.db';
 
   static const String retentionSettingKey = 'trash_retention_days';
@@ -154,6 +154,10 @@ class AppDatabase {
         description TEXT,
         is_emergency INTEGER NOT NULL DEFAULT 0 CHECK (is_emergency IN (0, 1)),
         emergency_reason TEXT,
+        bill_attachment_path TEXT,
+        bill_attachment_name TEXT,
+        bill_fingerprint TEXT,
+        is_bill_scanned INTEGER NOT NULL DEFAULT 0 CHECK (is_bill_scanned IN (0, 1)),
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         deleted_at TEXT,
@@ -380,6 +384,20 @@ class AppDatabase {
       )
     ''');
 
+    // MYMONEY COINS LEDGER (bill scan rewards, deduplication & reversals)
+    batch.execute('''
+      CREATE TABLE coins_ledger (
+        id TEXT PRIMARY KEY,
+        transaction_id TEXT,
+        bill_fingerprint TEXT,
+        delta INTEGER NOT NULL,
+        reason TEXT NOT NULL,
+        description TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
     // Default Trash retention: 7 days.
     final now = DateTime.now().toIso8601String();
 
@@ -477,6 +495,16 @@ class AppDatabase {
     batch.execute('''
       CREATE INDEX idx_detected_notifications_hash
       ON detected_notifications(dedup_hash, status)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_coins_ledger_tx
+      ON coins_ledger(transaction_id)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_coins_ledger_fp
+      ON coins_ledger(bill_fingerprint)
     ''');
 
     await batch.commit(noResult: true);
@@ -739,6 +767,56 @@ class AppDatabase {
           updated_at TEXT NOT NULL,
           deleted_at TEXT
         )
+      ''');
+    }
+
+    if (oldVersion < 12) {
+      final columns = await db.rawQuery(
+        'PRAGMA table_info(finance_transactions)',
+      );
+      final existingCols = columns
+          .map((row) => row['name']?.toString())
+          .whereType<String>()
+          .toSet();
+      if (!existingCols.contains('bill_attachment_path')) {
+        await db.execute(
+          'ALTER TABLE finance_transactions ADD COLUMN bill_attachment_path TEXT',
+        );
+      }
+      if (!existingCols.contains('bill_attachment_name')) {
+        await db.execute(
+          'ALTER TABLE finance_transactions ADD COLUMN bill_attachment_name TEXT',
+        );
+      }
+      if (!existingCols.contains('bill_fingerprint')) {
+        await db.execute(
+          'ALTER TABLE finance_transactions ADD COLUMN bill_fingerprint TEXT',
+        );
+      }
+      if (!existingCols.contains('is_bill_scanned')) {
+        await db.execute(
+          'ALTER TABLE finance_transactions ADD COLUMN is_bill_scanned INTEGER NOT NULL DEFAULT 0 CHECK (is_bill_scanned IN (0, 1))',
+        );
+      }
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS coins_ledger (
+          id TEXT PRIMARY KEY,
+          transaction_id TEXT,
+          bill_fingerprint TEXT,
+          delta INTEGER NOT NULL,
+          reason TEXT NOT NULL,
+          description TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )
+      ''');
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_coins_ledger_tx
+        ON coins_ledger(transaction_id)
+      ''');
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_coins_ledger_fp
+        ON coins_ledger(bill_fingerprint)
       ''');
     }
   }

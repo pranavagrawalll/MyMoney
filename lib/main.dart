@@ -30,6 +30,7 @@ import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/repositories/account_repository.dart';
 import 'package:mymoney/repositories/autopay_repository.dart';
 import 'package:mymoney/repositories/budget_repository.dart';
+import 'package:mymoney/repositories/coins_repository.dart';
 import 'package:mymoney/repositories/investment_repository.dart';
 import 'package:mymoney/repositories/savings_goal_repository.dart';
 import 'package:mymoney/repositories/transaction_repository.dart';
@@ -58,6 +59,7 @@ import 'package:mymoney/services/notification_transaction_parser.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/app_global_search.dart';
+import 'package:mymoney/widgets/bill_widgets.dart';
 import 'package:mymoney/widgets/detected_transaction_dialog.dart';
 import 'package:mymoney/widgets/statement_import_flow.dart';
 import 'package:mymoney/widgets/transaction_sheets.dart';
@@ -338,8 +340,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   final SavingsGoalRepository _savingsGoalRepository = SavingsGoalRepository();
   final AutopayRepository _autopayRepository = AutopayRepository();
   final BudgetRepository _budgetRepository = BudgetRepository();
+  final CoinsRepository _coinsRepository = CoinsRepository();
   final BudgetAlertService _budgetAlertService = BudgetAlertService.instance;
   final AutopayAlertService _autopayAlertService = AutopayAlertService.instance;
+  int _coinsBalance = 0;
 
   bool _showingBudgetAlert = false;
   bool _showingAutopayAlert = false;
@@ -771,6 +775,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               debugPrintStack(stackTrace: stackTrace);
               return <AutopayMandate>[];
             }),
+        _coinsRepository
+            .getBalance()
+            .then<Object?>((b) => b)
+            .catchError((Object _) => 0),
       ]);
 
       var accounts = loadResults[0] as List<FinanceAccount>;
@@ -782,6 +790,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           loadResults[4] as List<InvestmentHolding>;
       final loadedSavingsGoal = loadResults[5] as SavingsGoal?;
       final loadedAutopayMandates = loadResults[6] as List<AutopayMandate>;
+      final loadedCoinsBalance = (loadResults[7] as int?) ?? 0;
       final investedTotal = loadedInvestmentHoldings.fold<double>(
         0.0,
         (total, holding) => total + holding.investedAmount,
@@ -907,6 +916,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           ..clear()
           ..addAll(loadedAutopayMandates);
         _savingsGoal = loadedSavingsGoal;
+        _coinsBalance = loadedCoinsBalance;
         _accountsByType
           ..clear()
           ..addAll(accountMap);
@@ -935,6 +945,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   date: item.date,
                   isEmergency: item.isEmergency,
                   emergencyReason: item.emergencyReason,
+                  billAttachmentPath: item.billAttachmentPath,
+                  billAttachmentName: item.billAttachmentName,
+                  billFingerprint: item.billFingerprint,
+                  isBillScanned: item.isBillScanned,
                 ),
               ),
               ...loadedInvestmentActivity.map(
@@ -1233,6 +1247,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     bool isEmergency = false,
     String? emergencyReason,
     DateTime? date,
+    String? billAttachmentPath,
+    String? billAttachmentName,
+    String? billFingerprint,
+    bool isBillScanned = false,
   }) async {
     if (isEmergency && !_remoteConfig.emergencyPaymentsEnabled) {
       throw StateError('Emergency Payments are disabled by admin.');
@@ -1248,25 +1266,116 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
     final signedAmount = isIncome ? amount : -amount;
     final updatedBalance = account.balance + signedAmount;
+    final txDate = date ?? DateTime.now();
+    final txId = DateTime.now().microsecondsSinceEpoch.toString();
 
     final financeTransaction = FinanceTransaction(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      id: txId,
       accountId: account.id,
       title: title,
       category: category,
       paymentMethod: method,
       amount: amount,
       isIncome: isIncome,
-      date: date ?? DateTime.now(),
+      date: txDate,
       isEmergency: isEmergency,
       emergencyReason: isEmergency ? emergencyReason!.trim() : null,
+      billAttachmentPath: billAttachmentPath,
+      billAttachmentName: billAttachmentName,
+      billFingerprint: billFingerprint,
+      isBillScanned: isBillScanned,
     );
 
-    await _transactionRepository.addTransactionWithBalance(
-      financeTransaction,
-      updatedBalance,
+    // Optimistic UI update (0ms perceived latency) — rolled back if SQLite fails.
+    final prevCash = cashBalance;
+    final prevCard = cardBalance;
+    final prevUpi = upiBalance;
+    final prevMonthInc = monthlyIncome;
+    final prevMonthExp = monthlyExpense;
+    final prevAllInc = overallIncome;
+    final prevAllExp = overallExpense;
+    final optimisticTx = Transaction(
+      id: txId,
+      accountId: account.id,
+      accountName: account.name,
+      title: title,
+      category: category,
+      method: method,
+      amount: amount,
+      isIncome: isIncome,
+      date: txDate,
+      isEmergency: isEmergency,
+      emergencyReason: isEmergency ? emergencyReason!.trim() : null,
+      billAttachmentPath: billAttachmentPath,
+      billAttachmentName: billAttachmentName,
+      billFingerprint: billFingerprint,
+      isBillScanned: isBillScanned,
     );
-    await _loadFinanceData();
+    final now = DateTime.now();
+    final sameMonth = txDate.year == now.year && txDate.month == now.month;
+    if (mounted) {
+      setState(() {
+        transactions.insert(0, optimisticTx);
+        final acctType = account.type.toLowerCase();
+        if (acctType.contains('cash')) {
+          cashBalance += signedAmount;
+        } else if (acctType.contains('card')) {
+          cardBalance += signedAmount;
+        } else {
+          upiBalance += signedAmount;
+        }
+        if (isIncome) {
+          overallIncome += amount;
+          if (sameMonth) monthlyIncome += amount;
+        } else {
+          overallExpense += amount;
+          if (sameMonth) monthlyExpense += amount;
+        }
+      });
+    }
+
+    try {
+      await _transactionRepository.addTransactionWithBalance(
+        financeTransaction,
+        updatedBalance,
+      );
+      await _loadFinanceData();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          transactions.removeWhere((t) => t.id == txId);
+          cashBalance = prevCash;
+          cardBalance = prevCard;
+          upiBalance = prevUpi;
+          monthlyIncome = prevMonthInc;
+          monthlyExpense = prevMonthExp;
+          overallIncome = prevAllInc;
+          overallExpense = prevAllExp;
+        });
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _openCoinsWallet() async {
+    await showCoinsWalletSheet(
+      context: context,
+      palette: palette,
+      coinsRepository: _coinsRepository,
+    );
+    if (mounted) {
+      final latest = await _coinsRepository.getBalance();
+      if (mounted) setState(() => _coinsBalance = latest);
+    }
+  }
+
+  Future<void> _startBillScan() async {
+    await handleBillScanFlow(
+      context: context,
+      accounts: _accounts,
+      palette: palette,
+      onSaveTransaction: addTransaction,
+    );
   }
 
   Future<void> _addTransfer({
@@ -1325,6 +1434,26 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       builder: (_) => AddTransactionSheet(
         accounts: _accounts,
         onSave: addTransaction,
+        onSaveWithBill: ({
+          required String title,
+          required String category,
+          required String method,
+          required double amount,
+          required bool isIncome,
+          String? accountId,
+          String? billAttachmentPath,
+          String? billAttachmentName,
+        }) => addTransaction(
+          title: title,
+          category: category,
+          method: method,
+          amount: amount,
+          isIncome: isIncome,
+          accountId: accountId,
+          billAttachmentPath: billAttachmentPath,
+          billAttachmentName: billAttachmentName,
+        ),
+        onScanBill: _startBillScan,
         onSaveTransfer: _addTransfer,
         initialMode: isIncome ? AddEntryMode.income : AddEntryMode.expense,
         initialTitle: title,
@@ -1529,14 +1658,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final tx = _pendingDeleteTx;
     final bulk = _pendingBulkDeleteIds;
     if (tx == null && (bulk == null || bulk.isEmpty)) return;
+    // Cancel the queued soft-delete so the transaction (and any bill-scan coins)
+    // remains intact immediately.
     setState(() {
       _pendingDeleteTx = null;
       _pendingBulkDeleteIds = null;
     });
-    if (tx != null) unawaited(_commitPendingDelete(tx, reload: false));
-    if (bulk != null && bulk.isNotEmpty) {
-      unawaited(_commitPendingBulkDelete(bulk, reload: false));
-    }
   }
 
   Future<void> _deleteSelectedTransactions(List<String> ids) async {
@@ -1901,41 +2028,28 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               icon: const Icon(Icons.search_rounded, size: 20),
             ),
           ),
-          if (isDesktop && _remoteConfig.aiChatbotEnabled)
-            Tooltip(
-              message: 'AI Finance Assistant',
-              child: IconButton(
-                constraints: minTapConstraints,
-                onPressed: _openFinanceAssistant,
-                icon: const Icon(Icons.auto_awesome_outlined, size: 20),
-              ),
-            ),
-          if (!compactMobile && _remoteConfig.emergencyPaymentsEnabled)
-            Tooltip(
-              message: 'Record Emergency spend',
-              child: IconButton(
-                constraints: minTapConstraints,
-                onPressed: showAddEmergencyTransaction,
-                icon: const Icon(Icons.emergency_outlined, size: 20),
-              ),
-            ),
           Tooltip(
-            message: 'Transfer between accounts',
+            message: 'Scan Bill (+10 Coins)',
             child: IconButton(
               constraints: minTapConstraints,
-              onPressed: showTransferSheet,
-              icon: const Icon(Icons.sync_alt_rounded, size: 20),
+              onPressed: _startBillScan,
+              icon: const Icon(Icons.document_scanner_outlined, size: 20),
             ),
           ),
           if (!compactMobile)
             Tooltip(
-              message: 'Appearance & Themes',
+              message: 'Transfer between accounts',
               child: IconButton(
                 constraints: minTapConstraints,
-                onPressed: showThemeSettings,
-                icon: const Icon(Icons.palette_outlined, size: 20),
+                onPressed: showTransferSheet,
+                icon: const Icon(Icons.sync_alt_rounded, size: 20),
               ),
             ),
+          CoinsHeaderPill(
+            balance: _coinsBalance,
+            palette: palette,
+            onTap: _openCoinsWallet,
+          ),
           CloudSyncStatusPill(
             syncService: _cloudSyncService,
             compact: compactMobile,
@@ -2160,6 +2274,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         onImportStatement: _openStatementImport,
         onTransfer: showTransferSheet,
         onAddTransaction: showAddTransaction,
+        onScanBill: _startBillScan,
         onEditEmergency: _editEmergencyTransaction,
         onDeleteTransaction: _deleteTransaction,
         onDeleteManyTransactions: _deleteSelectedTransactions,

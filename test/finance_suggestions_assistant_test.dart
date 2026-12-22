@@ -653,7 +653,11 @@ void main() {
     expect(find.text('Optional rating'), findsOneWidget);
     expect(find.text('test@example.com'), findsNothing);
     final toggle = find.byType(SwitchListTile);
-    await tester.ensureVisible(toggle);
+    await tester.scrollUntilVisible(
+      toggle,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     expect(find.byType(TextFormField), findsNWidgets(3));
