@@ -39,6 +39,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="mymoney" />
+            </intent-filter>
+
         </activity>
 
         <!-- Flutter embedding version -->
@@ -64,6 +71,55 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- MyMoney Home Screen Widgets -->
+        <receiver
+            android:name=".QuickBalanceWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_quick_balance_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick_balance_info" />
+        </receiver>
+
+        <receiver
+            android:name=".MonthlySummaryWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_monthly_summary_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_monthly_summary_info" />
+        </receiver>
+
+        <receiver
+            android:name=".MarketRatesWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_market_rates_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_market_rates_info" />
+        </receiver>
+
+        <receiver
+            android:name=".RecentTransactionsWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_recent_tx_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_recent_transactions_info" />
+        </receiver>
 
     </application>
 
