@@ -1,3 +1,5 @@
+import 'package:mymoney/features/news/models/finance_news_text.dart';
+
 class FinanceNewsItem {
   final String headline;
   final String summary;
@@ -16,20 +18,38 @@ class FinanceNewsItem {
   });
 
   factory FinanceNewsItem.fromMap(Map<String, dynamic> map) {
-    final url = Uri.tryParse(map['url']?.toString() ?? '');
-    final publishedAt = DateTime.tryParse(map['publishedAt']?.toString() ?? '');
+    final url = Uri.tryParse((map['url'] ?? map['link'])?.toString() ?? '');
+    final publishedAt = DateTime.tryParse(
+      (map['publishedAt'] ?? map['published_at'])?.toString() ?? '',
+    );
+    final headline = FinanceNewsText.clean(
+      (map['headline'] ?? map['title'])?.toString() ?? '',
+    );
+    final source = FinanceNewsText.clean(
+      (map['source'] ?? map['publisher'])?.toString() ?? 'Finance news',
+    );
+    final summary = FinanceNewsText.clean(
+      (map['summary'] ?? map['description'])?.toString() ?? '',
+    );
     if (url == null ||
         url.scheme != 'https' ||
         url.host.isEmpty ||
-        publishedAt == null) {
+        url.userInfo.isNotEmpty ||
+        publishedAt == null ||
+        headline.isEmpty) {
       throw const FormatException('Invalid finance news item.');
     }
+    final cleanSource = source.isEmpty ? 'Finance news' : source;
+    final cleanSummary =
+        summary.isEmpty || _normalize(summary) == _normalize(headline)
+        ? 'Tap Read to open the full story on $cleanSource.'
+        : summary;
     return FinanceNewsItem(
-      headline: map['headline']?.toString().trim() ?? '',
-      summary: map['summary']?.toString().trim() ?? '',
-      source: map['source']?.toString().trim() ?? 'Finance news',
+      headline: headline,
+      summary: cleanSummary,
+      source: cleanSource,
       publishedAt: publishedAt.toLocal(),
-      category: map['category']?.toString() ?? 'Markets',
+      category: FinanceNewsText.clean(map['category']?.toString() ?? 'Markets'),
       url: url,
     );
   }
@@ -42,4 +62,7 @@ class FinanceNewsItem {
     'category': category,
     'url': url.toString(),
   };
+
+  static String _normalize(String value) =>
+      value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
 }

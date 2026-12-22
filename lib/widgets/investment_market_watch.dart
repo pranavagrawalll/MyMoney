@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:mymoney/models/investment_market_price.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
+import 'package:mymoney/services/market_graph_preferences.dart';
+import 'package:mymoney/services/market_usage_telemetry.dart';
 import 'package:mymoney/services/investment_price_refresh_manager.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/investment_price_history_section.dart';
@@ -34,11 +36,13 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
   int _selectionToken = 0;
   int _historyReloadKey = 0;
   DateTime? _observedLastUpdate;
+  Set<String> _visibleGraphItems = MarketGraphPreferences.defaults;
 
   @override
   void initState() {
     super.initState();
     _manager = InvestmentPriceRefreshManager();
+    unawaited(_loadVisibleGraphItems());
     _manager.addListener(_onChanged);
     _manager.start();
     final initial = widget.initialSearchQuery?.trim() ?? '';
@@ -47,6 +51,17 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
       _searchController.text = initial;
       _applyQuickMatch(initial);
     }
+  }
+
+  Future<void> _loadVisibleGraphItems() async {
+    final visible = await MarketGraphPreferences.load();
+    if (!mounted) return;
+    setState(() => _visibleGraphItems = visible);
+  }
+
+  void _onVisibleGraphItemsChanged(Set<String> visibleItems) {
+    if (!mounted) return;
+    setState(() => _visibleGraphItems = Set<String>.from(visibleItems));
   }
 
   @override
@@ -93,6 +108,13 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
       try {
         final results = await _searchService.searchStocks(clean);
         if (!mounted) return;
+        for (final result in results.take(8)) {
+          MarketUsageTelemetry.instance.log(
+            itemKey: result.symbol,
+            itemType: 'stock',
+            action: 'view',
+          );
+        }
         setState(() {
           _symbolMatches = results.take(8).toList();
           _searchingSymbols = false;
@@ -110,6 +132,24 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
       _selectedChartSymbol = symbol;
       _selectionToken++;
     });
+    final itemType = symbol != null || asset == 'Stocks' || asset == 'ETFs'
+        ? 'stock'
+        : 'commodity';
+    final itemKey =
+        symbol?.trim().toLowerCase() ??
+        switch (asset) {
+          'Gold' => 'gold24k',
+          'Silver' => 'silver',
+          'Copper' => 'copper',
+          'Stocks' => 'groww_stocks',
+          'ETFs' => 'groww_etfs',
+          _ => asset.toLowerCase(),
+        };
+    MarketUsageTelemetry.instance.log(
+      itemKey: itemKey,
+      itemType: itemType,
+      action: 'view',
+    );
     final ctx = _historyKey.currentContext;
     if (ctx != null) {
       Scrollable.ensureVisible(
@@ -392,9 +432,13 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    _metalRow(context, 'Gold', goldBuy, goldSell),
-                    const Divider(height: 18),
-                    _metalRow(context, 'Silver', silverBuy, silverSell),
+                    if (_visibleGraphItems.contains('gold24k'))
+                      _metalRow(context, 'Gold', goldBuy, goldSell),
+                    if (_visibleGraphItems.contains('gold24k') &&
+                        _visibleGraphItems.contains('silver'))
+                      const Divider(height: 18),
+                    if (_visibleGraphItems.contains('silver'))
+                      _metalRow(context, 'Silver', silverBuy, silverSell),
                     const SizedBox(height: 12),
                     Wrap(
                       spacing: 8,
@@ -492,17 +536,22 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
               ),
             ),
             const SizedBox(height: 16),
-            ScrollReveal(
-              index: 1,
-              child: PhysicalCopperBenchmarkSection(
-                onUpdated: () {
-                  if (mounted) setState(() => _historyReloadKey++);
-                },
+            if (_visibleGraphItems.contains('copper'))
+              ScrollReveal(
+                index: 1,
+                child: PhysicalCopperBenchmarkSection(
+                  onUpdated: () {
+                    if (mounted) setState(() => _historyReloadKey++);
+                  },
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            const ScrollReveal(index: 2, child: CopperScrapMarketSection()),
-            const SizedBox(height: 16),
+            if (_visibleGraphItems.contains('copper') &&
+                _visibleGraphItems.contains('copperScrap'))
+              const SizedBox(height: 16),
+            if (_visibleGraphItems.contains('copperScrap')) ...[
+              const ScrollReveal(index: 2, child: CopperScrapMarketSection()),
+              const SizedBox(height: 16),
+            ],
             ScrollReveal(
               index: 3,
               child: Card(
@@ -523,6 +572,8 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                       externalAsset: _selectedChartAsset,
                       externalSymbol: _selectedChartSymbol,
                       externalSelectionToken: _selectionToken,
+                      visibleItems: _visibleGraphItems,
+                      onVisibilityChanged: _onVisibleGraphItemsChanged,
                     ),
                   ],
                 ),

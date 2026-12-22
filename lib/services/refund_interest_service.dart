@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:mymoney/services/market_proxy_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ReferenceInterestRateQuote {
@@ -8,21 +9,22 @@ class ReferenceInterestRateQuote {
   final String sourceLabel;
   final DateTime fetchedAt;
   final bool isLivePublicSource;
+  final bool wasFetchedNow;
 
   const ReferenceInterestRateQuote({
     required this.annualRatePercent,
     required this.sourceLabel,
     required this.fetchedAt,
     required this.isLivePublicSource,
+    this.wasFetchedNow = false,
   });
 }
 
 /// Provides a transparent annual reference interest rate for Refund Tracker
 /// opportunity-cost estimates.
 ///
-/// Queries the free public World Bank India Deposit Interest Rate API
-/// (`FR.INR.DPST`) if reachable; otherwise returns a clearly labeled
-/// indicative/editable default (`6.00% p.a.`) with source and timestamp.
+/// Queries public India deposit-rate references through the CORS-safe market
+/// proxy, then returns a clearly labeled editable fallback if both fail.
 class RefundInterestService {
   static const double defaultIndicativeRate = 6.0;
   static const String _prefRateKey = 'mymoney_refund_reference_rate';
@@ -46,7 +48,9 @@ class RefundInterestService {
         annualRatePercent: savedRate,
         sourceLabel: savedSource,
         fetchedAt: DateTime.tryParse(savedDate) ?? DateTime.now(),
-        isLivePublicSource: savedSource.contains('World Bank'),
+        isLivePublicSource:
+            savedSource.startsWith('World Bank') ||
+            savedSource.startsWith('State Bank of India'),
       );
     }
     return ReferenceInterestRateQuote(
@@ -68,18 +72,40 @@ class RefundInterestService {
     await prefs.setString(_prefDateKey, DateTime.now().toIso8601String());
   }
 
-  /// Fetches the latest non-null World Bank public India deposit rate
-  /// (`FR.INR.DPST`). Falls back cleanly without throwing on offline/timeout.
+  /// Tries the World Bank India deposit-rate series, then SBI's savings rate.
+  /// Browser requests go through `market-proxy`; offline and timeout cases
+  /// return the saved or indicative benchmark without throwing.
   Future<ReferenceInterestRateQuote> fetchPublicReferenceRate() async {
+    final quote = await _fetchWorldBankRate() ?? await _fetchSbiSavingsRate();
+    if (quote != null) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setDouble(_prefRateKey, quote.annualRatePercent);
+        await prefs.setString(_prefSourceKey, quote.sourceLabel);
+        await prefs.setString(_prefDateKey, quote.fetchedAt.toIso8601String());
+      } catch (_) {
+        // A public quote remains useful even if local preferences are read-only.
+      }
+      return quote;
+    }
+    return getSavedOrIndicativeRate();
+  }
+
+  Future<ReferenceInterestRateQuote?> _fetchWorldBankRate() async {
     try {
       final uri = Uri.parse(
-        'https://api.worldbank.org/v2/country/IND/indicator/FR.INR.DPST?format=json&per_page=5',
+        'https://api.worldbank.org/v2/country/IND/indicator/FR.INR.DPST?format=json&per_page=60',
       );
-      final response = await _client
-          .get(uri)
-          .timeout(const Duration(seconds: 4));
+      final response = await MarketProxyClient.get(
+        _client,
+        uri,
+        headers: const {
+          'Accept': 'application/json',
+          'User-Agent': 'MyMoneyRefundTracker/1.0',
+        },
+      ).timeout(const Duration(seconds: 14));
       if (response.statusCode == 200) {
-        final decoded = jsonDecode(response.body);
+        final decoded = _decodeJson(response.body);
         if (decoded is List && decoded.length >= 2 && decoded[1] is List) {
           for (final entry in (decoded[1] as List)) {
             if (entry is Map && entry['value'] is num) {
@@ -90,14 +116,11 @@ class RefundInterestService {
                 final quote = ReferenceInterestRateQuote(
                   annualRatePercent: rate,
                   sourceLabel:
-                      'World Bank Public India Deposit Rate ($year, editable)',
+                      'World Bank India Deposit Interest Rate ($year, editable)',
                   fetchedAt: now,
                   isLivePublicSource: true,
+                  wasFetchedNow: true,
                 );
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.setDouble(_prefRateKey, rate);
-                await prefs.setString(_prefSourceKey, quote.sourceLabel);
-                await prefs.setString(_prefDateKey, now.toIso8601String());
                 return quote;
               }
             }
@@ -105,8 +128,60 @@ class RefundInterestService {
         }
       }
     } catch (_) {
-      // Offline or blocked network: fall through to saved or indicative default.
+      // Offline or blocked source: try the next public reference.
     }
-    return getSavedOrIndicativeRate();
+    return null;
+  }
+
+  Future<ReferenceInterestRateQuote?> _fetchSbiSavingsRate() async {
+    try {
+      final response = await MarketProxyClient.get(
+        _client,
+        Uri.parse('https://sbi.co.in/web/interest-rates/savings-bank-deposits'),
+        headers: const {
+          'Accept': 'text/html,application/xhtml+xml,*/*;q=0.8',
+          'User-Agent': 'MyMoneyRefundTracker/1.0',
+        },
+      ).timeout(const Duration(seconds: 14));
+      if (response.statusCode != 200) return null;
+      final text = response.body
+          .replaceAll(
+            RegExp(r'<script\b[^>]*>[\s\S]*?</script>', caseSensitive: false),
+            ' ',
+          )
+          .replaceAll(
+            RegExp(r'<style\b[^>]*>[\s\S]*?</style>', caseSensitive: false),
+            ' ',
+          )
+          .replaceAll(RegExp(r'<[^>]+>'), ' ')
+          .replaceAll('&nbsp;', ' ')
+          .replaceAll('&amp;', '&')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .toLowerCase();
+      final rateMatch = RegExp(
+        r'(?:savings\s+(?:bank\s+)?(?:deposits?|accounts?))[^%]{0,180}?(\d+(?:\.\d+)?)\s*%',
+      ).firstMatch(text);
+      final rate = double.tryParse(rateMatch?.group(1) ?? '');
+      if (rate == null || !rate.isFinite || rate <= 0 || rate >= 40) {
+        return null;
+      }
+      return ReferenceInterestRateQuote(
+        annualRatePercent: rate,
+        sourceLabel: 'State Bank of India Savings Bank Deposit Rate (editable)',
+        fetchedAt: DateTime.now(),
+        isLivePublicSource: true,
+        wasFetchedNow: true,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  dynamic _decodeJson(String body) {
+    try {
+      return jsonDecode(body);
+    } catch (_) {
+      return null;
+    }
   }
 }

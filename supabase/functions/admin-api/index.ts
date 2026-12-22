@@ -109,6 +109,8 @@ function corsHeaders(origin: string | null): Headers {
 
 function isAllowedOrigin(origin: string): boolean {
   return allowedOrigins.has("*") || allowedOrigins.has(origin) ||
+    origin === "https://mymoney-admin.vercel.app" ||
+    /^https:\/\/mymoney-admin-[a-z0-9-]+\.vercel\.app$/i.test(origin) ||
     /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 }
 
@@ -208,6 +210,7 @@ async function handleAction(
     list_public_tables: "database",
     query_table_safe: "database",
     update_row_safe: "database",
+    market_usage_summary: "database",
   };
   const superAdminActions = new Set([
     "list_admins", "upsert_admin", "remove_admin", "send_admin_password_reset", "get_monitoring_overview",
@@ -602,6 +605,17 @@ async function handleAction(
     }
     case "list_public_tables": {
       return await listPublicTables();
+    }
+    case "market_usage_summary": {
+      const days = Number.isInteger(params.days)
+        ? Math.min(90, Math.max(1, Number(params.days)))
+        : 30;
+      const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+      const { data, error } = await service.rpc("admin_market_usage_summary", {
+        p_since: since,
+      });
+      if (error) throw databaseError(error);
+      return data ?? [];
     }
     default:
       throw new Error("Unknown admin action");

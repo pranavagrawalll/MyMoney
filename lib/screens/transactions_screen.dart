@@ -3,6 +3,7 @@ import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/screens/calendar_screen.dart';
 import 'package:mymoney/theme/app_theme.dart';
+import 'package:mymoney/utils/transaction_selection_logic.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/transaction_tile.dart';
 
@@ -250,16 +251,21 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 
   void _selectAllVisible(List<Transaction> visible) {
+    final visibleIds = visible
+        .where(
+          (transaction) => !transaction.isInvestment && !transaction.isTransfer,
+        )
+        .map((transaction) => transaction.id)
+        .toList();
+    final nextSelection = TransactionSelectionLogic.toggleVisible(
+      selectedIds: _selectedIds,
+      visibleIds: visibleIds,
+    );
     setState(() {
-      _selectionMode = true;
       _selectedIds
         ..clear()
-        ..addAll(
-          visible
-              .where((t) => !t.isInvestment && !t.isTransfer)
-              .map((t) => t.id),
-        );
-      if (_selectedIds.isEmpty) _selectionMode = false;
+        ..addAll(nextSelection);
+      _selectionMode = _selectedIds.isNotEmpty;
     });
   }
 
@@ -628,6 +634,16 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final visible = _filtered();
+    final selectableVisibleIds = visible
+        .where(
+          (transaction) => !transaction.isInvestment && !transaction.isTransfer,
+        )
+        .map((transaction) => transaction.id)
+        .toList();
+    final allVisibleSelected = TransactionSelectionLogic.areAllVisibleSelected(
+      selectedIds: _selectedIds,
+      visibleIds: selectableVisibleIds,
+    );
     final hasAmountFilter =
         _minAmountFilter != null || _maxAmountFilter != null;
     final activeFilterCount = [
@@ -673,9 +689,16 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (_selectionMode) ...[
-                      TextButton(
+                      TextButton.icon(
                         onPressed: () => _selectAllVisible(visible),
-                        child: const Text('Select all'),
+                        icon: Icon(
+                          allVisibleSelected
+                              ? Icons.deselect_rounded
+                              : Icons.select_all_rounded,
+                        ),
+                        label: Text(
+                          allVisibleSelected ? 'Deselect all' : 'Select all',
+                        ),
                       ),
                       IconButton(
                         tooltip: 'Cancel selection',

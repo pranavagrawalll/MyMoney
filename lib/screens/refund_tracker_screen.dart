@@ -59,6 +59,12 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
   @override
   void initState() {
     super.initState();
+    _rateQuote = ReferenceInterestRateQuote(
+      annualRatePercent: RefundInterestService.defaultIndicativeRate,
+      sourceLabel: 'Indicative default benchmark (6.00% p.a., editable)',
+      fetchedAt: DateTime.now(),
+      isLivePublicSource: false,
+    );
     _repo = widget.repository ?? RefundRepository();
     if (widget.interestService != null) {
       _interestService = widget.interestService!;
@@ -128,9 +134,9 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            quote.isLivePublicSource
+            quote.wasFetchedNow
                 ? 'Updated reference rate: ${quote.annualRatePercent.toStringAsFixed(2)}% p.a. (${quote.sourceLabel})'
-                : 'Public rate unreachable; using ${quote.annualRatePercent.toStringAsFixed(2)}% p.a. (${quote.sourceLabel})',
+                : 'Public sources unavailable; using ${quote.annualRatePercent.toStringAsFixed(2)}% p.a. (${quote.sourceLabel})',
           ),
         ),
       );
@@ -212,6 +218,11 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
       'Dec',
     ];
     return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
+  }
+
+  String _fmtDateTime(DateTime dt) {
+    final local = dt.toLocal();
+    return '${_fmtDate(local)} ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
   }
 
   String _fmtAmount(double v) =>
@@ -1074,8 +1085,8 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                       const SizedBox(height: 2),
                       Text(
                         quote == null
-                            ? 'Indicative default benchmark'
-                            : '${quote.sourceLabel} • As of ${_fmtDate(quote.fetchedAt)}',
+                            ? 'Indicative default benchmark (6.00% p.a., editable) • As of ${_fmtDateTime(DateTime.now())}'
+                            : '${quote.sourceLabel} • As of ${_fmtDateTime(quote.fetchedAt)}',
                         style: TextStyle(
                           fontSize: 11.5,
                           color: theme.colorScheme.onSurfaceVariant,

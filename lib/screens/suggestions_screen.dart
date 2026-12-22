@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/features/suggestions/models/finance_personalized_suggestion.dart';
 import 'package:mymoney/features/suggestions/models/finance_suggestion_snapshot.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
 import 'package:mymoney/theme/app_theme.dart';
@@ -25,6 +26,7 @@ class HistoricalMarketTrend {
 class SuggestionsScreen extends StatefulWidget {
   final ThemePalette palette;
   final FinanceSuggestionSnapshot snapshot;
+  final int? ageYears;
   final String currency;
   final VoidCallback onOpenBudget;
   final VoidCallback onOpenAutopay;
@@ -37,6 +39,7 @@ class SuggestionsScreen extends StatefulWidget {
     super.key,
     required this.palette,
     required this.snapshot,
+    this.ageYears,
     required this.currency,
     required this.onOpenBudget,
     required this.onOpenAutopay,
@@ -245,6 +248,8 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                 },
               ),
               const SizedBox(height: 16),
+              _buildPersonalizedSuggestions(),
+              const SizedBox(height: 16),
               AnimatedSwitcher(
                 duration: MotionTokens.normal,
                 switchInCurve: Curves.easeOutCubic,
@@ -259,6 +264,77 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPersonalizedSuggestions() {
+    final theme = Theme.of(context);
+    final suggestions = FinancePersonalizedSuggestion.generate(
+      widget.snapshot,
+      ageYears: widget.ageYears,
+    );
+    return Card(
+      color: widget.palette.accent.withValues(alpha: 0.08),
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: widget.palette.accent.withValues(alpha: 0.25)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.auto_awesome_rounded, color: widget.palette.accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'For You (Based on Your Data)',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: widget.palette.accent,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            for (final (index, suggestion) in suggestions.indexed) ...[
+              if (index > 0) const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Icon(
+                      Icons.check_circle_outline_rounded,
+                      size: 17,
+                      color: widget.palette.accent,
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      suggestion,
+                      style: theme.textTheme.bodyMedium?.copyWith(height: 1.4),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 12),
+            Text(
+              'Educational insights based on your logged data — not licensed financial advice.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -736,17 +812,33 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
   Widget _educationDetail(String label, String detail) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 9),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 2),
-          Text(
-            detail,
-            style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 70),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                label,
+                textAlign: TextAlign.left,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: widget.palette.accent,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.45,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                detail,
+                textAlign: TextAlign.left,
+                style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

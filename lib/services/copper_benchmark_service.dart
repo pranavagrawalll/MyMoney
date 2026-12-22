@@ -59,7 +59,7 @@ class CopperBenchmarkService {
             'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
       },
-    ).timeout(const Duration(seconds: 25));
+    ).timeout(const Duration(seconds: 14));
 
     if (lmeResponse.statusCode != 200) {
       throw Exception(
@@ -98,7 +98,7 @@ class CopperBenchmarkService {
     for (final row in parsedRows) {
       final fxMatch = _nearestFxOnOrBefore(row.date, fxByDate, sortedFxDates);
       if (fxMatch == null) continue;
-      final inrPerKg = row.cashUsdPerTonne * fxMatch.rate / 1000.0;
+      final inrPerKg = calculateInrPerKg(row.cashUsdPerTonne, fxMatch.rate);
       if (!inrPerKg.isFinite || inrPerKg <= 0) continue;
       dailyQuotes.add(
         CopperBenchmarkQuote(
@@ -135,7 +135,7 @@ class CopperBenchmarkService {
           'Accept': 'application/json',
           'User-Agent': 'MyMoneyMarketWatch/1.0',
         },
-      ).timeout(const Duration(seconds: 20));
+      ).timeout(const Duration(seconds: 14));
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);
         if (decoded is Map<String, dynamic> &&
@@ -165,7 +165,7 @@ class CopperBenchmarkService {
         'Accept': 'application/json',
         'User-Agent': 'MyMoneyMarketWatch/1.0',
       },
-    ).timeout(const Duration(seconds: 20));
+    ).timeout(const Duration(seconds: 14));
     if (latestResponse.statusCode != 200) {
       throw Exception(
         'USD/INR source returned HTTP ${latestResponse.statusCode}.',
@@ -248,8 +248,30 @@ class CopperBenchmarkService {
   }
 
   DateTime? _parseWestmetallDate(String raw) {
-    final match = RegExp(r'(\d{1,2})\.?\s+([A-Za-z]{3,12})\s+(\d{4})')
-        .firstMatch(raw.trim());
+    final value = raw.trim();
+    final iso = RegExp(r'^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$')
+        .firstMatch(value);
+    if (iso != null) {
+      final year = int.tryParse(iso.group(1)!);
+      final month = int.tryParse(iso.group(2)!);
+      final day = int.tryParse(iso.group(3)!);
+      if (year != null && month != null && day != null) {
+        return _validDate(year, month, day);
+      }
+    }
+    final european = RegExp(r'^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$')
+        .firstMatch(value);
+    if (european != null) {
+      final day = int.tryParse(european.group(1)!);
+      final month = int.tryParse(european.group(2)!);
+      final year = int.tryParse(european.group(3)!);
+      if (year != null && month != null && day != null) {
+        return _validDate(year, month, day);
+      }
+    }
+    final match = RegExp(
+      r'^(\d{1,2})\.?\s*[-,]?\s*([A-Za-z]{3,12})\.?\s*[-,]?\s*(\d{4})$',
+    ).firstMatch(value);
     if (match == null) return null;
     const months = <String, int>{
       'jan': 1,
@@ -269,13 +291,37 @@ class CopperBenchmarkService {
     final month = months[match.group(2)!.substring(0, 3).toLowerCase()];
     final year = int.tryParse(match.group(3)!);
     if (day == null || month == null || year == null) return null;
-    return DateTime(year, month, day);
+    return _validDate(year, month, day);
   }
 
   double? _parseNumber(String value) {
-    final cleaned = value.replaceAll(',', '').trim();
-    if (!RegExp(r'^\d+(?:\.\d+)?$').hasMatch(cleaned)) return null;
+    var cleaned = value.replaceAll(RegExp(r'[^\d.,-]'), '');
+    final comma = cleaned.lastIndexOf(',');
+    final dot = cleaned.lastIndexOf('.');
+    if (comma >= 0 && dot >= 0) {
+      cleaned = comma > dot
+          ? cleaned.replaceAll('.', '').replaceFirst(',', '.')
+          : cleaned.replaceAll(',', '');
+    } else if (comma >= 0) {
+      final decimalDigits = cleaned.length - comma - 1;
+      cleaned = decimalDigits == 1 || decimalDigits == 2
+          ? cleaned.replaceFirst(',', '.')
+          : cleaned.replaceAll(',', '');
+    }
+    if (!RegExp(r'^-?\d+(?:\.\d+)?$').hasMatch(cleaned)) return null;
     return double.tryParse(cleaned);
+  }
+
+  static double calculateInrPerKg(double usdPerTonne, double usdInr) =>
+      usdPerTonne * usdInr / 1000.0;
+
+  DateTime? _validDate(int year, int month, int day) {
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    final date = DateTime(year, month, day);
+    if (date.year != year || date.month != month || date.day != day) {
+      return null;
+    }
+    return date;
   }
 
   String _dateKey(DateTime d) =>
