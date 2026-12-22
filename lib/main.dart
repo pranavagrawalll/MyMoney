@@ -1968,15 +1968,20 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     }
   }
 
-  Widget _buildTopBar({required bool isDesktop}) {
+  Widget _buildTopBar({
+    required bool isDesktop,
+    required double availableWidth,
+  }) {
     final theme = Theme.of(context);
-    final compactMobile = !isDesktop && MediaQuery.sizeOf(context).width < 430;
-    const minTapConstraints = BoxConstraints(minWidth: 44, minHeight: 44);
+    final compactMobile = !isDesktop && availableWidth < 430;
+    final minTapConstraints = compactMobile
+        ? const BoxConstraints(minWidth: 36, minHeight: 40)
+        : const BoxConstraints(minWidth: 44, minHeight: 44);
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        isDesktop ? 22 : 14,
+        isDesktop ? 22 : (compactMobile ? 10 : 14),
         isDesktop ? 12 : 8,
-        isDesktop ? 22 : 10,
+        isDesktop ? 22 : (compactMobile ? 6 : 10),
         4,
       ),
       child: Row(
@@ -1990,7 +1995,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                     color: palette.accent,
                     size: 24,
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: compactMobile ? 5 : 8),
                   Flexible(
                     child: Text(
                       'MyMoney',
@@ -2024,6 +2029,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             message: 'Search anywhere in MyMoney',
             child: IconButton(
               constraints: minTapConstraints,
+              style: compactMobile
+                  ? IconButton.styleFrom(
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.all(6),
+                    )
+                  : null,
               onPressed: _openGlobalSearch,
               icon: const Icon(Icons.search_rounded, size: 20),
             ),
@@ -2032,6 +2043,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             message: 'Scan Bill (+10 Coins)',
             child: IconButton(
               constraints: minTapConstraints,
+              style: compactMobile
+                  ? IconButton.styleFrom(
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.all(6),
+                    )
+                  : null,
               onPressed: _startBillScan,
               icon: const Icon(Icons.document_scanner_outlined, size: 20),
             ),
@@ -2420,7 +2437,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                       Expanded(
                         child: Column(
                           children: [
-                            _buildTopBar(isDesktop: isDesktop),
+                            _buildTopBar(
+                              isDesktop: isDesktop,
+                              availableWidth: constraints.maxWidth,
+                            ),
                             Expanded(
                               child: Align(
                                 alignment: Alignment.topCenter,

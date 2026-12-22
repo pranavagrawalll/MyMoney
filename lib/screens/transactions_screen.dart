@@ -686,8 +686,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     color: widget.palette.accent,
                   ),
                 ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+                Wrap(
+                  spacing: 0,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     if (_selectionMode) ...[
                       TextButton.icon(
