@@ -435,4 +435,98 @@ void main() {
     expect((await accounts.getAccountById('acc_cash'))!.balance, 10000);
     expect((await accounts.getAccountById('acc_upi'))!.balance, 3000);
   });
+
+  test(
+    'Deleting all income, expense, and investment transactions leaves ₹0.00 (no phantom drift)',
+    () async {
+      // Fresh zero-opening-balance starter accounts matching the Web app setup.
+      final db = await AppDatabase.instance.database;
+      await db.delete('accounts');
+      await db.delete('app_settings');
+
+      await accounts.addAccount(
+        const FinanceAccount(
+          id: 'default_cash',
+          name: 'Cash',
+          type: 'Cash',
+          balance: 0,
+        ),
+      );
+      await accounts.addAccount(
+        const FinanceAccount(
+          id: 'default_card',
+          name: 'Card',
+          type: 'Card',
+          balance: 0,
+        ),
+      );
+      await accounts.addAccount(
+        const FinanceAccount(
+          id: 'default_upi',
+          name: 'UPI',
+          type: 'UPI',
+          balance: 0,
+        ),
+      );
+
+      final now = DateTime(2026, 12, 22, 10, 0);
+      await transactions.addTransactionWithBalance(
+        FinanceTransaction(
+          id: 'tx_inc_all',
+          accountId: 'default_upi',
+          title: 'Salary',
+          category: 'Salary',
+          paymentMethod: 'UPI',
+          amount: 112200,
+          isIncome: true,
+          date: now,
+        ),
+        112200,
+      );
+      await transactions.addTransactionWithBalance(
+        FinanceTransaction(
+          id: 'tx_exp_all',
+          accountId: 'default_card',
+          title: 'Expenses',
+          category: 'Bills',
+          paymentMethod: 'Card',
+          amount: 177515,
+          isIncome: false,
+          date: now,
+        ),
+        -177515,
+      );
+      await investments.addBuy(
+        assetType: 'Gold',
+        assetName: '24K Gold',
+        accountId: 'default_cash',
+        paymentMethod: 'Cash',
+        quantity: 10,
+        quantityUnit: 'gram',
+        unitPrice: 12841.6,
+        date: now,
+      );
+
+      // Simulate the exact phantom balance drift that occurred before deleting.
+      await db.update(
+        'accounts',
+        {'balance': 72433.40},
+        where: 'id = ?',
+        whereArgs: ['default_upi'],
+      );
+
+      // Delete all transactions and investments.
+      await transactions.deleteTransactions(['tx_inc_all', 'tx_exp_all']);
+      final invActivity = await investments.getActivity();
+      for (final item in invActivity) {
+        await investments.deleteActivity(item.id);
+      }
+
+      // TOTAL BALANCE must be strictly ₹0.00 (no phantom ₹72,433.40).
+      expect(await totalCashCardUpi(), 0.0);
+      for (final acc in await accounts.getAccounts()) {
+        expect(acc.balance, 0.0);
+      }
+    },
+  );
 }
