@@ -1,0 +1,7 @@
+project_id = "sqfmybmrgkjygxnvwwyo"
+
+[functions.market-proxy]
+verify_jwt = false
+
+[functions.news-proxy]
+verify_jwt = false

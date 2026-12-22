@@ -68,6 +68,14 @@ function allowlistedPath(upstream: URL): boolean {
       /^\/\d{4}-\d{2}-\d{2}\.\.\d{4}-\d{2}-\d{2}$/.test(pathname)) &&
       searchParams.get('from') === 'USD' && searchParams.get('to') === 'INR';
   }
+  if (hostname === 'api.worldbank.org') {
+    return pathname === '/v2/country/IND/indicator/FR.INR.DPST' &&
+      searchParams.get('format') === 'json' &&
+      searchParams.get('per_page') === '60';
+  }
+  if (hostname === 'sbi.co.in') {
+    return pathname === '/web/interest-rates/savings-bank-deposits';
+  }
   if (hostname === 'www.nationalrecycling.in') {
     return pathname === '/scrap-rates/' || pathname === '/scrap-rates/industrial/';
   }

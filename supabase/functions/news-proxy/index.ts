@@ -128,10 +128,8 @@ async function readLimitedBody(response: Response): Promise<Uint8Array | null> {
   return body;
 }
 
-function decodeXml(value: string): string {
+function decodeEntities(value: string): string {
   return value
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/<[^>]*>/g, ' ')
     .replace(/&#x([\da-f]{1,6});/gi, (_, hex: string) => {
       const codePoint = Number.parseInt(hex, 16);
       return validCodePoint(codePoint) ? String.fromCodePoint(codePoint) : ' ';
@@ -145,7 +143,27 @@ function decodeXml(value: string): string {
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
     .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
+    .replace(/&gt;/gi, '>');
+}
+
+function decodeXml(value: string): string {
+  return decodeEntities(value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1'))
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/[\u0000-\u001f\s]+/g, ' ')
+    .trim();
+}
+
+function cleanFeedText(value: string): string {
+  let text = value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
+  for (let pass = 0; pass < 3; pass += 1) {
+    const decoded = decodeEntities(text);
+    if (decoded === text) break;
+    text = decoded;
+  }
+  return text
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\b(?:https?:\/\/|www\.)\S+/gi, ' ')
     .replace(/[\u0000-\u001f\s]+/g, ' ')
     .trim();
 }
@@ -157,7 +175,17 @@ function validCodePoint(value: number): boolean {
 function tagText(xml: string, tag: string): string {
   const match = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, 'i')
     .exec(xml);
+  return match ? cleanFeedText(match[1]) : '';
+}
+
+function rawTagText(xml: string, tag: string): string {
+  const match = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, 'i')
+    .exec(xml);
   return match ? decodeXml(match[1]) : '';
+}
+
+function normalizedText(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
 function truncateSummary(value: string): string {
@@ -176,7 +204,7 @@ function parseFeed(
   const results: Array<Record<string, string>> = [];
   for (const entry of entries) {
     const headline = tagText(entry, 'title');
-    const rawLink = tagText(entry, 'link') ||
+    const rawLink = rawTagText(entry, 'link') ||
       /<link\b[^>]*href=["']([^"']+)["']/i.exec(entry)?.[1] || '';
     const rawDate = tagText(entry, 'pubDate') ||
       tagText(entry, 'published') || tagText(entry, 'updated');
@@ -197,13 +225,17 @@ function parseFeed(
     ) {
       continue;
     }
+    const source = tagText(entry, 'source') || fallbackSource;
+    const rawSummary = tagText(entry, 'description') || tagText(entry, 'summary');
     const summary = truncateSummary(
-      tagText(entry, 'description') || tagText(entry, 'summary') || headline,
+      !rawSummary || normalizedText(rawSummary) === normalizedText(headline)
+        ? `Tap Read to open the full story on ${source}.`
+        : rawSummary,
     );
     results.push({
       headline,
       summary,
-      source: tagText(entry, 'source') || fallbackSource,
+      source,
       publishedAt: publishedAt.toISOString(),
       category,
       url: url.toString(),

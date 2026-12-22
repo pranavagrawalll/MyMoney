@@ -2103,6 +2103,7 @@ class _MainScreenState extends State<MainScreen> {
           ? SuggestionsScreen(
               palette: palette,
               snapshot: _suggestionSnapshot(),
+              ageYears: _authService.currentAccount?.age,
               currency: currency,
               onOpenBudget: _openBudget,
               onOpenAutopay: _openAutopay,

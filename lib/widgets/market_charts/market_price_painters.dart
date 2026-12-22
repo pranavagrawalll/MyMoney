@@ -42,7 +42,9 @@ class MarketOverlaySeries {
     }
   }
   final rawSpan = hi - lo;
-  final padSpan = rawSpan <= 1e-9 ? math.max(1.0, hi.abs() * 0.05) : rawSpan * 0.06;
+  final padSpan = rawSpan <= 1e-9
+      ? math.max(1.0, hi.abs() * 0.05)
+      : rawSpan * 0.06;
   return (lo - padSpan, hi + padSpan);
 }
 
@@ -138,7 +140,15 @@ void _drawBollingerOverlay(
         ..style = PaintingStyle.fill,
     );
   }
-  _drawNullableSeries(canvas, priceRect, slot, yFor, bollinger.upper, bandColor, 1.3);
+  _drawNullableSeries(
+    canvas,
+    priceRect,
+    slot,
+    yFor,
+    bollinger.upper,
+    bandColor,
+    1.3,
+  );
   _drawNullableSeries(
     canvas,
     priceRect,
@@ -148,7 +158,15 @@ void _drawBollingerOverlay(
     bandColor.withValues(alpha: 0.65),
     1.1,
   );
-  _drawNullableSeries(canvas, priceRect, slot, yFor, bollinger.lower, bandColor, 1.3);
+  _drawNullableSeries(
+    canvas,
+    priceRect,
+    slot,
+    yFor,
+    bollinger.lower,
+    bandColor,
+    1.3,
+  );
 }
 
 void _drawOverlays(
@@ -237,12 +255,19 @@ void _drawPriceMarkerAndAxes(
     final tp = TextPainter(
       text: TextSpan(
         text: label,
-        style: TextStyle(fontSize: 10, color: labelColor, fontWeight: FontWeight.w500),
+        style: TextStyle(
+          fontSize: 10,
+          color: labelColor,
+          fontWeight: FontWeight.w500,
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
     final cx = (tickX - tp.width / 2)
-        .clamp(priceRect.left, math.max(priceRect.left, priceRect.right - tp.width))
+        .clamp(
+          priceRect.left,
+          math.max(priceRect.left, priceRect.right - tp.width),
+        )
         .toDouble();
     if (cx >= lastLabelRight + 10.0) {
       tp.paint(canvas, Offset(cx, size.height - 15));
@@ -346,7 +371,10 @@ class MarketCandlestickChartPainter extends CustomPainter {
     const rightAxisWidth = 64.0;
     const bottomAxisHeight = 20.0;
     final hasVolume = showVolume && points.any((p) => (p.volume ?? 0) > 0);
-    final totalChartHeight = math.max(1.0, size.height - padTop - bottomAxisHeight);
+    final totalChartHeight = math.max(
+      1.0,
+      size.height - padTop - bottomAxisHeight,
+    );
     final priceHeight = hasVolume ? totalChartHeight * 0.78 : totalChartHeight;
     final priceRect = Rect.fromLTWH(
       padLeft,
@@ -355,7 +383,10 @@ class MarketCandlestickChartPainter extends CustomPainter {
       math.max(1.0, priceHeight),
     );
     final volumeTop = priceRect.bottom + 4;
-    final volumeHeight = math.max(0.0, size.height - bottomAxisHeight - volumeTop);
+    final volumeHeight = math.max(
+      0.0,
+      size.height - bottomAxisHeight - volumeTop,
+    );
 
     double rawMin = double.infinity;
     double rawMax = double.negativeInfinity;
@@ -379,7 +410,8 @@ class MarketCandlestickChartPainter extends CustomPainter {
     double yFor(double v) =>
         priceRect.bottom - ((v - minVal) / span) * priceRect.height;
 
-    final latestY = yFor(points.last.price).clamp(priceRect.top, priceRect.bottom);
+    final latestY = yFor(points.last.price)
+        .clamp(priceRect.top, priceRect.bottom);
     for (var i = 0; i <= 3; i++) {
       final y = priceRect.top + priceRect.height * i / 3;
       if (showGrid) {
@@ -415,12 +447,7 @@ class MarketCandlestickChartPainter extends CustomPainter {
     canvas.save();
     if (prog < 1.0) {
       canvas.clipRect(
-        Rect.fromLTWH(
-          priceRect.left,
-          0,
-          priceRect.width * prog,
-          size.height,
-        ),
+        Rect.fromLTWH(priceRect.left, 0, priceRect.width * prog, size.height),
       );
     }
 
@@ -479,7 +506,10 @@ class MarketCandlestickChartPainter extends CustomPainter {
           canvas.drawRRect(bodyRect, Paint()..color = color);
         }
 
-        if (hasVolume && (p.volume ?? 0) > 0 && maxVol > 0 && volumeHeight > 4) {
+        if (hasVolume &&
+            (p.volume ?? 0) > 0 &&
+            maxVol > 0 &&
+            volumeHeight > 4) {
           final vHeight = (p.volume! / maxVol) * volumeHeight;
           canvas.drawRect(
             Rect.fromLTWH(
@@ -493,8 +523,9 @@ class MarketCandlestickChartPainter extends CustomPainter {
         }
       } else {
         final prevPrice = i > 0 ? points[i - 1].price : p.price;
-        final color =
-            p.price >= prevPrice ? Colors.green.shade700 : Colors.red.shade700;
+        final color = p.price >= prevPrice
+            ? Colors.green.shade700
+            : Colors.red.shade700;
         canvas.drawCircle(Offset(cx, closeY), 3.0, Paint()..color = color);
       }
     }
@@ -595,7 +626,8 @@ class MarketLineChartPainter extends CustomPainter {
     double yFor(double v) =>
         priceRect.bottom - ((v - minVal) / span) * priceRect.height;
 
-    final latestY = yFor(points.last.price).clamp(priceRect.top, priceRect.bottom);
+    final latestY = yFor(points.last.price)
+        .clamp(priceRect.top, priceRect.bottom);
     for (var i = 0; i <= 3; i++) {
       final y = priceRect.top + priceRect.height * i / 3;
       if (showGrid) {
@@ -646,12 +678,7 @@ class MarketLineChartPainter extends CustomPainter {
     canvas.save();
     if (prog < 1.0) {
       canvas.clipRect(
-        Rect.fromLTWH(
-          priceRect.left,
-          0,
-          priceRect.width * prog,
-          size.height,
-        ),
+        Rect.fromLTWH(priceRect.left, 0, priceRect.width * prog, size.height),
       );
     }
 
@@ -781,12 +808,13 @@ class MarketRsiChartPainter extends CustomPainter {
         Offset(rect.left, y),
         Offset(rect.right, y),
         Paint()
-          ..color = (level == 70
-                  ? Colors.red
-                  : level == 30
-                  ? Colors.green
-                  : gridColor)
-              .withValues(alpha: 0.5)
+          ..color =
+              (level == 70
+                      ? Colors.red
+                      : level == 30
+                      ? Colors.green
+                      : gridColor)
+                  .withValues(alpha: 0.5)
           ..strokeWidth = 0.8,
       );
       _drawChartText(
@@ -891,12 +919,7 @@ class MarketMacdChartPainter extends CustomPainter {
         labelColor,
       );
     }
-    _drawChartText(
-      canvas,
-      '0',
-      Offset(rect.right + 6, zeroY - 6),
-      labelColor,
-    );
+    _drawChartText(canvas, '0', Offset(rect.right + 6, zeroY - 6), labelColor);
     if ((rect.bottom - zeroY).abs() >= 14.0) {
       _drawChartText(
         canvas,
@@ -995,7 +1018,9 @@ class MarketBarChartPainter extends CustomPainter {
       final barProg = ChartMath.staggeredBarProgress(prog, i, values.length);
       final height = maxValue <= 0
           ? 0.0
-          : (values[i] / maxValue).clamp(0.0, 1.0) * (size.height - 8) * barProg;
+          : (values[i] / maxValue).clamp(0.0, 1.0) *
+                (size.height - 8) *
+                barProg;
       final rect = Rect.fromLTWH(
         i * slot + slot * .15,
         size.height - math.max(2.0, height),
@@ -1065,7 +1090,10 @@ class MarketMovementChartPainter extends CustomPainter {
     for (var i = 0; i < values.length; i++) {
       final value = values[i];
       final barProg = ChartMath.staggeredBarProgress(prog, i, values.length);
-      final height = (value.abs() / safeMax).clamp(0.0, 1.0) * (size.height * .42) * barProg;
+      final height =
+          (value.abs() / safeMax).clamp(0.0, 1.0) *
+          (size.height * .42) *
+          barProg;
       final rect = Rect.fromLTWH(
         i * slot + slot * .12,
         value >= 0 ? middle - height : middle,
@@ -1125,8 +1153,8 @@ class MarketComparisonLegend extends StatelessWidget {
                 width: 9,
                 height: 9,
                 decoration: BoxDecoration(
-                  color: marketComparisonColors[
-                      i % marketComparisonColors.length],
+                  color:
+                      marketComparisonColors[i % marketComparisonColors.length],
                   shape: BoxShape.circle,
                 ),
               ),
@@ -1201,6 +1229,7 @@ class MarketComparisonChartPainter extends CustomPainter {
         rect.bottom - (values[i] - minValue) / span * rect.height,
       );
       for (var i = 1; i < values.length; i++) {
+        if (!values[i - 1].isFinite || !values[i].isFinite) continue;
         final a = at(i - 1);
         final b = at(i);
         canvas.drawLine(
@@ -1213,7 +1242,9 @@ class MarketComparisonChartPainter extends CustomPainter {
             ..strokeCap = StrokeCap.round,
         );
       }
-      if (selectedIndex != null && selectedIndex! < values.length) {
+      if (selectedIndex != null &&
+          selectedIndex! < values.length &&
+          values[selectedIndex!].isFinite) {
         final selected = at(selectedIndex!);
         canvas.drawLine(
           Offset(selected.dx, rect.top),
