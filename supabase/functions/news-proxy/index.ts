@@ -2,6 +2,29 @@ const allowedOrigins = new Set(['https://pranavagrawalll.github.io']);
 const rateWindows = new Map<string, { startedAt: number; count: number }>();
 const maxFeedBytes = 1_000_000;
 
+function recordHealth(statusCode: number, latencyMs: number): void {
+  const url = Deno.env.get('SUPABASE_URL');
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!url || !key) return;
+  const status = statusCode >= 500 ? 'error' : statusCode >= 400 ? 'warning' : 'ok';
+  void fetch(`${url}/rest/v1/system_health_logs`, {
+    method: 'POST',
+    headers: {
+      'apikey': key,
+      'Authorization': `Bearer ${key}`,
+      'Content-Type': 'application/json',
+      'Prefer': 'return=minimal',
+    },
+    body: JSON.stringify({
+      service_name: 'news-proxy',
+      status,
+      latency_ms: latencyMs,
+      message: `HTTP ${statusCode}`,
+      meta: { http_status: statusCode },
+    }),
+  }).catch(() => {});
+}
+
 const feeds = [
   {
     category: 'RBI / Policy',
@@ -213,7 +236,7 @@ async function fetchFeed(feed: (typeof feeds)[number]) {
   }
 }
 
-Deno.serve(async (request) => {
+async function handleNewsRequest(request: Request): Promise<Response> {
   const origin = request.headers.get('origin');
   const cors = corsHeaders(origin);
   if (origin && !originAllowed(origin)) {
@@ -242,4 +265,11 @@ Deno.serve(async (request) => {
   }
   cors.set('Cache-Control', 'public, max-age=300');
   return jsonResponse(200, { items, fetchedAt: new Date().toISOString() }, cors);
+}
+
+Deno.serve(async (request) => {
+  const startedAt = performance.now();
+  const response = await handleNewsRequest(request);
+  recordHealth(response.status, Math.round(performance.now() - startedAt));
+  return response;
 });

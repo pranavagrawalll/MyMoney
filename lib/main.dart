@@ -8,6 +8,7 @@ import 'package:mymoney/features/account/widgets/account_screen.dart';
 import 'package:mymoney/features/account/widgets/global_account_avatar.dart';
 import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/features/auth/services/auth_service.dart';
+import 'package:mymoney/features/config/app_remote_config.dart';
 import 'package:mymoney/features/news/services/finance_news_preferences.dart';
 import 'package:mymoney/features/news/widgets/finance_news_screen.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
@@ -78,6 +79,7 @@ class MyMoneyApp extends StatefulWidget {
 
 class _MyMoneyAppState extends State<MyMoneyApp> {
   final ThemeController controller = ThemeController();
+  final AppRemoteConfig _remoteConfig = AppRemoteConfig.instance;
   late final AuthService _authService =
       widget.authService ?? AuthService.instance;
   String? _loadedScopeAccountId;
@@ -91,6 +93,7 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
 
   Future<void> _bootstrap() async {
     AppDatabase.setEnforceAccountScope(true);
+    await _remoteConfig.load();
     if (!_authService.isInitialized) {
       await _authService.initialize();
     }
@@ -110,7 +113,7 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: Listenable.merge([controller, _authService]),
+      animation: Listenable.merge([controller, _authService, _remoteConfig]),
       builder: (context, _) {
         final palette = controller.paletteFor(0);
         final activeAccount = _authService.currentAccount;
@@ -131,6 +134,11 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
             key: ValueKey('main_${activeAccount.id}'),
             controller: controller,
             authService: _authService,
+          );
+        }
+        if (_remoteConfig.isLoaded && !_remoteConfig.publicSiteLive) {
+          homeWidget = MaintenanceScreen(
+            message: _remoteConfig.maintenanceMessage,
           );
         }
 
@@ -181,6 +189,37 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
   }
 }
 
+class MaintenanceScreen extends StatelessWidget {
+  const MaintenanceScreen({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xfff7faf8),
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.account_balance_wallet_rounded, size: 52, color: Color(0xff064635)),
+              const SizedBox(height: 20),
+              Text('MyMoney', style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: const Color(0xff064635), fontWeight: FontWeight.w700)),
+              const SizedBox(height: 12),
+              Text('We’ll be back soon', style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
+              const SizedBox(height: 8),
+              Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Colors.black54)),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 class MainScreen extends StatefulWidget {
   final ThemeController controller;
   final AuthService? authService;
@@ -197,6 +236,9 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
+  AppRemoteConfig get _remoteConfig => AppRemoteConfig.instance;
+  bool get _newsEnabled =>
+      _newsPreferences.enabled && _remoteConfig.financeNewsEnabled;
   AuthService get _authService => widget.authService ?? AuthService.instance;
   CloudSyncService get _cloudSyncService =>
       widget.cloudSyncService ?? CloudSyncService.instance;
@@ -280,11 +322,11 @@ class _MainScreenState extends State<MainScreen> {
   static const int _newsTabIndex = 5;
 
   int get _moreTabIndex =>
-      _newsPreferences.enabled ? _newsTabIndex + 1 : _newsTabIndex;
+      _newsEnabled ? _newsTabIndex + 1 : _newsTabIndex;
 
   List<({IconData icon, String label})> get _navigationItems => [
     ..._baseNavigationItems,
-    if (_newsPreferences.enabled)
+    if (_newsEnabled)
       (icon: Icons.newspaper_rounded, label: 'News'),
     (icon: Icons.grid_view_rounded, label: 'More'),
   ];
@@ -292,8 +334,9 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void initState() {
     super.initState();
-    _lastNewsEnabled = _newsPreferences.enabled;
+    _lastNewsEnabled = _newsEnabled;
     _newsPreferences.addListener(_onNewsPreferenceChanged);
+    _remoteConfig.addListener(_onNewsPreferenceChanged);
     unawaited(
       _newsPreferences.load(accountId: _authService.currentAccount?.id),
     );
@@ -311,7 +354,7 @@ class _MainScreenState extends State<MainScreen> {
 
   void _onNewsPreferenceChanged() {
     if (!mounted) return;
-    final newsEnabled = _newsPreferences.enabled;
+    final newsEnabled = _newsEnabled;
     setState(() {
       if (_lastNewsEnabled != newsEnabled) {
         if (newsEnabled && selectedIndex == _newsTabIndex) {
@@ -394,7 +437,9 @@ class _MainScreenState extends State<MainScreen> {
 
   void _openLiveMarketsFromHome() {
     setState(() {
-      _investmentInitialSectionMode = 'Market Watch';
+      _investmentInitialSectionMode = _remoteConfig.marketWatchEnabled
+          ? 'Market Watch'
+          : 'Portfolio';
       _investmentSearchSeed = null;
       _investmentNavigationRequestId++;
       selectedIndex = 3;
@@ -414,6 +459,7 @@ class _MainScreenState extends State<MainScreen> {
     }
     _txDetectorSub?.cancel();
     _newsPreferences.removeListener(_onNewsPreferenceChanged);
+    _remoteConfig.removeListener(_onNewsPreferenceChanged);
     _cloudSyncService.removeListener(_onCloudSyncChanged);
     super.dispose();
   }
@@ -1730,7 +1776,7 @@ class _MainScreenState extends State<MainScreen> {
         icon: Icons.lightbulb_outline_rounded,
         label: 'Suggestions',
       ),
-      if (_newsPreferences.enabled)
+      if (_newsEnabled)
         const VideoSidebarNavItem(icon: Icons.newspaper_rounded, label: 'News'),
       const VideoSidebarNavItem(icon: Icons.grid_view_rounded, label: 'More'),
     ];
@@ -1860,6 +1906,7 @@ class _MainScreenState extends State<MainScreen> {
       ),
       InvestmentScreen(
         onChanged: _loadFinanceData,
+        marketWatchEnabled: _remoteConfig.marketWatchEnabled,
         initialSectionMode: _investmentInitialSectionMode,
         initialSearchQuery: _investmentSearchSeed,
         navigationRequestId: _investmentNavigationRequestId,
@@ -1880,7 +1927,7 @@ class _MainScreenState extends State<MainScreen> {
         },
         onOpenTerms: _openTermsScreen,
       ),
-      if (_newsPreferences.enabled) const FinanceNewsScreen(),
+      if (_newsEnabled) const FinanceNewsScreen(),
       MoreScreen(
         palette: palette,
         currentAccount: _authService.currentAccount,
@@ -1889,7 +1936,11 @@ class _MainScreenState extends State<MainScreen> {
         onOpenTerms: _openTermsScreen,
         onOpenAssistant: _openFinanceAssistant,
         onOpenNews: () {
-          if (_newsPreferences.enabled) {
+          if (!_remoteConfig.financeNewsEnabled) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Finance News is temporarily unavailable.')),
+            );
+          } else if (_newsPreferences.enabled) {
             _selectTab(_newsTabIndex);
           } else {
             Navigator.of(context).push(

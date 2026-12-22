@@ -6,6 +6,29 @@ const allowedOrigins = new Set([
 const rateWindows = new Map<string, { startedAt: number; count: number }>();
 const maxBodyBytes = 5 * 1024 * 1024;
 
+function recordHealth(statusCode: number, latencyMs: number): void {
+  const url = Deno.env.get('SUPABASE_URL');
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!url || !key) return;
+  const status = statusCode >= 500 ? 'error' : statusCode >= 400 ? 'warning' : 'ok';
+  void fetch(`${url}/rest/v1/system_health_logs`, {
+    method: 'POST',
+    headers: {
+      'apikey': key,
+      'Authorization': `Bearer ${key}`,
+      'Content-Type': 'application/json',
+      'Prefer': 'return=minimal',
+    },
+    body: JSON.stringify({
+      service_name: 'market-proxy',
+      status,
+      latency_ms: latencyMs,
+      message: `HTTP ${statusCode}`,
+      meta: { http_status: statusCode },
+    }),
+  }).catch(() => {});
+}
+
 function originAllowed(origin: string): boolean {
   if (allowedOrigins.has(origin)) return true;
   return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
@@ -135,7 +158,7 @@ async function readLimitedBody(response: Response): Promise<Uint8Array | null> {
   return body;
 }
 
-Deno.serve(async (request) => {
+async function handleMarketRequest(request: Request): Promise<Response> {
   const origin = request.headers.get('origin');
   const cors = corsHeaders(origin);
   if (origin && !originAllowed(origin)) {
@@ -189,4 +212,11 @@ Deno.serve(async (request) => {
   } finally {
     clearTimeout(timeout);
   }
+}
+
+Deno.serve(async (request) => {
+  const startedAt = performance.now();
+  const response = await handleMarketRequest(request);
+  recordHealth(response.status, Math.round(performance.now() - startedAt));
+  return response;
 });
