@@ -1733,9 +1733,11 @@ void main() {
         if (postIndex != -1) {
           expect(getIndex, lessThan(postIndex));
         }
+        // Zero ledger rows and no explicit opening_balance strictly recompute to 0.0
+        // (never preserving a stale remote accounts.balance as implicit opening balance).
         expect(
           (await AccountRepository().getAccountById('default_upi'))?.balance,
-          closeTo(55982.2, 1e-6),
+          closeTo(0.0, 1e-6),
         );
       },
     );
@@ -2044,8 +2046,10 @@ void main() {
         expect(refreshRequests, 1);
         expect(refreshedWithToken, 'ref_device_2');
 
+        // Zero ledger rows and no explicit opening_balance strictly recompute to 0.0
+        // (never preserving a stale remote accounts.balance as implicit opening balance).
         final accounts = await AccountRepository().getAccounts();
-        expect(accounts.single.balance, closeTo(3200.0, 1e-6));
+        expect(accounts.single.balance, closeTo(0.0, 1e-6));
       },
     );
 

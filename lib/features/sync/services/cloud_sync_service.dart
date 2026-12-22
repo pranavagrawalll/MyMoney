@@ -587,7 +587,6 @@ class CloudSyncService extends ChangeNotifier {
 
       final remoteByTableAndId = <String, Map<String, Map<String, dynamic>>>{};
       final pulledFromRemoteKeys = <String>{};
-      final newlySyncedAccounts = <({String id, double balance})>[];
       await db.transaction((txn) async {
         for (final entry in pullResults) {
           final table = entry.table;
@@ -624,12 +623,6 @@ class CloudSyncService extends ChangeNotifier {
                 clean,
                 conflictAlgorithm: ConflictAlgorithm.replace,
               );
-              if (table == 'accounts') {
-                newlySyncedAccounts.add((
-                  id: id,
-                  balance: (clean['balance'] as num?)?.toDouble() ?? 0.0,
-                ));
-              }
               recordLocalDataChange();
               pulled++;
             } else {
@@ -637,67 +630,14 @@ class CloudSyncService extends ChangeNotifier {
               final isSeededDefaultAccount =
                   isFirstSync &&
                   table == 'accounts' &&
-                  const {
-                    'default_cash',
-                    'default_card',
-                    'default_upi',
-                  }.contains(id) &&
+                  AccountRepository.starterAccountIds.contains(id) &&
                   (localRow['balance'] as num?)?.toDouble() == 0;
               if (isSeededDefaultAccount || _shouldRemoteWin(localRow, clean)) {
                 await txn.update(table, clean, where: 'id = ?', whereArgs: [id]);
-                if (table == 'accounts' && isSeededDefaultAccount) {
-                  newlySyncedAccounts.add((
-                    id: id,
-                    balance: (clean['balance'] as num?)?.toDouble() ?? 0.0,
-                  ));
-                }
                 pulledFromRemoteKeys.add('$table:$id');
                 recordLocalDataChange();
                 pulled++;
               }
-            }
-          }
-        }
-
-        // Preserve remote opening balance on first-sync / new-device accounts
-        // only when the account has zero ledger history (active, trashed, or
-        // pending permanent deletion in sync_queue).
-        final hasQueuedDeletes =
-            newlySyncedAccounts.isNotEmpty &&
-            (await txn.rawQuery(
-              'SELECT 1 FROM sync_queue LIMIT 1',
-            )).isNotEmpty;
-        if (!hasQueuedDeletes) {
-          for (final acc in newlySyncedAccounts) {
-            final hasTx = (await txn.rawQuery(
-              'SELECT 1 FROM finance_transactions WHERE account_id = ? LIMIT 1',
-              [acc.id],
-            )).isNotEmpty;
-            final hasInv =
-                !hasTx &&
-                (await txn.rawQuery(
-                  'SELECT 1 FROM investment_transactions WHERE account_id = ? LIMIT 1',
-                  [acc.id],
-                )).isNotEmpty;
-            final hasTrf =
-                !hasTx &&
-                !hasInv &&
-                (await txn.rawQuery(
-                  'SELECT 1 FROM transfers WHERE from_account_id = ? OR to_account_id = ? LIMIT 1',
-                  [acc.id, acc.id],
-                )).isNotEmpty;
-            if (!hasTx && !hasInv && !hasTrf) {
-              await txn.insert(
-                'app_settings',
-                {
-                  'setting_key':
-                      '${AccountRepository.openingBalanceSettingPrefix}${acc.id}',
-                  'setting_value':
-                      AccountRepository.roundCurrency(acc.balance).toString(),
-                  'updated_at': DateTime.now().toIso8601String(),
-                },
-                conflictAlgorithm: ConflictAlgorithm.replace,
-              );
             }
           }
         }
@@ -801,7 +741,17 @@ class CloudSyncService extends ChangeNotifier {
           }
 
           final remoteRow = remoteMap[id];
-          if (remoteRow != null &&
+          final forcePushCorrectedAccount =
+              table == 'accounts' &&
+              remoteRow != null &&
+              row['deleted_at'] == null &&
+              (((row['balance'] as num?)?.toDouble() ?? 0.0) -
+                      ((remoteRow['balance'] as num?)?.toDouble() ?? 0.0))
+                  .abs() >
+                  0.001;
+
+          if (!forcePushCorrectedAccount &&
+              remoteRow != null &&
               (_shouldRemoteWin(row, remoteRow) ||
                   (pulledFromRemoteKeys.contains('$table:$id') &&
                       removedDuplicateTransactions == 0 &&
@@ -833,6 +783,19 @@ class CloudSyncService extends ChangeNotifier {
             if (copy[tsCol] != null) {
               copy[tsCol] = _toUtcIso(copy[tsCol].toString());
             }
+          }
+          if (forcePushCorrectedAccount) {
+            final localUpdated = _parseUtc(copy['updated_at']);
+            final remoteUpdated = _parseUtc(remoteRow['updated_at']);
+            final nowUtc = DateTime.now().toUtc();
+            var bump = nowUtc;
+            if (remoteUpdated != null && !bump.isAfter(remoteUpdated)) {
+              bump = remoteUpdated.add(const Duration(milliseconds: 1));
+            }
+            if (localUpdated != null && localUpdated.isAfter(bump)) {
+              bump = localUpdated;
+            }
+            copy['updated_at'] = bump.toIso8601String();
           }
           payload.add(copy);
         }
