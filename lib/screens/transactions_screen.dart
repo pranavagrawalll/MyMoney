@@ -1,8 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/models/finance_account.dart';
+import 'package:mymoney/models/refund_record.dart';
 import 'package:mymoney/models/ui_transaction.dart';
+import 'package:mymoney/repositories/refund_repository.dart';
 import 'package:mymoney/screens/calendar_screen.dart';
+import 'package:mymoney/services/duplicate_detection_service.dart';
+import 'package:mymoney/services/notification_transaction_parser.dart';
 import 'package:mymoney/theme/app_theme.dart';
+import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/utils/transaction_selection_logic.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/transaction_tile.dart';
@@ -23,6 +28,8 @@ class TransactionsScreen extends StatefulWidget {
   final Future<void> Function(Transaction) onDeleteTransaction;
   final Future<void> Function(List<String> ids) onDeleteManyTransactions;
   final String? initialSearchQuery;
+  final VoidCallback? onOpenRefunds;
+  final RefundRepository? refundRepository;
 
   const TransactionsScreen({
     super.key,
@@ -41,6 +48,8 @@ class TransactionsScreen extends StatefulWidget {
     required this.onDeleteTransaction,
     required this.onDeleteManyTransactions,
     this.initialSearchQuery,
+    this.onOpenRefunds,
+    this.refundRepository,
   });
 
   @override
@@ -61,6 +70,281 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   String? _amountPresetLabel;
   bool _selectionMode = false;
   final Set<String> _selectedIds = {};
+  List<RefundRecord> _refundRecords = const [];
+  Set<String> _dismissedDupGroups = const {};
+  Set<String> _dismissedCreditMatches = const {};
+
+  RefundRepository get _refundRepo =>
+      widget.refundRepository ?? RefundRepository();
+
+  Future<void> _loadDuplicateContext() async {
+    try {
+      final results = await Future.wait([
+        _refundRepo.getRefunds(),
+        DuplicateDetectionService.loadDismissedGroups(),
+        DuplicateDetectionService.loadDismissedCreditMatches(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _refundRecords = results[0] as List<RefundRecord>;
+        _dismissedDupGroups = results[1] as Set<String>;
+        _dismissedCreditMatches = results[2] as Set<String>;
+      });
+    } catch (_) {
+      // Safe no-op in isolated widget tests without an initialized DB.
+    }
+  }
+
+  Future<void> _trackDuplicateAsRefund({
+    required Transaction transaction,
+    String? groupId,
+    String detectionSource = 'auto_detect',
+    int extraCount = 1,
+  }) async {
+    final now = DateTime.now();
+    final record = RefundRecord(
+      id: 'dup_ref_${now.microsecondsSinceEpoch}',
+      source: transaction.title,
+      reason: 'Duplicate charge refund ($extraCount extra deduction)',
+      expectedAmount: transaction.amount * extraCount,
+      blockedDate: transaction.date,
+      expectedEtaDate: transaction.date.add(
+        const Duration(days: RefundRecord.defaultDuplicateEtaDays),
+      ),
+      refundType: RefundRecord.typeDuplicateCharge,
+      sourceTransactionId: transaction.id,
+      utrRef: NotificationTransactionParser.extractUtrRef(transaction.title),
+      detectionSource: detectionSource,
+      duplicateGroupId: groupId ?? 'manual_${transaction.id}',
+      notes: 'Auto-created from MyMoney Duplicate Charge Tracker.',
+    );
+    await _refundRepo.addRefund(record);
+    await _loadDuplicateContext();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Tracking ${CurrencyFormatter.format(record.expectedAmount, currency: widget.currency)} duplicate refund (ETA 7 days).',
+        ),
+        action: widget.onOpenRefunds != null
+            ? SnackBarAction(
+                label: 'View',
+                onPressed: widget.onOpenRefunds!,
+              )
+            : null,
+      ),
+    );
+  }
+
+  Future<void> _markRefundMatched(RefundCreditMatchAlert match) async {
+    final updated = match.pendingRefund.copyWith(
+      status: 'received',
+      receivedDate: match.creditTransaction.date,
+      actualReceivedAmount: match.creditTransaction.amount,
+    );
+    await _refundRepo.updateRefund(updated);
+    await _loadDuplicateContext();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Marked ${match.pendingRefund.source} refund (${CurrencyFormatter.format(match.creditTransaction.amount, currency: widget.currency)}) as Refunded.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _dismissDuplicateAlert(String groupId) async {
+    await DuplicateDetectionService.dismissGroup(groupId);
+    if (!mounted) return;
+    setState(() {
+      _dismissedDupGroups = {..._dismissedDupGroups, groupId};
+    });
+  }
+
+  Future<void> _dismissCreditMatch(RefundCreditMatchAlert match) async {
+    await DuplicateDetectionService.dismissCreditMatch(
+      match.pendingRefund.id,
+      match.creditTransaction.id,
+    );
+    if (!mounted) return;
+    setState(() {
+      _dismissedCreditMatches = {
+        ..._dismissedCreditMatches,
+        '${match.pendingRefund.id}:${match.creditTransaction.id}',
+      };
+    });
+  }
+
+  List<Widget> _buildDuplicateAndRefundBanners(BuildContext context) {
+    if (widget.allTransactions.isEmpty && _refundRecords.isEmpty) {
+      return const [];
+    }
+    final trackedTxIds = _refundRecords
+        .where((r) => r.sourceTransactionId != null)
+        .map((r) => r.sourceTransactionId!)
+        .toSet();
+    final dupAlerts = DuplicateDetectionService.detectLedgerDuplicates(
+      widget.allTransactions,
+      dismissedGroupIds: _dismissedDupGroups,
+      alreadyTrackedTxIds: trackedTxIds,
+    );
+    final creditMatches = DuplicateDetectionService.detectRefundCreditMatches(
+      transactions: widget.allTransactions,
+      refunds: _refundRecords,
+      dismissedMatchKeys: _dismissedCreditMatches,
+    );
+    final widgets = <Widget>[];
+    final theme = Theme.of(context);
+
+    for (final match in creditMatches.take(2)) {
+      widgets.add(
+        Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFF10B981).withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: const Color(0xFF10B981).withValues(alpha: 0.35),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.check_circle_outline_rounded,
+                    color: Color(0xFF059669),
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Looks like your pending ${CurrencyFormatter.format(match.pendingRefund.expectedAmount, currency: widget.currency)} duplicate refund arrived. Mark as Refunded?',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  FilledButton.tonal(
+                    onPressed: () => _markRefundMatched(match),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF059669),
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(0, 40),
+                    ),
+                    child: const Text('Mark Refunded'),
+                  ),
+                  TextButton(
+                    onPressed: () => _dismissCreditMatch(match),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                    ),
+                    child: const Text('Dismiss'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    for (final alert in dupAlerts.take(2)) {
+      widgets.add(
+        Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF59E0B).withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: const Color(0xFFF59E0B).withValues(alpha: 0.4),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.warning_amber_rounded,
+                    color: Color(0xFFB45309),
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Possible duplicate charge: ${CurrencyFormatter.format(alert.singleAmount, currency: widget.currency)} deducted ${alert.occurrenceCount == 2 ? 'twice' : 'multiple times'}. Track extra charge as Refund Pending?',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${alert.merchant} · ${alert.reason}',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  FilledButton.tonal(
+                    onPressed: () => _trackDuplicateAsRefund(
+                      transaction: alert.extraTransactions.first,
+                      groupId: alert.groupId,
+                      extraCount: alert.extraTransactions.length,
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: widget.palette.accent,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(0, 40),
+                    ),
+                    child: Text(
+                      alert.isAmbiguous
+                          ? 'Charged twice (Track Refund)'
+                          : 'Track Refund',
+                    ),
+                  ),
+                  OutlinedButton(
+                    onPressed: () => _dismissDuplicateAlert(alert.groupId),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                    ),
+                    child: Text(
+                      alert.isAmbiguous ? 'Same payment (Merge)' : 'Dismiss',
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return widgets;
+  }
 
   @override
   void initState() {
@@ -70,6 +354,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       _searchQuery = q;
       _searchController.text = q;
     }
+    _loadDuplicateContext();
   }
 
   @override
@@ -80,6 +365,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       final q = widget.initialSearchQuery!.trim();
       _searchQuery = q;
       _searchController.text = q;
+    }
+    if (oldWidget.allTransactions.length != widget.allTransactions.length) {
+      _loadDuplicateContext();
     }
   }
 
@@ -962,6 +1250,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           ),
                           const SizedBox(height: 10),
                         ],
+                        ..._buildDuplicateAndRefundBanners(context),
                         if (widget.isLoading)
                           const Padding(
                             padding: EdgeInsets.symmetric(vertical: 48),
@@ -1058,6 +1347,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                 onToggleSelect: () => _toggleSelect(tx),
                                 onEditEmergency: () =>
                                     widget.onEditEmergency(tx),
+                                onFlagDuplicate: () => _trackDuplicateAsRefund(
+                                  transaction: tx,
+                                  detectionSource: 'manual',
+                                ),
                                 onDelete: () => widget.onDeleteTransaction(tx),
                               ),
                             ),

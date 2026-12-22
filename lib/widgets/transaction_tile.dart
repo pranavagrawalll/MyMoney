@@ -15,6 +15,7 @@ class TransactionTile extends StatelessWidget {
   final bool isCollapsed;
   final VoidCallback? onToggleSelect;
   final VoidCallback? onEditEmergency;
+  final VoidCallback? onFlagDuplicate;
   final VoidCallback? onDelete;
 
   const TransactionTile({
@@ -28,6 +29,7 @@ class TransactionTile extends StatelessWidget {
     this.isCollapsed = false,
     this.onToggleSelect,
     this.onEditEmergency,
+    this.onFlagDuplicate,
     this.onDelete,
   });
 
@@ -274,6 +276,8 @@ class TransactionTile extends StatelessWidget {
                 onSelected: (value) {
                   if (value == 'edit' && transaction.isEmergency) {
                     onEditEmergency?.call();
+                  } else if (value == 'duplicate') {
+                    onFlagDuplicate?.call();
                   } else if (value == 'delete') {
                     onDelete?.call();
                   }
@@ -289,6 +293,25 @@ class TransactionTile extends StatelessWidget {
                           Flexible(
                             child: Text(
                               'Edit emergency payment',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (onFlagDuplicate != null &&
+                      !transaction.isIncome &&
+                      !transaction.isTransfer &&
+                      !transaction.isInvestment)
+                    const PopupMenuItem<String>(
+                      value: 'duplicate',
+                      child: Row(
+                        children: [
+                          Icon(Icons.content_copy_rounded),
+                          SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              'Flag as Duplicate / Track Refund',
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),

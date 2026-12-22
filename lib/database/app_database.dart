@@ -66,7 +66,7 @@ class AppDatabase {
     _databasePathOverride = path;
   }
 
-  static const int _databaseVersion = 12;
+  static const int _databaseVersion = 13;
   static const String _databaseName = 'mymoney.db';
 
   static const String retentionSettingKey = 'trash_retention_days';
@@ -342,6 +342,12 @@ class AppDatabase {
         actual_received_amount REAL,
         status TEXT NOT NULL DEFAULT 'pending',
         notes TEXT,
+        refund_type TEXT NOT NULL DEFAULT 'general',
+        source_transaction_id TEXT,
+        expected_eta_date TEXT,
+        utr_ref TEXT,
+        detection_source TEXT,
+        duplicate_group_id TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         deleted_at TEXT
@@ -380,6 +386,7 @@ class AppDatabase {
         payment_mode TEXT NOT NULL,
         detected_at TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'pending',
+        utr_ref TEXT,
         created_at TEXT NOT NULL
       )
     ''');
@@ -485,6 +492,11 @@ class AppDatabase {
     batch.execute('''
       CREATE INDEX idx_refund_trackers_status_date
       ON refund_trackers(status, blocked_date, deleted_at)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_refund_trackers_type_status
+      ON refund_trackers(refund_type, status, deleted_at)
     ''');
 
     batch.execute('''
@@ -818,6 +830,63 @@ class AppDatabase {
         CREATE INDEX IF NOT EXISTS idx_coins_ledger_fp
         ON coins_ledger(bill_fingerprint)
       ''');
+    }
+
+    if (oldVersion < 13) {
+      final refundCols = await db.rawQuery(
+        'PRAGMA table_info(refund_trackers)',
+      );
+      final existingRefundCols = refundCols
+          .map((row) => row['name']?.toString())
+          .whereType<String>()
+          .toSet();
+      if (!existingRefundCols.contains('refund_type')) {
+        await db.execute(
+          "ALTER TABLE refund_trackers ADD COLUMN refund_type TEXT NOT NULL DEFAULT 'general'",
+        );
+      }
+      if (!existingRefundCols.contains('source_transaction_id')) {
+        await db.execute(
+          'ALTER TABLE refund_trackers ADD COLUMN source_transaction_id TEXT',
+        );
+      }
+      if (!existingRefundCols.contains('expected_eta_date')) {
+        await db.execute(
+          'ALTER TABLE refund_trackers ADD COLUMN expected_eta_date TEXT',
+        );
+      }
+      if (!existingRefundCols.contains('utr_ref')) {
+        await db.execute(
+          'ALTER TABLE refund_trackers ADD COLUMN utr_ref TEXT',
+        );
+      }
+      if (!existingRefundCols.contains('detection_source')) {
+        await db.execute(
+          'ALTER TABLE refund_trackers ADD COLUMN detection_source TEXT',
+        );
+      }
+      if (!existingRefundCols.contains('duplicate_group_id')) {
+        await db.execute(
+          'ALTER TABLE refund_trackers ADD COLUMN duplicate_group_id TEXT',
+        );
+      }
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_refund_trackers_type_status
+        ON refund_trackers(refund_type, status, deleted_at)
+      ''');
+
+      final detCols = await db.rawQuery(
+        'PRAGMA table_info(detected_notifications)',
+      );
+      final existingDetCols = detCols
+          .map((row) => row['name']?.toString())
+          .whereType<String>()
+          .toSet();
+      if (!existingDetCols.contains('utr_ref')) {
+        await db.execute(
+          'ALTER TABLE detected_notifications ADD COLUMN utr_ref TEXT',
+        );
+      }
     }
   }
 

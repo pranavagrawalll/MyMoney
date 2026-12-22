@@ -818,6 +818,14 @@ class CloudSyncService extends ChangeNotifier {
             copy.remove('bill_fingerprint');
             copy.remove('is_bill_scanned');
           }
+          if (table == 'refund_trackers') {
+            copy.remove('refund_type');
+            copy.remove('source_transaction_id');
+            copy.remove('expected_eta_date');
+            copy.remove('utr_ref');
+            copy.remove('detection_source');
+            copy.remove('duplicate_group_id');
+          }
           for (final tsCol in const [
             'created_at',
             'updated_at',
@@ -1129,7 +1137,13 @@ class CloudSyncService extends ChangeNotifier {
               k != 'bill_attachment_path' &&
               k != 'bill_attachment_name' &&
               k != 'bill_fingerprint' &&
-              k != 'is_bill_scanned',
+              k != 'is_bill_scanned' &&
+              k != 'refund_type' &&
+              k != 'source_transaction_id' &&
+              k != 'expected_eta_date' &&
+              k != 'utr_ref' &&
+              k != 'detection_source' &&
+              k != 'duplicate_group_id',
         )
         .toList()
       ..sort();

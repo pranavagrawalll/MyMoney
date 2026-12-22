@@ -13,7 +13,8 @@ class DetectedTransactionCandidate {
   final String category;
   final String paymentMethod;
   final DateTime detectedAt;
-  final String status; // 'pending' | 'auto_fed' | 'edited_saved' | 'ignored'
+  final String status; // 'pending' | 'auto_fed' | 'edited_saved' | 'ignored' | 'merged'
+  final String? utrRef;
 
   const DetectedTransactionCandidate({
     required this.id,
@@ -28,7 +29,44 @@ class DetectedTransactionCandidate {
     required this.paymentMethod,
     required this.detectedAt,
     this.status = 'pending',
+    this.utrRef,
   });
+
+  bool get isBankSms =>
+      NotificationTransactionParser.isBankSmsSource(sourcePackage, sourceApp);
+
+  bool get isUpiApp =>
+      NotificationTransactionParser.isUpiAppSource(sourcePackage, sourceApp);
+
+  DetectedTransactionCandidate copyWith({
+    String? sourceApp,
+    String? sourcePackage,
+    String? rawText,
+    double? amount,
+    bool? isIncome,
+    String? merchant,
+    String? category,
+    String? paymentMethod,
+    DateTime? detectedAt,
+    String? status,
+    String? utrRef,
+  }) {
+    return DetectedTransactionCandidate(
+      id: id,
+      dedupHash: dedupHash,
+      sourceApp: sourceApp ?? this.sourceApp,
+      sourcePackage: sourcePackage ?? this.sourcePackage,
+      rawText: rawText ?? this.rawText,
+      amount: amount ?? this.amount,
+      isIncome: isIncome ?? this.isIncome,
+      merchant: merchant ?? this.merchant,
+      category: category ?? this.category,
+      paymentMethod: paymentMethod ?? this.paymentMethod,
+      detectedAt: detectedAt ?? this.detectedAt,
+      status: status ?? this.status,
+      utrRef: utrRef ?? this.utrRef,
+    );
+  }
 
   Map<String, dynamic> toMap() {
     return {
@@ -42,6 +80,7 @@ class DetectedTransactionCandidate {
       'payment_mode': paymentMethod,
       'detected_at': detectedAt.toIso8601String(),
       'status': status,
+      'utr_ref': utrRef,
       'created_at': DateTime.now().toIso8601String(),
     };
   }
@@ -69,6 +108,9 @@ class DetectedTransactionCandidate {
           DateTime.tryParse(map['detected_at'] as String? ?? '') ??
           DateTime.now(),
       status: map['status'] as String? ?? 'pending',
+      utrRef:
+          (map['utr_ref'] as String?) ??
+          NotificationTransactionParser.extractUtrRef(raw),
     );
   }
 }
@@ -102,6 +144,54 @@ class NotificationTransactionParser {
     if (t.contains('bhim')) return 'BHIM';
     if (lower.contains('sms')) return 'Bank SMS';
     return 'Payment Alert';
+  }
+
+  static bool isBankSmsSource(String sourcePackage, String sourceApp) {
+    final pkg = sourcePackage.toLowerCase();
+    final app = sourceApp.toLowerCase();
+    return pkg == 'sms' ||
+        pkg.contains('sms') ||
+        app == 'bank sms' ||
+        app.contains('sms');
+  }
+
+  static bool isUpiAppSource(String sourcePackage, String sourceApp) {
+    final pkg = sourcePackage.toLowerCase();
+    final app = sourceApp.toLowerCase();
+    return pkg == 'com.phonepe.app' ||
+        pkg == 'com.google.android.apps.nbu.paisa.user' ||
+        pkg == 'net.one97.paytm' ||
+        pkg == 'in.org.npci.upiapp' ||
+        pkg == 'com.whatsapp' ||
+        app == 'phonepe' ||
+        app == 'gpay' ||
+        app == 'paytm' ||
+        app == 'bhim' ||
+        app == 'whatsapp pay';
+  }
+
+  static final List<RegExp> _utrPatterns = [
+    RegExp(
+      r'(?:upi\s*ref(?:\s*no\.?)?|utr(?:\s*no\.?)?|rrn(?:\s*no\.?)?|ref(?:\s*no\.?)?|txn\s*id|transaction\s*id)\s*[:#\-]?\s*([0-9]{10,16})\b',
+      caseSensitive: false,
+    ),
+    RegExp(
+      r'\b([0-9]{12})\b(?=.*?(?:upi|ref|utr|rrn|avl|bal))',
+      caseSensitive: false,
+    ),
+  ];
+
+  /// Extracts a 12-digit UPI Ref / UTR / RRN number from SMS or app alerts.
+  static String? extractUtrRef(String rawText) {
+    final clean = rawText.replaceAll(RegExp(r'\s+'), ' ').trim();
+    for (final pattern in _utrPatterns) {
+      final match = pattern.firstMatch(clean);
+      if (match != null) {
+        final ref = match.group(1)?.trim();
+        if (ref != null && ref.length >= 10) return ref;
+      }
+    }
+    return null;
   }
 
   static final RegExp _ignoreNoiseRegex = RegExp(
@@ -160,6 +250,7 @@ class NotificationTransactionParser {
       isIncome: isIncome,
     );
 
+    final utrRef = extractUtrRef(clean);
     final hash = buildDedupHash(
       sourcePackage: sourcePackage,
       amount: parsedAmt,
@@ -181,6 +272,7 @@ class NotificationTransactionParser {
       category: category,
       paymentMethod: paymentMethod,
       detectedAt: dt,
+      utrRef: utrRef,
     );
   }
 
