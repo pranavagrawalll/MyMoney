@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/widgets/mymoney_logo.dart';
 import 'package:mymoney/features/auth/services/auth_service.dart';
 import 'package:mymoney/features/auth/widgets/welcome_auth_screen.dart';
 import 'package:mymoney/widgets/app_animations.dart';
@@ -92,18 +93,11 @@ class _WelcomeSplashScreenState extends State<WelcomeSplashScreen>
                       children: [
                         Row(
                           children: [
-                            Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: accent,
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: Icon(
-                                Icons.account_balance_wallet_rounded,
-                                color: theme.colorScheme.onPrimary,
-                                size: 25,
-                              ),
+                            MyMoneyLogo(
+                              size: 48,
+                              borderRadiusRatio: 0.3,
+                              backgroundColor: accent,
+                              foregroundColor: theme.colorScheme.onPrimary,
                             ),
                             const SizedBox(width: 12),
                             Text(

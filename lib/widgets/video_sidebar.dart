@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/theme/app_theme.dart';
+import 'package:mymoney/widgets/mymoney_logo.dart';
 import 'package:mymoney/widgets/app_global_search.dart';
 import 'package:mymoney/widgets/theme_switch_button.dart';
 
@@ -175,10 +176,9 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                                 ),
                                 borderRadius: BorderRadius.circular(14),
                               ),
-                              child: const Icon(
-                                Icons.account_balance_wallet_rounded,
-                                color: Colors.white,
-                                size: 21,
+                              child: const MyMoneyLogo(
+                                size: 28,
+                                backgroundColor: Colors.transparent,
                               ),
                             ),
                             const SizedBox(height: 8),
@@ -229,10 +229,9 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                                     color: Colors.white.withValues(alpha: 0.24),
                                   ),
                                 ),
-                                child: const Icon(
-                                  Icons.account_balance_wallet_rounded,
-                                  color: Colors.white,
-                                  size: 19,
+                                child: const MyMoneyLogo(
+                                  size: 26,
+                                  backgroundColor: Colors.transparent,
                                 ),
                               ),
                               const SizedBox(width: 9),
