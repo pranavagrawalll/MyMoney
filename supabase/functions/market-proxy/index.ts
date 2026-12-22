@@ -72,6 +72,9 @@ function allowlistedPath(upstream: URL): boolean {
       /^\/\d{4}-\d{2}-\d{2}\.\.\d{4}-\d{2}-\d{2}$/.test(pathname)) &&
       searchParams.get('from') === 'USD' && searchParams.get('to') === 'INR';
   }
+  if (hostname === 'open.er-api.com') {
+    return pathname === '/v6/latest/USD';
+  }
   if (hostname === 'api.worldbank.org') {
     return pathname === '/v2/country/IND/indicator/FR.INR.DPST' &&
       searchParams.get('format') === 'json' &&
@@ -304,6 +307,231 @@ async function handleReferenceInterestRate(cors: Headers): Promise<Response> {
   }
 }
 
+type CopperPriceRow = {
+  asOfDate: string;
+  usdPerPound?: number;
+  usdPerTonne?: number;
+};
+
+type CopperFxSeries = { rates: Map<string, number>; source: string };
+
+function dateKey(value: Date): string {
+  return value.toISOString().slice(0, 10);
+}
+
+async function fetchYahooCopperRows(): Promise<CopperPriceRow[]> {
+  const now = new Date();
+  const start = new Date(now.getTime() - 5 * 366 * 24 * 60 * 60 * 1000);
+  const url = new URL('https://query1.finance.yahoo.com/v8/finance/chart/HG=F');
+  url.searchParams.set('period1', String(Math.floor(start.getTime() / 1000)));
+  url.searchParams.set('period2', String(Math.floor(now.getTime() / 1000)));
+  url.searchParams.set('interval', '1d');
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(8_000),
+    headers: {
+      'Accept': 'application/json',
+      'User-Agent': 'MyMoneyMarketReference/1.0',
+    },
+  });
+  if (!response.ok) throw new Error(`Yahoo Finance returned HTTP ${response.status}.`);
+  const payload = await response.json();
+  const first = payload?.chart?.result?.[0];
+  const timestamps = first?.timestamp;
+  const closes = first?.indicators?.quote?.[0]?.close;
+  if (!Array.isArray(timestamps) || !Array.isArray(closes)) {
+    throw new Error('Yahoo Finance HG=F returned no daily close history.');
+  }
+  const rows: CopperPriceRow[] = [];
+  for (let index = 0; index < timestamps.length && index < closes.length; index++) {
+    const timestamp = timestamps[index];
+    const close = closes[index];
+    if (typeof timestamp !== 'number' || typeof close !== 'number' ||
+      !Number.isFinite(close) || close <= 0) continue;
+    rows.push({
+      asOfDate: dateKey(new Date(timestamp * 1000)),
+      usdPerPound: close,
+    });
+  }
+  if (rows.length === 0) throw new Error('Yahoo Finance HG=F returned no valid closes.');
+  return rows;
+}
+
+function parseWestmetallRows(html: string): CopperPriceRow[] {
+  const rows: CopperPriceRow[] = [];
+  const monthNumbers: Record<string, string> = {
+    jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
+    jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
+  };
+  for (const row of html.matchAll(/<tr\b[^>]*>(.*?)<\/tr>/gis)) {
+    const cells = [...row[1].matchAll(/<t[dh]\b[^>]*>(.*?)<\/t[dh]>/gis)]
+      .map((cell) => cell[1].replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').trim());
+    if (cells.length < 2) continue;
+    const dateText = cells[0].replace(/\s+/g, ' ').trim();
+    const monthMatch = /^(\d{1,2})\.?\s+([A-Za-z]{3,9})\.?\s+(\d{4})$/.exec(dateText);
+    const numericMatch = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(dateText);
+    let asOfDate: string | null = null;
+    if (monthMatch) {
+      const month = monthNumbers[monthMatch[2].slice(0, 3).toLowerCase()];
+      if (month) asOfDate = `${monthMatch[3]}-${month}-${monthMatch[1].padStart(2, '0')}`;
+    } else if (numericMatch) {
+      asOfDate = `${numericMatch[3]}-${numericMatch[2].padStart(2, '0')}-${numericMatch[1].padStart(2, '0')}`;
+    }
+    const usdPerTonne = Number(cells[1].replace(/[^\d.,-]/g, '').replace(/,(?=\d{3}(?:\D|$))/g, ''));
+    if (asOfDate && Number.isFinite(usdPerTonne) && usdPerTonne > 0) {
+      rows.push({ asOfDate, usdPerTonne });
+    }
+  }
+  return rows;
+}
+
+async function fetchWestmetallCopperRows(): Promise<CopperPriceRow[]> {
+  const response = await fetch(
+    'https://www.westmetall.com/en/markdaten.php?action=table&field=LME_Cu_cash',
+    {
+      signal: AbortSignal.timeout(8_000),
+      headers: {
+        'Accept': 'text/html,application/xhtml+xml,*/*;q=0.8',
+        'User-Agent': 'MyMoneyMarketReference/1.0',
+      },
+    },
+  );
+  if (!response.ok) throw new Error(`Westmetall returned HTTP ${response.status}.`);
+  const rows = parseWestmetallRows(await response.text());
+  if (rows.length === 0) throw new Error('Westmetall returned no dated Copper cash rows.');
+  return rows;
+}
+
+async function fetchCopperFx(rows: CopperPriceRow[]): Promise<CopperFxSeries> {
+  const firstDate = rows.map((row) => row.asOfDate).sort()[0];
+  const lastDate = dateKey(new Date());
+  const sources = [
+    {
+      url: `https://api.frankfurter.app/${firstDate}..${lastDate}?from=USD&to=INR`,
+      source: 'Frankfurter USD/INR',
+      timeout: 7_000,
+    },
+    {
+      url: 'https://api.frankfurter.app/latest?from=USD&to=INR',
+      source: 'Frankfurter USD/INR',
+      timeout: 5_000,
+    },
+  ];
+  const errors: string[] = [];
+  for (const candidate of sources) {
+    try {
+      const response = await fetch(candidate.url, {
+        signal: AbortSignal.timeout(candidate.timeout),
+        headers: { 'Accept': 'application/json' },
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const payload = await response.json();
+      const rates = new Map<string, number>();
+      for (const [date, value] of Object.entries(payload?.rates ?? {})) {
+        const inr = (value as Record<string, unknown>)?.INR;
+        if (typeof inr === 'number' && Number.isFinite(inr) && inr > 0) {
+          rates.set(date, inr);
+        }
+      }
+      if (rates.size > 0) return { rates, source: candidate.source };
+      throw new Error('No valid INR rate in response.');
+    } catch (error) {
+      errors.push(`${candidate.source}: ${String(error)}`);
+    }
+  }
+
+  try {
+    const response = await fetch('https://open.er-api.com/v6/latest/USD', {
+      signal: AbortSignal.timeout(6_000),
+      headers: { 'Accept': 'application/json' },
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const payload = await response.json();
+    const inr = payload?.rates?.INR;
+    if (typeof inr !== 'number' || !Number.isFinite(inr) || inr <= 0) {
+      throw new Error('No valid INR rate in response.');
+    }
+    const rateDate = typeof payload.time_last_update_utc === 'string'
+      ? dateKey(new Date(payload.time_last_update_utc))
+      : lastDate;
+    return { rates: new Map([[rateDate, inr]]), source: 'open.er-api.com USD/INR' };
+  } catch (error) {
+    errors.push(`open.er-api.com: ${String(error)}`);
+  }
+  throw new Error(errors.join('; '));
+}
+
+async function handleCopperBenchmark(cors: Headers): Promise<Response> {
+  const diagnostics: string[] = [];
+  let rows: CopperPriceRow[] = [];
+  let source = '';
+  try {
+    rows = await fetchYahooCopperRows();
+    source = 'Yahoo Finance HG=F Copper futures';
+  } catch (error) {
+    diagnostics.push(`Yahoo Finance HG=F: ${String(error)}`);
+    try {
+      rows = await fetchWestmetallCopperRows();
+      source = 'Westmetall LME Copper cash';
+    } catch (westmetallError) {
+      diagnostics.push(`Westmetall: ${String(westmetallError)}`);
+    }
+  }
+  if (rows.length === 0) {
+    return jsonResponse(
+      502,
+      diagnostics.join('; '),
+      cors,
+      'Yahoo Finance HG=F / Westmetall Copper sources',
+    );
+  }
+
+  try {
+    const fx = await fetchCopperFx(rows);
+    const fxDates = [...fx.rates.keys()].sort();
+    const history = rows
+      .map((row) => {
+        const matchedDate = fxDates.filter((date) => date <= row.asOfDate).at(-1) ?? fxDates[0];
+        const usdInr = matchedDate ? fx.rates.get(matchedDate) : null;
+        if (usdInr == null) return null;
+        const priceInrPerKg = row.usdPerPound != null
+          ? row.usdPerPound * 2204.62262 * usdInr / 1000
+          : (row.usdPerTonne ?? 0) * usdInr / 1000;
+        if (!Number.isFinite(priceInrPerKg) || priceInrPerKg <= 0) return null;
+        return {
+          asOfDate: row.asOfDate,
+          priceInrPerKg,
+          usdPerPound: row.usdPerPound ?? null,
+          usdPerTonne: row.usdPerTonne ?? null,
+          usdInr,
+        };
+      })
+      .filter((entry): entry is NonNullable<typeof entry> => entry != null)
+      .sort((a, b) => a.asOfDate.localeCompare(b.asOfDate));
+    const latest = history.at(-1);
+    if (!latest) throw new Error('No Copper prices could be matched to USD/INR rates.');
+    const headers = new Headers(cors);
+    headers.set('Content-Type', 'application/json; charset=utf-8');
+    headers.set('Cache-Control', 'public, max-age=300');
+    return new Response(JSON.stringify({
+      ok: true,
+      source: `${source} + ${fx.source}`,
+      priceInrPerKg: latest.priceInrPerKg,
+      asOfDate: latest.asOfDate,
+      usdPerPound: latest.usdPerPound,
+      usdPerTonne: latest.usdPerTonne,
+      usdInr: latest.usdInr,
+      history,
+    }), { status: 200, headers });
+  } catch (error) {
+    return jsonResponse(
+      502,
+      String(error),
+      cors,
+      `${source} + Frankfurter / open.er-api.com USD/INR`,
+    );
+  }
+}
+
 async function handleMarketRequest(request: Request): Promise<Response> {
   const origin = request.headers.get('origin');
   const cors = corsHeaders(origin);
@@ -325,6 +553,9 @@ async function handleMarketRequest(request: Request): Promise<Response> {
   const requestUrl = new URL(request.url);
   const source = requestUrl.searchParams.get('source');
   if (source !== null) {
+    if (source === 'copper_benchmark') {
+      return handleCopperBenchmark(cors);
+    }
     if (source !== 'interest-rate') {
       return jsonResponse(400, 'Unsupported market data source', cors);
     }

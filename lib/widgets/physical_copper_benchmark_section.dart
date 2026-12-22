@@ -105,7 +105,7 @@ class _PhysicalCopperBenchmarkSectionState
       const id = 'copper_lme_cash_inr_kg';
 
       String sourceText(CopperBenchmarkQuote q) =>
-          'Westmetall LME Copper Cash-Settlement + Frankfurter USD/INR; '
+          '${q.sourceName}; '
           'Cash ${q.cashUsdPerTonne.toStringAsFixed(2)} USD/t'
           '${q.threeMonthUsdPerTonne == null ? '' : '; 3M ${q.threeMonthUsdPerTonne!.toStringAsFixed(2)} USD/t'}; '
           'USD/INR ${q.usdInr.toStringAsFixed(4)}; '

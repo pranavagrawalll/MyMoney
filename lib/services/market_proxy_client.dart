@@ -39,6 +39,33 @@ class MarketProxyClient {
     }
   }
 
+  static Future<http.Response> getCopperBenchmark(http.Client client) async {
+    final config = await CloudSyncConfig.load();
+    if (!config.hasSupabase) {
+      throw const MarketProxyException(
+        'Copper benchmark is unavailable until the secure market proxy is configured.',
+      );
+    }
+    final proxy = Uri.parse(
+      '${config.normalizedSupabaseUrl}/functions/v1/market-proxy',
+    ).replace(queryParameters: const {'source': 'copper_benchmark'});
+    try {
+      return await client
+          .get(
+            proxy,
+            headers: {
+              'apikey': config.supabaseAnonKey.trim(),
+              'Accept': 'application/json',
+            },
+          )
+          .timeout(const Duration(seconds: 35));
+    } catch (_) {
+      throw const MarketProxyException(
+        'Copper benchmark could not be refreshed. Saved prices are still available.',
+      );
+    }
+  }
+
   static Future<http.Response> getReferenceInterestRate(
     http.Client client,
   ) async {

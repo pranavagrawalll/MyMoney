@@ -957,7 +957,7 @@ class InvestmentHistoricalPriceService {
       const baseId = 'copper_lme_cash_inr_kg';
 
       String sourceText(CopperBenchmarkQuote q) =>
-          '${q.sourceName} + Frankfurter USD/INR; '
+          '${q.sourceName}; '
           'Cash ${q.cashUsdPerTonne.toStringAsFixed(2)} USD/t';
 
       await db.transaction((txn) async {
@@ -1007,7 +1007,7 @@ class InvestmentHistoricalPriceService {
               price: q.inrPerKg,
               assetType: 'Copper',
               purity: 'LME',
-              source: '${q.sourceName} + Frankfurter USD/INR',
+              source: q.sourceName,
               market: 'GLOBAL:LME',
               currency: 'INR',
             ),

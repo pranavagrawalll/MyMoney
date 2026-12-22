@@ -508,6 +508,16 @@ class _InvestmentPriceHistorySectionState
       fetchErrors.add(error.toString());
     }
 
+    if (selectedAsset != 'Copper' &&
+        _isGraphVisible('comparison') &&
+        _isGraphVisible('copper')) {
+      try {
+        await _service.loadCopperSeries(forceRefresh: force);
+      } catch (error) {
+        fetchErrors.add('Copper LME: $error');
+      }
+    }
+
     if (!mounted || _disposed || generation != _loadGeneration) return;
     try {
       final refreshed = await Future.wait<dynamic>([

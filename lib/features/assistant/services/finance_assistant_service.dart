@@ -4,11 +4,14 @@ import 'package:http/http.dart' as http;
 import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/auth/services/secure_session_storage.dart';
 import 'package:mymoney/features/suggestions/models/finance_suggestion_snapshot.dart';
+import 'package:mymoney/features/suggestions/models/smart_allocation_plan.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
 import 'package:mymoney/features/sync/services/supabase_auth_bridge.dart';
 import 'package:mymoney/models/refund_record.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/repositories/refund_repository.dart';
+import 'package:mymoney/services/investment_historical_price_service.dart';
+import 'package:mymoney/utils/currency_formatter.dart';
 
 class FinanceAssistantService {
   FinanceAssistantService({
@@ -28,6 +31,34 @@ class FinanceAssistantService {
 
   void close() => _client.close();
 
+  Future<Map<String, double>> _loadSavedMarketPrices(String question) async {
+    final query = question.toLowerCase();
+    if (!query.contains('price') &&
+        !query.contains('rate') &&
+        !query.contains('gold') &&
+        !query.contains('silver') &&
+        !query.contains('copper')) {
+      return const {};
+    }
+    final history = InvestmentHistoricalPriceService();
+    try {
+      final series = await Future.wait([
+        history.readStoredSeries(assetType: 'Gold', purity: '24K'),
+        history.readStoredSeries(assetType: 'Silver', purity: '999'),
+        history.readStoredCopperSeries(),
+      ]);
+      return {
+        if (series[0].isNotEmpty) 'goldPerGram': series[0].last.price,
+        if (series[1].isNotEmpty) 'silverPerGram': series[1].last.price,
+        if (series[2].isNotEmpty) 'copperPerKg': series[2].last.price,
+      };
+    } catch (_) {
+      return const {};
+    } finally {
+      history.close();
+    }
+  }
+
   Future<String> reply({
     required String question,
     required FinanceSuggestionSnapshot snapshot,
@@ -42,7 +73,13 @@ class FinanceAssistantService {
     } catch (_) {
       // Refund tracking is optional; the assistant still works without it.
     }
-    final localReply = answerLocally(question, snapshot, refunds: refunds);
+    final marketPrices = await _loadSavedMarketPrices(question);
+    final localReply = answerLocally(
+      question,
+      snapshot,
+      refunds: refunds,
+      marketPrices: marketPrices,
+    );
     try {
       final config = await CloudSyncConfig.load();
       if (!config.hasSupabase) return localReply;
@@ -73,6 +110,7 @@ class FinanceAssistantService {
                 transactions,
                 account: account,
                 refunds: refunds,
+                marketPrices: marketPrices,
               ),
               'history': conversationHistory
                   .where(
@@ -83,7 +121,7 @@ class FinanceAssistantService {
                   )
                   .toList()
                   .reversed
-                  .take(8)
+                  .take(40)
                   .toList()
                   .reversed
                   .map(
@@ -91,8 +129,8 @@ class FinanceAssistantService {
                       'role': turn['role'],
                       'text': turn['text']!.trim().substring(
                         0,
-                        turn['text']!.trim().length > 1200
-                            ? 1200
+                        turn['text']!.trim().length > 5000
+                            ? 5000
                             : turn['text']!.trim().length,
                       ),
                     },
@@ -133,6 +171,7 @@ class FinanceAssistantService {
     List<Transaction> transactions, {
     required UserAccount account,
     required List<RefundRecord> refunds,
+    required Map<String, double> marketPrices,
   }) {
     final recent = transactions.toList()
       ..sort((a, b) => b.date.compareTo(a.date));
@@ -194,6 +233,7 @@ class FinanceAssistantService {
           (sum, refund) => sum + (refund.actualReceivedAmount ?? 0),
         ),
       },
+      'savedMetalPrices': marketPrices,
       'recentActivity': recent
           .where((item) => !item.isTransfer)
           .take(8)
@@ -223,11 +263,14 @@ class FinanceAssistantService {
     String question,
     FinanceSuggestionSnapshot snapshot, {
     List<RefundRecord> refunds = const [],
+    Map<String, double> marketPrices = const {},
   }) {
     final query = question.trim().toLowerCase();
     final month = DateTime.now();
     final monthName = _monthName(month.month);
     String money(double value) => '₹${value.toStringAsFixed(2)}';
+    String formattedMoney(double value) =>
+        CurrencyFormatter.format(value, currency: '₹', decimals: 2);
     final asksSpend = query.contains('spend') || query.contains('spent');
     if (asksSpend && !query.contains('where') && !query.contains('going')) {
       for (final entry in snapshot.categorySpending.entries) {
@@ -240,6 +283,47 @@ class FinanceAssistantService {
               '- This is based only on categorized transactions saved in MyMoney.';
         }
       }
+    }
+    final requestedAmount = _requestedAmount(query);
+    if (query.contains('plan') && requestedAmount != null) {
+      final plan = SmartAllocationPlan.calculate(
+        amount: requestedAmount,
+        monthlyExpenses: snapshot.monthlyExpense,
+        riskProfile: AllocationRiskProfile.balanced,
+        timeHorizon: AllocationTimeHorizon.medium,
+        goldPricePerGram: marketPrices['goldPerGram'],
+        silverPricePerGram: marketPrices['silverPerGram'],
+      );
+      final goldGrams = plan.approximateGoldGrams;
+      final silverGrams = plan.approximateSilverGrams;
+      return '**Illustrative allocation for ${formattedMoney(plan.totalAmount)}**\n'
+          '- Emergency fund / liquid: ${formattedMoney(plan.emergencyFund)}.\n'
+          '- Index funds: ${formattedMoney(plan.indexFunds)}.\n'
+          '- Diversified large-cap stocks: ${formattedMoney(plan.largeCapStocks)}.\n'
+          '- Gold: ${formattedMoney(plan.gold)}${goldGrams == null ? '' : ' (about ${goldGrams.toStringAsFixed(2)} g at ${formattedMoney(marketPrices['goldPerGram']!)}/g)'}.\n'
+          '- Silver: ${formattedMoney(plan.silver)}${silverGrams == null ? '' : ' (about ${silverGrams.toStringAsFixed(2)} g at ${formattedMoney(marketPrices['silverPerGram']!)}/g)'}.\n'
+          '- Educational illustration using a balanced profile and your recorded monthly expenses; verify live prices, bills, fees, and risk before acting.';
+    }
+    if ((query.contains('price') || query.contains('rate')) &&
+        (query.contains('gold') ||
+            query.contains('silver') ||
+            query.contains('copper'))) {
+      final requested = <(String label, String key, String unit)>[
+        if (query.contains('gold')) ('Gold (24K)', 'goldPerGram', 'g'),
+        if (query.contains('silver')) ('Silver (999)', 'silverPerGram', 'g'),
+        if (query.contains('copper'))
+          ('Physical Copper LME', 'copperPerKg', 'kg'),
+      ];
+      final quotes = requested
+          .map((item) {
+            final price = marketPrices[item.$2];
+            return price == null || !price.isFinite || price <= 0
+                ? '- ${item.$1}: no saved local benchmark is available.'
+                : '- ${item.$1}: ${formattedMoney(price)} per ${item.$3} (last saved locally; not a live quote).';
+          })
+          .join('\n');
+      return '**Saved metal prices**\n$quotes\n'
+          '- Refresh market data in MyMoney for a newer quote; local prices can be delayed.';
     }
     if (query.contains('budget')) {
       final budget = snapshot.budget;
@@ -306,10 +390,11 @@ class FinanceAssistantService {
     }
     if (query.contains('saving rate') || query.contains('savings rate')) {
       final rate = snapshot.savingsRatePercent;
+      final deficit = snapshot.netSavings < 0;
       return '**Savings rate for $monthName**\n'
           '- Income: ${money(snapshot.monthlyIncome)}; spending: ${money(snapshot.monthlyExpense)}.\n'
           '- Net recorded savings: ${money(snapshot.netSavings)}${rate == null ? ' (rate unavailable because no income is recorded)' : ' (${rate.toStringAsFixed(1)}%)'}.\n'
-          '- This month-to-date ratio may change as transactions are added.';
+          '- ${deficit ? 'Spending currently exceeds income by ${money(snapshot.netSavings.abs())}; check recurring debits, essential costs, and recent uncategorized transactions first.' : 'This month-to-date ratio may change as transactions are added.'}';
     }
     if (query.contains('investment') ||
         query.contains('portfolio') ||
@@ -385,10 +470,6 @@ class FinanceAssistantService {
       return '**Ways to save more**\n'
           '- Recorded net savings: ${money(snapshot.netSavings)}${rate == null ? '' : ' (${rate.toStringAsFixed(1)}% of income)'}.\n'
           '${topCategory == null ? '- Add categorized spending to identify the largest flexible cost.\n' : '- Largest category is ${topCategory.key} at ${money(topCategory.value)}; review recurring or optional purchases there.\n'}'
-          '- ${_savingPlan(query, snapshot, month)}';
-    }
-    if (query.contains('plan') && _requestedAmount(query) != null) {
-      return '**Target amount plan**\n'
           '- ${_savingPlan(query, snapshot, month)}';
     }
     return '**Finance snapshot for $monthName**\n'
