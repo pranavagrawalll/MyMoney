@@ -4,6 +4,9 @@
     <!-- Internet access -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Optional biometric/passkey app lock -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
     <!-- Android 13+ notification permission -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 

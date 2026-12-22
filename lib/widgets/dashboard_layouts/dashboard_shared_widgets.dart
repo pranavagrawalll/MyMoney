@@ -187,11 +187,7 @@ class DashboardViewData {
   int get loggingStreak {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final loggedDays = <DateTime>{};
-    for (final tx in recentTransactions) {
-      if (tx.isTransfer || tx.isInvestment) continue;
-      loggedDays.add(DateTime(tx.date.year, tx.date.month, tx.date.day));
-    }
+    final loggedDays = _loggedDaySet();
 
     var cursor = loggedDays.contains(today)
         ? today
@@ -202,6 +198,38 @@ class DashboardViewData {
       cursor = cursor.subtract(const Duration(days: 1));
     }
     return days;
+  }
+
+  bool get loggedToday {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return _loggedDaySet().contains(today);
+  }
+
+  int get bestLoggingStreak {
+    final sorted = _loggedDaySet().toList()..sort();
+    if (sorted.isEmpty) return 0;
+    var best = 1;
+    var current = 1;
+    for (var i = 1; i < sorted.length; i++) {
+      final diff = sorted[i].difference(sorted[i - 1]).inDays;
+      if (diff == 1) {
+        current++;
+        if (current > best) best = current;
+      } else if (diff > 1) {
+        current = 1;
+      }
+    }
+    return best;
+  }
+
+  Set<DateTime> _loggedDaySet() {
+    final loggedDays = <DateTime>{};
+    for (final tx in recentTransactions) {
+      if (tx.isTransfer || tx.isInvestment) continue;
+      loggedDays.add(DateTime(tx.date.year, tx.date.month, tx.date.day));
+    }
+    return loggedDays;
   }
 }
 
@@ -1543,6 +1571,185 @@ class DashboardSavingsGoalCard extends StatelessWidget {
   }
 }
 
+class DashboardStreakPill extends StatelessWidget {
+  const DashboardStreakPill({super.key, required this.data});
+
+  final DashboardViewData data;
+
+  void _showStreakSheet(BuildContext context) {
+    final theme = Theme.of(context);
+    final streak = data.loggingStreak;
+    final best = data.bestLoggingStreak;
+    final loggedToday = data.loggedToday;
+    final flameColor = streak > 0 ? Colors.orange.shade700 : data.palette.accent;
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: data.palette.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 6, 22, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    backgroundColor: flameColor.withValues(alpha: 0.14),
+                    child: Icon(
+                      Icons.local_fire_department_rounded,
+                      color: flameColor,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Logging Streak',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          loggedToday
+                              ? 'You have already logged today!'
+                              : 'Log a transaction today to keep building momentum.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: _streakStatBox(
+                      theme,
+                      label: 'Current',
+                      value: '$streak day${streak == 1 ? '' : 's'}',
+                      accent: flameColor,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _streakStatBox(
+                      theme,
+                      label: 'Best',
+                      value: '$best day${best == 1 ? '' : 's'}',
+                      accent: data.palette.accent,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _streakStatBox(
+                      theme,
+                      label: 'Today',
+                      value: loggedToday ? 'Logged' : 'Pending',
+                      accent: loggedToday
+                          ? const Color(0xFF059669)
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _streakStatBox(
+    ThemeData theme, {
+    required String label,
+    required String value,
+    required Color accent,
+  }) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+    decoration: BoxDecoration(
+      color: accent.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: accent.withValues(alpha: 0.24)),
+    ),
+    child: Column(
+      children: [
+        Text(
+          value,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w800,
+            color: accent,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final streak = data.loggingStreak;
+    final active = streak > 0;
+    final color = active ? Colors.orange.shade700 : data.palette.accent;
+    final label = active
+        ? '$streak day streak'
+        : 'Start streak';
+
+    return Tooltip(
+      message: 'View logging streak summary',
+      child: Material(
+        color: color.withValues(alpha: active ? 0.13 : 0.09),
+        shape: StadiumBorder(
+          side: BorderSide(color: color.withValues(alpha: 0.34)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const ValueKey('home_streak_pill'),
+          onTap: () => _showStreakSheet(context),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.local_fire_department_rounded,
+                  size: 16,
+                  color: color,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class DashboardWeeklyInsightCard extends StatelessWidget {
   const DashboardWeeklyInsightCard({super.key, required this.data});
 
@@ -1552,7 +1759,6 @@ class DashboardWeeklyInsightCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final category = data.weeklyTopCategory;
-    final streak = data.loggingStreak;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
@@ -1610,32 +1816,6 @@ class DashboardWeeklyInsightCard extends StatelessWidget {
                 ),
               ],
             ),
-          const SizedBox(height: 12),
-          Divider(height: 1, color: theme.dividerColor.withValues(alpha: 0.5)),
-          const SizedBox(height: 11),
-          Row(
-            children: [
-              Icon(
-                Icons.local_fire_department_outlined,
-                color: streak > 0
-                    ? Colors.orange.shade700
-                    : data.palette.accent,
-                size: 20,
-              ),
-              const SizedBox(width: 7),
-              Text(
-                streak > 0
-                    ? '$streak-day logging streak'
-                    : 'Start a logging streak today',
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const Spacer(),
-              if (streak > 0) Text('✨', style: theme.textTheme.bodyMedium),
-            ],
-          ),
         ],
       ),
     );

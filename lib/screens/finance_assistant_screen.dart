@@ -35,6 +35,7 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
   final _assistant = FinanceAssistantService();
   final List<({bool isUser, String text})> _messages = [];
   bool _thinking = false;
+  bool _isStreaming = false;
   bool _isLiveAi = false;
   String? _liveModel;
   String? _fallbackReason;
@@ -74,21 +75,69 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
     _messageController.clear();
     setState(() {
       _messages.add((isUser: true, text: question));
+      _messages.add((isUser: false, text: ''));
       _thinking = true;
+      _isStreaming = true;
     });
+    final assistantIndex = _messages.length - 1;
     _scrollToEnd();
     final assistant = widget.assistant ?? _assistant;
-    final reply = await assistant.reply(
+
+    if (widget.assistant != null) {
+      // Support injected test doubles that override reply()
+      final reply = await assistant.reply(
+        question: question,
+        snapshot: widget.snapshot,
+        transactions: widget.transactions,
+        account: widget.account,
+        conversationHistory: conversationHistory,
+      );
+      if (!mounted) return;
+      setState(() {
+        _messages[assistantIndex] = (isUser: false, text: reply);
+        _thinking = false;
+        _isStreaming = false;
+        _isLiveAi = assistant.lastReplyWasLiveAi;
+        _liveModel = assistant.lastModel;
+        _fallbackReason = assistant.lastFallbackReason;
+      });
+      _scrollToEnd();
+      return;
+    }
+
+    final buffer = StringBuffer();
+    await for (final event in assistant.replyStream(
       question: question,
       snapshot: widget.snapshot,
       transactions: widget.transactions,
       account: widget.account,
       conversationHistory: conversationHistory,
-    );
+    )) {
+      if (!mounted) return;
+      if (event.textDelta.isNotEmpty) {
+        buffer.write(event.textDelta);
+        setState(() {
+          _messages[assistantIndex] = (isUser: false, text: buffer.toString());
+          if (event.isLiveAi) {
+            _isLiveAi = true;
+            _liveModel = event.model;
+            _fallbackReason = null;
+          }
+        });
+        _scrollToEnd();
+      } else if (event.isLiveAi && !_isLiveAi) {
+        setState(() {
+          _isLiveAi = true;
+          _liveModel = event.model;
+          _fallbackReason = null;
+        });
+      }
+      if (event.isDone) break;
+    }
     if (!mounted) return;
     setState(() {
-      _messages.add((isUser: false, text: reply));
       _thinking = false;
+      _isStreaming = false;
       _isLiveAi = assistant.lastReplyWasLiveAi;
       _liveModel = assistant.lastModel;
       _fallbackReason = assistant.lastFallbackReason;
@@ -156,13 +205,18 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
                     : ListView.builder(
                         controller: _scrollController,
                         padding: const EdgeInsets.all(16),
-                        itemCount: _messages.length + (_thinking ? 1 : 0),
+                        itemCount: _messages.length,
                         itemBuilder: (context, index) {
-                          if (index == _messages.length) {
-                            return _typingIndicator();
-                          }
                           final message = _messages[index];
-                          return _messageBubble(message.isUser, message.text);
+                          final showCursor =
+                              _isStreaming &&
+                              !message.isUser &&
+                              index == _messages.length - 1;
+                          return _messageBubble(
+                            message.isUser,
+                            message.text,
+                            isStreaming: showCursor,
+                          );
                         },
                       ),
               ),
@@ -278,7 +332,11 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
     ),
   );
 
-  Widget _messageBubble(bool isUser, String text) {
+  Widget _messageBubble(
+    bool isUser,
+    String text, {
+    bool isStreaming = false,
+  }) {
     final theme = Theme.of(context);
     const emerald = Color(0xFF064635);
     final receivedSurface = theme.brightness == Brightness.dark
@@ -353,30 +411,40 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            _markdownContent(text),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: IconButton(
-                                tooltip: 'Copy reply',
-                                visualDensity: VisualDensity.compact,
-                                onPressed: () async {
-                                  await Clipboard.setData(
-                                    ClipboardData(text: text),
-                                  );
-                                  if (!mounted) return;
-                                  ScaffoldMessenger.maybeOf(context)
-                                      ?.showSnackBar(
-                                        const SnackBar(
-                                          content: Text('Reply copied'),
-                                        ),
-                                      );
-                                },
-                                icon: const Icon(
-                                  Icons.copy_rounded,
-                                  size: 17,
+                            if (text.isEmpty && isStreaming)
+                              const _StreamingCursor(showLabel: true)
+                            else ...[
+                              _markdownContent(text),
+                              if (isStreaming)
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 2),
+                                  child: _StreamingCursor(),
+                                ),
+                            ],
+                            if (!isStreaming)
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: IconButton(
+                                  tooltip: 'Copy reply',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () async {
+                                    await Clipboard.setData(
+                                      ClipboardData(text: text),
+                                    );
+                                    if (!mounted) return;
+                                    ScaffoldMessenger.maybeOf(context)
+                                        ?.showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Reply copied'),
+                                          ),
+                                        );
+                                  },
+                                  icon: const Icon(
+                                    Icons.copy_rounded,
+                                    size: 17,
+                                  ),
                                 ),
                               ),
-                            ),
                           ],
                         ),
                 ),
@@ -388,41 +456,7 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
     );
   }
 
-  Widget _typingIndicator() => Align(
-    alignment: Alignment.centerLeft,
-    child: Row(
-      children: [
-        const CircleAvatar(
-          radius: 15,
-          backgroundColor: Color(0x1F064635),
-          child: Icon(
-            Icons.auto_awesome_rounded,
-            size: 16,
-            color: Color(0xFF064635),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            color: Theme.of(context).brightness == Brightness.dark
-                ? Theme.of(context).colorScheme.surfaceContainerHigh
-                : Colors.white,
-            border: Border.all(
-              color: const Color(0xFF064635).withValues(alpha: .28),
-            ),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: const SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ),
-      ],
-    ),
-  );
+  // Streaming cursor replaces the old buffering spinner.
 
   Widget _markdownContent(String markdown) {
     final theme = Theme.of(context);
@@ -548,5 +582,57 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
     }
     if (spans.isEmpty) spans.add(TextSpan(text: text));
     return spans;
+  }
+}
+
+class _StreamingCursor extends StatefulWidget {
+  final bool showLabel;
+  const _StreamingCursor({this.showLabel = false});
+
+  @override
+  State<_StreamingCursor> createState() => _StreamingCursorState();
+}
+
+class _StreamingCursorState extends State<_StreamingCursor>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 620),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.showLabel) ...[
+          Text(
+            'Thinking',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: 4),
+        ],
+        FadeTransition(
+          opacity: Tween<double>(begin: 0.25, end: 1.0).animate(_controller),
+          child: Text(
+            '▍',
+            style: TextStyle(
+              color: color,
+              fontWeight: FontWeight.w900,
+              fontSize: 15,
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }

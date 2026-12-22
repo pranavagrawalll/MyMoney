@@ -3,6 +3,20 @@ import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 
+class _MoreMenuItem {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  const _MoreMenuItem({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.onTap,
+  });
+}
+
 class MoreScreen extends StatelessWidget {
   final ThemePalette palette;
   final UserAccount? currentAccount;
@@ -10,13 +24,17 @@ class MoreScreen extends StatelessWidget {
   final VoidCallback? onOpenFeedback;
   final VoidCallback? onOpenTerms;
   final VoidCallback? onOpenAssistant;
+  final VoidCallback? onOpenSuggestions;
   final VoidCallback? onOpenNews;
+  final VoidCallback? onOpenCardOffers;
+  final VoidCallback? onOpenStudentOffers;
   final VoidCallback? onOpenStatementImport;
   final VoidCallback onOpenManageAccounts;
   final VoidCallback? onOpenRefunds;
   final VoidCallback? onOpenAutopay;
   final VoidCallback? onOpenAutoDetect;
   final VoidCallback? onOpenBudget;
+  final VoidCallback? onOpenLiveMarkets;
   final VoidCallback? onOpenEmergency;
   final VoidCallback? onOpenCalendar;
   final VoidCallback onOpenTrash;
@@ -31,13 +49,17 @@ class MoreScreen extends StatelessWidget {
     this.onOpenFeedback,
     this.onOpenTerms,
     this.onOpenAssistant,
+    this.onOpenSuggestions,
     this.onOpenNews,
+    this.onOpenCardOffers,
+    this.onOpenStudentOffers,
     this.onOpenStatementImport,
     required this.onOpenManageAccounts,
     this.onOpenRefunds,
     this.onOpenAutopay,
     this.onOpenAutoDetect,
     this.onOpenBudget,
+    this.onOpenLiveMarkets,
     this.onOpenEmergency,
     this.onOpenCalendar,
     required this.onOpenTrash,
@@ -49,124 +71,183 @@ class MoreScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final account = currentAccount;
-    final items = [
-      if (onOpenAccount != null)
-        (
-          title: account == null ? 'Account' : 'Account • @${account.username}',
-          subtitle: account == null
-              ? 'Manage profile, switch accounts, or log out'
-              : '${account.fullName} · ${account.phoneVerified ? 'Phone verified' : 'Phone unverified'} · ${account.emailVerified ? 'Email verified' : 'Email unverified'}',
-          icon: Icons.manage_accounts_rounded,
-          onTap: onOpenAccount!,
-        ),
-      if (onOpenAssistant != null)
-        (
-          title: 'AI Finance Assistant',
-          subtitle: 'Ask questions about your saved finance records',
-          icon: Icons.auto_awesome_outlined,
-          onTap: onOpenAssistant!,
-        ),
-      if (onOpenNews != null)
-        (
-          title: 'Finance News Feed',
-          subtitle: 'Indian markets, policy updates, and fraud alerts',
-          icon: Icons.newspaper_rounded,
-          onTap: onOpenNews!,
-        ),
-      if (onOpenFeedback != null)
-        (
-          title: 'Feedback & Feature Requests',
-          subtitle: 'Send a private report or suggestion to the developer',
-          icon: Icons.feedback_outlined,
-          onTap: onOpenFeedback!,
-        ),
-      if (onOpenTerms != null)
-        (
-          title: 'Terms & Risk Disclosure',
-          subtitle: 'Beta notice, financial risk information, and terms',
-          icon: Icons.policy_outlined,
-          onTap: onOpenTerms!,
-        ),
+
+    final sections = <({String title, IconData icon, bool initiallyExpanded, List<_MoreMenuItem> items})>[
       (
-        title: 'Cards & Accounts Manager',
-        subtitle: 'Create & manage named Cash, Cards, and Bank/UPI accounts',
-        icon: Icons.credit_card_rounded,
-        onTap: onOpenManageAccounts,
-      ),
-      if (onOpenRefunds != null)
-        (
-          title: 'Refund Tracker & Interest',
-          subtitle: 'Track blocked refunds, days held & opportunity interest',
-          icon: Icons.receipt_long_outlined,
-          onTap: onOpenRefunds!,
-        ),
-      if (onOpenAutopay != null)
-        (
-          title: 'Auto-Debit Alerts (Autopay)',
-          subtitle: 'Manage recurring debits & minimum balance reminders',
-          icon: Icons.notifications_active_outlined,
-          onTap: onOpenAutopay!,
-        ),
-      if (onOpenAutoDetect != null)
-        (
-          title: 'SMS & Notification Auto-Detect',
-          subtitle: 'Configure Android SMS/app listeners & detection rules',
-          icon: Icons.sms_outlined,
-          onTap: onOpenAutoDetect!,
-        ),
-      if (onOpenStatementImport != null)
-        (
-          title: 'Bank Statement Import & PDF Analysis',
-          subtitle: 'Smart-sort CSV, Excel (.xlsx) or PDF statements & export reports',
-          icon: Icons.upload_file_rounded,
-          onTap: onOpenStatementImport!,
-        ),
-      if (onOpenBudget != null)
-        (
-          title: 'Budget Planner',
-          subtitle: 'Create and monitor spending limits (emergency-excluded)',
-          icon: Icons.account_balance_wallet_outlined,
-          onTap: onOpenBudget!,
-        ),
-      if (onOpenEmergency != null)
-        (
-          title: 'Emergency Payments',
-          subtitle: 'View & record urgent expenses with mandatory reasons',
-          icon: Icons.emergency_outlined,
-          onTap: onOpenEmergency!,
-        ),
-      if (onOpenCalendar != null)
-        (
-          title: 'Calendar View',
-          subtitle: 'Inspect daily net movement and scheduled cashflows',
-          icon: Icons.calendar_month_rounded,
-          onTap: onOpenCalendar!,
-        ),
-      (
-        title: 'Trash & Recovery',
-        subtitle: 'Restore or permanently erase deleted records',
-        icon: Icons.delete_outline,
-        onTap: onOpenTrash,
+        title: 'AI & Planning',
+        icon: Icons.auto_awesome_rounded,
+        initiallyExpanded: true,
+        items: [
+          if (onOpenAssistant != null)
+            _MoreMenuItem(
+              title: 'AI Finance Assistant',
+              subtitle: 'Real-time streaming answers grounded in your records',
+              icon: Icons.auto_awesome_outlined,
+              onTap: onOpenAssistant!,
+            ),
+          if (onOpenSuggestions != null)
+            _MoreMenuItem(
+              title: 'Suggestions / Grow Money',
+              subtitle: 'Personalized saving ideas, allocation planner & asset guides',
+              icon: Icons.lightbulb_outline_rounded,
+              onTap: onOpenSuggestions!,
+            ),
+          if (onOpenNews != null)
+            _MoreMenuItem(
+              title: 'Finance News',
+              subtitle: 'Indian markets, policy updates, and fraud alerts',
+              icon: Icons.newspaper_rounded,
+              onTap: onOpenNews!,
+            ),
+        ],
       ),
       (
-        title: 'Appearance & Themes',
-        subtitle: 'Light, Dark, System modes and custom colour palettes',
-        icon: Icons.palette_outlined,
-        onTap: onOpenThemeSettings,
+        title: 'Offers & Perks',
+        icon: Icons.card_giftcard_rounded,
+        initiallyExpanded: true,
+        items: [
+          if (onOpenCardOffers != null)
+            _MoreMenuItem(
+              title: 'Card Offers & Points',
+              subtitle: 'Discounts, lounge access & reward redemption optimizer',
+              icon: Icons.credit_score_rounded,
+              onTap: onOpenCardOffers!,
+            ),
+          if (onOpenStudentOffers != null)
+            _MoreMenuItem(
+              title: 'Student Offers',
+              subtitle: '79+ curated discounts for software, AI tools & cloud',
+              icon: Icons.school_outlined,
+              onTap: onOpenStudentOffers!,
+            ),
+        ],
       ),
       (
-        title: 'Exit MyMoney',
-        subtitle: 'Close the application safely (data stays local)',
-        icon: Icons.logout,
-        onTap: onConfirmExit,
+        title: 'Tools & Trackers',
+        icon: Icons.handyman_outlined,
+        initiallyExpanded: true,
+        items: [
+          if (onOpenBudget != null)
+            _MoreMenuItem(
+              title: 'Budget Planner',
+              subtitle: 'Spending limits & emergency-excluded tracking',
+              icon: Icons.account_balance_wallet_outlined,
+              onTap: onOpenBudget!,
+            ),
+          if (onOpenRefunds != null)
+            _MoreMenuItem(
+              title: 'Refunds & Interest',
+              subtitle: 'Track blocked refunds, days held & opportunity interest',
+              icon: Icons.receipt_long_outlined,
+              onTap: onOpenRefunds!,
+            ),
+          if (onOpenAutopay != null)
+            _MoreMenuItem(
+              title: 'Autopay Reminders',
+              subtitle: 'Manage recurring debits & minimum balance alerts',
+              icon: Icons.notifications_active_outlined,
+              onTap: onOpenAutopay!,
+            ),
+          if (onOpenLiveMarkets != null)
+            _MoreMenuItem(
+              title: 'Live Markets',
+              subtitle: 'Gold, Silver, Copper benchmark, Scrap & stock charts',
+              icon: Icons.show_chart_rounded,
+              onTap: onOpenLiveMarkets!,
+            ),
+          if (onOpenEmergency != null)
+            _MoreMenuItem(
+              title: 'Emergency Payments',
+              subtitle: 'Urgent expenses with mandatory reasons',
+              icon: Icons.emergency_outlined,
+              onTap: onOpenEmergency!,
+            ),
+          if (onOpenCalendar != null)
+            _MoreMenuItem(
+              title: 'Calendar View',
+              subtitle: 'Inspect daily net movement and cashflows',
+              icon: Icons.calendar_month_rounded,
+              onTap: onOpenCalendar!,
+            ),
+        ],
+      ),
+      (
+        title: 'Account & Data',
+        icon: Icons.manage_accounts_outlined,
+        initiallyExpanded: true,
+        items: [
+          if (onOpenAccount != null)
+            _MoreMenuItem(
+              title: account == null
+                  ? 'Account & Security'
+                  : 'Account & Security • @${account.username}',
+              subtitle: account == null
+                  ? 'Profile, Passkey / Biometric lock & account switching'
+                  : '${account.fullName} · Passkey / Biometric lock & 2FA',
+              icon: Icons.manage_accounts_rounded,
+              onTap: onOpenAccount!,
+            ),
+          _MoreMenuItem(
+            title: 'Cards & Accounts',
+            subtitle: 'Named Cash, Cards, and Bank/UPI accounts',
+            icon: Icons.credit_card_rounded,
+            onTap: onOpenManageAccounts,
+          ),
+          if (onOpenStatementImport != null)
+            _MoreMenuItem(
+              title: 'Import & Export',
+              subtitle: 'Smart-sort CSV, Excel (.xlsx) or PDF statements',
+              icon: Icons.upload_file_rounded,
+              onTap: onOpenStatementImport!,
+            ),
+          if (onOpenAutoDetect != null)
+            _MoreMenuItem(
+              title: 'SMS & App Auto-Detect',
+              subtitle: 'Configure Android SMS/notification listeners',
+              icon: Icons.sms_outlined,
+              onTap: onOpenAutoDetect!,
+            ),
+          _MoreMenuItem(
+            title: 'Trash & Recovery',
+            subtitle: 'Restore or permanently erase deleted records',
+            icon: Icons.delete_outline,
+            onTap: onOpenTrash,
+          ),
+          _MoreMenuItem(
+            title: 'Appearance & Themes',
+            subtitle: 'Light, Dark, System modes and custom palettes',
+            icon: Icons.palette_outlined,
+            onTap: onOpenThemeSettings,
+          ),
+          if (onOpenFeedback != null)
+            _MoreMenuItem(
+              title: 'Feedback & Requests',
+              subtitle: 'Send a report or suggestion to the developer',
+              icon: Icons.feedback_outlined,
+              onTap: onOpenFeedback!,
+            ),
+          if (onOpenTerms != null)
+            _MoreMenuItem(
+              title: 'Legal & Risk Disclosure',
+              subtitle: 'Beta notice, financial risk info & terms',
+              icon: Icons.policy_outlined,
+              onTap: onOpenTerms!,
+            ),
+          _MoreMenuItem(
+            title: 'Exit MyMoney',
+            subtitle: 'Close the app safely (data stays local)',
+            icon: Icons.logout,
+            onTap: onConfirmExit,
+          ),
+        ],
       ),
     ];
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 12, 22, 100),
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 100),
       children: [
         Text(
-          'More Tools',
+          'More',
           style: TextStyle(
             fontSize: 27,
             fontWeight: FontWeight.bold,
@@ -175,56 +256,60 @@ class MoreScreen extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          'Utilities, imports, budgets, and preferences.',
+          'Organized shortcuts to every MyMoney tool, offer, and setting.',
           style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
         ),
-        const SizedBox(height: 18),
-        ...items.asMap().entries.map(
-          (entry) => AnimatedEntrance(
-            index: entry.key,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Material(
-                color: palette.card,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: theme.colorScheme.outline.withValues(alpha: 0.35),
-                  ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 4,
-                  ),
-                  leading: CircleAvatar(
-                    backgroundColor: palette.accent.withValues(alpha: 0.12),
-                    child: Icon(
-                      entry.value.icon,
-                      color: palette.accent,
-                      size: 20,
+        const SizedBox(height: 16),
+        ...sections
+            .where((s) => s.items.isNotEmpty)
+            .toList()
+            .asMap()
+            .entries
+            .map(
+              (entry) => AnimatedEntrance(
+                index: entry.key,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Card(
+                    color: palette.card,
+                    margin: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      side: BorderSide(
+                        color: theme.colorScheme.outline.withValues(
+                          alpha: 0.28,
+                        ),
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: ExpansionTile(
+                      initiallyExpanded: entry.value.initiallyExpanded,
+                      leading: Icon(entry.value.icon, color: palette.accent),
+                      title: Text(
+                        entry.value.title,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                        ),
+                      ),
+                      childrenPadding: const EdgeInsets.only(bottom: 6),
+                      children: [
+                        for (var i = 0; i < entry.value.items.length; i++) ...[
+                          if (i > 0)
+                            Divider(
+                              height: 1,
+                              indent: 62,
+                              color: theme.dividerColor.withValues(alpha: 0.35),
+                            ),
+                          _buildTile(theme, entry.value.items[i]),
+                        ],
+                      ],
                     ),
                   ),
-                  title: Text(
-                    entry.value.title,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(
-                    entry.value.subtitle,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: entry.value.onTap,
                 ),
               ),
             ),
-          ),
-        ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 14),
         Center(
           child: Text(
             'MyMoney • Educational Purpose Only',
@@ -238,4 +323,28 @@ class MoreScreen extends StatelessWidget {
       ],
     );
   }
+
+  Widget _buildTile(ThemeData theme, _MoreMenuItem item) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+    leading: CircleAvatar(
+      radius: 18,
+      backgroundColor: palette.accent.withValues(alpha: 0.1),
+      child: Icon(item.icon, color: palette.accent, size: 19),
+    ),
+    title: Text(
+      item.title,
+      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+    ),
+    subtitle: Text(
+      item.subtitle,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: 12,
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    ),
+    trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+    onTap: item.onTap,
+  );
 }

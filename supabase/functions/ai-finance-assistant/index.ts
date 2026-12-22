@@ -246,6 +246,8 @@ Deno.serve(async (request) => {
     const question = body.question;
     const contextData = body.context;
     const rawHistory = body.history ?? [];
+    const wantsStream = body.stream === true ||
+      (request.headers.get('accept') ?? '').includes('text/event-stream');
     if (
       typeof question !== 'string' ||
       question.trim().length === 0 ||
@@ -314,6 +316,123 @@ Deno.serve(async (request) => {
     ].join('\n\n');
     const history = rawHistory as Array<{ role: string; text: string }>;
     const attempts: string[] = [];
+
+    if (wantsStream) {
+      const sseHeaders = new Headers(jsonHeaders);
+      sseHeaders.set('Content-Type', 'text/event-stream; charset=utf-8');
+      sseHeaders.set('Cache-Control', 'no-cache, no-transform');
+      sseHeaders.set('Connection', 'keep-alive');
+      sseHeaders.set('X-Accel-Buffering', 'no');
+
+      for (const provider of providers) {
+        if (provider.name === 'gemini') {
+          const models = geminiModelChain();
+          for (const model of models) {
+            try {
+              const upstream = await fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
+                {
+                  signal: AbortSignal.timeout(25_000),
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-goog-api-key': provider.apiKey,
+                  },
+                  body: JSON.stringify({
+                    systemInstruction: { parts: [{ text: systemPrompt }] },
+                    contents: [
+                      ...history.map((turn) => ({
+                        role: turn.role === 'assistant' ? 'model' : 'user',
+                        parts: [{ text: turn.text }],
+                      })),
+                      { role: 'user', parts: [{ text: question.trim() }] },
+                    ],
+                    generationConfig: {
+                      temperature: 0.4,
+                      maxOutputTokens: 2048,
+                    },
+                  }),
+                },
+              );
+              if (!upstream.ok || !upstream.body) {
+                const errText = sanitizeErrorSnippet(await upstream.text().catch(() => ''));
+                const detail = `gemini:${model}:stream_http_${upstream.status}${errText ? `:${errText}` : ''}`;
+                attempts.push(detail);
+                console.error('[ai-finance-assistant]', detail);
+                if (upstream.status === 401 || upstream.status === 403) break;
+                continue;
+              }
+
+              const encoder = new TextEncoder();
+              const decoder = new TextDecoder();
+              const reader = upstream.body.getReader();
+              const stream = new ReadableStream<Uint8Array>({
+                async start(controller) {
+                  let buffer = '';
+                  controller.enqueue(
+                    encoder.encode(
+                      `data: ${JSON.stringify({ type: 'meta', source: 'gemini', provider: 'gemini', model })}\n\n`,
+                    ),
+                  );
+                  try {
+                    while (true) {
+                      const { done, value } = await reader.read();
+                      if (done) break;
+                      buffer += decoder.decode(value, { stream: true });
+                      const lines = buffer.split(/\r?\n/);
+                      buffer = lines.pop() ?? '';
+                      for (const rawLine of lines) {
+                        const line = rawLine.trim();
+                        if (!line.startsWith('data:')) continue;
+                        const dataStr = line.slice(5).trim();
+                        if (!dataStr || dataStr === '[DONE]') continue;
+                        try {
+                          const parsed = JSON.parse(dataStr) as Record<string, unknown>;
+                          const delta = extractGeminiReply(parsed);
+                          if (delta) {
+                            controller.enqueue(
+                              encoder.encode(
+                                `data: ${JSON.stringify({ type: 'delta', text: delta })}\n\n`,
+                              ),
+                            );
+                          }
+                        } catch (_) {
+                          // Ignore partial JSON frames
+                        }
+                      }
+                    }
+                    controller.enqueue(
+                      encoder.encode(
+                        `data: ${JSON.stringify({ type: 'done', source: 'gemini', provider: 'gemini', model })}\n\n`,
+                      ),
+                    );
+                  } catch (streamErr) {
+                    const msg = sanitizeErrorSnippet(
+                      streamErr instanceof Error ? streamErr.message : String(streamErr),
+                    );
+                    controller.enqueue(
+                      encoder.encode(
+                        `data: ${JSON.stringify({ type: 'error', fallbackReason: `stream_error:${msg}` })}\n\n`,
+                      ),
+                    );
+                  } finally {
+                    controller.close();
+                  }
+                },
+              });
+
+              return new Response(stream, { status: 200, headers: sseHeaders });
+            } catch (err) {
+              const msg = sanitizeErrorSnippet(err instanceof Error ? err.message : String(err));
+              const detail = `gemini:${model}:stream_exception:${msg}`;
+              attempts.push(detail);
+              console.error('[ai-finance-assistant]', detail);
+            }
+          }
+        }
+      }
+      // Fall through to standard non-stream providers if streaming Gemini failed
+    }
 
     for (const provider of providers) {
       if (provider.name === 'gemini') {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -13,6 +14,24 @@ import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/repositories/refund_repository.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
+
+class AssistantStreamEvent {
+  final String textDelta;
+  final bool isDone;
+  final bool isLiveAi;
+  final String? provider;
+  final String? model;
+  final String? fallbackReason;
+
+  const AssistantStreamEvent({
+    this.textDelta = '',
+    this.isDone = false,
+    this.isLiveAi = false,
+    this.provider,
+    this.model,
+    this.fallbackReason,
+  });
+}
 
 class FinanceAssistantService {
   FinanceAssistantService({
@@ -63,6 +82,305 @@ class FinanceAssistantService {
       return const {};
     } finally {
       history.close();
+    }
+  }
+
+  /// Parses a single SSE `data:` line emitted by `ai-finance-assistant`.
+  /// Returns `null` for comments, empty lines, keep-alives, or malformed JSON.
+  static AssistantStreamEvent? parseSseDataLine(String rawLine) {
+    final line = rawLine.trim();
+    if (!line.startsWith('data:')) return null;
+    final payload = line.substring(5).trim();
+    if (payload.isEmpty || payload == '[DONE]') {
+      return const AssistantStreamEvent(isDone: true);
+    }
+    try {
+      final decoded = jsonDecode(payload);
+      if (decoded is! Map<String, dynamic>) return null;
+      final type = (decoded['type'] as String?) ?? '';
+      final provider = (decoded['provider'] ?? decoded['source']) as String?;
+      final model = decoded['model'] as String?;
+      final isLive = const {'gemini', 'openai', 'anthropic'}.contains(provider);
+      if (type == 'meta') {
+        return AssistantStreamEvent(
+          isLiveAi: isLive,
+          provider: provider,
+          model: model,
+        );
+      }
+      if (type == 'delta') {
+        final text = (decoded['text'] as String?) ?? '';
+        if (text.isEmpty) return null;
+        return AssistantStreamEvent(
+          textDelta: text,
+          isLiveAi: isLive,
+          provider: provider,
+          model: model,
+        );
+      }
+      if (type == 'done') {
+        return AssistantStreamEvent(
+          isDone: true,
+          isLiveAi: isLive,
+          provider: provider,
+          model: model,
+        );
+      }
+      if (type == 'error') {
+        return AssistantStreamEvent(
+          isDone: true,
+          isLiveAi: false,
+          fallbackReason: decoded['fallbackReason'] as String?,
+        );
+      }
+      // Fallback for plain non-SSE JSON reply emitted in fallback path
+      final replyText = (decoded['reply'] as String?)?.trim();
+      if (replyText != null && replyText.isNotEmpty) {
+        return AssistantStreamEvent(
+          textDelta: replyText,
+          isDone: true,
+          isLiveAi: isLive,
+          provider: provider,
+          model: model,
+          fallbackReason: decoded['fallbackReason'] as String?,
+        );
+      }
+    } catch (_) {
+      return null;
+    }
+    return null;
+  }
+
+  /// Streams assistant reply chunks in real time using SSE.
+  /// If Live AI streaming is unavailable or falls back to the local analyzer,
+  /// emits a smooth word-by-word reveal so the UI remains responsive.
+  Stream<AssistantStreamEvent> replyStream({
+    required String question,
+    required FinanceSuggestionSnapshot snapshot,
+    required List<Transaction> transactions,
+    required UserAccount account,
+    List<Map<String, String>> conversationHistory = const [],
+    Duration localChunkDelay = const Duration(milliseconds: 14),
+  }) async* {
+    _lastReplyWasLiveAi = false;
+    _lastProvider = 'local';
+    _lastModel = null;
+    _lastFallbackReason = null;
+
+    List<RefundRecord> refunds = const [];
+    try {
+      refunds = await _refundRepository.getRefunds();
+    } catch (_) {}
+    final marketPrices = await _loadSavedMarketPrices(question);
+    final localReply = answerLocally(
+      question,
+      snapshot,
+      refunds: refunds,
+      marketPrices: marketPrices,
+    );
+
+    Stream<AssistantStreamEvent> revealLocally(String reason) async* {
+      _lastReplyWasLiveAi = false;
+      _lastProvider = 'local';
+      _lastModel = null;
+      _lastFallbackReason = reason;
+      final tokens = localReply.split(RegExp(r'(?<=\s)'));
+      for (final token in tokens) {
+        if (token.isEmpty) continue;
+        yield AssistantStreamEvent(
+          textDelta: token,
+          provider: 'local',
+          fallbackReason: reason,
+        );
+        if (localChunkDelay > Duration.zero) {
+          await Future<void>.delayed(localChunkDelay);
+        }
+      }
+      yield AssistantStreamEvent(
+        isDone: true,
+        provider: 'local',
+        fallbackReason: reason,
+      );
+    }
+
+    try {
+      final config = await CloudSyncConfig.load();
+      if (!config.hasSupabase) {
+        yield* revealLocally('supabase_not_configured');
+        return;
+      }
+      var session = await _sessionStorage.readCloudSession(account.id);
+      if (session == null) {
+        yield* revealLocally('no_cloud_session');
+        return;
+      }
+      if (session.accessToken.isEmpty && session.refreshToken.isNotEmpty) {
+        session = await SupabaseAuthBridge(client: _client)
+            .refreshSession(refreshToken: session.refreshToken, config: config);
+        if (session == null) {
+          yield* revealLocally('session_refresh_failed');
+          return;
+        }
+        await _sessionStorage.writeCloudSession(account.id, session);
+      }
+      if (session.accessToken.isEmpty) {
+        yield* revealLocally('missing_access_token');
+        return;
+      }
+
+      final uri = Uri.parse(
+        '${config.normalizedSupabaseUrl}/functions/v1/ai-finance-assistant',
+      );
+      final encodedBody = jsonEncode({
+        'question': question.trim(),
+        'stream': true,
+        'context': _contextFor(
+          snapshot,
+          transactions,
+          account: account,
+          refunds: refunds,
+          marketPrices: marketPrices,
+        ),
+        'history': conversationHistory
+            .where(
+              (turn) =>
+                  (turn['role'] == 'user' || turn['role'] == 'assistant') &&
+                  (turn['text']?.trim().isNotEmpty ?? false),
+            )
+            .toList()
+            .reversed
+            .take(40)
+            .toList()
+            .reversed
+            .map(
+              (turn) => {
+                'role': turn['role'],
+                'text': turn['text']!.trim().substring(
+                  0,
+                  turn['text']!.trim().length > 5000
+                      ? 5000
+                      : turn['text']!.trim().length,
+                ),
+              },
+            )
+            .toList(),
+      });
+
+      Future<http.StreamedResponse> openStream(String token) {
+        final req = http.Request('POST', uri)
+          ..headers.addAll({
+            'Content-Type': 'application/json',
+            'Accept': 'text/event-stream',
+            'apikey': config.supabaseAnonKey.trim(),
+            'Authorization': 'Bearer $token',
+          })
+          ..body = encodedBody;
+        return _client.send(req).timeout(const Duration(seconds: 30));
+      }
+
+      var streamed = await openStream(session.accessToken);
+      if (streamed.statusCode == 401 && session.refreshToken.isNotEmpty) {
+        final refreshed = await SupabaseAuthBridge(client: _client)
+            .refreshSession(refreshToken: session.refreshToken, config: config);
+        if (refreshed != null) {
+          session = refreshed;
+          await _sessionStorage.writeCloudSession(account.id, refreshed);
+          streamed = await openStream(session.accessToken);
+        }
+      }
+
+      if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
+        final errBody = await streamed.stream.bytesToString();
+        String reason = 'http_${streamed.statusCode}';
+        try {
+          final decoded = jsonDecode(errBody);
+          if (decoded is Map<String, dynamic> &&
+              decoded['fallbackReason'] is String) {
+            reason = (decoded['fallbackReason'] as String).trim();
+          }
+        } catch (_) {}
+        yield* revealLocally(reason);
+        return;
+      }
+
+      final contentType =
+          (streamed.headers['content-type'] ?? '').toLowerCase();
+      if (!contentType.contains('text/event-stream')) {
+        // Handle non-streaming JSON fallback cleanly with smooth reveal
+        final raw = await streamed.stream.bytesToString();
+        final body = jsonDecode(raw) as Map<String, dynamic>;
+        final remoteReply = (body['reply'] as String?)?.trim();
+        final source = (body['source'] ?? body['provider']) as String?;
+        final isLive =
+            remoteReply != null &&
+            remoteReply.isNotEmpty &&
+            const {'gemini', 'openai', 'anthropic'}.contains(source);
+        if (isLive) {
+          _lastReplyWasLiveAi = true;
+          _lastProvider = source;
+          _lastModel = body['model'] as String?;
+          _lastFallbackReason = null;
+          yield AssistantStreamEvent(
+            textDelta: remoteReply,
+            isDone: true,
+            isLiveAi: true,
+            provider: source,
+            model: _lastModel,
+          );
+          return;
+        }
+        yield* revealLocally(
+          (body['fallbackReason'] as String?) ?? 'empty_or_invalid_ai_response',
+        );
+        return;
+      }
+
+      var receivedAnyText = false;
+      var activeProvider = 'gemini';
+      String? activeModel;
+      final lineStream = streamed.stream
+          .transform(utf8.decoder)
+          .transform(const LineSplitter());
+      await for (final line in lineStream) {
+        final event = parseSseDataLine(line);
+        if (event == null) continue;
+        if (event.provider != null) activeProvider = event.provider!;
+        if (event.model != null) activeModel = event.model;
+        if (event.isLiveAi) {
+          _lastReplyWasLiveAi = true;
+          _lastProvider = activeProvider;
+          _lastModel = activeModel;
+          _lastFallbackReason = null;
+        }
+        if (event.textDelta.isNotEmpty) {
+          receivedAnyText = true;
+          yield AssistantStreamEvent(
+            textDelta: event.textDelta,
+            isLiveAi: true,
+            provider: activeProvider,
+            model: activeModel,
+          );
+        }
+        if (event.fallbackReason != null && !receivedAnyText) {
+          yield* revealLocally(event.fallbackReason!);
+          return;
+        }
+        if (event.isDone) break;
+      }
+
+      if (!receivedAnyText) {
+        yield* revealLocally('empty_stream_reply');
+        return;
+      }
+      yield AssistantStreamEvent(
+        isDone: true,
+        isLiveAi: _lastReplyWasLiveAi,
+        provider: _lastProvider,
+        model: _lastModel,
+      );
+    } catch (error) {
+      debugPrint('[FinanceAssistantService] Stream fallback: $error');
+      yield* revealLocally('stream_client_error:${error.runtimeType}');
     }
   }
 

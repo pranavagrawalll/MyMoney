@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/features/suggestions/models/asset_education_profile.dart';
 import 'package:mymoney/features/suggestions/models/finance_personalized_suggestion.dart';
 import 'package:mymoney/features/suggestions/models/finance_suggestion_snapshot.dart';
 import 'package:mymoney/features/suggestions/widgets/smart_allocation_planner_card.dart';
@@ -64,6 +65,8 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
   final Set<String> _completedTips = {};
   final Set<String> _dismissedTips = {};
   String? _historicalLoadMessage;
+  double? _savedGoldPricePerGram;
+  double? _savedSilverPricePerGram;
 
   @override
   void dispose() {
@@ -111,6 +114,13 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       final points = series[index]
           .where((point) => !point.isIntraday && point.price > 0)
           .toList();
+      if (points.isNotEmpty) {
+        if (assetType == 'Gold') {
+          _savedGoldPricePerGram = points.last.price;
+        } else if (assetType == 'Silver') {
+          _savedSilverPricePerGram = points.last.price;
+        }
+      }
       if (points.length < 2) continue;
       final first = points.first;
       final last = points.last;
@@ -124,6 +134,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
         ),
       );
     }
+    if (mounted) setState(() {});
     return trends;
   }
 
@@ -510,62 +521,17 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
 
   Widget _growSection({required Key key}) {
     final snapshot = widget.snapshot;
-    const categories =
-        <
-          ({
-            String name,
-            String howItWorks,
-            String risk,
-            String liquidity,
-            String research,
-            IconData icon,
-          })
-        >[
-          (
-            name: 'Stocks',
-            howItWorks: 'A share represents a small ownership interest in a listed company.',
-            risk: 'Market risk: higher',
-            liquidity: 'Listed shares can often be sold during exchange hours, but the price and execution are not guaranteed.',
-            research: 'Read the company’s business model, financial statements, debt, governance disclosures, valuation assumptions, and exchange filings.',
-            icon: Icons.show_chart_rounded,
-          ),
-          (
-            name: 'IPOs',
-            howItWorks: 'A company offers shares to the public before or during its listing; allotment may be partial or unavailable.',
-            risk: 'Market risk: high',
-            liquidity: 'After listing, trading depends on exchange liquidity; lock-in rules can apply to some holders.',
-            research: 'Review the offer document, use of proceeds, promoter and shareholder selling, financial history, risks, valuation, and applicable dates.',
-            icon: Icons.rocket_launch_outlined,
-          ),
-          (
-            name: 'Gold & Silver',
-            howItWorks: 'Exposure may come from physical metal, exchange-traded products, or other products with different terms.',
-            risk: 'Market risk: variable',
-            liquidity: 'Selling time and cost vary by form; physical metal can involve dealer spreads, delivery, and storage.',
-            research: 'Check purity, buy/sell spread, custody or storage, product structure, fees, tax treatment, and whether a quote is local or a benchmark.',
-            icon: Icons.workspace_premium_outlined,
-          ),
-          (
-            name: 'Mutual / Index Funds',
-            howItWorks: 'A fund pools contributions and follows a stated investment mandate; an index fund aims to track an index before costs.',
-            risk: 'Market risk: depends on fund',
-            liquidity: 'Redemption timing, settlement, exit loads, and dealing hours depend on the fund and product.',
-            research: 'Read the scheme information document, benchmark, holdings, tracking difference, total costs, exit load, and risk label.',
-            icon: Icons.donut_small_rounded,
-          ),
-          (
-            name: 'FDs / RDs',
-            howItWorks: 'A fixed deposit places a lump sum for a term; a recurring deposit generally accepts scheduled contributions.',
-            risk: 'Terms and provider risk',
-            liquidity: 'Early withdrawal may be restricted or incur a penalty; maturity dates and renewal terms matter.',
-            research: 'Compare effective rate, compounding, premature-withdrawal rules, institution protection limits, tax treatment, and renewal instructions.',
-            icon: Icons.account_balance_outlined,
-          ),
-        ];
     final invested = snapshot.holdings.fold<double>(
       0,
       (sum, holding) => sum + holding.investedAmount,
     );
+    IconData iconFor(AssetEducationKind kind) => switch (kind) {
+      AssetEducationKind.stocks => Icons.show_chart_rounded,
+      AssetEducationKind.ipos => Icons.rocket_launch_outlined,
+      AssetEducationKind.goldSilver => Icons.workspace_premium_outlined,
+      AssetEducationKind.mutualIndexFunds => Icons.donut_small_rounded,
+      AssetEducationKind.fdsRds => Icons.account_balance_outlined,
+    };
     return Column(
       key: key,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -602,37 +568,76 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
               ?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
-        ...categories.asMap().entries.map((entry) {
+        ...AssetEducationProfile.all.asMap().entries.map((entry) {
           final item = entry.value;
+          final userSnapshot = item.buildUserSnapshot(
+            snapshot: snapshot,
+            currency: widget.currency,
+            goldPricePerGram: _savedGoldPricePerGram,
+            silverPricePerGram: _savedSilverPricePerGram,
+          );
           return Padding(
-            padding: const EdgeInsets.only(bottom: 9),
+            padding: const EdgeInsets.only(bottom: 10),
             child: AnimatedEntrance(
               index: entry.key,
               child: Card(
                 color: widget.palette.card,
                 margin: EdgeInsets.zero,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.outline.withValues(alpha: 0.22),
+                  ),
+                ),
                 child: ExpansionTile(
                   leading: CircleAvatar(
                     backgroundColor: widget.palette.accent.withValues(
                       alpha: 0.12,
                     ),
-                    child: Icon(item.icon, color: widget.palette.accent),
+                    child: Icon(
+                      iconFor(item.kind),
+                      color: widget.palette.accent,
+                    ),
                   ),
                   title: Text(
                     item.name,
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
-                  subtitle: Text(item.risk),
-                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  subtitle: Text(item.subtitle),
+                  childrenPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  expandedCrossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    _userSnapshotCallout(userSnapshot),
+                    const SizedBox(height: 12),
                     _educationDetail('How it works', item.howItWorks),
-                    _educationDetail('Typical risk', item.risk),
-                    _educationDetail('Liquidity', item.liquidity),
-                    _educationDetail('What to research', item.research),
+                    _educationDetail(
+                      'Typical risk & return profile',
+                      item.riskReturnProfile,
+                    ),
+                    _educationDetail(
+                      'Liquidity & lock-in',
+                      item.liquidityAndLockIn,
+                    ),
+                    _educationDetail(
+                      'Tax & cost snapshot (India)',
+                      item.taxCostSnapshotIndia,
+                    ),
+                    _educationDetail(
+                      'Best suited horizon',
+                      item.bestSuitedHorizon,
+                    ),
+                    _checklistSection(
+                      'Key checklist before investing',
+                      item.checklist,
+                    ),
+                    const SizedBox(height: 6),
                     Text(
-                      'Educational overview only. Product terms and risks vary; no return is promised.',
+                      'Educational overview only. Product terms, taxes, and risks vary; no return is guaranteed.',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontStyle: FontStyle.italic,
                       ),
                     ),
                   ],
@@ -644,6 +649,102 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
         const SizedBox(height: 4),
         _riskBanner(),
       ],
+    );
+  }
+
+  Widget _userSnapshotCallout(AssetUserSnapshot userSnapshot) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: widget.palette.accent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: widget.palette.accent.withValues(alpha: 0.28),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.person_pin_circle_outlined,
+                size: 18,
+                color: widget.palette.accent,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  userSnapshot.title,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: widget.palette.accent,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          for (final line in userSnapshot.highlights)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                '• $line',
+                textAlign: TextAlign.left,
+                style: theme.textTheme.bodySmall?.copyWith(height: 1.38),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _checklistSection(String title, List<String> items) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            textAlign: TextAlign.left,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: widget.palette.accent,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.45,
+            ),
+          ),
+          const SizedBox(height: 5),
+          for (final point in items)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Icon(
+                      Icons.check_circle_outline_rounded,
+                      size: 14,
+                      color: widget.palette.accent,
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      point,
+                      textAlign: TextAlign.left,
+                      style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -835,32 +936,28 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
   Widget _educationDetail(String label, String detail) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 70),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                label,
-                textAlign: TextAlign.left,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: widget.palette.accent,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.45,
-                ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              textAlign: TextAlign.left,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: widget.palette.accent,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.45,
               ),
-              const SizedBox(height: 4),
-              Text(
-                detail,
-                textAlign: TextAlign.left,
-                style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              detail,
+              textAlign: TextAlign.left,
+              style: theme.textTheme.bodySmall?.copyWith(height: 1.38),
+            ),
+          ],
         ),
       ),
     );

@@ -196,13 +196,21 @@ class OverviewScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Good day! 👋',
-                          style: TextStyle(
-                            fontSize: 27,
-                            fontWeight: FontWeight.bold,
-                            color: palette.accent,
-                          ),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              'Good day! 👋',
+                              style: TextStyle(
+                                fontSize: 27,
+                                fontWeight: FontWeight.bold,
+                                color: palette.accent,
+                              ),
+                            ),
+                            DashboardStreakPill(data: viewData),
+                          ],
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -214,7 +222,7 @@ class OverviewScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (onOpenCustomizeLayout != null)
+                  if (onOpenCustomizeLayout != null && wide)
                     Tooltip(
                       message: 'Switch dashboard layout & colours',
                       child: ActionChip(

@@ -13,6 +13,7 @@ import 'package:mymoney/features/auth/widgets/reverse_whatsapp_verification_dial
 import 'package:mymoney/features/auth/widgets/totp_setup_dialog.dart';
 import 'package:mymoney/features/auth/widgets/welcome_auth_screen.dart';
 import 'package:mymoney/features/config/app_remote_config.dart';
+import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:mymoney/screens/feedback_screen.dart';
 import 'package:mymoney/screens/terms_and_conditions_screen.dart';
 import 'package:mymoney/features/sync/services/supabase_auth_bridge.dart';
@@ -52,6 +53,7 @@ class _AccountScreenState extends State<AccountScreen> {
   bool _profileSettingsSyncSaving = false;
   bool _newsPreferenceSaving = false;
   bool _newsEnabled = false;
+  bool _appLockBusy = false;
 
   @override
   void initState() {
@@ -60,10 +62,16 @@ class _AccountScreenState extends State<AccountScreen> {
     CloudSyncService.instance.addListener(_onSyncChanged);
     AppRemoteConfig.instance.addListener(_onSyncChanged);
     FinanceNewsPreferences.instance.addListener(_onNewsPreferenceChanged);
+    AppLockService.instance.addListener(_onSyncChanged);
     _loadVaultPath();
     _loadSyncConfig();
     _loadNewsPreference();
     _loadTotp();
+    unawaited(
+      AppLockService.instance.load(
+        accountId: widget.authService.currentAccount?.id,
+      ),
+    );
   }
 
   @override
@@ -72,6 +80,7 @@ class _AccountScreenState extends State<AccountScreen> {
     CloudSyncService.instance.removeListener(_onSyncChanged);
     AppRemoteConfig.instance.removeListener(_onSyncChanged);
     FinanceNewsPreferences.instance.removeListener(_onNewsPreferenceChanged);
+    AppLockService.instance.removeListener(_onSyncChanged);
     super.dispose();
   }
 
@@ -182,6 +191,22 @@ class _AccountScreenState extends State<AccountScreen> {
       }
     } catch (_) {
       if (mounted) setState(() => _totpLoading = false);
+    }
+  }
+
+  Future<void> _toggleAppLock(bool enabled) async {
+    if (_appLockBusy) return;
+    setState(() => _appLockBusy = true);
+    final accountId = widget.authService.currentAccount?.id;
+    final res = enabled
+        ? await AppLockService.instance.enable(accountId: accountId)
+        : await AppLockService.instance.disable(accountId: accountId);
+    if (!mounted) return;
+    setState(() => _appLockBusy = false);
+    if (!res.success && res.message != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(res.message!)),
+      );
     }
   }
 
@@ -513,6 +538,31 @@ class _AccountScreenState extends State<AccountScreen> {
               ),
               value: _totpFactor != null,
               onChanged: _totpLoading ? null : _toggleTotp,
+            ),
+          ),
+
+          const SizedBox(height: 10),
+          Card(
+            color: palette.card,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(
+                color: theme.colorScheme.outline.withValues(alpha: 0.25),
+              ),
+            ),
+            child: SwitchListTile.adaptive(
+              key: const ValueKey('app_lock_security_toggle'),
+              secondary: const Icon(Icons.fingerprint_rounded),
+              title: const Text('App Lock / Passkey'),
+              subtitle: Text(
+                AppLockService.instance.isEnabled
+                    ? 'Protected with biometric or device lock on launch & resume'
+                    : (AppLockService.instance.isSupported
+                          ? 'Require fingerprint, Face ID, Touch ID, or device lock'
+                          : 'Supported on Android & macOS devices with screen lock'),
+              ),
+              value: AppLockService.instance.isEnabled,
+              onChanged: _appLockBusy ? null : _toggleAppLock,
             ),
           ),
 
