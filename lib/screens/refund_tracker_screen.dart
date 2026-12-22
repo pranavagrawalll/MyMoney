@@ -252,7 +252,9 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                 ? existing.expectedAmount.toStringAsFixed(2)
                 : ''),
     );
-    final notesCtrl = TextEditingController(text: existing?.notes ?? '');
+    final notesCtrl = TextEditingController(
+      text: existing?.displayNotes ?? '',
+    );
 
     DateTime blockedDate = existing?.blockedDate ?? DateTime.now();
     bool isReceived =
@@ -751,8 +753,16 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
         ? _records
         : _records.where((r) => r.id != _pendingDelete!.id).toList();
     final summary = RefundPortfolioSummary.fromRecords(visibleRecords);
+    final dupSummary = DuplicateRefundMonthlySummary.fromRecords(
+      visibleRecords,
+    );
+    final duplicateCount = visibleRecords
+        .where((r) => r.isDuplicateCharge)
+        .length;
     final filtered = _records.where((r) {
       if (_statusFilter == 'All') return true;
+      if (_statusFilter == 'duplicates') return r.isDuplicateCharge;
+      if (_statusFilter == 'overdue') return r.isOverdue();
       return r.status == _statusFilter;
     }).toList();
     final hasVisibleFiltered = filtered.any((r) => r.id != _pendingDelete?.id);
@@ -827,6 +837,8 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                 const SizedBox(height: 14),
                 _buildSummaryDashboard(context, palette, summary),
                 const SizedBox(height: 12),
+                _buildDuplicateMonthlySection(context, palette, dupSummary),
+                const SizedBox(height: 12),
                 _buildRateBanner(context, palette),
                 const SizedBox(height: 14),
                 Wrap(
@@ -840,6 +852,12 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                       onSelected: (_) => setState(() => _statusFilter = 'All'),
                     ),
                     ChoiceChip(
+                      label: Text('Duplicates ($duplicateCount)'),
+                      selected: _statusFilter == 'duplicates',
+                      onSelected: (_) =>
+                          setState(() => _statusFilter = 'duplicates'),
+                    ),
+                    ChoiceChip(
                       label: Text('Pending (${summary.pendingCount})'),
                       selected: _statusFilter == 'pending',
                       onSelected: (_) =>
@@ -851,6 +869,16 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                       onSelected: (_) =>
                           setState(() => _statusFilter = 'received'),
                     ),
+                    if (dupSummary.overdueCount > 0)
+                      ChoiceChip(
+                        label: Text('Overdue (${dupSummary.overdueCount})'),
+                        selected: _statusFilter == 'overdue',
+                        selectedColor: const Color(
+                          0xFFDC2626,
+                        ).withValues(alpha: 0.16),
+                        onSelected: (_) =>
+                            setState(() => _statusFilter = 'overdue'),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -925,6 +953,237 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
         ],
       ),
       body: withUndo,
+    );
+  }
+
+  Widget _buildDuplicateMonthlySection(
+    BuildContext context,
+    ThemePalette palette,
+    DuplicateRefundMonthlySummary dup,
+  ) {
+    final theme = Theme.of(context);
+    final hasAny = dup.totalEntries > 0;
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final monthLabel = '${months[dup.month - 1]} ${dup.year}';
+    final etaText = dup.earliestPendingEta == null
+        ? 'Default ETA: 7 days'
+        : 'ETA: ${_fmtDate(dup.earliestPendingEta!)}';
+
+    Widget metricTile(String label, String value, String sub, Color color) {
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: theme.colorScheme.outline.withValues(alpha: 0.28),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              sub,
+              style: TextStyle(
+                fontSize: 10.5,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: (dup.overdueCount > 0
+                  ? const Color(0xFFDC2626)
+                  : palette.accent)
+              .withValues(alpha: 0.3),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.content_copy_rounded,
+                    size: 18,
+                    color: palette.accent,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Duplicate Charges & Refunds',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.accent.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      monthLabel,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: palette.accent,
+                      ),
+                    ),
+                  ),
+                  if (dup.overdueCount > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDC2626).withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${dup.overdueCount} Overdue',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFDC2626),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (!hasAny)
+            Text(
+              'No duplicate deductions tracked in $monthLabel. Same-UTR PhonePe/GPay + Bank SMS alerts auto-merge silently; real double deductions appear here.',
+              style: TextStyle(
+                fontSize: 12,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            )
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final cols = constraints.maxWidth >= 680 ? 4 : 2;
+                final spacing = 8.0;
+                final width =
+                    (constraints.maxWidth - spacing * (cols - 1)) / cols;
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: [
+                    SizedBox(
+                      width: width,
+                      child: metricTile(
+                        'Duplicate Events',
+                        '${dup.duplicateEventCount}',
+                        '${dup.totalEntries} extra charge(s)',
+                        palette.accent,
+                      ),
+                    ),
+                    SizedBox(
+                      width: width,
+                      child: metricTile(
+                        'Extra Deducted',
+                        _fmtAmount(dup.totalExtraDeducted),
+                        'This month',
+                        const Color(0xFFE16D55),
+                      ),
+                    ),
+                    SizedBox(
+                      width: width,
+                      child: metricTile(
+                        'Refund Received',
+                        _fmtAmount(dup.refundReceivedAmount),
+                        '${dup.refundReceivedCount} settled',
+                        const Color(0xFF10B981),
+                      ),
+                    ),
+                    SizedBox(
+                      width: width,
+                      child: metricTile(
+                        'Pending Refund',
+                        _fmtAmount(dup.pendingRefundAmount),
+                        '${dup.pendingRefundCount} pending • $etaText',
+                        dup.overdueCount > 0
+                            ? const Color(0xFFDC2626)
+                            : const Color(0xFFF59E0B),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+        ],
+      ),
     );
   }
 
@@ -1188,6 +1447,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Column(
@@ -1211,6 +1471,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -1237,6 +1498,75 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
               ),
             ],
           ),
+          if (r.isDuplicateCharge) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.accent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    'Duplicate',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: palette.accent,
+                    ),
+                  ),
+                ),
+                if (r.isOverdue())
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDC2626).withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Text(
+                      'Overdue',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFFDC2626),
+                      ),
+                    ),
+                  ),
+                Text(
+                  received
+                      ? 'Recovered duplicate charge'
+                      : (r.isOverdue()
+                            ? 'Expected by ${_fmtDate(r.effectiveEtaDate)} (${r.daysOverdue()}d overdue)'
+                            : 'Expected ETA: ${_fmtDate(r.effectiveEtaDate)}'),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: r.isOverdue()
+                        ? const Color(0xFFDC2626)
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                if (r.utrRef != null && r.utrRef!.isNotEmpty)
+                  Text(
+                    'UTR: ${r.utrRef}',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
           Wrap(
             spacing: 14,
@@ -1275,10 +1605,10 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          if (r.notes != null && r.notes!.isNotEmpty) ...[
+          if (r.displayNotes != null && r.displayNotes!.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
-              'Note: ${r.notes!}',
+              'Note: ${r.displayNotes!}',
               style: TextStyle(
                 fontSize: 11.5,
                 color: theme.colorScheme.onSurfaceVariant,

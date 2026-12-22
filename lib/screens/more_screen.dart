@@ -30,6 +30,7 @@ class MoreScreen extends StatelessWidget {
   final VoidCallback? onOpenStudentOffers;
   final VoidCallback? onOpenStatementImport;
   final VoidCallback onOpenManageAccounts;
+  final VoidCallback? onOpenCalculator;
   final VoidCallback? onOpenRefunds;
   final VoidCallback? onOpenAutopay;
   final VoidCallback? onOpenAutoDetect;
@@ -55,6 +56,7 @@ class MoreScreen extends StatelessWidget {
     this.onOpenStudentOffers,
     this.onOpenStatementImport,
     required this.onOpenManageAccounts,
+    this.onOpenCalculator,
     this.onOpenRefunds,
     this.onOpenAutopay,
     this.onOpenAutoDetect,
@@ -133,6 +135,13 @@ class MoreScreen extends StatelessWidget {
               subtitle: 'Spending limits & emergency-excluded tracking',
               icon: Icons.account_balance_wallet_outlined,
               onTap: onOpenBudget!,
+            ),
+          if (onOpenCalculator != null)
+            _MoreMenuItem(
+              title: 'Smart Calculator & FX',
+              subtitle: 'Basic/Scientific, live currency rates, EMI, SIP, GST & bill split',
+              icon: Icons.calculate_outlined,
+              onTap: onOpenCalculator!,
             ),
           if (onOpenRefunds != null)
             _MoreMenuItem(

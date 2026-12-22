@@ -47,6 +47,7 @@ import 'package:mymoney/screens/investment_screen.dart';
 import 'package:mymoney/screens/more_screen.dart';
 import 'package:mymoney/screens/overview_screen.dart';
 import 'package:mymoney/screens/refund_tracker_screen.dart';
+import 'package:mymoney/screens/smart_calculator_screen.dart';
 import 'package:mymoney/screens/transactions_screen.dart';
 import 'package:mymoney/screens/suggestions_screen.dart';
 import 'package:mymoney/screens/terms_and_conditions_screen.dart';
@@ -1425,6 +1426,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     String? category,
     String? method,
     String? title,
+    double? amount,
     bool isIncome = false,
   }) {
     showModalBottomSheet(
@@ -1433,6 +1435,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       backgroundColor: palette.card,
       builder: (_) => AddTransactionSheet(
         accounts: _accounts,
+        initialAmount: amount,
         onSave: addTransaction,
         onSaveWithBill: ({
           required String title,
@@ -1752,6 +1755,21 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _openSmartCalculator() async {
+    await Navigator.of(context).push(
+      AnimatedScreenRoute(
+        builder: (calcCtx) => SmartCalculatorScreen(
+          palette: palette,
+          currency: currency,
+          onUseInTransaction: ({required double amount, String? title}) {
+            Navigator.of(calcCtx).pop();
+            showAddTransaction(amount: amount, title: title);
+          },
+        ),
+      ),
+    );
+  }
+
   Future<void> _openRefunds() async {
     if (!_requireFeature('refund_tracker_enabled', 'Refund Tracker')) return;
     await Navigator.of(context).push(
@@ -2040,6 +2058,20 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             ),
           ),
           Tooltip(
+            message: 'Smart Calculator',
+            child: IconButton(
+              constraints: minTapConstraints,
+              style: compactMobile
+                  ? IconButton.styleFrom(
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.all(6),
+                    )
+                  : null,
+              onPressed: _openSmartCalculator,
+              icon: const Icon(Icons.calculate_outlined, size: 20),
+            ),
+          ),
+          Tooltip(
             message: 'Scan Bill (+10 Coins)',
             child: IconButton(
               constraints: minTapConstraints,
@@ -2295,6 +2327,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         onEditEmergency: _editEmergencyTransaction,
         onDeleteTransaction: _deleteTransaction,
         onDeleteManyTransactions: _deleteSelectedTransactions,
+        onOpenRefunds: _remoteConfig.refundTrackerEnabled ? _openRefunds : null,
       ),
       AnalysisScreen(
         transactions: activeTransactions,
@@ -2382,6 +2415,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             ? _openStatementImport
             : null,
         onOpenManageAccounts: _openManageAccounts,
+        onOpenCalculator: _openSmartCalculator,
         onOpenRefunds: _remoteConfig.refundTrackerEnabled ? _openRefunds : null,
         onOpenAutopay: _remoteConfig.autopayRemindersEnabled
             ? _openAutopay

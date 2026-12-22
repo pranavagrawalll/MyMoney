@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:mymoney/features/config/app_remote_config.dart';
+import 'package:mymoney/services/duplicate_detection_service.dart';
 import 'package:mymoney/services/notification_transaction_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -205,6 +206,24 @@ class AndroidTxDetectorService {
         : (sourcePackage == 'sms' ? 'Bank SMS' : null);
     if (appKey != null && appPrefs[appKey] == false) {
       return null;
+    }
+
+    final recent = await _repository.getHistory(limit: 40);
+    final match = DuplicateDetectionService.evaluateIncomingCandidate(
+      incoming: candidate,
+      recentCandidates: recent,
+    );
+    if (match.kind == AlertMatchKind.autoMergeSamePayment &&
+        match.existingCandidate != null &&
+        match.mergedCandidate != null) {
+      final merged = match.mergedCandidate!;
+      await _repository.markStatus(match.existingCandidate!.id, 'merged');
+      final insertedMerged = await _repository.recordIfNew(
+        merged.copyWith(status: 'pending'),
+        skipLedgerMatch: true,
+      );
+      if (!insertedMerged) return null;
+      return merged;
     }
 
     final inserted = await _repository.recordIfNew(candidate);
