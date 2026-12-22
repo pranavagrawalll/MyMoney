@@ -691,7 +691,7 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
             Positioned(
               left: 16,
               right: 16,
-              bottom: 18,
+              bottom: 92,
               child: Center(
                 child: UndoDeleteBanner(
                   key: ValueKey('inv_undo_$_undoToken'),

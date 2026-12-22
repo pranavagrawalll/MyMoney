@@ -1,15 +1,18 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
-/// Draining circular countdown ring + Undo button modeled after the reference
-/// micro-interaction clip, supporting keyboard Cmd+Z / Ctrl+Z hints.
+/// Draining circular countdown ring + Undo button with platform-aware
+/// keyboard shortcut hints (shown only on macOS desktop).
 class UndoDeleteBanner extends StatefulWidget {
   final String message;
   final Duration duration;
   final VoidCallback onUndo;
   final VoidCallback onTimeout;
   final Color accentColor;
+  final String? shortcutHintOverride;
 
   const UndoDeleteBanner({
     super.key,
@@ -18,7 +21,18 @@ class UndoDeleteBanner extends StatefulWidget {
     required this.onUndo,
     required this.onTimeout,
     required this.accentColor,
+    this.shortcutHintOverride,
   });
+
+  /// Returns `'⌘Z'` only on native macOS; returns `null` on Android and Web.
+  static String? shortcutHintForPlatform({
+    required TargetPlatform platform,
+    required bool isWeb,
+  }) {
+    if (isWeb) return null;
+    if (platform == TargetPlatform.macOS) return '⌘Z';
+    return null;
+  }
 
   @override
   State<UndoDeleteBanner> createState() => _UndoDeleteBannerState();
@@ -146,33 +160,58 @@ class _UndoDeleteBannerState extends State<UndoDeleteBanner>
                 ),
               ),
               const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Text(
-                  '⌘Z / Ctrl+Z',
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+              Builder(
+                builder: (_) {
+                  final hint =
+                      widget.shortcutHintOverride ??
+                      UndoDeleteBanner.shortcutHintForPlatform(
+                        platform: defaultTargetPlatform,
+                        isWeb: kIsWeb,
+                      );
+                  if (hint == null || hint.isEmpty) {
+                    return const SizedBox.shrink();
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        hint,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
-              const SizedBox(width: 8),
               FilledButton(
                 onPressed: _triggerUndo,
                 style: FilledButton.styleFrom(
                   backgroundColor: widget.accentColor,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  minimumSize: Size.zero,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 9,
+                  ),
+                  minimumSize: const Size(0, 36),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 child: const Text(
                   'Undo',
+                  maxLines: 1,
+                  softWrap: false,
                   style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                 ),
               ),

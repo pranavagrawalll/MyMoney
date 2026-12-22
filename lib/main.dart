@@ -2298,7 +2298,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                     Positioned(
                       left: 16,
                       right: 16,
-                      bottom: 18,
+                      bottom: 92,
                       child: Center(
                         child: UndoDeleteBanner(
                           key: ValueKey('undo_$_undoToastToken'),
