@@ -64,6 +64,7 @@ import 'package:mymoney/widgets/bill_widgets.dart';
 import 'package:mymoney/widgets/detected_transaction_dialog.dart';
 import 'package:mymoney/widgets/statement_import_flow.dart';
 import 'package:mymoney/widgets/transaction_sheets.dart';
+import 'package:mymoney/widgets/mymoney_logo.dart';
 import 'package:mymoney/widgets/undo_delete_toast.dart';
 import 'package:mymoney/widgets/video_sidebar.dart';
 
@@ -263,11 +264,7 @@ class MaintenanceScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.account_balance_wallet_rounded,
-                size: 52,
-                color: Color(0xff064635),
-              ),
+              const MyMoneyLogo(size: 56),
               const SizedBox(height: 20),
               Text(
                 'MyMoney',
@@ -2023,10 +2020,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             Expanded(
               child: Row(
                 children: [
-                  Icon(
-                    Icons.account_balance_wallet_rounded,
-                    color: palette.accent,
-                    size: 24,
+                  MyMoneyLogo(
+                    size: 26,
+                    backgroundColor: palette.accent,
                   ),
                   SizedBox(width: compactMobile ? 5 : 8),
                   Flexible(
