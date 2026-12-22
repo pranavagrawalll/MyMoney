@@ -1,4 +1,5 @@
 import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/models/savings_goal.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -72,6 +73,7 @@ class SavingsGoalRepository {
       'updated_at': now.toIso8601String(),
       'deleted_at': null,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+    CloudSyncService.instance.notifyLocalChange();
 
     return SavingsGoal(
       id: goalId,
@@ -86,11 +88,13 @@ class SavingsGoalRepository {
 
   Future<void> deleteGoal(String id) async {
     final db = await _database.database;
+    final now = DateTime.now().toIso8601String();
     await db.update(
       'savings_goals',
-      {'deleted_at': DateTime.now().toIso8601String()},
+      {'deleted_at': now, 'updated_at': now},
       where: 'id = ? AND deleted_at IS NULL',
       whereArgs: [id],
     );
+    CloudSyncService.instance.notifyLocalChange();
   }
 }

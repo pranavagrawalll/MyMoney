@@ -1,4 +1,5 @@
 import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/models/finance_account.dart';
 
 class AccountRepository {
@@ -12,6 +13,7 @@ class AccountRepository {
     final db = await _appDatabase.database;
 
     await db.insert('accounts', account.toMap());
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   // GET ALL ACTIVE ACCOUNTS
@@ -56,6 +58,7 @@ class AccountRepository {
       where: 'id = ? AND deleted_at IS NULL',
       whereArgs: [account.id],
     );
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   // SOFT DELETE ACCOUNT
@@ -69,6 +72,7 @@ class AccountRepository {
       where: 'id = ? AND deleted_at IS NULL',
       whereArgs: [id],
     );
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   // RESTORE ACCOUNT
@@ -81,6 +85,7 @@ class AccountRepository {
       where: 'id = ? AND deleted_at IS NOT NULL',
       whereArgs: [id],
     );
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   // PERMANENTLY DELETE ACCOUNT
@@ -141,7 +146,16 @@ class AccountRepository {
         where: 'id = ? AND deleted_at IS NOT NULL',
         whereArgs: [id],
       );
+      await txn.insert('sync_queue', {
+        'id': 'del_account_${id}_${DateTime.now().microsecondsSinceEpoch}',
+        'entity_type': 'account',
+        'entity_id': id,
+        'operation': 'delete',
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'retry_count': 0,
+      });
     });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   // GET DELETED ACCOUNTS

@@ -645,7 +645,14 @@ class AuthService extends ChangeNotifier {
     if (!config.autoSyncEnabled) return;
     try {
       final syncService = _syncServiceOverride ?? CloudSyncService.instance;
+      syncService.attachActiveAccount(account, configOverride: config);
       await syncService.syncNow(account: account, configOverride: config);
+      unawaited(
+        syncService.startRealtimeSubscription(
+          account: account,
+          configOverride: config,
+        ),
+      );
     } catch (error) {
       debugPrint('MYMONEY POST-SIGN-IN SYNC ERROR: $error');
     }
@@ -806,7 +813,14 @@ class AuthService extends ChangeNotifier {
       );
       if (config.autoSyncEnabled) {
         final syncSvc = _syncServiceOverride ?? CloudSyncService.instance;
+        syncSvc.attachActiveAccount(updated, configOverride: config);
         await syncSvc.syncNow(account: updated, configOverride: config);
+        unawaited(
+          syncSvc.startRealtimeSubscription(
+            account: updated,
+            configOverride: config,
+          ),
+        );
       }
     }
     _pendingEmailVerificationAccountId = null;
@@ -1045,6 +1059,16 @@ class AuthService extends ChangeNotifier {
   }) async {
     final loggingOutId = _activeAccountId;
     if (loggingOutId == null) return;
+
+    final syncService = _syncServiceOverride ?? CloudSyncService.instance;
+    final activeAcc = currentAccount;
+    if (activeAcc != null && activeAcc.id == loggingOutId) {
+      await syncService.flushPendingSync(
+        account: activeAcc,
+        timeout: const Duration(seconds: 4),
+      );
+    }
+    syncService.detachActiveAccount();
 
     final cloudSession = await _sessionStorage.readCloudSession(loggingOutId);
     if (cloudSession != null) {

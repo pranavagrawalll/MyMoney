@@ -1,5 +1,6 @@
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 
 class BudgetRecord {
   final String id;
@@ -210,6 +211,7 @@ class BudgetRepository {
         whereArgs: [id],
       );
     }
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   Future<void> deleteBudget(String id) async {
@@ -222,6 +224,7 @@ class BudgetRepository {
       where: 'id = ? AND deleted_at IS NULL',
       whereArgs: [id],
     );
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   static String _dateKey(DateTime date) =>

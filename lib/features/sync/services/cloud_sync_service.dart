@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -5,13 +6,23 @@ import 'package:http/http.dart' as http;
 import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/database/transaction_deduplication_helper.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
-import 'package:mymoney/features/config/app_remote_config.dart';
+import 'package:mymoney/features/auth/services/local_fs.dart';
 import 'package:mymoney/features/auth/services/secure_session_storage.dart';
+import 'package:mymoney/features/config/app_remote_config.dart';
 import 'package:mymoney/features/news/services/finance_news_preferences.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
 import 'package:mymoney/features/sync/services/supabase_auth_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show
+        PostgresChangeEvent,
+        PostgresChangeFilter,
+        PostgresChangeFilterType,
+        RealtimeChannel,
+        RealtimeClient;
+
+enum CloudSyncState { idle, syncing, synced, offlineQueued, error }
 
 class CloudSyncResult {
   final bool success;
@@ -32,9 +43,12 @@ class CloudSyncResult {
 /// Offline-first cross-platform cloud sync coordinator (macOS, Android, Web).
 ///
 /// Works alongside local SQLite (`mymoney_<accountId>.db` and `sync_queue`):
-/// pushes pending mutations to Supabase Postgres REST API with strict `user_id`
-/// Row Level Security and pulls deltas from other devices using Last-Write-Wins
-/// (`updated_at`) without ever mixing balances across users.
+/// - Debounced auto-sync triggered on every local write via [notifyLocalChange].
+/// - Bidirectional per-record merge (`id` + `updated_at` LWW + `deleted_at`
+///   tombstones) that never overwrites newer remote rows with stale local data.
+/// - Processes `sync_queue` permanent deletions on Supabase.
+/// - Live cross-device updates via Supabase Realtime `postgres_changes`.
+/// - Offline retry queue with exponential backoff and lifecycle flush support.
 class CloudSyncService extends ChangeNotifier {
   CloudSyncService({
     AppDatabase? database,
@@ -52,17 +66,45 @@ class CloudSyncService extends ChangeNotifier {
   final http.Client _client;
   final SecureSessionStorage _sessionStorage;
 
+  UserAccount? _activeAccount;
+  CloudSyncConfig? _activeConfigOverride;
+  Timer? _debounceTimer;
+  Timer? _retryTimer;
+  bool _pendingResyncAfterCurrent = false;
+  bool _hasQueuedChanges = false;
+  int _retryAttempt = 0;
+
+  RealtimeClient? _realtimeClient;
+  RealtimeChannel? _realtimeChannel;
+  String? _realtimeOwnerId;
+  bool _isRealtimeSubscribed = false;
+
   bool _isSyncing = false;
+  CloudSyncState _syncState = CloudSyncState.idle;
   DateTime? _lastSyncedAt;
   String? _lastStatusMessage;
   int _pendingCount = 0;
   int _dataRevision = 0;
 
   bool get isSyncing => _isSyncing;
+  CloudSyncState get syncState => _syncState;
   DateTime? get lastSyncedAt => _lastSyncedAt;
   String? get lastStatusMessage => _lastStatusMessage;
   int get pendingCount => _pendingCount;
   int get dataRevision => _dataRevision;
+  bool get isRealtimeConnected => _isRealtimeSubscribed;
+  bool get hasPendingAutoSync =>
+      _debounceTimer?.isActive == true ||
+      _pendingResyncAfterCurrent ||
+      _hasQueuedChanges;
+
+  static const Duration defaultDebounceDelay = Duration(milliseconds: 800);
+  static const Duration _realtimePullDelay = Duration(milliseconds: 350);
+  static const List<Duration> _retryBackoffSteps = [
+    Duration(seconds: 10),
+    Duration(seconds: 30),
+    Duration(seconds: 60),
+  ];
 
   static const List<String> _syncedTables = [
     'accounts',
@@ -75,7 +117,229 @@ class CloudSyncService extends ChangeNotifier {
     'autopay_mandates',
   ];
 
+  static const Map<String, String> _entityTypeToTable = {
+    'account': 'accounts',
+    'accounts': 'accounts',
+    'category': 'categories',
+    'categories': 'categories',
+    'transaction': 'finance_transactions',
+    'finance_transaction': 'finance_transactions',
+    'finance_transactions': 'finance_transactions',
+    'transfer': 'transfers',
+    'transfers': 'transfers',
+    'budget': 'budgets',
+    'budgets': 'budgets',
+    'investment_transaction': 'investment_transactions',
+    'investment_transactions': 'investment_transactions',
+    'refund': 'refund_trackers',
+    'refund_tracker': 'refund_trackers',
+    'refund_trackers': 'refund_trackers',
+    'autopay': 'autopay_mandates',
+    'autopay_mandate': 'autopay_mandates',
+    'autopay_mandates': 'autopay_mandates',
+  };
+
   static const String _prefLastSyncPrefix = 'mymoney_last_cloud_sync_';
+
+  /// Associates the currently signed-in account with this coordinator so
+  /// repository writes can trigger debounced auto-sync automatically.
+  void attachActiveAccount(
+    UserAccount? account, {
+    CloudSyncConfig? configOverride,
+  }) {
+    if (_activeAccount?.id != account?.id) {
+      _debounceTimer?.cancel();
+      _retryTimer?.cancel();
+      _pendingResyncAfterCurrent = false;
+      _hasQueuedChanges = false;
+      _retryAttempt = 0;
+      _syncState = CloudSyncState.idle;
+      _lastStatusMessage = null;
+      _lastSyncedAt = null;
+      _pendingCount = 0;
+      stopRealtimeSubscription();
+    }
+    _activeAccount = account;
+    _activeConfigOverride = configOverride;
+  }
+
+  /// Cancels any scheduled debounce or retry timers without clearing account
+  /// state (used when widgets dispose).
+  void cancelPendingTimers() {
+    _debounceTimer?.cancel();
+    _debounceTimer = null;
+    _retryTimer?.cancel();
+    _retryTimer = null;
+  }
+
+  /// Clears active account context and tears down timers and Realtime sockets.
+  void detachActiveAccount() {
+    _debounceTimer?.cancel();
+    _retryTimer?.cancel();
+    _pendingResyncAfterCurrent = false;
+    _hasQueuedChanges = false;
+    _retryAttempt = 0;
+    _activeAccount = null;
+    _activeConfigOverride = null;
+    _syncState = CloudSyncState.idle;
+    stopRealtimeSubscription();
+  }
+
+  /// Called by local repositories after any SQLite mutation.
+  /// Batches rapid writes with a short debounce before pushing to Supabase.
+  void notifyLocalChange() {
+    final account = _activeAccount;
+    if (account == null) return;
+    _hasQueuedChanges = true;
+    scheduleAutoSync(account: account, delay: defaultDebounceDelay);
+  }
+
+  /// Schedules a debounced background bidirectional sync.
+  /// If a sync is already in flight, marks a follow-up sync to run right after.
+  void scheduleAutoSync({
+    UserAccount? account,
+    CloudSyncConfig? configOverride,
+    Duration delay = defaultDebounceDelay,
+  }) {
+    final target = account ?? _activeAccount;
+    if (target == null) return;
+    if (account != null) _activeAccount = account;
+    if (configOverride != null) _activeConfigOverride = configOverride;
+
+    _retryTimer?.cancel();
+    if (_isSyncing) {
+      _pendingResyncAfterCurrent = true;
+      return;
+    }
+
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(delay, () {
+      _debounceTimer = null;
+      final current = _activeAccount;
+      if (current == null) return;
+      unawaited(
+        syncNow(account: current, configOverride: _activeConfigOverride),
+      );
+    });
+  }
+
+  /// Cancels any pending debounce timer and runs an immediate sync so edits
+  /// are flushed before app backgrounding or sign-out.
+  Future<CloudSyncResult?> flushPendingSync({
+    UserAccount? account,
+    CloudSyncConfig? configOverride,
+    Duration timeout = const Duration(seconds: 6),
+  }) async {
+    _debounceTimer?.cancel();
+    _debounceTimer = null;
+    _retryTimer?.cancel();
+    final target = account ?? _activeAccount;
+    if (target == null) return null;
+    try {
+      return await syncNow(
+        account: target,
+        configOverride: configOverride ?? _activeConfigOverride,
+      ).timeout(timeout);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Subscribes to Supabase Realtime `postgres_changes` for the user's tables
+  /// so edits on another device trigger an automatic pull + merge within seconds.
+  Future<void> startRealtimeSubscription({
+    UserAccount? account,
+    CloudSyncConfig? configOverride,
+  }) async {
+    if (LocalVaultFs.isTestEnvironment && !_hasCustomClient) return;
+    if (!AppRemoteConfig.instance.cloudSyncEnabled) return;
+
+    final target = account ?? _activeAccount;
+    if (target == null) return;
+    if (account != null) _activeAccount = account;
+
+    final config = configOverride ?? _activeConfigOverride ?? await CloudSyncConfig.load();
+    if (!config.hasSupabase || !config.autoSyncEnabled) return;
+
+    final session = await _sessionStorage.readCloudSession(target.id);
+    final ownerId = session?.userId ?? target.cloudUserId ?? target.id;
+    final token = session?.accessToken ?? '';
+    if (ownerId.isEmpty || token.isEmpty) return;
+
+    if (_isRealtimeSubscribed && _realtimeOwnerId == ownerId) {
+      _realtimeClient?.setAuth(token);
+      return;
+    }
+
+    stopRealtimeSubscription();
+
+    try {
+      final wsBase = config.normalizedSupabaseUrl
+          .replaceFirst('https://', 'wss://')
+          .replaceFirst('http://', 'ws://');
+      final realtime = RealtimeClient(
+        '$wsBase/realtime/v1',
+        params: {'apikey': config.supabaseAnonKey.trim()},
+      );
+      realtime.setAuth(token);
+
+      final channel = realtime.channel('mymoney_sync_$ownerId');
+      for (final table in _syncedTables) {
+        channel.onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: table,
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'owner_account_id',
+            value: ownerId,
+          ),
+          callback: (_) {
+            if (_isSyncing) {
+              _pendingResyncAfterCurrent = true;
+              return;
+            }
+            scheduleAutoSync(
+              account: _activeAccount ?? target,
+              delay: _realtimePullDelay,
+            );
+          },
+        );
+      }
+
+      channel.subscribe((status, [error]) {
+        _isRealtimeSubscribed = status.name == 'subscribed';
+        if (error != null && kDebugMode) {
+          debugPrint('MYMONEY REALTIME STATUS ($status): $error');
+        }
+      });
+
+      _realtimeClient = realtime;
+      _realtimeChannel = channel;
+      _realtimeOwnerId = ownerId;
+    } catch (error) {
+      if (kDebugMode) {
+        debugPrint('MYMONEY REALTIME INIT ERROR: $error');
+      }
+      stopRealtimeSubscription();
+    }
+  }
+
+  /// Closes the active Supabase Realtime channel and WebSocket connection.
+  void stopRealtimeSubscription() {
+    final channel = _realtimeChannel;
+    final client = _realtimeClient;
+    _realtimeChannel = null;
+    _realtimeClient = null;
+    _realtimeOwnerId = null;
+    _isRealtimeSubscribed = false;
+    if (channel != null && client != null) {
+      unawaited(client.removeChannel(channel).catchError((_) => ''));
+    }
+    if (client != null) {
+      unawaited(client.disconnect().catchError((_) {}));
+    }
+  }
 
   Future<int> countPendingRecords() async {
     final db = await _database.database;
@@ -97,8 +361,13 @@ class CloudSyncService extends ChangeNotifier {
     return total;
   }
 
-  /// Collects records requiring upload and pushes them to Supabase PostgREST
-  /// scoped strictly to [account.id], then pulls updates from other devices.
+  /// Performs a full bidirectional sync for [account]:
+  /// 1. Pulls remote rows for `owner_account_id = ownerId` (refreshing JWT on 401;
+  ///    never pushes stale local state if pull fails).
+  /// 2. Merges remote rows into local SQLite using per-record `id` + `updated_at`
+  ///    (with `deleted_at` tombstone winning ties).
+  /// 3. Processes pending permanent deletes from `sync_queue`.
+  /// 4. Pushes only local rows that are newer than (or missing from) remote.
   Future<CloudSyncResult> syncNow({
     required UserAccount account,
     CloudSyncConfig? configOverride,
@@ -107,6 +376,7 @@ class CloudSyncService extends ChangeNotifier {
     if (!AppRemoteConfig.instance.cloudSyncEnabled) {
       const message =
           'Cloud Sync is disabled by admin. Your data remains saved on this device.';
+      _syncState = CloudSyncState.idle;
       _lastStatusMessage = message;
       notifyListeners();
       return CloudSyncResult(
@@ -118,6 +388,7 @@ class CloudSyncService extends ChangeNotifier {
       );
     }
     if (_isSyncing) {
+      _pendingResyncAfterCurrent = true;
       return CloudSyncResult(
         success: false,
         pushedCount: 0,
@@ -127,14 +398,22 @@ class CloudSyncService extends ChangeNotifier {
       );
     }
 
+    _debounceTimer?.cancel();
+    _debounceTimer = null;
     _isSyncing = true;
+    _pendingResyncAfterCurrent = false;
+    _syncState = CloudSyncState.syncing;
     notifyListeners();
 
+    var shouldRetryLater = false;
+
     try {
-      final config = configOverride ?? await CloudSyncConfig.load();
+      final config =
+          configOverride ?? _activeConfigOverride ?? await CloudSyncConfig.load();
       if (!config.hasSupabase) {
         const msg =
             'Cloud sync is not active yet. Your data remains safely saved on this device.';
+        _syncState = CloudSyncState.idle;
         _lastStatusMessage = msg;
         return CloudSyncResult(
           success: false,
@@ -171,6 +450,7 @@ class CloudSyncService extends ChangeNotifier {
           final msg = !account.emailVerified
               ? 'Verify your email in Account to activate Cloud Sync across devices.'
               : 'Sign out and sign back in while online to activate Cloud Sync.';
+          _syncState = CloudSyncState.error;
           _lastStatusMessage = msg;
           return CloudSyncResult(
             success: false,
@@ -182,6 +462,11 @@ class CloudSyncService extends ChangeNotifier {
         }
       }
 
+      Map<String, String> readHeaders(String jwt) => {
+        'apikey': config.supabaseAnonKey.trim(),
+        'Authorization': 'Bearer $jwt',
+      };
+
       Map<String, String> writeHeaders(String jwt) => {
         'Content-Type': 'application/json',
         'apikey': config.supabaseAnonKey.trim(),
@@ -189,15 +474,38 @@ class CloudSyncService extends ChangeNotifier {
         'Prefer': 'resolution=merge-duplicates,return=minimal',
       };
 
+      Future<http.Response> sendWithRefresh(
+        Future<http.Response> Function(String jwt) request,
+      ) async {
+        var res = await request(token);
+        if (res.statusCode == 401 &&
+            cloudSession != null &&
+            cloudSession!.refreshToken.isNotEmpty) {
+          final refreshed = await bridge.refreshSession(
+            refreshToken: cloudSession!.refreshToken,
+            config: config,
+          );
+          if (refreshed != null && refreshed.accessToken.isNotEmpty) {
+            cloudSession = refreshed;
+            token = refreshed.accessToken;
+            ownerId = refreshed.userId;
+            await _sessionStorage.writeCloudSession(account.id, refreshed);
+            _realtimeClient?.setAuth(token);
+            res = await request(token);
+          }
+        }
+        return res;
+      }
+
       final prefs = await SharedPreferences.getInstance();
       final lastSyncIso = prefs.getString('$_prefLastSyncPrefix${account.id}');
       final isFirstSync = lastSyncIso == null || lastSyncIso.isEmpty;
 
       // Keep cloud profile in sync when authenticated with Supabase Auth.
-      if (cloudSession != null && cloudSession.userId.isNotEmpty) {
+      if (cloudSession != null && cloudSession!.userId.isNotEmpty) {
         await bridge.upsertUserProfile(
           account: account,
-          cloudUserId: cloudSession.userId,
+          cloudUserId: cloudSession!.userId,
           accessToken: token,
           config: config,
           profileSettings: config.profileSettingsSyncEnabled
@@ -217,92 +525,123 @@ class CloudSyncService extends ChangeNotifier {
         _dataRevision++;
       }
 
-      // 1. Pull remote changes before pushing local rows. This prevents a new
-      // device's seeded defaults from overwriting accounts already in the cloud.
+      // 1. Pull ALL remote rows for this owner first (prevents stale overwrites
+      // and avoids clock-skew gaps from device-local timestamps).
+      final remoteByTableAndId = <String, Map<String, Map<String, dynamic>>>{};
+      final pulledFromRemoteKeys = <String>{};
       for (final table in _syncedTables) {
-        final queryParams = <String, String>{
-          'owner_account_id': 'eq.$ownerId',
-          'select': '*',
-        };
-        if (!isFirstSync) {
-          queryParams['updated_at'] = 'gt.$lastSyncIso';
-        }
         final uri = Uri.parse('${config.normalizedSupabaseUrl}/rest/v1/$table')
-            .replace(queryParameters: queryParams);
-
-        final res = await _client
-            .get(
-              uri,
-              headers: {
-                'apikey': config.supabaseAnonKey.trim(),
-                'Authorization': 'Bearer $token',
+            .replace(
+              queryParameters: {
+                'owner_account_id': 'eq.$ownerId',
+                'select': '*',
               },
-            )
-            .timeout(const Duration(seconds: 20));
-
-        if (res.statusCode >= 200 && res.statusCode < 300) {
-          final list = jsonDecode(res.body) as List<dynamic>;
-          for (final item in list.whereType<Map<String, dynamic>>()) {
-            final clean = Map<String, dynamic>.from(item)
-              ..remove('owner_account_id');
-            final id = clean['id']?.toString();
-            if (id == null || id.trim().isEmpty) {
-              throw FormatException(
-                'Cloud row in $table is missing its stable id.',
-              );
-            }
-            clean['id'] = id;
-            if (table == 'finance_transactions' ||
-                table == 'transfers' ||
-                table == 'investment_transactions') {
-              clean['sync_status'] = 'synced';
-            }
-
-            final existing = await db.query(
-              table,
-              where: 'id = ?',
-              whereArgs: [clean['id']],
-              limit: 1,
             );
-            if (existing.isEmpty) {
-              await db.insert(
-                table,
-                clean,
-                conflictAlgorithm: ConflictAlgorithm.replace,
-              );
+
+        final res = await sendWithRefresh(
+          (jwt) => _client
+              .get(uri, headers: readHeaders(jwt))
+              .timeout(const Duration(seconds: 20)),
+        );
+
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          throw StateError(
+            'Cloud pull failed for $table (HTTP ${res.statusCode}): ${res.body}',
+          );
+        }
+
+        final list = jsonDecode(res.body) as List<dynamic>;
+        final remoteMap = <String, Map<String, dynamic>>{};
+        remoteByTableAndId[table] = remoteMap;
+
+        for (final item in list.whereType<Map<String, dynamic>>()) {
+          final clean = Map<String, dynamic>.from(item)
+            ..remove('owner_account_id');
+          final id = clean['id']?.toString();
+          if (id == null || id.trim().isEmpty) {
+            throw FormatException(
+              'Cloud row in $table is missing its stable id.',
+            );
+          }
+          clean['id'] = id;
+          remoteMap[id] = clean;
+
+          if (table == 'finance_transactions' ||
+              table == 'transfers' ||
+              table == 'investment_transactions') {
+            clean['sync_status'] = 'synced';
+          }
+
+          final existing = await db.query(
+            table,
+            where: 'id = ?',
+            whereArgs: [id],
+            limit: 1,
+          );
+          if (existing.isEmpty) {
+            await db.insert(
+              table,
+              clean,
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+            recordLocalDataChange();
+            pulled++;
+          } else {
+            final localRow = existing.first;
+            final isSeededDefaultAccount =
+                isFirstSync &&
+                table == 'accounts' &&
+                const {
+                  'default_cash',
+                  'default_card',
+                  'default_upi',
+                }.contains(id) &&
+                (localRow['balance'] as num?)?.toDouble() == 0;
+            if (isSeededDefaultAccount || _shouldRemoteWin(localRow, clean)) {
+              await db.update(table, clean, where: 'id = ?', whereArgs: [id]);
+              pulledFromRemoteKeys.add('$table:$id');
               recordLocalDataChange();
               pulled++;
-            } else {
-              final localUpdated = DateTime.tryParse(
-                existing.first['updated_at']?.toString() ?? '',
-              );
-              final remoteUpdated = DateTime.tryParse(
-                clean['updated_at']?.toString() ?? '',
-              );
-              final isSeededDefaultAccount =
-                  isFirstSync &&
-                  table == 'accounts' &&
-                  const {
-                    'default_cash',
-                    'default_card',
-                    'default_upi',
-                  }.contains(clean['id']) &&
-                  (existing.first['balance'] as num?)?.toDouble() == 0;
-              if (isSeededDefaultAccount ||
-                  (remoteUpdated != null &&
-                      (localUpdated == null ||
-                          remoteUpdated.isAfter(localUpdated)))) {
-                await db.update(
-                  table,
-                  clean,
-                  where: 'id = ?',
-                  whereArgs: [clean['id']],
-                );
-                recordLocalDataChange();
-                pulled++;
-              }
             }
           }
+        }
+      }
+
+      // 2. Process queued permanent deletions so deleted rows do not resurrect.
+      final queueRows = await db.query('sync_queue', orderBy: 'created_at ASC');
+      final processedQueueIds = <String>[];
+      for (final qRow in queueRows) {
+        final qId = qRow['id']?.toString();
+        final entityType = qRow['entity_type']?.toString().toLowerCase() ?? '';
+        final entityId = qRow['entity_id']?.toString() ?? '';
+        final operation = qRow['operation']?.toString().toLowerCase() ?? '';
+        final table = _entityTypeToTable[entityType];
+        if (operation == 'delete' && table != null && entityId.isNotEmpty) {
+          final deleteUri = Uri.parse(
+            '${config.normalizedSupabaseUrl}/rest/v1/$table',
+          ).replace(
+            queryParameters: {
+              'owner_account_id': 'eq.$ownerId',
+              'id': 'eq.$entityId',
+            },
+          );
+          final delRes = await sendWithRefresh(
+            (jwt) => _client
+                .delete(deleteUri, headers: readHeaders(jwt))
+                .timeout(const Duration(seconds: 20)),
+          );
+          if ((delRes.statusCode >= 200 && delRes.statusCode < 300) ||
+              delRes.statusCode == 404) {
+            remoteByTableAndId[table]?.remove(entityId);
+            if (qId != null) processedQueueIds.add(qId);
+            pushed++;
+          } else {
+            throw StateError(
+              'Cloud delete failed for $table/$entityId (HTTP ${delRes.statusCode}).',
+            );
+          }
+        } else if (qId != null) {
+          processedQueueIds.add(qId);
         }
       }
 
@@ -312,17 +651,28 @@ class CloudSyncService extends ChangeNotifier {
           );
       if (removedDuplicateTransactions > 0) recordLocalDataChange();
 
-      // 2. Push local rows scoped to owner_account_id = ownerId (auth.uid).
+      // 3. Push local rows that are missing remotely or not older than remote.
       for (final table in _syncedTables) {
         final rows = await db.query(table);
         if (rows.isEmpty) continue;
+        final remoteMap = remoteByTableAndId[table] ?? const {};
 
-        final payload = rows.map((row) {
-          final copy = Map<String, dynamic>.from(row);
-          final id = copy['id']?.toString();
+        final payload = <Map<String, dynamic>>[];
+        for (final row in rows) {
+          final id = row['id']?.toString();
           if (id == null || id.trim().isEmpty) {
             throw StateError('Cannot sync a $table row without a stable id.');
           }
+
+          final remoteRow = remoteMap[id];
+          if (remoteRow != null &&
+              (_shouldRemoteWin(row, remoteRow) ||
+                  (pulledFromRemoteKeys.contains('$table:$id') &&
+                      removedDuplicateTransactions == 0))) {
+            continue;
+          }
+
+          final copy = Map<String, dynamic>.from(row);
           copy['id'] = id;
           copy['owner_account_id'] = ownerId;
           copy.remove('sync_status');
@@ -335,37 +685,19 @@ class CloudSyncService extends ChangeNotifier {
               copy[tsCol] = _toUtcIso(copy[tsCol].toString());
             }
           }
-          return copy;
-        }).toList();
+          payload.add(copy);
+        }
+
+        if (payload.isEmpty) continue;
 
         final uri = Uri.parse(
           '${config.normalizedSupabaseUrl}/rest/v1/$table?on_conflict=owner_account_id,id',
         );
-        var res = await _client
-            .post(uri, headers: writeHeaders(token), body: jsonEncode(payload))
-            .timeout(const Duration(seconds: 20));
-
-        if (res.statusCode == 401 &&
-            cloudSession != null &&
-            cloudSession.refreshToken.isNotEmpty) {
-          final refreshed = await bridge.refreshSession(
-            refreshToken: cloudSession.refreshToken,
-            config: config,
-          );
-          if (refreshed != null && refreshed.accessToken.isNotEmpty) {
-            cloudSession = refreshed;
-            token = refreshed.accessToken;
-            ownerId = refreshed.userId;
-            await _sessionStorage.writeCloudSession(account.id, refreshed);
-            res = await _client
-                .post(
-                  uri,
-                  headers: writeHeaders(token),
-                  body: jsonEncode(payload),
-                )
-                .timeout(const Duration(seconds: 20));
-          }
-        }
+        final res = await sendWithRefresh(
+          (jwt) => _client
+              .post(uri, headers: writeHeaders(jwt), body: jsonEncode(payload))
+              .timeout(const Duration(seconds: 20)),
+        );
 
         if (res.statusCode < 200 || res.statusCode >= 300) {
           throw StateError(
@@ -381,8 +713,11 @@ class CloudSyncService extends ChangeNotifier {
         }
       }
 
-      // Clear local sync_queue once batch succeeds
-      await db.delete('sync_queue');
+      // Clear only processed sync_queue entries so newly enqueued offline
+      // mutations during this sync are preserved.
+      for (final qId in processedQueueIds) {
+        await db.delete('sync_queue', where: 'id = ?', whereArgs: [qId]);
+      }
 
       final now = DateTime.now().toUtc();
       await prefs.setString(
@@ -391,6 +726,9 @@ class CloudSyncService extends ChangeNotifier {
       );
       _lastSyncedAt = now.toLocal();
       _pendingCount = 0;
+      _hasQueuedChanges = false;
+      _retryAttempt = 0;
+      _syncState = CloudSyncState.synced;
       final okMsg = 'Synced $pushed pushed, $pulled updated across devices.';
       _lastStatusMessage = okMsg;
       return CloudSyncResult(
@@ -403,6 +741,13 @@ class CloudSyncService extends ChangeNotifier {
     } catch (error) {
       final errMsg = _friendlySyncError(error);
       _lastStatusMessage = errMsg;
+      final offline = _isOfflineError(error);
+      _syncState = offline
+          ? CloudSyncState.offlineQueued
+          : CloudSyncState.error;
+      if (offline) {
+        shouldRetryLater = true;
+      }
       return CloudSyncResult(
         success: false,
         pushedCount: 0,
@@ -413,7 +758,54 @@ class CloudSyncService extends ChangeNotifier {
     } finally {
       _isSyncing = false;
       notifyListeners();
+
+      if (_pendingResyncAfterCurrent && _activeAccount != null) {
+        _pendingResyncAfterCurrent = false;
+        scheduleAutoSync(
+          account: _activeAccount,
+          delay: const Duration(milliseconds: 250),
+        );
+      } else if (shouldRetryLater && _activeAccount != null) {
+        _scheduleOfflineRetry();
+      }
     }
+  }
+
+  /// Last-Write-Wins comparison using UTC timestamps.
+  /// If timestamps match, a soft-delete tombstone (`deleted_at != null`) wins
+  /// so a deleted record on one device never resurrects from another device.
+  static bool _shouldRemoteWin(
+    Map<String, dynamic> localRow,
+    Map<String, dynamic> remoteRow,
+  ) {
+    final localUpdated = _parseUtc(localRow['updated_at']);
+    final remoteUpdated = _parseUtc(remoteRow['updated_at']);
+    if (remoteUpdated == null) return false;
+    if (localUpdated == null) return true;
+    if (remoteUpdated.isAfter(localUpdated)) return true;
+    if (remoteUpdated.isAtSameMomentAs(localUpdated)) {
+      final remoteDeleted = remoteRow['deleted_at'] != null;
+      final localDeleted = localRow['deleted_at'] != null;
+      if (remoteDeleted && !localDeleted) return true;
+    }
+    return false;
+  }
+
+  void _scheduleOfflineRetry() {
+    if (_retryTimer?.isActive == true) return;
+    final stepIndex = _retryAttempt < _retryBackoffSteps.length
+        ? _retryAttempt
+        : _retryBackoffSteps.length - 1;
+    final delay = _retryBackoffSteps[stepIndex];
+    _retryAttempt++;
+    _retryTimer = Timer(delay, () {
+      _retryTimer = null;
+      final current = _activeAccount;
+      if (current == null) return;
+      unawaited(
+        syncNow(account: current, configOverride: _activeConfigOverride),
+      );
+    });
   }
 
   Future<bool> syncProfileSettings({required UserAccount account}) async {
@@ -460,13 +852,20 @@ class CloudSyncService extends ChangeNotifier {
     }
   }
 
-  String _friendlySyncError(Object error) {
+  static bool _isOfflineError(Object error) {
     final text = error.toString().toLowerCase();
-    if (text.contains('timeout') ||
+    return text.contains('timeout') ||
         text.contains('socket') ||
-        text.contains('network')) {
-      return 'Sync paused: check your internet connection and try again.';
+        text.contains('network') ||
+        text.contains('failed host lookup') ||
+        text.contains('clientexception');
+  }
+
+  String _friendlySyncError(Object error) {
+    if (_isOfflineError(error)) {
+      return 'Offline — changes queued locally and will sync automatically.';
     }
+    final text = error.toString().toLowerCase();
     if (text.contains('401') || text.contains('403') || text.contains('jwt')) {
       return 'Sync paused: sign out and sign in again to reconnect securely.';
     }
@@ -476,10 +875,26 @@ class CloudSyncService extends ChangeNotifier {
     return 'Sync paused: your data is safe on this device. Try again shortly.';
   }
 
+  static DateTime? _parseUtc(Object? raw) {
+    if (raw == null) return null;
+    final parsed = DateTime.tryParse(raw.toString().trim());
+    return parsed?.toUtc();
+  }
+
   static String _toUtcIso(String raw) {
     final parsed = DateTime.tryParse(raw.trim());
     if (parsed == null) return DateTime.now().toUtc().toIso8601String();
     return parsed.toUtc().toIso8601String();
+  }
+
+  @visibleForTesting
+  void resetForTesting() {
+    detachActiveAccount();
+    _isSyncing = false;
+    _lastSyncedAt = null;
+    _lastStatusMessage = null;
+    _pendingCount = 0;
+    _dataRevision = 0;
   }
 
   /// PostgreSQL Row Level Security schema deployed on Supabase (`sqfmybmrgkjygxnvwwyo`)

@@ -1,4 +1,5 @@
 import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/models/investment_transaction.dart';
 
 class InvestmentRepository {
@@ -172,6 +173,7 @@ class InvestmentRepository {
         throw StateError('The selected account was not found or is in Trash.');
       }
     });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   Future<double> _getQuantity(
@@ -336,6 +338,7 @@ class InvestmentRepository {
         whereArgs: [id],
       );
     });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   // Restore reapplies the original account movement exactly once.
@@ -396,6 +399,7 @@ class InvestmentRepository {
         whereArgs: [id],
       );
     });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   // Return investment records currently in Trash.
@@ -425,6 +429,15 @@ class InvestmentRepository {
         where: 'id = ? AND deleted_at IS NOT NULL',
         whereArgs: [id],
       );
+      await txn.insert('sync_queue', {
+        'id': 'del_inv_${id}_${DateTime.now().microsecondsSinceEpoch}',
+        'entity_type': 'investment_transaction',
+        'entity_id': id,
+        'operation': 'delete',
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'retry_count': 0,
+      });
     });
+    CloudSyncService.instance.notifyLocalChange();
   }
 }
