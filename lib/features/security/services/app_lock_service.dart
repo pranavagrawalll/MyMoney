@@ -140,6 +140,35 @@ class AppLockService extends ChangeNotifier {
     return ok;
   }
 
+  /// Returns true only when Passkey / biometric lock is actually enrolled
+  /// on this device for [accountId] and supported by the current platform.
+  Future<bool> isEnrolledForAccount(String accountId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final enrolled = prefs.getBool(_prefKey(accountId)) ?? false;
+    if (!enrolled) return false;
+    final supported = await _checkSupport();
+    _supported = supported;
+    return supported;
+  }
+
+  /// Triggers the real platform Passkey / biometric prompt for login fallback.
+  /// Clears `_isLocked` on success so the user is not prompted twice after login.
+  Future<bool> authenticateForSignIn({
+    required String accountId,
+    String reason = 'Sign in to MyMoney with Passkey',
+  }) async {
+    final enrolled = await isEnrolledForAccount(accountId);
+    if (!enrolled) return false;
+    final ok = await _verify(reason);
+    if (ok) {
+      _accountId = accountId;
+      _enabled = true;
+      _isLocked = false;
+      notifyListeners();
+    }
+    return ok;
+  }
+
   /// Unlocks without prompting when the user chooses to sign in with password.
   void unlockAfterPasswordAuth() {
     if (_isLocked) {

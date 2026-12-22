@@ -9,6 +9,7 @@ import 'package:mymoney/features/auth/services/auth_service.dart';
 import 'package:mymoney/features/auth/services/otp_delivery_service.dart';
 import 'package:mymoney/features/auth/widgets/phone_link_dialog.dart';
 import 'package:mymoney/features/auth/widgets/reset_password_screen.dart';
+import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:mymoney/screens/terms_and_conditions_screen.dart';
 
 enum AuthInitialMode { welcome, login, register }
@@ -21,6 +22,7 @@ class WelcomeAuthScreen extends StatefulWidget {
   final bool isAddingAccountModal;
   final VoidCallback? onAuthCompleted;
   final OtpDeliveryGateway? otpGateway;
+  final AppLockService? appLockService;
 
   const WelcomeAuthScreen({
     super.key,
@@ -29,6 +31,7 @@ class WelcomeAuthScreen extends StatefulWidget {
     this.isAddingAccountModal = false,
     this.onAuthCompleted,
     this.otpGateway,
+    this.appLockService,
   });
 
   @override
@@ -64,6 +67,12 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
 
   bool _submitting = false;
   String? _errorMessage;
+  bool _showTryOtherWays = false;
+  bool _tryOtherWaysExpanded = false;
+  bool _passkeyAvailable = false;
+
+  AppLockService get _appLockService =>
+      widget.appLockService ?? AppLockService.instance;
 
   @override
   void initState() {
@@ -122,6 +131,8 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
       _showWelcomeHero = false;
       _isRegister = register;
       _errorMessage = null;
+      _showTryOtherWays = false;
+      _tryOtherWaysExpanded = false;
     });
     if (reduced) {
       _authModeController.value = 1.0;
@@ -216,9 +227,79 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
       }
       widget.authService.runDeferredCloudMaintenance();
     } on AuthException catch (e) {
-      if (mounted) setState(() => _errorMessage = e.message);
+      final hasPasskey = await widget.authService.isPasskeyAvailableFor(
+        usernameOrEmail: _loginUsernameCtrl.text,
+        appLockService: _appLockService,
+      );
+      if (mounted) {
+        setState(() {
+          _errorMessage = e.message;
+          _showTryOtherWays = true;
+          _passkeyAvailable = hasPasskey;
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => _errorMessage = 'Sign-in failed: $e');
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _toggleTryOtherWays() async {
+    if (_tryOtherWaysExpanded) {
+      setState(() => _tryOtherWaysExpanded = false);
+      return;
+    }
+    final hasPasskey = await widget.authService.isPasskeyAvailableFor(
+      usernameOrEmail: _loginUsernameCtrl.text,
+      appLockService: _appLockService,
+    );
+    if (!mounted) return;
+    setState(() {
+      _passkeyAvailable = hasPasskey;
+      _tryOtherWaysExpanded = true;
+    });
+  }
+
+  Future<void> _handlePasskeySignIn() async {
+    if (_submitting) return;
+    setState(() {
+      _submitting = true;
+      _errorMessage = null;
+    });
+    final legacyDatabaseCheck = widget.authService
+        .hasPendingLegacyDatabase()
+        .catchError((_) => false);
+    try {
+      await widget.authService.signInWithPasskey(
+        usernameOrEmail: _loginUsernameCtrl.text,
+        appLockService: _appLockService,
+        notify: false,
+        deferCloudMaintenance: true,
+      );
+      if (!mounted) return;
+
+      if (await legacyDatabaseCheck) {
+        if (!mounted) return;
+        await showLegacyDataMigrationDialog(
+          context: context,
+          authService: widget.authService,
+        );
+      }
+
+      if (!mounted) return;
+      widget.authService.notifyAuthListeners();
+      if (!mounted) return;
+      if (widget.isAddingAccountModal) {
+        Navigator.of(context).pop(true);
+      } else {
+        widget.onAuthCompleted?.call();
+      }
+      widget.authService.runDeferredCloudMaintenance();
+    } on AuthException catch (e) {
+      if (mounted) setState(() => _errorMessage = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _errorMessage = 'Passkey sign-in failed: $e');
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -1182,25 +1263,114 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
               label: _submitting ? 'Signing In...' : 'Sign In',
               onPressed: _submitting ? null : _handleSignIn,
             ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                key: const ValueKey('forgot_password_btn'),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        ResetPasswordScreen(authService: widget.authService),
-                  ),
-                ),
-                child: Text(
-                  'Forgot password?',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: Theme.of(context).colorScheme.primary,
+            if (_showTryOtherWays) ...[
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  key: const ValueKey('try_other_ways_btn'),
+                  onPressed: _submitting ? null : _toggleTryOtherWays,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Try other ways',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(
+                        _tryOtherWaysExpanded
+                            ? Icons.expand_less_rounded
+                            : Icons.expand_more_rounded,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ),
+              if (_tryOtherWaysExpanded) ...[
+                const SizedBox(height: 4),
+                Material(
+                  key: const ValueKey('try_other_ways_panel'),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.primary.withValues(alpha: isDark ? 0.10 : 0.05),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.primary.withValues(alpha: 0.22),
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ListTile(
+                        key: const ValueKey('forgot_password_btn'),
+                        dense: true,
+                        leading: Icon(
+                          Icons.lock_reset_rounded,
+                          color: Theme.of(context).colorScheme.primary,
+                          size: 20,
+                        ),
+                        title: const Text(
+                          'Forgot password',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ResetPasswordScreen(
+                              authService: widget.authService,
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (_passkeyAvailable) ...[
+                        Divider(
+                          height: 1,
+                          indent: 16,
+                          endIndent: 16,
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.primary.withValues(alpha: 0.14),
+                        ),
+                        ListTile(
+                          key: const ValueKey('passkey_login_btn'),
+                          dense: true,
+                          leading: Icon(
+                            Icons.fingerprint_rounded,
+                            color: Theme.of(context).colorScheme.primary,
+                            size: 20,
+                          ),
+                          title: const Text(
+                            'Login using Passkey',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          trailing: const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 18,
+                          ),
+                          onTap: _submitting ? null : _handlePasskeySignIn,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 6),
+              ],
+            ],
             const SizedBox(height: 4),
             Wrap(
               alignment: WrapAlignment.center,

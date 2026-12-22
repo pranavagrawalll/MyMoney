@@ -12,6 +12,7 @@ import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/features/auth/services/password_hasher.dart';
 import 'package:mymoney/features/auth/services/secure_session_storage.dart';
 import 'package:mymoney/features/news/services/finance_news_preferences.dart';
+import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/features/sync/services/supabase_auth_bridge.dart';
@@ -601,6 +602,127 @@ class AuthService extends ChangeNotifier {
     }
 
     if (!accountActivated) {
+      await _activateAuthenticatedAccount(match, notify: false);
+    }
+
+    if (notify) {
+      notifyListeners();
+    }
+    return match;
+  }
+
+  /// Finds a locally registered account by username/email, falling back to
+  /// [rememberedAccount] when [usernameOrEmail] is empty.
+  UserAccount? findLocalAccount(String usernameOrEmail) {
+    final key = usernameOrEmail.trim().toLowerCase();
+    if (key.isEmpty) return rememberedAccount;
+    for (final a in _accounts) {
+      if (a.username.toLowerCase() == key || a.email.toLowerCase() == key) {
+        return a;
+      }
+    }
+    return null;
+  }
+
+  /// Returns true only when a Passkey / biometric lock is enrolled on this
+  /// device for the matching local account (or [rememberedAccount]).
+  Future<bool> isPasskeyAvailableFor({
+    String usernameOrEmail = '',
+    AppLockService? appLockService,
+  }) async {
+    final match = findLocalAccount(usernameOrEmail);
+    if (match == null) return false;
+    final lock = appLockService ?? AppLockService.instance;
+    return lock.isEnrolledForAccount(match.id);
+  }
+
+  /// Signs in using an enrolled device Passkey / biometric verification,
+  /// restoring the Supabase session cleanly and activating account scope.
+  Future<UserAccount> signInWithPasskey({
+    String usernameOrEmail = '',
+    AppLockService? appLockService,
+    bool notify = true,
+    bool deferCloudMaintenance = false,
+  }) async {
+    final config = await CloudSyncConfig.load();
+    _cachedRootPath ??= await _storage.getRootDirectoryPath();
+    final match = findLocalAccount(usernameOrEmail);
+    if (match == null) {
+      throw const AuthException(
+        'No account found on this device for Passkey sign-in.',
+      );
+    }
+    if (!match.emailVerified) {
+      _pendingEmailVerificationAccountId = match.id;
+      throw EmailVerificationRequiredException(match);
+    }
+
+    final lock = appLockService ?? AppLockService.instance;
+    final enrolled = await lock.isEnrolledForAccount(match.id);
+    if (!enrolled) {
+      throw const AuthException(
+        'Passkey is not set up for this account on this device.',
+      );
+    }
+
+    final ok = await lock.authenticateForSignIn(accountId: match.id);
+    if (!ok) {
+      throw const AuthException(
+        'Passkey sign-in was cancelled or failed. Please try again.',
+      );
+    }
+
+    CloudAuthSession? cloudSession;
+    if (config.hasSupabase && match.cloudUserId?.isNotEmpty == true) {
+      final storedSession = await _sessionStorage.readCloudSession(match.id);
+      if (storedSession != null &&
+          storedSession.refreshToken.trim().isNotEmpty) {
+        final refreshed = await _cloudBridge.refreshSession(
+          refreshToken: storedSession.refreshToken,
+          config: config,
+        );
+        if (refreshed != null &&
+            refreshed.userId == match.cloudUserId &&
+            refreshed.accessToken.trim().isNotEmpty) {
+          cloudSession = refreshed;
+        }
+      }
+      cloudSession ??= storedSession;
+      if (cloudSession == null ||
+          cloudSession.accessToken.trim().isEmpty ||
+          cloudSession.userId != match.cloudUserId) {
+        throw const AuthException(
+          'Could not restore your cloud session. Please sign in with your password once.',
+        );
+      }
+    }
+
+    if (cloudSession != null &&
+        cloudSession.userId.isNotEmpty &&
+        cloudSession.accessToken.isNotEmpty) {
+      if (config.profileSettingsSyncEnabled) {
+        final remoteProfile = await _cloudBridge.fetchUserProfile(
+          cloudUserId: cloudSession.userId,
+          accessToken: cloudSession.accessToken,
+          config: config,
+        );
+        final rawSettings = remoteProfile?['profile_settings'];
+        if (rawSettings is Map) {
+          await FinanceNewsPreferences.instance.applyProfileSettings(
+            Map<String, dynamic>.from(rawSettings),
+            accountId: match.id,
+          );
+        }
+      }
+      await _sessionStorage.writeCloudSession(match.id, cloudSession);
+      await _activateAuthenticatedAccount(match, notify: false);
+      if (deferCloudMaintenance) {
+        _pendingCloudMaintenance = () =>
+            _scheduleCloudMaintenance(match, cloudSession!, config);
+      } else {
+        await _maintainCloudAccount(match, cloudSession, config);
+      }
+    } else {
       await _activateAuthenticatedAccount(match, notify: false);
     }
 
