@@ -68,6 +68,32 @@ class CurrencyDeltaComparison {
   bool get isUp => absoluteChange >= 0;
 }
 
+class CurrencyMetadata {
+  final String code;
+  final String symbol;
+  final String name;
+  final String country;
+
+  const CurrencyMetadata({
+    required this.code,
+    required this.symbol,
+    required this.name,
+    required this.country,
+  });
+
+  /// Full dropdown label, e.g. `₹ INR — Indian Rupee (India)`.
+  String get displayLabel {
+    final prefix = symbol == code ? code : '$symbol $code';
+    return '$prefix — $name ($country)';
+  }
+
+  /// Compact label for favorite chips, e.g. `₹ INR · India`.
+  String get chipLabel {
+    final prefix = symbol == code ? code : '$symbol $code';
+    return '$prefix · $country';
+  }
+}
+
 /// Free no-key live currency exchanger backed by Frankfurter API
 /// (`https://api.frankfurter.dev/v1/...`), with local offline cache and
 /// historical 1D / 7D / 30D comparison deltas.
@@ -89,11 +115,249 @@ class CurrencyExchangeService {
     'EUR',
     'GBP',
     'JPY',
+    'AED',
     'SGD',
     'AUD',
     'CAD',
     'CHF',
   ];
+
+  static const Map<String, CurrencyMetadata> currencyMetadata = {
+    'INR': CurrencyMetadata(
+      code: 'INR',
+      symbol: '₹',
+      name: 'Indian Rupee',
+      country: 'India',
+    ),
+    'USD': CurrencyMetadata(
+      code: 'USD',
+      symbol: '\$',
+      name: 'US Dollar',
+      country: 'United States',
+    ),
+    'GBP': CurrencyMetadata(
+      code: 'GBP',
+      symbol: '£',
+      name: 'British Pound',
+      country: 'United Kingdom',
+    ),
+    'EUR': CurrencyMetadata(
+      code: 'EUR',
+      symbol: '€',
+      name: 'Euro',
+      country: 'Eurozone',
+    ),
+    'JPY': CurrencyMetadata(
+      code: 'JPY',
+      symbol: '¥',
+      name: 'Japanese Yen',
+      country: 'Japan',
+    ),
+    'AED': CurrencyMetadata(
+      code: 'AED',
+      symbol: 'د.إ',
+      name: 'UAE Dirham',
+      country: 'UAE',
+    ),
+    'CAD': CurrencyMetadata(
+      code: 'CAD',
+      symbol: 'C\$',
+      name: 'Canadian Dollar',
+      country: 'Canada',
+    ),
+    'AUD': CurrencyMetadata(
+      code: 'AUD',
+      symbol: 'A\$',
+      name: 'Australian Dollar',
+      country: 'Australia',
+    ),
+    'CHF': CurrencyMetadata(
+      code: 'CHF',
+      symbol: 'CHF',
+      name: 'Swiss Franc',
+      country: 'Switzerland',
+    ),
+    'SGD': CurrencyMetadata(
+      code: 'SGD',
+      symbol: 'S\$',
+      name: 'Singapore Dollar',
+      country: 'Singapore',
+    ),
+    'CNY': CurrencyMetadata(
+      code: 'CNY',
+      symbol: '¥',
+      name: 'Chinese Yuan',
+      country: 'China',
+    ),
+    'HKD': CurrencyMetadata(
+      code: 'HKD',
+      symbol: 'HK\$',
+      name: 'Hong Kong Dollar',
+      country: 'Hong Kong',
+    ),
+    'NZD': CurrencyMetadata(
+      code: 'NZD',
+      symbol: 'NZ\$',
+      name: 'New Zealand Dollar',
+      country: 'New Zealand',
+    ),
+    'SEK': CurrencyMetadata(
+      code: 'SEK',
+      symbol: 'kr',
+      name: 'Swedish Krona',
+      country: 'Sweden',
+    ),
+    'NOK': CurrencyMetadata(
+      code: 'NOK',
+      symbol: 'kr',
+      name: 'Norwegian Krone',
+      country: 'Norway',
+    ),
+    'DKK': CurrencyMetadata(
+      code: 'DKK',
+      symbol: 'kr',
+      name: 'Danish Krone',
+      country: 'Denmark',
+    ),
+    'KRW': CurrencyMetadata(
+      code: 'KRW',
+      symbol: '₩',
+      name: 'South Korean Won',
+      country: 'South Korea',
+    ),
+    'THB': CurrencyMetadata(
+      code: 'THB',
+      symbol: '฿',
+      name: 'Thai Baht',
+      country: 'Thailand',
+    ),
+    'MYR': CurrencyMetadata(
+      code: 'MYR',
+      symbol: 'RM',
+      name: 'Malaysian Ringgit',
+      country: 'Malaysia',
+    ),
+    'IDR': CurrencyMetadata(
+      code: 'IDR',
+      symbol: 'Rp',
+      name: 'Indonesian Rupiah',
+      country: 'Indonesia',
+    ),
+    'PHP': CurrencyMetadata(
+      code: 'PHP',
+      symbol: '₱',
+      name: 'Philippine Peso',
+      country: 'Philippines',
+    ),
+    'ZAR': CurrencyMetadata(
+      code: 'ZAR',
+      symbol: 'R',
+      name: 'South African Rand',
+      country: 'South Africa',
+    ),
+    'BRL': CurrencyMetadata(
+      code: 'BRL',
+      symbol: 'R\$',
+      name: 'Brazilian Real',
+      country: 'Brazil',
+    ),
+    'MXN': CurrencyMetadata(
+      code: 'MXN',
+      symbol: 'Mex\$',
+      name: 'Mexican Peso',
+      country: 'Mexico',
+    ),
+    'PLN': CurrencyMetadata(
+      code: 'PLN',
+      symbol: 'zł',
+      name: 'Polish Zloty',
+      country: 'Poland',
+    ),
+    'TRY': CurrencyMetadata(
+      code: 'TRY',
+      symbol: '₺',
+      name: 'Turkish Lira',
+      country: 'Turkey',
+    ),
+    'CZK': CurrencyMetadata(
+      code: 'CZK',
+      symbol: 'Kč',
+      name: 'Czech Koruna',
+      country: 'Czechia',
+    ),
+    'HUF': CurrencyMetadata(
+      code: 'HUF',
+      symbol: 'Ft',
+      name: 'Hungarian Forint',
+      country: 'Hungary',
+    ),
+    'ILS': CurrencyMetadata(
+      code: 'ILS',
+      symbol: '₪',
+      name: 'Israeli Shekel',
+      country: 'Israel',
+    ),
+    'RON': CurrencyMetadata(
+      code: 'RON',
+      symbol: 'lei',
+      name: 'Romanian Leu',
+      country: 'Romania',
+    ),
+    'ISK': CurrencyMetadata(
+      code: 'ISK',
+      symbol: 'kr',
+      name: 'Icelandic Krona',
+      country: 'Iceland',
+    ),
+    'BGN': CurrencyMetadata(
+      code: 'BGN',
+      symbol: 'лв',
+      name: 'Bulgarian Lev',
+      country: 'Bulgaria',
+    ),
+    'SAR': CurrencyMetadata(
+      code: 'SAR',
+      symbol: '﷼',
+      name: 'Saudi Riyal',
+      country: 'Saudi Arabia',
+    ),
+    'QAR': CurrencyMetadata(
+      code: 'QAR',
+      symbol: 'QR',
+      name: 'Qatari Riyal',
+      country: 'Qatar',
+    ),
+    'KWD': CurrencyMetadata(
+      code: 'KWD',
+      symbol: 'KD',
+      name: 'Kuwaiti Dinar',
+      country: 'Kuwait',
+    ),
+    'OMR': CurrencyMetadata(
+      code: 'OMR',
+      symbol: 'OMR',
+      name: 'Omani Rial',
+      country: 'Oman',
+    ),
+    'BHD': CurrencyMetadata(
+      code: 'BHD',
+      symbol: 'BD',
+      name: 'Bahraini Dinar',
+      country: 'Bahrain',
+    ),
+    'VND': CurrencyMetadata(
+      code: 'VND',
+      symbol: '₫',
+      name: 'Vietnamese Dong',
+      country: 'Vietnam',
+    ),
+    'TWD': CurrencyMetadata(
+      code: 'TWD',
+      symbol: 'NT\$',
+      name: 'New Taiwan Dollar',
+      country: 'Taiwan',
+    ),
+  };
 
   static const Map<String, String> currencyNames = {
     'INR': 'Indian Rupee',
@@ -101,6 +365,7 @@ class CurrencyExchangeService {
     'EUR': 'Euro',
     'GBP': 'British Pound',
     'JPY': 'Japanese Yen',
+    'AED': 'UAE Dirham',
     'SGD': 'Singapore Dollar',
     'AUD': 'Australian Dollar',
     'CAD': 'Canadian Dollar',
@@ -117,6 +382,23 @@ class CurrencyExchangeService {
     'BRL': 'Brazilian Real',
     'MXN': 'Mexican Peso',
   };
+
+  static CurrencyMetadata metadataFor(String code) {
+    final upper = code.trim().toUpperCase();
+    return currencyMetadata[upper] ??
+        CurrencyMetadata(
+          code: upper,
+          symbol: upper,
+          name: currencyNames[upper] ?? upper,
+          country: 'Global',
+        );
+  }
+
+  static String formatCurrencyLabel(String code) =>
+      metadataFor(code).displayLabel;
+
+  static String formatCurrencyChipLabel(String code) =>
+      metadataFor(code).chipLabel;
 
   void close() {
     if (_ownsClient) _client.close();

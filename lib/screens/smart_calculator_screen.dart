@@ -1,11 +1,32 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/services/currency_exchange_service.dart';
 import 'package:mymoney/services/smart_calculator_engine.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
+
+/// Action produced by mapping a physical keyboard key event on the Calculator tab.
+enum CalculatorKeyActionType { token, evaluate, backspace, clear }
+
+class CalculatorKeyAction {
+  final CalculatorKeyActionType type;
+  final String? token;
+
+  const CalculatorKeyAction.token(this.token)
+    : type = CalculatorKeyActionType.token;
+  const CalculatorKeyAction.evaluate()
+    : type = CalculatorKeyActionType.evaluate,
+      token = null;
+  const CalculatorKeyAction.backspace()
+    : type = CalculatorKeyActionType.backspace,
+      token = null;
+  const CalculatorKeyAction.clear()
+    : type = CalculatorKeyActionType.clear,
+      token = null;
+}
 
 class SmartCalculatorScreen extends StatefulWidget {
   final ThemePalette? palette;
@@ -15,6 +36,10 @@ class SmartCalculatorScreen extends StatefulWidget {
   final CurrencyExchangeService? exchangeService;
   final int initialTabIndex;
 
+  /// Optional override for tests; defaults to true on Web, macOS, Windows, Linux
+  /// and strictly false on Android and iOS.
+  final bool? enablePhysicalKeyboard;
+
   const SmartCalculatorScreen({
     super.key,
     this.palette,
@@ -22,7 +47,161 @@ class SmartCalculatorScreen extends StatefulWidget {
     this.onUseInTransaction,
     this.exchangeService,
     this.initialTabIndex = 0,
+    this.enablePhysicalKeyboard,
   });
+
+  /// True only on Web, macOS, Windows, and Linux. Strictly false on Android/iOS
+  /// so soft keyboards never pop up.
+  static bool get defaultPhysicalKeyboardEnabled {
+    if (kIsWeb) return true;
+    return switch (defaultTargetPlatform) {
+      TargetPlatform.macOS ||
+      TargetPlatform.windows ||
+      TargetPlatform.linux => true,
+      TargetPlatform.android ||
+      TargetPlatform.iOS ||
+      TargetPlatform.fuchsia => false,
+    };
+  }
+
+  /// Maps a physical keyboard key press to a calculator action.
+  /// Returns null for unsupported keys.
+  static CalculatorKeyAction? mapPhysicalKey(
+    LogicalKeyboardKey key, {
+    String? character,
+    bool isShiftPressed = false,
+  }) {
+    // Evaluate
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
+      return const CalculatorKeyAction.evaluate();
+    }
+    if (key == LogicalKeyboardKey.equal && !isShiftPressed) {
+      return const CalculatorKeyAction.evaluate();
+    }
+    if (key == LogicalKeyboardKey.numpadEqual) {
+      return const CalculatorKeyAction.evaluate();
+    }
+
+    // Backspace
+    if (key == LogicalKeyboardKey.backspace) {
+      return const CalculatorKeyAction.backspace();
+    }
+
+    // Clear (AC)
+    if (key == LogicalKeyboardKey.escape ||
+        key == LogicalKeyboardKey.delete ||
+        key == LogicalKeyboardKey.keyC) {
+      return const CalculatorKeyAction.clear();
+    }
+
+    // Numpad & explicit operator keys
+    if (key == LogicalKeyboardKey.numpadAdd ||
+        key == LogicalKeyboardKey.add ||
+        (key == LogicalKeyboardKey.equal && isShiftPressed)) {
+      return const CalculatorKeyAction.token('+');
+    }
+    if (key == LogicalKeyboardKey.numpadSubtract ||
+        key == LogicalKeyboardKey.minus) {
+      return const CalculatorKeyAction.token('−');
+    }
+    if (key == LogicalKeyboardKey.numpadMultiply ||
+        key == LogicalKeyboardKey.asterisk ||
+        (key == LogicalKeyboardKey.digit8 && isShiftPressed)) {
+      return const CalculatorKeyAction.token('×');
+    }
+    if (key == LogicalKeyboardKey.numpadDivide ||
+        key == LogicalKeyboardKey.slash) {
+      return const CalculatorKeyAction.token('÷');
+    }
+    if (key == LogicalKeyboardKey.percent ||
+        (key == LogicalKeyboardKey.digit5 && isShiftPressed)) {
+      return const CalculatorKeyAction.token('%');
+    }
+    if (key == LogicalKeyboardKey.parenthesisLeft ||
+        (key == LogicalKeyboardKey.digit9 && isShiftPressed)) {
+      return const CalculatorKeyAction.token('(');
+    }
+    if (key == LogicalKeyboardKey.parenthesisRight ||
+        (key == LogicalKeyboardKey.digit0 && isShiftPressed)) {
+      return const CalculatorKeyAction.token(')');
+    }
+    if (key == LogicalKeyboardKey.caret ||
+        (key == LogicalKeyboardKey.digit6 && isShiftPressed)) {
+      return const CalculatorKeyAction.token('^');
+    }
+    if (key == LogicalKeyboardKey.period ||
+        key == LogicalKeyboardKey.numpadDecimal) {
+      return const CalculatorKeyAction.token('.');
+    }
+
+    // Digits 0-9 (top row & numpad)
+    if (key == LogicalKeyboardKey.digit0 || key == LogicalKeyboardKey.numpad0) {
+      return const CalculatorKeyAction.token('0');
+    }
+    if (key == LogicalKeyboardKey.digit1 || key == LogicalKeyboardKey.numpad1) {
+      return const CalculatorKeyAction.token('1');
+    }
+    if (key == LogicalKeyboardKey.digit2 || key == LogicalKeyboardKey.numpad2) {
+      return const CalculatorKeyAction.token('2');
+    }
+    if (key == LogicalKeyboardKey.digit3 || key == LogicalKeyboardKey.numpad3) {
+      return const CalculatorKeyAction.token('3');
+    }
+    if (key == LogicalKeyboardKey.digit4 || key == LogicalKeyboardKey.numpad4) {
+      return const CalculatorKeyAction.token('4');
+    }
+    if (key == LogicalKeyboardKey.digit5 || key == LogicalKeyboardKey.numpad5) {
+      return const CalculatorKeyAction.token('5');
+    }
+    if (key == LogicalKeyboardKey.digit6 || key == LogicalKeyboardKey.numpad6) {
+      return const CalculatorKeyAction.token('6');
+    }
+    if (key == LogicalKeyboardKey.digit7 || key == LogicalKeyboardKey.numpad7) {
+      return const CalculatorKeyAction.token('7');
+    }
+    if (key == LogicalKeyboardKey.digit8 || key == LogicalKeyboardKey.numpad8) {
+      return const CalculatorKeyAction.token('8');
+    }
+    if (key == LogicalKeyboardKey.digit9 || key == LogicalKeyboardKey.numpad9) {
+      return const CalculatorKeyAction.token('9');
+    }
+
+    // Character fallback for international keyboard layouts
+    switch (character) {
+      case '+':
+        return const CalculatorKeyAction.token('+');
+      case '-':
+        return const CalculatorKeyAction.token('−');
+      case '*':
+        return const CalculatorKeyAction.token('×');
+      case '/':
+        return const CalculatorKeyAction.token('÷');
+      case '%':
+        return const CalculatorKeyAction.token('%');
+      case '(':
+        return const CalculatorKeyAction.token('(');
+      case ')':
+        return const CalculatorKeyAction.token(')');
+      case '^':
+        return const CalculatorKeyAction.token('^');
+      case '.':
+        return const CalculatorKeyAction.token('.');
+      case '=':
+        return const CalculatorKeyAction.evaluate();
+      case 'c':
+      case 'C':
+        return const CalculatorKeyAction.clear();
+      default:
+        if (character != null &&
+            character.length == 1 &&
+            character.codeUnitAt(0) >= 48 &&
+            character.codeUnitAt(0) <= 57) {
+          return CalculatorKeyAction.token(character);
+        }
+        return null;
+    }
+  }
 
   @override
   State<SmartCalculatorScreen> createState() => _SmartCalculatorScreenState();
@@ -32,7 +211,12 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   late final CurrencyExchangeService _fxService;
+  final FocusNode _calcFocusNode = FocusNode(debugLabel: 'smart_calculator_kb');
   bool _ownsFxService = false;
+
+  bool get _physicalKeyboardEnabled =>
+      widget.enablePhysicalKeyboard ??
+      SmartCalculatorScreen.defaultPhysicalKeyboardEnabled;
 
   // Calculator state
   String _expression = '';
@@ -69,9 +253,11 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
   final TextEditingController _sipYearsCtrl = TextEditingController(text: '10');
 
   // GST state
+  static const List<double> _gstPresets = [0.0, 5.0, 12.0, 18.0, 28.0];
   final TextEditingController _gstAmountCtrl = TextEditingController(
     text: '1000',
   );
+  final TextEditingController _gstCustomRateCtrl = TextEditingController();
   final TextEditingController _gstDisc1Ctrl = TextEditingController(text: '0');
   final TextEditingController _gstDisc2Ctrl = TextEditingController(text: '0');
   double _gstRate = 18;
@@ -110,6 +296,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
   @override
   void dispose() {
     _tabController.dispose();
+    _calcFocusNode.dispose();
     _fxAmountCtrl.dispose();
     _emiPrincipalCtrl.dispose();
     _emiRateCtrl.dispose();
@@ -118,12 +305,54 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
     _sipReturnCtrl.dispose();
     _sipYearsCtrl.dispose();
     _gstAmountCtrl.dispose();
+    _gstCustomRateCtrl.dispose();
     _gstDisc1Ctrl.dispose();
     _gstDisc2Ctrl.dispose();
     _splitTotalCtrl.dispose();
     _unitValueCtrl.dispose();
     if (_ownsFxService) _fxService.close();
     super.dispose();
+  }
+
+  bool _isTextFieldFocused() {
+    final primary = FocusManager.instance.primaryFocus;
+    final ctx = primary?.context;
+    if (ctx == null) return false;
+    if (ctx.widget is EditableText) return true;
+    var hasEditable = false;
+    ctx.visitAncestorElements((element) {
+      if (element.widget is EditableText || element.widget is TextField) {
+        hasEditable = true;
+        return false;
+      }
+      return true;
+    });
+    return hasEditable;
+  }
+
+  void _handlePhysicalKeyEvent(KeyEvent event) {
+    if (!_physicalKeyboardEnabled) return;
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return;
+    if (_tabController.index != 0) return;
+    if (_isTextFieldFocused()) return;
+
+    final action = SmartCalculatorScreen.mapPhysicalKey(
+      event.logicalKey,
+      character: event.character,
+      isShiftPressed: HardwareKeyboard.instance.isShiftPressed,
+    );
+    if (action == null) return;
+
+    switch (action.type) {
+      case CalculatorKeyActionType.token:
+        if (action.token != null) _appendCalcToken(action.token!);
+      case CalculatorKeyActionType.evaluate:
+        unawaited(_commitCalcEquals());
+      case CalculatorKeyActionType.backspace:
+        _backspaceCalc();
+      case CalculatorKeyActionType.clear:
+        _clearCalc();
+    }
   }
 
   ThemePalette _palette(BuildContext context) {
@@ -382,7 +611,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
     );
     final canUse = activeResult.isValid && activeResult.value! > 0;
 
-    return SingleChildScrollView(
+    final content = SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       child: Column(
         children: [
@@ -429,6 +658,19 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                         ],
                       ],
                     ),
+                    if (_physicalKeyboardEnabled)
+                      Chip(
+                        avatar: Icon(
+                          Icons.keyboard_outlined,
+                          size: 14,
+                          color: palette.accent,
+                        ),
+                        label: const Text(
+                          'Keyboard ready',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
                     if (_hasMemory)
                       Chip(
                         label: Text(
@@ -548,6 +790,24 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
           const SizedBox(height: 8),
           _buildKeyRow(['0', '00', '.', '='], palette),
         ],
+      ),
+    );
+
+    if (!_physicalKeyboardEnabled) return content;
+
+    return KeyboardListener(
+      key: const ValueKey('calculator_keyboard_listener'),
+      focusNode: _calcFocusNode,
+      autofocus: true,
+      onKeyEvent: _handlePhysicalKeyEvent,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: () {
+          if (!_isTextFieldFocused() && !_calcFocusNode.hasFocus) {
+            _calcFocusNode.requestFocus();
+          }
+        },
+        child: content,
       ),
     );
   }
@@ -706,39 +966,61 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                   onChanged: (_) => setState(() {}),
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: availableCodes.contains(_fxFrom)
-                            ? _fxFrom
-                            : availableCodes.first,
-                        decoration: const InputDecoration(
-                          labelText: 'From',
-                          border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 10,
-                          ),
+                LayoutBuilder(
+                  builder: (context, fxConstraints) {
+                    final fromDropdown = DropdownButtonFormField<String>(
+                      key: const ValueKey('fx_from_dropdown'),
+                      isExpanded: true,
+                      initialValue: availableCodes.contains(_fxFrom)
+                          ? _fxFrom
+                          : availableCodes.first,
+                      decoration: const InputDecoration(
+                        labelText: 'From',
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
                         ),
-                        items: availableCodes
-                            .map(
-                              (c) => DropdownMenuItem(value: c, child: Text(c)),
-                            )
-                            .toList(),
-                        onChanged: (v) {
-                          if (v == null) return;
-                          setState(() {
-                            _fxFrom = v;
-                            _fxDeltas.clear();
-                          });
-                          _refreshFxRates();
-                        },
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton.filledTonal(
+                      selectedItemBuilder: (context) => availableCodes
+                          .map(
+                            (c) => Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                CurrencyExchangeService.formatCurrencyLabel(c),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      items: availableCodes
+                          .map(
+                            (c) => DropdownMenuItem(
+                              value: c,
+                              child: Text(
+                                CurrencyExchangeService.formatCurrencyLabel(c),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) {
+                        if (v == null) return;
+                        setState(() {
+                          _fxFrom = v;
+                          _fxDeltas.clear();
+                        });
+                        _refreshFxRates();
+                      },
+                    );
+                    final swapBtn = IconButton.filledTonal(
                       tooltip: 'Swap currencies',
+                      constraints: const BoxConstraints(
+                        minWidth: 42,
+                        minHeight: 42,
+                      ),
                       onPressed: () {
                         setState(() {
                           final tmp = _fxFrom;
@@ -748,38 +1030,81 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                         });
                         _refreshFxRates();
                       },
-                      icon: const Icon(Icons.swap_horiz_rounded),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: availableCodes.contains(_fxTo)
-                            ? _fxTo
-                            : availableCodes.first,
-                        decoration: const InputDecoration(
-                          labelText: 'To',
-                          border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 10,
-                          ),
-                        ),
-                        items: availableCodes
-                            .map(
-                              (c) => DropdownMenuItem(value: c, child: Text(c)),
-                            )
-                            .toList(),
-                        onChanged: (v) {
-                          if (v == null) return;
-                          setState(() {
-                            _fxTo = v;
-                            _fxDeltas.clear();
-                          });
-                          _refreshFxRates();
-                        },
+                      icon: Icon(
+                        fxConstraints.maxWidth < 520
+                            ? Icons.swap_vert_rounded
+                            : Icons.swap_horiz_rounded,
                       ),
-                    ),
-                  ],
+                    );
+                    final toDropdown = DropdownButtonFormField<String>(
+                      key: const ValueKey('fx_to_dropdown'),
+                      isExpanded: true,
+                      initialValue: availableCodes.contains(_fxTo)
+                          ? _fxTo
+                          : availableCodes.first,
+                      decoration: const InputDecoration(
+                        labelText: 'To',
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                      ),
+                      selectedItemBuilder: (context) => availableCodes
+                          .map(
+                            (c) => Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                CurrencyExchangeService.formatCurrencyLabel(c),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      items: availableCodes
+                          .map(
+                            (c) => DropdownMenuItem(
+                              value: c,
+                              child: Text(
+                                CurrencyExchangeService.formatCurrencyLabel(c),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) {
+                        if (v == null) return;
+                        setState(() {
+                          _fxTo = v;
+                          _fxDeltas.clear();
+                        });
+                        _refreshFxRates();
+                      },
+                    );
+                    if (fxConstraints.maxWidth < 520) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          fromDropdown,
+                          const SizedBox(height: 6),
+                          Center(child: swapBtn),
+                          const SizedBox(height: 6),
+                          toDropdown,
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: fromDropdown),
+                        const SizedBox(width: 8),
+                        swapBtn,
+                        const SizedBox(width: 8),
+                        Expanded(child: toDropdown),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 16),
                 Text(
@@ -894,8 +1219,10 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
             spacing: 8,
             runSpacing: 8,
             children: _fxFavorites.map((code) {
+              final meta = CurrencyExchangeService.metadataFor(code);
               return ActionChip(
-                label: Text(code),
+                tooltip: meta.displayLabel,
+                label: Text(meta.chipLabel),
                 onPressed: () {
                   setState(() {
                     _fxTo = code;
@@ -982,30 +1309,68 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
       discount1Percent: d1,
       discount2Percent: d2,
     );
+    final gstRateLabel = SmartCalculatorEngine.formatPercentLabel(_gstRate);
 
     return _financeCard(
       palette: palette,
       title: 'GST & Stacked Discount',
-      extraTop: Wrap(
-        spacing: 8,
-        runSpacing: 6,
+      extraTop: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ChoiceChip(
-            label: const Text('Add GST'),
-            selected: _gstExclusive,
-            onSelected: (_) => setState(() => _gstExclusive = true),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              ChoiceChip(
+                label: const Text('Add GST'),
+                selected: _gstExclusive,
+                onSelected: (_) => setState(() => _gstExclusive = true),
+              ),
+              ChoiceChip(
+                label: const Text('Remove GST'),
+                selected: !_gstExclusive,
+                onSelected: (_) => setState(() => _gstExclusive = false),
+              ),
+            ],
           ),
-          ChoiceChip(
-            label: const Text('Remove GST'),
-            selected: !_gstExclusive,
-            onSelected: (_) => setState(() => _gstExclusive = false),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final pct in _gstPresets)
+                ChoiceChip(
+                  label: Text('${pct.toInt()}%'),
+                  selected: (_gstRate - pct).abs() < 1e-9,
+                  onSelected: (_) {
+                    setState(() {
+                      _gstRate = pct;
+                      _gstCustomRateCtrl.clear();
+                    });
+                  },
+                ),
+            ],
           ),
-          for (final pct in const [5.0, 12.0, 18.0, 28.0])
-            ChoiceChip(
-              label: Text('${pct.toInt()}%'),
-              selected: _gstRate == pct,
-              onSelected: (_) => setState(() => _gstRate = pct),
+          const SizedBox(height: 10),
+          TextField(
+            key: const ValueKey('gst_custom_rate_field'),
+            controller: _gstCustomRateCtrl,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: 'Custom GST %',
+              hintText: 'e.g., 0.25, 2.5, 3, 7.5',
+              suffixText: '%',
+              border: OutlineInputBorder(),
             ),
+            onChanged: (raw) {
+              final trimmed = raw.trim();
+              if (trimmed.isEmpty) return;
+              final parsed = double.tryParse(trimmed);
+              if (parsed != null && parsed >= 0 && parsed.isFinite) {
+                setState(() => _gstRate = parsed);
+              }
+            },
+          ),
         ],
       ),
       inputs: [
@@ -1014,9 +1379,9 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
         _numField(_gstDisc2Ctrl, 'Discount 2 (%)'),
       ],
       metrics: [
-        ('Taxable Value', CurrencyFormatter.format(res.taxableAmount, currency: widget.currency)),
-        ('GST (${_gstRate.toInt()}%)', CurrencyFormatter.format(res.gstAmount, currency: widget.currency)),
-        ('Final Total', CurrencyFormatter.format(res.totalAmount, currency: widget.currency)),
+        ('Taxable Value', CurrencyFormatter.format(res.taxableAmount, currency: widget.currency, decimals: 2)),
+        ('GST ($gstRateLabel%)', CurrencyFormatter.format(res.gstAmount, currency: widget.currency, decimals: 2)),
+        ('Final Total', CurrencyFormatter.format(res.totalAmount, currency: widget.currency, decimals: 2)),
       ],
       actionLabel: 'Use Total in Transaction',
       onAction: res.totalAmount > 0
@@ -1148,6 +1513,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
               children: [
                 Expanded(
                   child: DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: _unitFrom,
                     decoration: const InputDecoration(
                       labelText: 'From',
@@ -1157,7 +1523,11 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                         .map(
                           (u) => DropdownMenuItem(
                             value: u.symbol,
-                            child: Text('${u.symbol} (${u.name})'),
+                            child: Text(
+                              '${u.symbol} (${u.name})',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         )
                         .toList(),
@@ -1169,6 +1539,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                 const SizedBox(width: 8),
                 Expanded(
                   child: DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: _unitTo,
                     decoration: const InputDecoration(
                       labelText: 'To',
@@ -1178,7 +1549,11 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                         .map(
                           (u) => DropdownMenuItem(
                             value: u.symbol,
-                            child: Text('${u.symbol} (${u.name})'),
+                            child: Text(
+                              '${u.symbol} (${u.name})',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         )
                         .toList(),
@@ -1357,19 +1732,29 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      m.$1,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
+                    Expanded(
+                      child: Text(
+                        m.$1,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                    Text(
-                      m.$2,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: palette.accent,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        m.$2,
+                        textAlign: TextAlign.right,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: palette.accent,
+                        ),
                       ),
                     ),
                   ],

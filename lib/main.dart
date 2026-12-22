@@ -315,7 +315,7 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   AppRemoteConfig get _remoteConfig => AppRemoteConfig.instance;
   bool get _newsEnabled =>
-      _newsPreferences.enabled && _remoteConfig.financeNewsEnabled;
+      _newsPreferences.enabled && _remoteConfig.effectiveNewsEnabled;
   AuthService get _authService => widget.authService ?? AuthService.instance;
   CloudSyncService get _cloudSyncService =>
       widget.cloudSyncService ?? CloudSyncService.instance;
@@ -658,7 +658,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   bool _featureEnabled(String key) => switch (key) {
-    'finance_news_enabled' => _remoteConfig.financeNewsEnabled,
+    'finance_news_enabled' => _remoteConfig.effectiveNewsEnabled,
+    'news_feed_enabled' => _remoteConfig.effectiveNewsEnabled,
     'market_watch_enabled' => _remoteConfig.marketWatchEnabled,
     'suggestions_enabled' => _remoteConfig.suggestionsEnabled,
     'ai_chatbot_enabled' => _remoteConfig.aiChatbotEnabled,
@@ -671,6 +672,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     'calendar_view_enabled' => _remoteConfig.calendarViewEnabled,
     'investments_enabled' => _remoteConfig.investmentsEnabled,
     'cloud_sync_enabled' => _remoteConfig.cloudSyncEnabled,
+    'smart_calculator_enabled' => _remoteConfig.smartCalculatorEnabled,
+    'duplicate_charge_tracker_enabled' =>
+      _remoteConfig.duplicateChargeTrackerEnabled,
+    'bill_scan_and_attach_enabled' => _remoteConfig.billScanAndAttachEnabled,
+    'mymoney_coins_enabled' => _remoteConfig.mymoneyCoinsEnabled,
+    'passkey_login_enabled' => _remoteConfig.passkeyLoginEnabled,
+    'help_support_enabled' => _remoteConfig.helpSupportEnabled,
     _ => true,
   };
 
@@ -1914,12 +1922,19 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _openFeedbackScreen() async {
+  Future<void> _openFeedbackScreen({
+    FeedbackScreenMode initialMode = FeedbackScreenMode.feedback,
+  }) async {
     final account = _authService.currentAccount;
     if (account == null) return;
     await Navigator.of(context).push(
       AnimatedScreenRoute(
-        builder: (_) => FeedbackScreen(account: account, palette: palette),
+        builder: (_) => FeedbackScreen(
+          account: account,
+          palette: palette,
+          initialMode: initialMode,
+          helpSupportEnabled: _remoteConfig.helpSupportEnabled,
+        ),
       ),
     );
   }
@@ -2057,48 +2072,27 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               icon: const Icon(Icons.search_rounded, size: 20),
             ),
           ),
-          Tooltip(
-            message: 'Smart Calculator',
-            child: IconButton(
-              constraints: minTapConstraints,
-              style: compactMobile
-                  ? IconButton.styleFrom(
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: const EdgeInsets.all(6),
-                    )
-                  : null,
-              onPressed: _openSmartCalculator,
-              icon: const Icon(Icons.calculate_outlined, size: 20),
-            ),
-          ),
-          Tooltip(
-            message: 'Scan Bill (+10 Coins)',
-            child: IconButton(
-              constraints: minTapConstraints,
-              style: compactMobile
-                  ? IconButton.styleFrom(
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: const EdgeInsets.all(6),
-                    )
-                  : null,
-              onPressed: _startBillScan,
-              icon: const Icon(Icons.document_scanner_outlined, size: 20),
-            ),
-          ),
-          if (!compactMobile)
+          if (_remoteConfig.smartCalculatorEnabled)
             Tooltip(
-              message: 'Transfer between accounts',
+              message: 'Smart Calculator',
               child: IconButton(
                 constraints: minTapConstraints,
-                onPressed: showTransferSheet,
-                icon: const Icon(Icons.sync_alt_rounded, size: 20),
+                style: compactMobile
+                    ? IconButton.styleFrom(
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        padding: const EdgeInsets.all(6),
+                      )
+                    : null,
+                onPressed: _openSmartCalculator,
+                icon: const Icon(Icons.calculate_outlined, size: 20),
               ),
             ),
-          CoinsHeaderPill(
-            balance: _coinsBalance,
-            palette: palette,
-            onTap: _openCoinsWallet,
-          ),
+          if (_remoteConfig.mymoneyCoinsEnabled)
+            CoinsHeaderPill(
+              balance: _coinsBalance,
+              palette: palette,
+              onTap: _openCoinsWallet,
+            ),
           CloudSyncStatusPill(
             syncService: _cloudSyncService,
             compact: compactMobile,
@@ -2323,11 +2317,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         onImportStatement: _openStatementImport,
         onTransfer: showTransferSheet,
         onAddTransaction: showAddTransaction,
-        onScanBill: _startBillScan,
+        onScanBill: _remoteConfig.billScanAndAttachEnabled
+            ? _startBillScan
+            : null,
         onEditEmergency: _editEmergencyTransaction,
         onDeleteTransaction: _deleteTransaction,
         onDeleteManyTransactions: _deleteSelectedTransactions,
         onOpenRefunds: _remoteConfig.refundTrackerEnabled ? _openRefunds : null,
+        duplicateTrackerEnabled: _remoteConfig.duplicateChargeTrackerEnabled,
       ),
       AnalysisScreen(
         transactions: activeTransactions,
@@ -2380,6 +2377,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         currentAccount: _authService.currentAccount,
         onOpenAccount: _openAccountScreen,
         onOpenFeedback: _openFeedbackScreen,
+        onOpenHelpSupport: _remoteConfig.helpSupportEnabled
+            ? () => _openFeedbackScreen(initialMode: FeedbackScreenMode.support)
+            : null,
         onOpenTerms: _openTermsScreen,
         onOpenAssistant: _remoteConfig.aiChatbotEnabled
             ? _openFinanceAssistant
@@ -2398,7 +2398,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                 _selectTab(3);
               }
             : null,
-        onOpenNews: !_remoteConfig.financeNewsEnabled
+        onOpenNews: !_remoteConfig.effectiveNewsEnabled
             ? null
             : () {
                 if (_newsPreferences.enabled) {
@@ -2415,7 +2415,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             ? _openStatementImport
             : null,
         onOpenManageAccounts: _openManageAccounts,
-        onOpenCalculator: _openSmartCalculator,
+        onOpenCalculator: _remoteConfig.smartCalculatorEnabled
+            ? _openSmartCalculator
+            : null,
+        onOpenScanBill: _remoteConfig.billScanAndAttachEnabled
+            ? _startBillScan
+            : null,
+        onOpenCoinsWallet: _remoteConfig.mymoneyCoinsEnabled
+            ? _openCoinsWallet
+            : null,
         onOpenRefunds: _remoteConfig.refundTrackerEnabled ? _openRefunds : null,
         onOpenAutopay: _remoteConfig.autopayRemindersEnabled
             ? _openAutopay
