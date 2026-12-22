@@ -17,6 +17,17 @@ class AppRemoteConfig extends ChangeNotifier {
   String maintenanceMessage = _defaultMaintenanceMessage;
   bool financeNewsEnabled = true;
   bool marketWatchEnabled = true;
+  bool suggestionsEnabled = true;
+  bool aiChatbotEnabled = true;
+  bool budgetPlannerEnabled = true;
+  bool refundTrackerEnabled = true;
+  bool autopayRemindersEnabled = true;
+  bool bankImportEnabled = true;
+  bool smsAutodetectEnabled = true;
+  bool emergencyPaymentsEnabled = true;
+  bool calendarViewEnabled = true;
+  bool investmentsEnabled = true;
+  bool cloudSyncEnabled = true;
   bool isLoaded = false;
 
   Future<void> load({http.Client? client}) async {
@@ -71,11 +82,33 @@ class AppRemoteConfig extends ChangeNotifier {
     final maintenance = values['maintenance_message'];
     final news = values['finance_news_enabled'];
     final market = values['market_watch_enabled'];
+    final suggestions = values['suggestions_enabled'];
+    final chatbot = values['ai_chatbot_enabled'];
+    final budget = values['budget_planner_enabled'];
+    final refunds = values['refund_tracker_enabled'];
+    final autopay = values['autopay_reminders_enabled'];
+    final bankImport = values['bank_import_enabled'];
+    final smsAutodetect = values['sms_autodetect_enabled'];
+    final emergency = values['emergency_payments_enabled'];
+    final calendar = values['calendar_view_enabled'];
+    final investments = values['investments_enabled'];
+    final cloudSync = values['cloud_sync_enabled'];
     if (live is bool) publicSiteLive = live;
     if (maintenance is String && maintenance.trim().isNotEmpty) {
       maintenanceMessage = maintenance.trim();
     }
     if (news is bool) financeNewsEnabled = news;
     if (market is bool) marketWatchEnabled = market;
+    if (suggestions is bool) suggestionsEnabled = suggestions;
+    if (chatbot is bool) aiChatbotEnabled = chatbot;
+    if (budget is bool) budgetPlannerEnabled = budget;
+    if (refunds is bool) refundTrackerEnabled = refunds;
+    if (autopay is bool) autopayRemindersEnabled = autopay;
+    if (bankImport is bool) bankImportEnabled = bankImport;
+    if (smsAutodetect is bool) smsAutodetectEnabled = smsAutodetect;
+    if (emergency is bool) emergencyPaymentsEnabled = emergency;
+    if (calendar is bool) calendarViewEnabled = calendar;
+    if (investments is bool) investmentsEnabled = investments;
+    if (cloudSync is bool) cloudSyncEnabled = cloudSync;
   }
 }

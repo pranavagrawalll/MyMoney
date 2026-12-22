@@ -189,6 +189,51 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
   }
 }
 
+class _DisabledFeatureScreen extends StatelessWidget {
+  final String feature;
+
+  const _DisabledFeatureScreen(this.feature);
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.visibility_off_outlined,
+                  size: 32,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '$feature is disabled by admin',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'This feature is temporarily unavailable.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 class MaintenanceScreen extends StatelessWidget {
   const MaintenanceScreen({super.key, required this.message});
 
@@ -205,13 +250,32 @@ class MaintenanceScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.account_balance_wallet_rounded, size: 52, color: Color(0xff064635)),
+              const Icon(
+                Icons.account_balance_wallet_rounded,
+                size: 52,
+                color: Color(0xff064635),
+              ),
               const SizedBox(height: 20),
-              Text('MyMoney', style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: const Color(0xff064635), fontWeight: FontWeight.w700)),
+              Text(
+                'MyMoney',
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                  color: const Color(0xff064635),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               const SizedBox(height: 12),
-              Text('We’ll be back soon', style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
+              Text(
+                'We’ll be back soon',
+                style: Theme.of(context).textTheme.titleLarge,
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 8),
-              Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Colors.black54)),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyLarge
+                    ?.copyWith(color: Colors.black54),
+              ),
             ],
           ),
         ),
@@ -245,6 +309,7 @@ class _MainScreenState extends State<MainScreen> {
   final FinanceNewsPreferences _newsPreferences =
       FinanceNewsPreferences.instance;
   bool _lastNewsEnabled = false;
+  bool _lastSmsAutodetectEnabled = true;
   int selectedIndex = 0;
   double _sidebarWidth = 242;
   bool _sidebarCollapsed = false;
@@ -320,14 +385,28 @@ class _MainScreenState extends State<MainScreen> {
   ];
 
   static const int _newsTabIndex = 5;
+  static const _remoteFeatureKeys = [
+    'finance_news_enabled',
+    'market_watch_enabled',
+    'suggestions_enabled',
+    'ai_chatbot_enabled',
+    'budget_planner_enabled',
+    'refund_tracker_enabled',
+    'autopay_reminders_enabled',
+    'bank_import_enabled',
+    'sms_autodetect_enabled',
+    'emergency_payments_enabled',
+    'calendar_view_enabled',
+    'investments_enabled',
+    'cloud_sync_enabled',
+  ];
+  Map<String, bool> _lastRemoteFeatureStates = {};
 
-  int get _moreTabIndex =>
-      _newsEnabled ? _newsTabIndex + 1 : _newsTabIndex;
+  int get _moreTabIndex => _newsEnabled ? _newsTabIndex + 1 : _newsTabIndex;
 
   List<({IconData icon, String label})> get _navigationItems => [
     ..._baseNavigationItems,
-    if (_newsEnabled)
-      (icon: Icons.newspaper_rounded, label: 'News'),
+    if (_newsEnabled) (icon: Icons.newspaper_rounded, label: 'News'),
     (icon: Icons.grid_view_rounded, label: 'More'),
   ];
 
@@ -335,6 +414,10 @@ class _MainScreenState extends State<MainScreen> {
   void initState() {
     super.initState();
     _lastNewsEnabled = _newsEnabled;
+    _lastSmsAutodetectEnabled = _remoteConfig.smsAutodetectEnabled;
+    _lastRemoteFeatureStates = {
+      for (final key in _remoteFeatureKeys) key: _featureEnabled(key),
+    };
     _newsPreferences.addListener(_onNewsPreferenceChanged);
     _remoteConfig.addListener(_onNewsPreferenceChanged);
     unawaited(
@@ -345,16 +428,26 @@ class _MainScreenState extends State<MainScreen> {
     _budgetAlertService.onNotificationTap = () {
       if (mounted) _openBudget();
     };
-    _budgetAlertService.initialize();
+    if (_remoteConfig.budgetPlannerEnabled) {
+      unawaited(_budgetAlertService.initialize());
+    }
     _loadSeenBadges();
     _loadFinanceData();
     _loadSidebarWidth();
-    _initTxDetector();
+    if (_remoteConfig.smsAutodetectEnabled) unawaited(_initTxDetector());
   }
 
   void _onNewsPreferenceChanged() {
     if (!mounted) return;
     final newsEnabled = _newsEnabled;
+    final smsAutodetectEnabled = _remoteConfig.smsAutodetectEnabled;
+    final wasSmsAutodetectEnabled = _lastSmsAutodetectEnabled;
+    final featureStates = {
+      for (final key in _remoteFeatureKeys) key: _featureEnabled(key),
+    };
+    final changedFeatures = featureStates.keys
+        .where((key) => _lastRemoteFeatureStates[key] != featureStates[key])
+        .toSet();
     setState(() {
       if (_lastNewsEnabled != newsEnabled) {
         if (newsEnabled && selectedIndex == _newsTabIndex) {
@@ -364,7 +457,20 @@ class _MainScreenState extends State<MainScreen> {
         }
       }
       _lastNewsEnabled = newsEnabled;
+      _lastSmsAutodetectEnabled = smsAutodetectEnabled;
+      _lastRemoteFeatureStates = featureStates;
     });
+    if (smsAutodetectEnabled != wasSmsAutodetectEnabled) {
+      if (smsAutodetectEnabled) {
+        unawaited(_initTxDetector());
+      } else {
+        unawaited(_stopTxDetector());
+      }
+    }
+    if (changedFeatures.contains('budget_planner_enabled') ||
+        changedFeatures.contains('investments_enabled')) {
+      unawaited(_loadFinanceData());
+    }
   }
 
   void _onCloudSyncChanged() {
@@ -436,6 +542,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   void _openLiveMarketsFromHome() {
+    if (!_requireFeature('investments_enabled', 'Investments')) return;
     setState(() {
       _investmentInitialSectionMode = _remoteConfig.marketWatchEnabled
           ? 'Market Watch'
@@ -465,8 +572,10 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _initTxDetector() async {
+    if (!_remoteConfig.smsAutodetectEnabled) return;
     final detector = AndroidTxDetectorService.instance;
     await detector.startListening();
+    if (_txDetectorSub != null) return;
     _txDetectorSub = detector.onCandidateDetected.listen((candidate) {
       if (mounted) {
         _promptDetectedTransactions([candidate]);
@@ -478,10 +587,45 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
+  Future<void> _stopTxDetector() async {
+    await _txDetectorSub?.cancel();
+    _txDetectorSub = null;
+    await AndroidTxDetectorService.instance.stopListening();
+  }
+
+  bool _featureEnabled(String key) => switch (key) {
+    'finance_news_enabled' => _remoteConfig.financeNewsEnabled,
+    'market_watch_enabled' => _remoteConfig.marketWatchEnabled,
+    'suggestions_enabled' => _remoteConfig.suggestionsEnabled,
+    'ai_chatbot_enabled' => _remoteConfig.aiChatbotEnabled,
+    'budget_planner_enabled' => _remoteConfig.budgetPlannerEnabled,
+    'refund_tracker_enabled' => _remoteConfig.refundTrackerEnabled,
+    'autopay_reminders_enabled' => _remoteConfig.autopayRemindersEnabled,
+    'bank_import_enabled' => _remoteConfig.bankImportEnabled,
+    'sms_autodetect_enabled' => _remoteConfig.smsAutodetectEnabled,
+    'emergency_payments_enabled' => _remoteConfig.emergencyPaymentsEnabled,
+    'calendar_view_enabled' => _remoteConfig.calendarViewEnabled,
+    'investments_enabled' => _remoteConfig.investmentsEnabled,
+    'cloud_sync_enabled' => _remoteConfig.cloudSyncEnabled,
+    _ => true,
+  };
+
+  bool _requireFeature(String key, String name) {
+    if (_featureEnabled(key)) return true;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('$name is disabled by admin.')));
+    return false;
+  }
+
   Future<void> _promptDetectedTransactions(
     List<DetectedTransactionCandidate> candidates,
   ) async {
-    if (!mounted || _showingDetectedTxPrompt || candidates.isEmpty) return;
+    if (!mounted ||
+        !_remoteConfig.smsAutodetectEnabled ||
+        _showingDetectedTxPrompt ||
+        candidates.isEmpty) {
+      return;
+    }
     _showingDetectedTxPrompt = true;
     try {
       for (final candidate in candidates) {
@@ -791,6 +935,15 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _loadBudgetOverview({required int loadGeneration}) async {
+    if (!_remoteConfig.budgetPlannerEnabled) {
+      if (mounted && loadGeneration == _financeDataLoadGeneration) {
+        setState(() {
+          _homeBudget = null;
+          _budgetOverviewLoading = false;
+        });
+      }
+      return;
+    }
     try {
       final budgets = await _budgetRepository.getBudgets();
       final today = DateTime.now();
@@ -831,7 +984,11 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _checkBudgetAlerts() async {
-    if (!mounted || _showingBudgetAlert) return;
+    if (!mounted ||
+        !_remoteConfig.budgetPlannerEnabled ||
+        _showingBudgetAlert) {
+      return;
+    }
     try {
       final alerts = await _budgetAlertService.checkAndNotify();
       if (!mounted || alerts.isEmpty) return;
@@ -906,7 +1063,11 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _checkAutopayAlerts() async {
-    if (!mounted || _showingAutopayAlert) return;
+    if (!mounted ||
+        !_remoteConfig.autopayRemindersEnabled ||
+        _showingAutopayAlert) {
+      return;
+    }
     try {
       final dueAlerts = await _autopayAlertService.checkDueAlerts();
       if (!mounted || dueAlerts.isEmpty) return;
@@ -1014,6 +1175,9 @@ class _MainScreenState extends State<MainScreen> {
     String? emergencyReason,
     DateTime? date,
   }) async {
+    if (isEmergency && !_remoteConfig.emergencyPaymentsEnabled) {
+      throw StateError('Emergency Payments are disabled by admin.');
+    }
     if (isEmergency &&
         (emergencyReason == null || emergencyReason.trim().isEmpty)) {
       throw ArgumentError('Please enter the emergency reason.');
@@ -1148,6 +1312,9 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   void showAddEmergencyTransaction() {
+    if (!_requireFeature('emergency_payments_enabled', 'Emergency Payments')) {
+      return;
+    }
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1177,6 +1344,9 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _editEmergencyTransaction(Transaction transaction) async {
+    if (!_requireFeature('emergency_payments_enabled', 'Emergency Payments')) {
+      return;
+    }
     try {
       final existing = await _transactionRepository.getTransactionById(
         transaction.id,
@@ -1343,6 +1513,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _openBudget() async {
+    if (!_requireFeature('budget_planner_enabled', 'Budget Planner')) return;
     await Navigator.of(context).push(
       AnimatedScreenRoute(
         builder: (_) => BudgetScreen(onChanged: _loadFinanceData),
@@ -1371,6 +1542,7 @@ class _MainScreenState extends State<MainScreen> {
     required String accountId,
     required DateTime date,
   }) async {
+    if (!_requireFeature('refund_tracker_enabled', 'Refund Tracker')) return;
     FinanceAccount? target;
     for (final a in _accounts) {
       if (a.id == accountId) {
@@ -1395,6 +1567,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _openRefunds() async {
+    if (!_requireFeature('refund_tracker_enabled', 'Refund Tracker')) return;
     await Navigator.of(context).push(
       AnimatedScreenRoute(
         builder: (_) => RefundTrackerScreen(
@@ -1411,6 +1584,9 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _openAutopay() async {
+    if (!_requireFeature('autopay_reminders_enabled', 'Autopay Reminders')) {
+      return;
+    }
     await Navigator.of(context).push(
       AnimatedScreenRoute(
         builder: (_) => AutopayScreen(
@@ -1423,6 +1599,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _openAutoDetect() async {
+    if (!_requireFeature('sms_autodetect_enabled', 'SMS Auto-Detect')) return;
     await Navigator.of(context).push(
       AnimatedScreenRoute(
         builder: (_) => TxDetectorSettingsScreen(
@@ -1439,6 +1616,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _openCalendar() async {
+    if (!_requireFeature('calendar_view_enabled', 'Calendar View')) return;
     await Navigator.of(context).push(
       AnimatedScreenRoute(
         builder: (_) => CalendarViewSection(
@@ -1451,6 +1629,9 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _openEmergency() async {
+    if (!_requireFeature('emergency_payments_enabled', 'Emergency Payments')) {
+      return;
+    }
     await Navigator.of(context).push(
       AnimatedScreenRoute(
         builder: (_) => EmergencyScreen(
@@ -1474,6 +1655,9 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _openStatementImport() async {
+    if (!_requireFeature('bank_import_enabled', 'Bank Statement Import')) {
+      return;
+    }
     try {
       final accounts = await _accountRepository.getAccounts();
       final existing = await _transactionRepository.getTransactions();
@@ -1537,6 +1721,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _openFinanceAssistant() async {
+    if (!_requireFeature('ai_chatbot_enabled', 'AI Finance Assistant')) return;
     final account = _authService.currentAccount;
     if (account == null) return;
     await Navigator.of(context).push(
@@ -1636,7 +1821,7 @@ class _MainScreenState extends State<MainScreen> {
               icon: const Icon(Icons.search_rounded, size: 20),
             ),
           ),
-          if (isDesktop)
+          if (isDesktop && _remoteConfig.aiChatbotEnabled)
             Tooltip(
               message: 'AI Finance Assistant',
               child: IconButton(
@@ -1645,14 +1830,15 @@ class _MainScreenState extends State<MainScreen> {
                 icon: const Icon(Icons.auto_awesome_outlined, size: 20),
               ),
             ),
-          Tooltip(
-            message: 'Record Emergency spend',
-            child: IconButton(
-              visualDensity: VisualDensity.compact,
-              onPressed: showAddEmergencyTransaction,
-              icon: const Icon(Icons.emergency_outlined, size: 20),
+          if (_remoteConfig.emergencyPaymentsEnabled)
+            Tooltip(
+              message: 'Record Emergency spend',
+              child: IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: showAddEmergencyTransaction,
+                icon: const Icon(Icons.emergency_outlined, size: 20),
+              ),
             ),
-          ),
           Tooltip(
             message: 'Transfer between accounts',
             child: IconButton(
@@ -1904,29 +2090,33 @@ class _MainScreenState extends State<MainScreen> {
         onDataChanged: _loadFinanceData,
         onRecordRefundInLedger: _recordRefundReceivedInLedger,
       ),
-      InvestmentScreen(
-        onChanged: _loadFinanceData,
-        marketWatchEnabled: _remoteConfig.marketWatchEnabled,
-        initialSectionMode: _investmentInitialSectionMode,
-        initialSearchQuery: _investmentSearchSeed,
-        navigationRequestId: _investmentNavigationRequestId,
-      ),
-      SuggestionsScreen(
-        palette: palette,
-        snapshot: _suggestionSnapshot(),
-        currency: currency,
-        onOpenBudget: _openBudget,
-        onOpenAutopay: _openAutopay,
-        onOpenCategory: (category) {
-          _txSearchSeed = category;
-          _selectTab(1);
-        },
-        onOpenTransactions: () {
-          _txSearchSeed = '';
-          _selectTab(1);
-        },
-        onOpenTerms: _openTermsScreen,
-      ),
+      _remoteConfig.investmentsEnabled
+          ? InvestmentScreen(
+              onChanged: _loadFinanceData,
+              marketWatchEnabled: _remoteConfig.marketWatchEnabled,
+              initialSectionMode: _investmentInitialSectionMode,
+              initialSearchQuery: _investmentSearchSeed,
+              navigationRequestId: _investmentNavigationRequestId,
+            )
+          : const _DisabledFeatureScreen('Investments & Portfolio'),
+      _remoteConfig.suggestionsEnabled
+          ? SuggestionsScreen(
+              palette: palette,
+              snapshot: _suggestionSnapshot(),
+              currency: currency,
+              onOpenBudget: _openBudget,
+              onOpenAutopay: _openAutopay,
+              onOpenCategory: (category) {
+                _txSearchSeed = category;
+                _selectTab(1);
+              },
+              onOpenTransactions: () {
+                _txSearchSeed = '';
+                _selectTab(1);
+              },
+              onOpenTerms: _openTermsScreen,
+            )
+          : const _DisabledFeatureScreen('Smart Suggestions'),
       if (_newsEnabled) const FinanceNewsScreen(),
       MoreScreen(
         palette: palette,
@@ -1934,30 +2124,40 @@ class _MainScreenState extends State<MainScreen> {
         onOpenAccount: _openAccountScreen,
         onOpenFeedback: _openFeedbackScreen,
         onOpenTerms: _openTermsScreen,
-        onOpenAssistant: _openFinanceAssistant,
-        onOpenNews: () {
-          if (!_remoteConfig.financeNewsEnabled) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Finance News is temporarily unavailable.')),
-            );
-          } else if (_newsPreferences.enabled) {
-            _selectTab(_newsTabIndex);
-          } else {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const FinanceNewsScreen(),
-              ),
-            );
-          }
-        },
-        onOpenStatementImport: _openStatementImport,
+        onOpenAssistant: _remoteConfig.aiChatbotEnabled
+            ? _openFinanceAssistant
+            : null,
+        onOpenNews: !_remoteConfig.financeNewsEnabled
+            ? null
+            : () {
+                if (_newsPreferences.enabled) {
+                  _selectTab(_newsTabIndex);
+                } else {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const FinanceNewsScreen(),
+                    ),
+                  );
+                }
+              },
+        onOpenStatementImport: _remoteConfig.bankImportEnabled
+            ? _openStatementImport
+            : null,
         onOpenManageAccounts: _openManageAccounts,
-        onOpenRefunds: _openRefunds,
-        onOpenAutopay: _openAutopay,
-        onOpenAutoDetect: _openAutoDetect,
-        onOpenBudget: _openBudget,
-        onOpenEmergency: _openEmergency,
-        onOpenCalendar: _openCalendar,
+        onOpenRefunds: _remoteConfig.refundTrackerEnabled ? _openRefunds : null,
+        onOpenAutopay: _remoteConfig.autopayRemindersEnabled
+            ? _openAutopay
+            : null,
+        onOpenAutoDetect: _remoteConfig.smsAutodetectEnabled
+            ? _openAutoDetect
+            : null,
+        onOpenBudget: _remoteConfig.budgetPlannerEnabled ? _openBudget : null,
+        onOpenEmergency: _remoteConfig.emergencyPaymentsEnabled
+            ? _openEmergency
+            : null,
+        onOpenCalendar: _remoteConfig.calendarViewEnabled
+            ? _openCalendar
+            : null,
         onOpenTrash: _openTrash,
         onOpenThemeSettings: showThemeSettings,
         onConfirmExit: _confirmExit,
@@ -2077,10 +2277,11 @@ class _MainScreenState extends State<MainScreen> {
                     icon: const Icon(Icons.add),
                     label: const Text('Add Transaction'),
                   )
-                : selectedIndex == 2 ||
-                      selectedIndex == 3 ||
-                      selectedIndex == 4 ||
-                      selectedIndex == _moreTabIndex
+                : _remoteConfig.aiChatbotEnabled &&
+                      (selectedIndex == 2 ||
+                          selectedIndex == 3 ||
+                          selectedIndex == 4 ||
+                          selectedIndex == _moreTabIndex)
                 ? FloatingActionButton.small(
                     tooltip: 'AI Finance Assistant',
                     onPressed: _openFinanceAssistant,

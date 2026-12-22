@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/database/transaction_deduplication_helper.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
+import 'package:mymoney/features/config/app_remote_config.dart';
 import 'package:mymoney/features/auth/services/secure_session_storage.dart';
 import 'package:mymoney/features/news/services/finance_news_preferences.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
@@ -103,6 +104,19 @@ class CloudSyncService extends ChangeNotifier {
     CloudSyncConfig? configOverride,
     String? bearerTokenOverride,
   }) async {
+    if (!AppRemoteConfig.instance.cloudSyncEnabled) {
+      const message =
+          'Cloud Sync is disabled by admin. Your data remains saved on this device.';
+      _lastStatusMessage = message;
+      notifyListeners();
+      return CloudSyncResult(
+        success: false,
+        pushedCount: 0,
+        pulledCount: 0,
+        message: message,
+        timestamp: DateTime.now(),
+      );
+    }
     if (_isSyncing) {
       return CloudSyncResult(
         success: false,
@@ -403,7 +417,7 @@ class CloudSyncService extends ChangeNotifier {
   }
 
   Future<bool> syncProfileSettings({required UserAccount account}) async {
-    if (_isSyncing) return false;
+    if (_isSyncing || !AppRemoteConfig.instance.cloudSyncEnabled) return false;
     try {
       final config = await CloudSyncConfig.load();
       if (!config.hasSupabase || !config.profileSettingsSyncEnabled) {
