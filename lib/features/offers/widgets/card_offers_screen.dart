@@ -102,6 +102,279 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
+  ({
+    String eligibility,
+    List<String> steps,
+    String tip,
+    String? sourceUrl,
+    String sourceLabel,
+  }) _cardHowToAvail({
+    required CardOffersResult result,
+    String? focusItem,
+  }) {
+    final card = result.cardName;
+    final lower = (focusItem ?? card).toLowerCase();
+    final isPoints =
+        lower.contains('point') ||
+        lower.contains('redeem') ||
+        lower.contains('transfer') ||
+        lower.contains('miles') ||
+        lower.contains('voucher') ||
+        lower.contains('statement');
+    final isLounge = lower.contains('lounge') || lower.contains('airport');
+    final isFeeWaiver =
+        lower.contains('waiver') ||
+        lower.contains('annual fee') ||
+        lower.contains('milestone');
+
+    String eligibility;
+    List<String> steps;
+    String tip;
+
+    if (isLounge) {
+      eligibility =
+          'Active $card in good standing. Many issuers now require meeting a quarterly or monthly minimum retail spend before complimentary lounge access unlocks.';
+      steps = [
+        'Check your latest card statement or issuer app to confirm quarterly spend threshold is met.',
+        'Carry the physical $card (or verified DreamFolks / Priority Pass QR code linked to your card).',
+        'Swipe/tap at the participating domestic or international lounge reception — a small refundable auth fee (₹2–₹25) may be charged.',
+        'Keep a screenshot of your available complimentary visit quota before travel.',
+      ];
+      tip =
+          'Add-on card lounge access and spend thresholds vary by issuer. Always verify the live lounge list before arriving at the airport.';
+    } else if (isFeeWaiver) {
+      eligibility =
+          'Applicable to $card holders tracking annual/quarterly spend milestones toward renewal fee waiver or bonus vouchers.';
+      steps = [
+        'Open your issuing bank app and check total eligible retail spends since card anniversary.',
+        'Note excluded categories (typically rent, wallet loads, EMI fees, government & fuel surcharges).',
+        'Complete remaining eligible spends at least 5–7 days before your anniversary/statement cutoff so transactions settle in time.',
+        'Claim milestone vouchers from the Rewards/Benefits section or confirm waiver reflects on the renewal statement.',
+      ];
+      tip =
+          'Pending/unsettled authorizations do not count until posted. Refunds or reversals can drop you below the milestone threshold.';
+    } else if (isPoints) {
+      eligibility =
+          'Active $card with redeemable reward points${result.pointsBalance > 0 ? ' (currently tracking ${result.pointsBalance} pts)' : ''}.';
+      steps = [
+        'Log in to your issuing bank\'s official rewards portal (e.g., SmartBuy, Rewards360, Travel Edge, or Amex portal).',
+        'Compare per-point value: flights/hotel transfers typically beat statement credit or physical catalogues.',
+        'Select your redemption option (partner transfer, travel booking, or voucher) and verify any redemption/convenience fee.',
+        'Confirm OTP to redeem and save the confirmation reference until points/credits reflect.',
+      ];
+      tip =
+          'Check point expiry dates and monthly transfer/redemption caps before initiating a large transfer.';
+    } else {
+      eligibility =
+          'Active $card cardholder with eligible retail/online transactions. Some offers require minimum cart value or promo code at checkout.';
+      steps = [
+        'Open the merchant or bank offer page via the official link below and note the promo code & minimum spend.',
+        'Ensure your card is eligible (check exclusions like corporate/add-on cards or EMI vs non-EMI).',
+        'Select $card at checkout and verify the instant discount or cashback terms appear before paying.',
+        'Save the invoice/offer terms until the cashback or reward points post to your statement.',
+      ];
+      tip =
+          'Bank offers frequently have per-card monthly caps and end early once quota is exhausted. Double-check on your issuing bank\'s site.';
+    }
+
+    final matchedSource = result.sources.isNotEmpty
+        ? result.sources.first
+        : null;
+    return (
+      eligibility: eligibility,
+      steps: steps,
+      tip: tip,
+      sourceUrl: matchedSource?.url,
+      sourceLabel: matchedSource != null
+          ? 'Open Official Link (${matchedSource.title})'
+          : 'Search Official Bank Offer Page',
+    );
+  }
+
+  void _showCardHowToAvailSheet(
+    BuildContext context,
+    CardOffersResult result, {
+    String? focusItem,
+  }) {
+    final theme = Theme.of(context);
+    final accent = widget.palette.accent;
+    final guide = _cardHowToAvail(result: result, focusItem: focusItem);
+    final fallbackSearchUrl =
+        'https://www.google.com/search?q=${Uri.encodeComponent('${result.cardName} official offers redemption guide')}';
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: widget.palette.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.68,
+        minChildSize: 0.45,
+        maxChildSize: 0.9,
+        builder: (_, scrollController) => SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  controller: scrollController,
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                  children: [
+                    Text(
+                      'How to Avail',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: accent,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      result.cardName,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (focusItem != null && focusItem.trim().isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: accent.withValues(alpha: 0.22),
+                          ),
+                        ),
+                        child: Text(
+                          focusItem.replaceAll('**', ''),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: accent,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    Text(
+                      '1. Eligibility & Thresholds',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      guide.eligibility,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      '2. Step-by-Step Redemption',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    for (var i = 0; i < guide.steps.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 24,
+                              height: 24,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: accent.withValues(alpha: 0.14),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Text(
+                                '${i + 1}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: accent,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                guide.steps[i],
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  height: 1.38,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.amber.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: Colors.amber.shade700.withValues(alpha: 0.28),
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.lightbulb_outline_rounded,
+                            size: 18,
+                            color: Colors.amber.shade800,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              guide.tip,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                height: 1.38,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
+                child: FilledButton.icon(
+                  key: const ValueKey('card_how_to_avail_open_link_btn'),
+                  onPressed: () =>
+                      _openUrl(guide.sourceUrl ?? fallbackSearchUrl),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: accent,
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                  label: Text(
+                    guide.sourceLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -335,10 +608,16 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
                   ),
                   visualDensity: VisualDensity.compact,
                 ),
+                OutlinedButton.icon(
+                  key: const ValueKey('card_offers_how_to_avail_btn'),
+                  onPressed: () => _showCardHowToAvailSheet(context, result),
+                  icon: const Icon(Icons.menu_book_rounded, size: 15),
+                  label: const Text('How to Avail'),
+                ),
               ],
             ),
             const SizedBox(height: 12),
-            ..._renderSimpleMarkdown(theme, result.markdown),
+            ..._renderSimpleMarkdown(theme, result),
             if (result.sources.isNotEmpty) ...[
               const SizedBox(height: 14),
               const Divider(height: 1),
@@ -376,7 +655,8 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
     );
   }
 
-  List<Widget> _renderSimpleMarkdown(ThemeData theme, String md) {
+  List<Widget> _renderSimpleMarkdown(ThemeData theme, CardOffersResult result) {
+    final md = result.markdown;
     final widgets = <Widget>[];
     for (final raw in md.split('\n')) {
       final line = raw.trim();
@@ -389,37 +669,59 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
       final clean = line
           .replaceFirst(RegExp(r'^#{1,6}\s+'), '')
           .replaceFirst(RegExp(r'^[-*]\s+'), '');
-      widgets.add(
-        Padding(
-          padding: EdgeInsets.only(left: isBullet ? 6 : 0, bottom: 3),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (isBullet)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6, top: 7),
-                  child: Icon(
-                    Icons.circle,
-                    size: 5,
-                    color: widget.palette.accent,
-                  ),
-                ),
-              Expanded(
-                child: RichText(
-                  text: TextSpan(
-                    style: isHeading
-                        ? theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          )
-                        : theme.textTheme.bodyMedium?.copyWith(height: 1.4),
-                    children: _boldSpans(clean),
-                  ),
+      final row = Padding(
+        padding: EdgeInsets.only(left: isBullet ? 6 : 0, bottom: 3),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (isBullet)
+              Padding(
+                padding: const EdgeInsets.only(right: 6, top: 7),
+                child: Icon(
+                  Icons.circle,
+                  size: 5,
+                  color: widget.palette.accent,
                 ),
               ),
-            ],
-          ),
+            Expanded(
+              child: RichText(
+                text: TextSpan(
+                  style: isHeading
+                      ? theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        )
+                      : theme.textTheme.bodyMedium?.copyWith(height: 1.4),
+                  children: _boldSpans(clean),
+                ),
+              ),
+            ),
+            if (isBullet)
+              Padding(
+                padding: const EdgeInsets.only(left: 6, top: 2),
+                child: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 16,
+                  color: widget.palette.accent.withValues(alpha: 0.7),
+                ),
+              ),
+          ],
         ),
       );
+      if (isBullet) {
+        widgets.add(
+          InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () =>
+                _showCardHowToAvailSheet(context, result, focusItem: clean),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+              child: row,
+            ),
+          ),
+        );
+      } else {
+        widgets.add(row);
+      }
     }
     return widgets;
   }
