@@ -11,14 +11,21 @@ import 'package:url_launcher/url_launcher.dart';
 
 const List<String> financeNewsCategories = [
   'All',
-  'Markets',
-  'Rapid Moves',
-  'Scam & Fraud Alerts',
-  'RBI / Policy',
+  'Scam Alerts',
+  'Cyber Crime',
+  'Finance',
+  'RBI & Policy',
 ];
 
 class FinanceNewsScreen extends StatefulWidget {
-  const FinanceNewsScreen({super.key});
+  final FinanceNewsService? service;
+  final List<FinanceNewsItem>? initialItems;
+
+  const FinanceNewsScreen({
+    super.key,
+    this.service,
+    this.initialItems,
+  });
 
   @override
   State<FinanceNewsScreen> createState() => _FinanceNewsScreenState();
@@ -27,7 +34,9 @@ class FinanceNewsScreen extends StatefulWidget {
 class _FinanceNewsScreenState extends State<FinanceNewsScreen> {
   static const String _cacheKey = 'mymoney_finance_news_cache_v1';
   final FinanceNewsPreferences _preferences = FinanceNewsPreferences.instance;
-  final FinanceNewsService _service = FinanceNewsService();
+  late final FinanceNewsService _service =
+      widget.service ?? FinanceNewsService();
+  late final bool _ownsService = widget.service == null;
   List<FinanceNewsItem> _items = [];
   String _selectedCategory = 'All';
   DateTime? _lastFetched;
@@ -40,6 +49,9 @@ class _FinanceNewsScreenState extends State<FinanceNewsScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialItems != null) {
+      _items = FinanceNewsItem.deduplicateAndRank(widget.initialItems!);
+    }
     _preferences.addListener(_onPreferenceChanged);
     unawaited(_initialize());
   }
@@ -47,7 +59,7 @@ class _FinanceNewsScreenState extends State<FinanceNewsScreen> {
   @override
   void dispose() {
     _preferences.removeListener(_onPreferenceChanged);
-    _service.close();
+    if (_ownsService) _service.close();
     super.dispose();
   }
 
@@ -58,10 +70,14 @@ class _FinanceNewsScreenState extends State<FinanceNewsScreen> {
 
   Future<void> _initialize() async {
     await _preferences.load(accountId: _accountId);
-    await _loadCache();
+    if (widget.initialItems == null) {
+      await _loadCache();
+    }
     if (!mounted) return;
     setState(() => _loading = false);
-    if (_preferences.enabled) await _refresh();
+    if (_preferences.enabled && widget.initialItems == null) {
+      await _refresh();
+    }
   }
 
   Future<void> _loadCache() async {
@@ -89,7 +105,7 @@ class _FinanceNewsScreenState extends State<FinanceNewsScreen> {
       }
       if (!mounted) return;
       setState(() {
-        _items = items;
+        _items = FinanceNewsItem.deduplicateAndRank(items);
         _lastFetched = DateTime.tryParse(decoded['fetchedAt']?.toString() ?? '')
             ?.toLocal();
       });
@@ -164,24 +180,6 @@ class _FinanceNewsScreenState extends State<FinanceNewsScreen> {
     }
   }
 
-  String _exactDate(DateTime value) =>
-      '${value.day.toString().padLeft(2, '0')} ${_month(value.month)} ${value.year} · ${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
-
-  String _month(int month) => const [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ][month - 1];
-
   String _relativeTime(DateTime value) {
     final difference = DateTime.now().difference(value);
     if (difference.isNegative) return 'just now';
@@ -193,9 +191,16 @@ class _FinanceNewsScreenState extends State<FinanceNewsScreen> {
   }
 
   Color _categoryColor(String category, ThemeData theme) {
-    if (category == 'Scam & Fraud Alerts') return const Color(0xFFB91C1C);
-    if (category == 'Rapid Moves') return const Color(0xFFB45309);
-    return theme.colorScheme.primary;
+    switch (category) {
+      case 'Scam Alerts':
+        return const Color(0xFFB91C1C);
+      case 'Cyber Crime':
+        return const Color(0xFF475569);
+      case 'RBI & Policy':
+        return const Color(0xFF0F766E);
+      default:
+        return theme.colorScheme.primary;
+    }
   }
 
   @override
@@ -248,7 +253,7 @@ class _FinanceNewsScreenState extends State<FinanceNewsScreen> {
             ),
             subtitle: Text(
               _preferences.enabled
-                  ? 'Latest Indian markets, policy and safety updates'
+                  ? 'Cyber fraud alerts, scams, daily finance & RBI updates'
                   : 'Off · no news is fetched in the background',
             ),
             value: _preferences.enabled,
@@ -370,76 +375,77 @@ class _FinanceNewsScreenState extends State<FinanceNewsScreen> {
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(15),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    item.category,
-                    style: TextStyle(
-                      color: accent,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _openArticle(item),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      item.badgeLabel,
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
-                Text(
-                  item.source,
-                  style: theme.textTheme.labelMedium?.copyWith(
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${item.source} · ${_relativeTime(item.publishedAt)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(
+                    Icons.open_in_new_rounded,
+                    size: 15,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 9),
-            Text(
-              item.headline,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
+                ],
               ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              item.summary.isEmpty
-                  ? 'Summary not available from the publisher.'
-                  : item.summary,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '${_exactDate(item.publishedAt)} · ${_relativeTime(item.publishedAt)}',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
+              const SizedBox(height: 8),
+              Text(
+                item.headline,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  height: 1.25,
                 ),
-                TextButton.icon(
-                  onPressed: () => _openArticle(item),
-                  icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                  label: const Text('Read'),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                item.summary.isEmpty
+                    ? 'Tap to read the full story.'
+                    : item.summary,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  height: 1.3,
                 ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );

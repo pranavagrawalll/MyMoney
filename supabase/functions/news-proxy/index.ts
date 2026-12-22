@@ -27,34 +27,39 @@ function recordHealth(statusCode: number, latencyMs: number): void {
 
 const feeds = [
   {
-    category: 'RBI / Policy',
+    category: 'Scam Alerts',
+    source: 'Scam & Fraud Alerts',
+    url: 'https://news.google.com/rss/search?q=India+%22digital+arrest%22+OR+%22fake+CBI%22+OR+%22fake+police%22+OR+WhatsApp+scam+OR+Telegram+scam&hl=en-IN&gl=IN&ceid=IN%3Aen',
+  },
+  {
+    category: 'Scam Alerts',
+    source: 'UPI & OTP Fraud Alerts',
+    url: 'https://news.google.com/rss/search?q=India+UPI+fraud+OR+OTP+scam+OR+phishing+OR+%22SIM+swap%22+OR+%22fake+KYC%22&hl=en-IN&gl=IN&ceid=IN%3Aen',
+  },
+  {
+    category: 'Cyber Crime',
+    source: 'Cybersecurity India',
+    url: 'https://news.google.com/rss/search?q=India+cyberattack+OR+%22data+breach%22+OR+%22data+leak%22+OR+bank+outage+OR+payment+outage&hl=en-IN&gl=IN&ceid=IN%3Aen',
+  },
+  {
+    category: 'Finance',
+    source: 'Personal Finance India',
+    url: 'https://news.google.com/rss/search?q=India+%22credit+card%22+rule+OR+%22UPI+limit%22+OR+%22bank+charges%22+OR+EPFO+OR+FD+rates+OR+tax+alert&hl=en-IN&gl=IN&ceid=IN%3Aen',
+  },
+  {
+    category: 'Finance',
+    source: 'Indian Markets & Money',
+    url: 'https://news.google.com/rss/search?q=India+stock+markets+Nifty+Sensex+gold+personal+finance&hl=en-IN&gl=IN&ceid=IN%3Aen',
+  },
+  {
+    category: 'RBI & Policy',
     source: 'Reserve Bank of India',
     url: 'https://www.rbi.org.in/pressreleases_rss.xml',
   },
   {
-    category: 'RBI / Policy',
-    source: 'SEBI and Indian regulators',
+    category: 'RBI & Policy',
+    source: 'SEBI & Regulators',
     url: 'https://news.google.com/rss/search?q=site%3Asebi.gov.in+investor+alert+OR+press+release&hl=en-IN&gl=IN&ceid=IN%3Aen',
-  },
-  {
-    category: 'Markets',
-    source: 'Indian markets',
-    url: 'https://news.google.com/rss/search?q=India+stock+markets+Nifty+Sensex&hl=en-IN&gl=IN&ceid=IN%3Aen',
-  },
-  {
-    category: 'Markets',
-    source: 'Indian commodities',
-    url: 'https://news.google.com/rss/search?q=India+gold+silver+crude+copper+commodity+prices&hl=en-IN&gl=IN&ceid=IN%3Aen',
-  },
-  {
-    category: 'Rapid Moves',
-    source: 'Market volatility',
-    url: 'https://news.google.com/rss/search?q=India+Nifty+Sensex+surge+fall+crash+volatile&hl=en-IN&gl=IN&ceid=IN%3Aen',
-  },
-  {
-    category: 'Scam & Fraud Alerts',
-    source: 'Financial safety alerts',
-    url: 'https://news.google.com/rss/search?q=India+investment+scam+fraud+RBI+SEBI+warning&hl=en-IN&gl=IN&ceid=IN%3Aen',
   },
 ];
 
@@ -284,13 +289,29 @@ async function handleNewsRequest(request: Request): Promise<Response> {
   }
 
   const feedResults = await Promise.all(feeds.map(fetchFeed));
-  const unique = new Map<string, Record<string, string>>();
+  const uniqueByUrl = new Map<string, Record<string, string>>();
+  const uniqueByHeadline = new Map<string, string>();
   for (const item of feedResults.flat()) {
-    const key = item.url.toLowerCase();
-    if (!unique.has(key)) unique.set(key, item);
+    const urlKey = item.url.toLowerCase().trim();
+    const headKey = normalizedText(item.headline);
+    if (uniqueByUrl.has(urlKey)) continue;
+    if (headKey && uniqueByHeadline.has(headKey)) continue;
+    uniqueByUrl.set(urlKey, item);
+    if (headKey) uniqueByHeadline.set(headKey, urlKey);
   }
-  const items = [...unique.values()]
-    .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+  const categoryWeight = (category: string): number => {
+    if (category === 'Scam Alerts') return 3;
+    if (category === 'Cyber Crime') return 2;
+    if (category === 'Finance') return 1;
+    return 0;
+  };
+  const sixHoursMs = 6 * 3_600_000;
+  const items = [...uniqueByUrl.values()]
+    .sort((a, b) => {
+      const aScore = Date.parse(a.publishedAt) + categoryWeight(a.category) * sixHoursMs;
+      const bScore = Date.parse(b.publishedAt) + categoryWeight(b.category) * sixHoursMs;
+      return bScore - aScore;
+    })
     .slice(0, 60);
   if (items.length === 0) {
     return jsonResponse(503, { error: 'News sources are temporarily unavailable' }, cors);

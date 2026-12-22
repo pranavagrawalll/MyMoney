@@ -48,7 +48,7 @@ class FinanceNewsService {
         continue;
       }
     }
-    return items;
+    return FinanceNewsItem.deduplicateAndRank(items);
   }
 
   void close() => _client.close();
