@@ -128,9 +128,57 @@ void main() {
         'Summarize my investments',
         snapshot,
       );
-      expect(answer, contains('no active investment holdings'));
+      expect(answer, contains('No active investment holdings'));
       expect(answer, isNot(contains('return')));
     });
+
+    test('spending analysis is structured and provides actionable math', () {
+      final answer = FinanceAssistantService.answerLocally(
+        'Where is my money going?',
+        snapshot,
+      );
+
+      expect(answer, contains('**Spending snapshot'));
+      expect(answer, contains('- **Food:** ₹700.00'));
+      expect(answer, contains('- **Transport:** ₹500.00'));
+      expect(answer, contains('₹1200.00'));
+      expect(answer, contains('76.0%'));
+      expect(answer, contains('Review Food first'));
+    });
+
+    test(
+      'local fallback covers budget, buffer, refunds, autopays and ₹10L',
+      () {
+        expect(
+          FinanceAssistantService.answerLocally('Check my budget', snapshot),
+          contains('No active budget is recorded'),
+        );
+        expect(
+          FinanceAssistantService.answerLocally(
+            'How is my emergency buffer?',
+            snapshot,
+          ),
+          contains('2.0 months'),
+        );
+        expect(
+          FinanceAssistantService.answerLocally(
+            'Summarize my refunds',
+            snapshot,
+          ),
+          contains('0 pending refund(s)'),
+        );
+        expect(
+          FinanceAssistantService.answerLocally('Review my autopays', snapshot),
+          contains('0 active mandate(s)'),
+        );
+        final target = FinanceAssistantService.answerLocally(
+          'Plan my ₹10L',
+          snapshot,
+        );
+        expect(target, contains('Target amount plan'));
+        expect(target, contains('set aside ₹1000000'));
+      },
+    );
   });
 
   test('terms acceptance metadata survives account serialization', () {

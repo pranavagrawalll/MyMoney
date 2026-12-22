@@ -1087,9 +1087,18 @@ class _InvestmentPriceHistorySectionState
       'Stocks' =>
         'Groww Live Stocks (NSE/BSE) • ${_selectedStockSymbol ?? 'Select a stock'}',
       'ETFs' => 'Groww Live ETFs • $_selectedEtfSymbol • ₹/unit',
-      'Copper' => 'Westmetall LME Cash + Frankfurter USD/INR • ₹/kg',
+      'Copper' =>
+        '${_copperSourceLabel(_allPoints)} + Frankfurter USD/INR • ₹/kg',
       _ => 'TrackLivePrice + Dharun IBJA daily benchmark • ₹/gram',
     };
+  }
+
+  String _copperSourceLabel(List<HistoricalPricePoint> points) {
+    if (points.isEmpty) return 'Copper benchmark source unavailable';
+    final source = points.last.source.toLowerCase();
+    if (source.contains('yahoo')) return 'Yahoo Finance HG=F copper futures';
+    if (source.contains('westmetall')) return 'Westmetall LME Copper cash';
+    return points.last.source;
   }
 
   String _selectedPointSummary(HistoricalPricePoint p) {
@@ -1206,6 +1215,8 @@ class _InvestmentPriceHistorySectionState
       if (_isGraphVisible('growwStocks') && selectedStockKey != null)
         selectedStockKey,
     ];
+    final copperComparison =
+        _comparisonSeries['Copper LME'] ?? const <HistoricalPricePoint>[];
     final goldSilverSeries = _alignedIndexedSeries(comparisonKeys);
     final puritySeries = _alignedIndexedSeries(const [
       'Gold 24K',
@@ -2286,6 +2297,16 @@ class _InvestmentPriceHistorySectionState
                   series: _comparisonSeries,
                   keys: comparisonKeys,
                 ),
+                if (_isGraphVisible('copper') && copperComparison.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Chip(
+                      avatar: const Icon(Icons.public_rounded, size: 16),
+                      label: Text(
+                        'Copper source: ${_copperSourceLabel(copperComparison)}',
+                      ),
+                    ),
+                  ),
                 if (_isGraphVisible('copper') &&
                     (_comparisonSeries['Copper LME'] ?? const []).isEmpty)
                   Padding(

@@ -38,6 +38,40 @@ class MarketProxyClient {
       );
     }
   }
+
+  static Future<http.Response> getReferenceInterestRate(
+    http.Client client,
+  ) async {
+    const rbiUrl = 'https://www.rbi.org.in/';
+    if (!kIsWeb) {
+      return client.get(
+        Uri.parse(rbiUrl),
+        headers: const {'Accept': 'text/html,application/xhtml+xml,*/*;q=0.8'},
+      );
+    }
+    final config = await CloudSyncConfig.load();
+    if (!config.hasSupabase) {
+      throw const MarketProxyException(
+        'Interest-rate data is unavailable until the secure market proxy is configured.',
+      );
+    }
+    final proxy = Uri.parse(
+      '${config.normalizedSupabaseUrl}/functions/v1/market-proxy',
+    ).replace(queryParameters: const {'source': 'interest-rate'});
+    try {
+      return await client.get(
+        proxy,
+        headers: {
+          'apikey': config.supabaseAnonKey.trim(),
+          'Accept': 'application/json',
+        },
+      );
+    } catch (_) {
+      throw const MarketProxyException(
+        'Interest-rate data could not be refreshed. The saved benchmark is still available.',
+      );
+    }
+  }
 }
 
 class MarketProxyException implements Exception {

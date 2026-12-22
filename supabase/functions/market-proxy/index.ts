@@ -48,11 +48,15 @@ function corsHeaders(origin: string | null): Headers {
 
 function jsonResponse(
   status: number,
-  error: string,
+  reason: string,
   cors: Headers,
+  source = 'market-proxy',
 ): Response {
   cors.set('Content-Type', 'application/json; charset=utf-8');
-  return new Response(JSON.stringify({ error }), { status, headers: cors });
+  return new Response(
+    JSON.stringify({ ok: false, source, status, reason, error: reason }),
+    { status, headers: cors },
+  );
 }
 
 function allowlistedPath(upstream: URL): boolean {
@@ -73,6 +77,7 @@ function allowlistedPath(upstream: URL): boolean {
       searchParams.get('format') === 'json' &&
       searchParams.get('per_page') === '60';
   }
+  if (hostname === 'www.rbi.org.in') return pathname === '/';
   if (hostname === 'sbi.co.in') {
     return pathname === '/web/interest-rates/savings-bank-deposits';
   }
@@ -95,7 +100,115 @@ function allowlistedPath(upstream: URL): boolean {
   if (hostname === 'api.dharun.dev') {
     return pathname === '/v1/bullion/history';
   }
+  if (hostname === 'query1.finance.yahoo.com') {
+    const period1 = Number(searchParams.get('period1'));
+    const period2 = Number(searchParams.get('period2'));
+    return pathname === '/v8/finance/chart/HG=F' &&
+      searchParams.get('interval') === '1d' &&
+      Number.isInteger(period1) &&
+      Number.isInteger(period2) &&
+      period1 > 0 &&
+      period2 > period1 &&
+      period2 - period1 <= 5 * 366 * 24 * 60 * 60;
+  }
   return false;
+}
+
+async function fetchText(url: string): Promise<{ response: Response; text: string }> {
+  const response = await fetch(url, {
+    redirect: 'manual',
+    signal: AbortSignal.timeout(8_000),
+    headers: {
+      'Accept': 'application/json,text/html,application/xhtml+xml,*/*;q=0.8',
+      'User-Agent': 'MyMoneyMarketReference/1.0',
+    },
+  });
+  return { response, text: await response.text() };
+}
+
+function parseRate(html: string, label: string): number | null {
+  const plainText = html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/\s+/g, ' ');
+  const escapedLabel = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = new RegExp(
+    `${escapedLabel}[^\\d]{0,100}(\\d{1,2}(?:\\.\\d{1,2})?)\\s*%`,
+    'i',
+  ).exec(plainText);
+  const rate = Number(match?.[1]);
+  return Number.isFinite(rate) && rate > 0 && rate < 40 ? rate : null;
+}
+
+async function fetchReferenceInterestRate(): Promise<Record<string, unknown> | null> {
+  try {
+    const { response, text } = await fetchText('https://www.rbi.org.in/');
+    if (response.ok) {
+      const repoRate = parseRate(text, 'Policy Repo Rate');
+      if (repoRate != null) {
+        return {
+          ok: true,
+          rate: repoRate,
+          sourceName: 'Reserve Bank of India — Policy Repo Rate',
+          fetchedAt: new Date().toISOString(),
+        };
+      }
+      const bankRate = parseRate(text, 'Bank Rate');
+      if (bankRate != null) {
+        return {
+          ok: true,
+          rate: bankRate,
+          sourceName: 'Reserve Bank of India — Bank Rate',
+          fetchedAt: new Date().toISOString(),
+        };
+      }
+    }
+  } catch (_) {
+    // Continue to the public JSON and bank HTML fallback sources.
+  }
+
+  try {
+    const { response, text } = await fetchText(
+      'https://api.worldbank.org/v2/country/IND/indicator/FR.INR.DPST?format=json&per_page=60',
+    );
+    if (!response.ok) throw new Error('World Bank returned a non-success status.');
+    const data = JSON.parse(text);
+    const rows = Array.isArray(data) && Array.isArray(data[1]) ? data[1] : [];
+    const latest = rows.find((row: { value?: unknown }) =>
+      typeof row?.value === 'number' && row.value > 0 && row.value < 40
+    );
+    if (response.ok && latest) {
+      return {
+        ok: true,
+        rate: latest.value,
+        sourceName: `World Bank India Deposit Rate (${latest.date ?? 'latest available'})`,
+        fetchedAt: new Date().toISOString(),
+      };
+    }
+  } catch (_) {
+    // Continue to the bank deposit-rate HTML source.
+  }
+
+  try {
+    const { response, text } = await fetchText(
+      'https://sbi.co.in/web/interest-rates/savings-bank-deposits',
+    );
+    const rate = response.ok ? parseRate(text, 'Savings Bank Deposit') : null;
+    if (rate != null) {
+      return {
+        ok: true,
+        rate,
+        sourceName: 'State Bank of India — Savings Bank Deposit Rate',
+        fetchedAt: new Date().toISOString(),
+      };
+    }
+  } catch (_) {
+    // No configured provider produced a parseable rate.
+  }
+  return null;
 }
 
 function resolveTarget(requestUrl: URL): URL | null {
@@ -166,6 +279,31 @@ async function readLimitedBody(response: Response): Promise<Uint8Array | null> {
   return body;
 }
 
+async function handleReferenceInterestRate(cors: Headers): Promise<Response> {
+  try {
+    const quote = await fetchReferenceInterestRate();
+    if (!quote) {
+      return jsonResponse(
+        502,
+        'RBI, World Bank, and bank deposit-rate sources returned no parseable quote.',
+        cors,
+        'RBI/World Bank/SBI interest-rate sources',
+      );
+    }
+    const headers = new Headers(cors);
+    headers.set('Content-Type', 'application/json; charset=utf-8');
+    headers.set('Cache-Control', 'public, max-age=300');
+    return new Response(JSON.stringify(quote), { status: 200, headers });
+  } catch (_) {
+    return jsonResponse(
+      502,
+      'Interest-rate sources could not be reached.',
+      cors,
+      'RBI/World Bank/SBI interest-rate sources',
+    );
+  }
+}
+
 async function handleMarketRequest(request: Request): Promise<Response> {
   const origin = request.headers.get('origin');
   const cors = corsHeaders(origin);
@@ -184,7 +322,16 @@ async function handleMarketRequest(request: Request): Promise<Response> {
     return jsonResponse(429, 'Market data refresh limit reached', cors);
   }
 
-  const upstream = resolveTarget(new URL(request.url));
+  const requestUrl = new URL(request.url);
+  const source = requestUrl.searchParams.get('source');
+  if (source !== null) {
+    if (source !== 'interest-rate') {
+      return jsonResponse(400, 'Unsupported market data source', cors);
+    }
+    return handleReferenceInterestRate(cors);
+  }
+
+  const upstream = resolveTarget(requestUrl);
   if (!upstream) {
     return jsonResponse(400, 'Unsupported market target', cors);
   }
@@ -204,7 +351,22 @@ async function handleMarketRequest(request: Request): Promise<Response> {
       },
     });
     const body = await readLimitedBody(response);
-    if (body == null) return jsonResponse(413, 'Market source response is too large', cors);
+    if (body == null) {
+      return jsonResponse(
+        413,
+        'Market source response is too large.',
+        cors,
+        upstream.hostname,
+      );
+    }
+    if (!response.ok) {
+      return jsonResponse(
+        response.status,
+        `Market source returned HTTP ${response.status}.`,
+        cors,
+        upstream.hostname,
+      );
+    }
     const headers = new Headers(cors);
     const contentType = response.headers.get('content-type')?.split(';')[0];
     headers.set(
@@ -216,7 +378,12 @@ async function handleMarketRequest(request: Request): Promise<Response> {
     if (response.status === 200) headers.set('Cache-Control', 'public, max-age=300');
     return new Response(body, { status: response.status, headers });
   } catch (_) {
-    return jsonResponse(502, 'Upstream market source unavailable', cors);
+    return jsonResponse(
+      502,
+      'Upstream market source unavailable or timed out.',
+      cors,
+      upstream.hostname,
+    );
   } finally {
     clearTimeout(timeout);
   }

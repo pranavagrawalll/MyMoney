@@ -65,13 +65,11 @@ class _TrashScreenState extends State<TrashScreen>
         _selectedTransactionIds.removeWhere(
           (id) => !_deletedTransactions.any((item) => item.id == id),
         );
-        if (_selectedTransactionIds.isEmpty) _selectionMode = false;
         _deletedAccounts = results[1] as List<FinanceAccount>;
         _deletedInvestments = results[2] as List<InvestmentTransaction>;
         _selectedInvestmentIds.removeWhere(
           (id) => !_deletedInvestments.any((item) => item.id == id),
         );
-        if (_selectedInvestmentIds.isEmpty) _investmentSelectionMode = false;
         _retentionDays = results[3] as int;
         _loading = false;
       });
@@ -150,7 +148,6 @@ class _TrashScreenState extends State<TrashScreen>
       if (!_selectedTransactionIds.add(item.id)) {
         _selectedTransactionIds.remove(item.id);
       }
-      if (_selectedTransactionIds.isEmpty) _selectionMode = false;
     });
   }
 
@@ -259,7 +256,6 @@ class _TrashScreenState extends State<TrashScreen>
       if (!_selectedInvestmentIds.add(item.id)) {
         _selectedInvestmentIds.remove(item.id);
       }
-      if (_selectedInvestmentIds.isEmpty) _investmentSelectionMode = false;
     });
   }
 
@@ -342,6 +338,11 @@ class _TrashScreenState extends State<TrashScreen>
         message: 'No deleted investment records',
       );
     }
+    final allInvestmentsSelected =
+        _deletedInvestments.isNotEmpty &&
+        _deletedInvestments.every(
+          (item) => _selectedInvestmentIds.contains(item.id),
+        );
     return Column(
       children: [
         if (_investmentSelectionMode)
@@ -357,11 +358,18 @@ class _TrashScreenState extends State<TrashScreen>
                 ),
                 TextButton(
                   onPressed: () => setState(() {
-                    _selectedInvestmentIds
-                      ..clear()
-                      ..addAll(_deletedInvestments.map((item) => item.id));
+                    if (allInvestmentsSelected) {
+                      _selectedInvestmentIds.clear();
+                    } else {
+                      _selectedInvestmentIds
+                        ..clear()
+                        ..addAll(_deletedInvestments.map((item) => item.id));
+                    }
+                    _investmentSelectionMode = true;
                   }),
-                  child: const Text('Select all'),
+                  child: Text(
+                    allInvestmentsSelected ? 'Deselect all' : 'Select all',
+                  ),
                 ),
                 IconButton(
                   tooltip: 'Restore selected',
@@ -494,6 +502,11 @@ class _TrashScreenState extends State<TrashScreen>
         message: 'No deleted transactions',
       );
     }
+    final allTransactionsSelected =
+        _deletedTransactions.isNotEmpty &&
+        _deletedTransactions.every(
+          (item) => _selectedTransactionIds.contains(item.id),
+        );
     return Column(
       children: [
         if (_selectionMode)
@@ -509,11 +522,18 @@ class _TrashScreenState extends State<TrashScreen>
                 ),
                 TextButton(
                   onPressed: () => setState(() {
-                    _selectedTransactionIds
-                      ..clear()
-                      ..addAll(_deletedTransactions.map((e) => e.id));
+                    if (allTransactionsSelected) {
+                      _selectedTransactionIds.clear();
+                    } else {
+                      _selectedTransactionIds
+                        ..clear()
+                        ..addAll(_deletedTransactions.map((e) => e.id));
+                    }
+                    _selectionMode = true;
                   }),
-                  child: const Text('Select all'),
+                  child: Text(
+                    allTransactionsSelected ? 'Deselect all' : 'Select all',
+                  ),
                 ),
                 IconButton(
                   tooltip: 'Restore selected',
