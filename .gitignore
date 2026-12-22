@@ -67,3 +67,5 @@ app.*.map.json
 # These can contain absolute machine paths or project identifiers.
 .nexus/
 supabase/.temp/
+
+admin_app/
