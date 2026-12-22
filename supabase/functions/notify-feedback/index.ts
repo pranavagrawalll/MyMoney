@@ -4,6 +4,29 @@ const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 const FEEDBACK_TO_EMAIL = Deno.env.get("FEEDBACK_TO_EMAIL");
 const WEBHOOK_SECRET = Deno.env.get("FEEDBACK_WEBHOOK_SECRET");
 
+function recordHealth(statusCode: number, latencyMs: number): void {
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key) return;
+  const status = statusCode >= 500 ? "error" : statusCode >= 400 ? "warning" : "ok";
+  void fetch(`${url}/rest/v1/system_health_logs`, {
+    method: "POST",
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      Prefer: "return=minimal",
+    },
+    body: JSON.stringify({
+      service_name: "notify-feedback",
+      status,
+      latency_ms: latencyMs,
+      message: `HTTP ${statusCode}`,
+      meta: { http_status: statusCode },
+    }),
+  }).catch(() => {});
+}
+
 function escapeHtml(value: unknown): string {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -13,7 +36,7 @@ function escapeHtml(value: unknown): string {
     .replaceAll("'", "&#39;");
 }
 
-serve(async (req) => {
+async function handleFeedbackRequest(req: Request): Promise<Response> {
   if (req.method !== "POST") {
     return new Response("Method not allowed", { status: 405 });
   }
@@ -87,4 +110,11 @@ serve(async (req) => {
     console.error("Webhook error:", err);
     return new Response("Bad request", { status: 400 });
   }
+}
+
+serve(async (req) => {
+  const startedAt = performance.now();
+  const response = await handleFeedbackRequest(req);
+  recordHealth(response.status, Math.round(performance.now() - startedAt));
+  return response;
 });

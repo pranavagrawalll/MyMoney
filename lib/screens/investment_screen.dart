@@ -26,6 +26,7 @@ class InvestmentScreen extends StatefulWidget {
   final String? initialSectionMode;
   final String? initialSearchQuery;
   final int navigationRequestId;
+  final bool marketWatchEnabled;
 
   const InvestmentScreen({
     super.key,
@@ -33,6 +34,7 @@ class InvestmentScreen extends StatefulWidget {
     this.initialSectionMode,
     this.initialSearchQuery,
     this.navigationRequestId = 0,
+    this.marketWatchEnabled = true,
   });
 
   @override
@@ -73,7 +75,9 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
   @override
   void initState() {
     super.initState();
-    _sectionMode = widget.initialSectionMode ?? 'Portfolio';
+    _sectionMode = widget.marketWatchEnabled
+        ? widget.initialSectionMode ?? 'Portfolio'
+        : 'Portfolio';
     final q = widget.initialSearchQuery?.trim() ?? '';
     if (q.isNotEmpty) {
       _portfolioQuery = q;
@@ -85,11 +89,14 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
   @override
   void didUpdateWidget(covariant InvestmentScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.navigationRequestId != oldWidget.navigationRequestId &&
+    if (!widget.marketWatchEnabled) {
+      _sectionMode = 'Portfolio';
+    } else if (widget.navigationRequestId != oldWidget.navigationRequestId &&
         widget.initialSectionMode != null) {
       _sectionMode = widget.initialSectionMode!;
     }
-    if (widget.initialSectionMode != null &&
+    if (widget.marketWatchEnabled &&
+        widget.initialSectionMode != null &&
         widget.initialSectionMode != oldWidget.initialSectionMode) {
       _sectionMode = widget.initialSectionMode!;
     }
@@ -384,17 +391,18 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
               ),
               SegmentedButton<String>(
                 showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(
+                segments: [
+                  const ButtonSegment(
                     value: 'Portfolio',
                     icon: Icon(Icons.pie_chart_outline_rounded, size: 17),
                     label: Text('Portfolio'),
                   ),
-                  ButtonSegment(
-                    value: 'Market Watch',
-                    icon: Icon(Icons.show_chart_rounded, size: 17),
-                    label: Text('Market Watch'),
-                  ),
+                  if (widget.marketWatchEnabled)
+                    const ButtonSegment(
+                      value: 'Market Watch',
+                      icon: Icon(Icons.show_chart_rounded, size: 17),
+                      label: Text('Market Watch'),
+                    ),
                 ],
                 selected: {_sectionMode},
                 onSelectionChanged: (sel) =>
