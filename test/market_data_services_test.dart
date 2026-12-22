@@ -165,6 +165,96 @@ void main() {
     },
   );
 
+  test('Copper HG=F fallback converts with backup USD/INR rates', () async {
+    final firstDate = DateTime.utc(2026, 12, 21);
+    final latestDate = DateTime.utc(2026, 12, 22);
+    final service = CopperBenchmarkService(
+      client: MockClient((request) async {
+        if (request.url.host == 'www.westmetall.com') {
+          return http.Response('blocked', 403);
+        }
+        if (request.url.host == 'query1.finance.yahoo.com') {
+          return http.Response(
+            jsonEncode({
+              'chart': {
+                'result': [
+                  {
+                    'timestamp': [
+                      firstDate.millisecondsSinceEpoch ~/ 1000,
+                      latestDate.millisecondsSinceEpoch ~/ 1000,
+                    ],
+                    'indicators': {
+                      'quote': [
+                        {
+                          'close': [4.5, 4.6],
+                        },
+                      ],
+                    },
+                  },
+                ],
+                'error': null,
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.host == 'api.frankfurter.app') {
+          return http.Response('Frankfurter unavailable', 503);
+        }
+        if (request.url.host == 'open.er-api.com') {
+          return http.Response(
+            jsonEncode({
+              'result': 'success',
+              'time_last_update_utc': '2026-12-22T00:00:00+00:00',
+              'rates': {'INR': 91.25},
+            }),
+            200,
+          );
+        }
+        return http.Response('Unexpected source ${request.url}', 404);
+      }),
+    );
+    addTearDown(service.close);
+
+    final series = await service.fetchWithHistory();
+    expect(series.dailyQuotes, hasLength(2));
+    expect(series.latest.lmeDate, latestDate);
+    expect(series.latest.sourceName, contains('Yahoo Finance HG=F'));
+    expect(series.latest.sourceName, contains('open.er-api.com'));
+    expect(
+      series.latest.inrPerKg,
+      closeTo(4.6 * 2204.62262 * 91.25 / 1000, 0.000001),
+    );
+  });
+
+  test('Copper web payload parser accepts normalized benchmark history', () {
+    final series = CopperBenchmarkService.parseMarketProxyPayload({
+      'ok': true,
+      'source': 'Yahoo Finance HG=F + open.er-api.com USD/INR',
+      'priceInrPerKg': 928.51,
+      'asOfDate': '2026-12-22',
+      'usdPerPound': 4.6,
+      'usdInr': 91.25,
+      'history': [
+        {
+          'asOfDate': '2026-12-21',
+          'priceInrPerKg': 908.33,
+          'usdPerPound': 4.5,
+          'usdInr': 91.25,
+        },
+        {
+          'asOfDate': '2026-12-22',
+          'priceInrPerKg': 928.51,
+          'usdPerPound': 4.6,
+          'usdInr': 91.25,
+        },
+      ],
+    });
+    expect(series.latest.inrPerKg, 928.51);
+    expect(series.latest.sourceName, contains('open.er-api.com'));
+    expect(series.dailyQuotes, hasLength(2));
+  });
+
   test('CopperScrapMarketService parses Copper, Iron Scrap & Steel Scrap without prose false matches', () async {
     final mockClient = MockClient((request) async {
       if (request.url.path == '/scrap-rates/') {

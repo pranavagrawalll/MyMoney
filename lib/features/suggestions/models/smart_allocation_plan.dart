@@ -91,6 +91,12 @@ class SmartAllocationPlan {
     );
   }
 
+  static double? parseAmount(String input) {
+    final normalized = input.replaceAll(RegExp(r'[₹,\s]'), '');
+    final amount = double.tryParse(normalized);
+    return amount != null && amount.isFinite ? amount : null;
+  }
+
   double get allocatedTotal =>
       emergencyFund + indexFunds + gold + silver + largeCapStocks;
 

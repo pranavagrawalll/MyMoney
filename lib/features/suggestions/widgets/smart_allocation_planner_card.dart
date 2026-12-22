@@ -3,6 +3,7 @@ import 'package:mymoney/features/suggestions/models/finance_suggestion_snapshot.
 import 'package:mymoney/features/suggestions/models/smart_allocation_plan.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
 import 'package:mymoney/services/market_price_service.dart';
+import 'package:mymoney/utils/currency_formatter.dart';
 
 class SmartAllocationPlannerCard extends StatefulWidget {
   final FinanceSuggestionSnapshot snapshot;
@@ -101,9 +102,7 @@ class _SmartAllocationPlannerCardState
   }
 
   double get _amount {
-    final parsed = double.tryParse(
-      _amountController.text.replaceAll(',', '').replaceAll('₹', '').trim(),
-    );
+    final parsed = SmartAllocationPlan.parseAmount(_amountController.text);
     return parsed != null && parsed.isFinite && parsed > 0 ? parsed : 0;
   }
 
@@ -122,7 +121,7 @@ class _SmartAllocationPlannerCardState
   }
 
   String _money(double amount) =>
-      '${widget.currency}${amount.toStringAsFixed(2)}';
+      CurrencyFormatter.format(amount, currency: widget.currency, decimals: 2);
 
   String _percent(double amount) =>
       '${_plan.percentageOf(amount).toStringAsFixed(1)}%';

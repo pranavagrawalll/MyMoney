@@ -6,6 +6,7 @@ import 'package:mymoney/features/assistant/services/finance_assistant_service.da
 import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/suggestions/models/finance_suggestion_snapshot.dart';
 import 'package:mymoney/models/ui_transaction.dart';
+import 'package:mymoney/screens/finance_assistant_screen.dart';
 import 'package:mymoney/screens/feedback_screen.dart';
 import 'package:mymoney/screens/suggestions_screen.dart';
 import 'package:mymoney/screens/terms_and_conditions_screen.dart';
@@ -31,6 +32,20 @@ Transaction expense({
   isInvestment: investment,
   isTransfer: transfer,
 );
+
+class _TestFinanceAssistant extends FinanceAssistantService {
+  @override
+  bool get lastReplyWasLiveAi => true;
+
+  @override
+  Future<String> reply({
+    required String question,
+    required FinanceSuggestionSnapshot snapshot,
+    required List<Transaction> transactions,
+    required UserAccount account,
+    List<Map<String, String>> conversationHistory = const [],
+  }) async => '**Saved summary**\n\n- Review the next action.';
+}
 
 void main() {
   group('FinanceSuggestionSnapshot', () {
@@ -175,11 +190,146 @@ void main() {
           'Plan my ₹10L',
           snapshot,
         );
-        expect(target, contains('Target amount plan'));
-        expect(target, contains('set aside ₹1000000'));
+        expect(target, contains('Illustrative allocation for ₹10,00,000.00'));
+        expect(target, contains('Index funds:'));
+        final custom = FinanceAssistantService.answerLocally(
+          'Plan my ₹5,000',
+          snapshot,
+        );
+        expect(custom, contains('Illustrative allocation for ₹5,000.00'));
+        expect(custom, contains('Gold:'));
+      },
+    );
+
+    test(
+      'answers metal price and savings deficit questions from saved values',
+      () {
+        final prices = FinanceAssistantService.answerLocally(
+          'Show Gold, Silver and Copper prices',
+          snapshot,
+          marketPrices: const {
+            'goldPerGram': 7200,
+            'silverPerGram': 90,
+            'copperPerKg': 820,
+          },
+        );
+        expect(prices, contains('₹7,200.00 per g'));
+        expect(prices, contains('₹90.00 per g'));
+        expect(prices, contains('₹820.00 per kg'));
+
+        final deficit = FinanceAssistantService.answerLocally(
+          'What is my savings rate?',
+          FinanceSuggestionSnapshot(
+            monthlyIncome: 1000,
+            monthlyExpense: 1200,
+            remainingBalance: 0,
+            categorySpending: const {},
+            budget: null,
+            activeMandates: const [],
+            holdings: const [],
+            investmentActivityCount: 0,
+          ),
+        );
+        expect(
+          deficit,
+          contains('Spending currently exceeds income by ₹200.00'),
+        );
       },
     );
   });
+
+  testWidgets(
+    'assistant bubbles use emerald sent and surfaced received styles',
+    (tester) async {
+      final palette = ThemeController.builtInPresets['Emerald Green']!;
+      final now = DateTime.utc(2026, 12, 22);
+      final account = UserAccount(
+        id: 'assistant-user',
+        username: 'testuser',
+        fullName: 'Test User',
+        occupation: 'Tester',
+        email: 'test@example.com',
+        passwordHash: 'hash',
+        passwordSalt: 'salt',
+        termsVersion: 'Version 1.0',
+        termsAcceptedAt: now,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final snapshot = FinanceSuggestionSnapshot(
+        monthlyIncome: 5000,
+        monthlyExpense: 1200,
+        remainingBalance: 2400,
+        categorySpending: const {'Food': 700},
+        budget: null,
+        activeMandates: const [],
+        holdings: const [],
+        investmentActivityCount: 0,
+      );
+      Future<void> showAssistant(Brightness brightness) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildAppTheme(palette, brightness),
+            home: FinanceAssistantScreen(
+              account: account,
+              snapshot: snapshot,
+              transactions: const [],
+              palette: palette,
+              onOpenTerms: () {},
+              assistant: _TestFinanceAssistant(),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Analyze my spending').first);
+        await tester.pumpAndSettle();
+      }
+
+      await showAssistant(Brightness.light);
+      final userBubbleFinder = find.byKey(
+        const ValueKey('user-message-bubble'),
+      );
+      final userBubble = tester.widget<Container>(userBubbleFinder);
+      expect(
+        (userBubble.decoration as BoxDecoration).color,
+        const Color(0xFF064635),
+      );
+      final sentText = tester.widget<Text>(
+        find.descendant(
+          of: userBubbleFinder,
+          matching: find.text('Analyze my spending'),
+        ),
+      );
+      expect(sentText.style?.color, Colors.white);
+
+      final assistantBubbleFinder = find.byKey(
+        const ValueKey('assistant-message-bubble'),
+      );
+      final assistantBubble = tester.widget<Container>(assistantBubbleFinder);
+      final receivedDecoration = assistantBubble.decoration as BoxDecoration;
+      expect(receivedDecoration.color, Colors.white);
+      expect(
+        (receivedDecoration.border! as Border).top.color,
+        const Color(0xFF064635).withValues(alpha: .28),
+      );
+      expect(find.byIcon(Icons.auto_awesome_rounded), findsOneWidget);
+      expect(find.byTooltip('Copy reply'), findsOneWidget);
+      expect(find.byTooltip('Clear chat'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Clear chat'));
+      await tester.pumpAndSettle();
+      expect(assistantBubbleFinder, findsNothing);
+      expect(find.text('How can I help?'), findsOneWidget);
+
+      await showAssistant(Brightness.dark);
+      final darkBubble = tester.widget<Container>(assistantBubbleFinder);
+      expect(
+        (darkBubble.decoration as BoxDecoration).color,
+        Theme.of(tester.element(assistantBubbleFinder))
+            .colorScheme
+            .surfaceContainerHigh,
+      );
+    },
+  );
 
   test('terms acceptance metadata survives account serialization', () {
     final acceptedAt = DateTime.utc(2026, 12, 21, 12);

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:mymoney/core/motion/motion_tokens.dart';
 import 'package:mymoney/features/assistant/services/finance_assistant_service.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
@@ -38,8 +39,14 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
 
   static const _prompts = [
     'Analyze my spending',
+    'Show my monthly breakdown',
+    'Check my savings rate',
+    'Compare budget vs actual',
+    'Estimate emergency runway',
+    'Review upcoming autopays',
+    'Check refunds',
+    'Gold, Silver & Copper prices',
     'How can I save more?',
-    'Review my portfolio',
     'Plan my ₹10L',
   ];
 
@@ -47,7 +54,7 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
   void dispose() {
     _messageController.dispose();
     _scrollController.dispose();
-    if (widget.assistant == null) _assistant.close();
+    _assistant.close();
     super.dispose();
   }
 
@@ -101,7 +108,21 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('AI Finance Assistant')),
+      appBar: AppBar(
+        title: const Text('AI Finance Assistant'),
+        actions: [
+          IconButton(
+            tooltip: 'Clear chat',
+            onPressed: _thinking
+                ? null
+                : () => setState(() {
+                    _messages.clear();
+                    _isLiveAi = false;
+                  }),
+            icon: const Icon(Icons.delete_sweep_outlined),
+          ),
+        ],
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 850),
@@ -235,6 +256,10 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
 
   Widget _messageBubble(bool isUser, String text) {
     final theme = Theme.of(context);
+    const emerald = Color(0xFF064635);
+    final receivedSurface = theme.brightness == Brightness.dark
+        ? theme.colorScheme.surfaceContainerHigh
+        : Colors.white;
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: AnimatedSlide(
@@ -244,17 +269,91 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
         child: AnimatedOpacity(
           opacity: 1,
           duration: MotionTokens.normal,
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 640),
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            decoration: BoxDecoration(
-              color: isUser
-                  ? widget.palette.accent.withValues(alpha: 0.13)
-                  : theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(16),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 700),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!isUser) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2, right: 8),
+                    child: CircleAvatar(
+                      radius: 15,
+                      backgroundColor: emerald.withValues(alpha: .12),
+                      child: const Icon(
+                        Icons.auto_awesome_rounded,
+                        size: 16,
+                        color: emerald,
+                      ),
+                    ),
+                  ),
+                ],
+                Flexible(
+                  child: Container(
+                    key: ValueKey(
+                      '${isUser ? 'user' : 'assistant'}-message-bubble',
+                    ),
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isUser ? emerald : receivedSurface,
+                      border: isUser
+                          ? null
+                          : Border.all(color: emerald.withValues(alpha: .28)),
+                      borderRadius: isUser
+                          ? const BorderRadius.only(
+                              topLeft: Radius.circular(16),
+                              topRight: Radius.circular(16),
+                              bottomLeft: Radius.circular(16),
+                              bottomRight: Radius.circular(5),
+                            )
+                          : BorderRadius.circular(16),
+                    ),
+                    child: isUser
+                        ? Text(
+                            text,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: Colors.white,
+                            ),
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _markdownContent(text),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: IconButton(
+                                  tooltip: 'Copy reply',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () async {
+                                    await Clipboard.setData(
+                                      ClipboardData(text: text),
+                                    );
+                                    if (!mounted) return;
+                                    ScaffoldMessenger.maybeOf(context)
+                                        ?.showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Reply copied'),
+                                          ),
+                                        );
+                                  },
+                                  icon: const Icon(
+                                    Icons.copy_rounded,
+                                    size: 17,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+                ),
+              ],
             ),
-            child: isUser ? Text(text) : _markdownContent(text),
           ),
         ),
       ),
@@ -263,18 +362,37 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
 
   Widget _typingIndicator() => Align(
     alignment: Alignment.centerLeft,
-    child: Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: const SizedBox(
-        width: 18,
-        height: 18,
-        child: CircularProgressIndicator(strokeWidth: 2),
-      ),
+    child: Row(
+      children: [
+        const CircleAvatar(
+          radius: 15,
+          backgroundColor: Color(0x1F064635),
+          child: Icon(
+            Icons.auto_awesome_rounded,
+            size: 16,
+            color: Color(0xFF064635),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: Theme.of(context).brightness == Brightness.dark
+                ? Theme.of(context).colorScheme.surfaceContainerHigh
+                : Colors.white,
+            border: Border.all(
+              color: const Color(0xFF064635).withValues(alpha: .28),
+            ),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      ],
     ),
   );
 

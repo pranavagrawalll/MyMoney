@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:mymoney/services/market_proxy_client.dart';
 
@@ -59,6 +60,8 @@ class CopperBenchmarkService {
   }
 
   Future<CopperBenchmarkSeries> fetchWithHistory() async {
+    if (kIsWeb) return _fetchProxySeries();
+
     var sourceName = 'Westmetall LME Copper cash';
     List<_CopperPriceRow> parsedRows = [];
     try {
@@ -93,13 +96,12 @@ class CopperBenchmarkService {
     final fxRangeUri = Uri.parse(
       'https://api.frankfurter.app/$fxStart..$fxEnd?from=USD&to=INR',
     );
-    final fxByDate = await _fetchFxRange(
-      fxRangeUri,
-      fallbackLatestDate: latestDate,
-    );
+    final fx = await _fetchFxRange(fxRangeUri, fallbackLatestDate: latestDate);
+    final fxByDate = fx.rates;
     if (fxByDate.isEmpty) {
-      throw Exception('Could not load USD/INR rates from Frankfurter.');
+      throw Exception('Could not load USD/INR rates from ${fx.source}.');
     }
+    sourceName = '$sourceName + ${fx.source}';
 
     final sortedFxDates = fxByDate.keys.toList()..sort();
     final fetchedAt = DateTime.now();
@@ -132,6 +134,113 @@ class CopperBenchmarkService {
       latest: dailyQuotes.last,
       dailyQuotes: dailyQuotes,
     );
+  }
+
+  Future<CopperBenchmarkSeries> _fetchProxySeries() async {
+    final response = await MarketProxyClient.getCopperBenchmark(_client);
+    final decoded = jsonDecode(response.body);
+    if (response.statusCode != 200) {
+      final reason = decoded is Map<String, dynamic>
+          ? decoded['reason']?.toString() ?? 'Copper benchmark request failed.'
+          : 'Copper benchmark request returned HTTP ${response.statusCode}.';
+      throw Exception(reason);
+    }
+    if (decoded is! Map<String, dynamic> || decoded['ok'] != true) {
+      throw const FormatException(
+        'Copper benchmark response was not recognised.',
+      );
+    }
+    return parseMarketProxyPayload(decoded);
+  }
+
+  static CopperBenchmarkSeries parseMarketProxyPayload(
+    Map<String, dynamic> payload,
+  ) {
+    final source = payload['source']?.toString() ?? 'Copper benchmark';
+    final topLevelDate = payload['asOfDate']?.toString();
+    final topLevelPrice = _number(payload['priceInrPerKg']);
+    final history = payload['history'];
+    final rows = <CopperBenchmarkQuote>[];
+
+    if (history is List) {
+      for (final entry in history) {
+        if (entry is! Map<String, dynamic>) continue;
+        final quote = _quoteFromPayload(
+          entry,
+          source: source,
+          fallbackUsdPerPound: _number(payload['usdPerPound']),
+          fallbackUsdPerTonne: _number(payload['usdPerTonne']),
+          fallbackUsdInr: _number(payload['usdInr']),
+        );
+        if (quote != null) rows.add(quote);
+      }
+    }
+
+    if (topLevelDate != null && topLevelPrice != null && topLevelPrice > 0) {
+      final topLevelQuote = _quoteFromPayload({
+        'asOfDate': topLevelDate,
+        'priceInrPerKg': topLevelPrice,
+        'usdPerPound': payload['usdPerPound'],
+        'usdPerTonne': payload['usdPerTonne'],
+        'usdInr': payload['usdInr'],
+      }, source: source);
+      if (topLevelQuote != null) {
+        rows.removeWhere(
+          (quote) =>
+              quote.lmeDate.toIso8601String().substring(0, 10) == topLevelDate,
+        );
+        rows.add(topLevelQuote);
+      }
+    }
+
+    rows.sort((a, b) => a.lmeDate.compareTo(b.lmeDate));
+    if (rows.isEmpty) {
+      throw const FormatException(
+        'Copper benchmark response contains no valid prices.',
+      );
+    }
+    return CopperBenchmarkSeries(latest: rows.last, dailyQuotes: rows);
+  }
+
+  static CopperBenchmarkQuote? _quoteFromPayload(
+    Map<String, dynamic> payload, {
+    required String source,
+    double? fallbackUsdPerPound,
+    double? fallbackUsdPerTonne,
+    double? fallbackUsdInr,
+  }) {
+    final dateText = payload['asOfDate']?.toString();
+    final date = dateText == null ? null : DateTime.tryParse(dateText);
+    final inrPerKg = _number(payload['priceInrPerKg']);
+    if (date == null ||
+        inrPerKg == null ||
+        !inrPerKg.isFinite ||
+        inrPerKg <= 0) {
+      return null;
+    }
+    final usdPerPound = _number(payload['usdPerPound']) ?? fallbackUsdPerPound;
+    final usdInr = _number(payload['usdInr']) ?? fallbackUsdInr ?? 1.0;
+    final rawUsdPerTonne =
+        _number(payload['usdPerTonne']) ??
+        fallbackUsdPerTonne ??
+        (usdPerPound == null
+            ? inrPerKg * 1000 / usdInr
+            : usdPerPoundToUsdPerTonne(usdPerPound));
+    final fxDateText = payload['fxDate']?.toString() ?? dateText;
+    return CopperBenchmarkQuote(
+      cashUsdPerTonne: rawUsdPerTonne,
+      usdInr: usdInr,
+      inrPerKg: inrPerKg,
+      lmeDate: date,
+      fxDate: DateTime.tryParse(fxDateText!) ?? date,
+      fetchedAt: DateTime.now(),
+      sourceName: payload['source']?.toString() ?? source,
+    );
+  }
+
+  static double? _number(dynamic value) {
+    if (value is num && value.isFinite) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '');
   }
 
   Future<List<_CopperPriceRow>> _fetchYahooCopperRows() async {
@@ -207,7 +316,7 @@ class CopperBenchmarkService {
     return rows;
   }
 
-  Future<Map<String, double>> _fetchFxRange(
+  Future<({Map<String, double> rates, String source})> _fetchFxRange(
     Uri uri, {
     required DateTime fallbackLatestDate,
   }) async {
@@ -235,38 +344,84 @@ class CopperBenchmarkService {
               }
             }
           }
-          if (result.isNotEmpty) return result;
+          if (result.isNotEmpty) {
+            return (rates: result, source: 'Frankfurter USD/INR');
+          }
         }
       }
     } catch (_) {
       // Fall back to latest FX endpoint below.
     }
 
-    final latestResponse = await MarketProxyClient.get(
-      _client,
-      Uri.parse('https://api.frankfurter.app/latest?from=USD&to=INR'),
-      headers: const {
-        'Accept': 'application/json',
-        'User-Agent': 'MyMoneyMarketWatch/1.0',
-      },
-    ).timeout(const Duration(seconds: 14));
-    if (latestResponse.statusCode != 200) {
-      throw Exception(
-        'USD/INR source returned HTTP ${latestResponse.statusCode}.',
+    try {
+      final latestResponse = await MarketProxyClient.get(
+        _client,
+        Uri.parse('https://api.frankfurter.app/latest?from=USD&to=INR'),
+        headers: const {
+          'Accept': 'application/json',
+          'User-Agent': 'MyMoneyMarketWatch/1.0',
+        },
+      ).timeout(const Duration(seconds: 8));
+      if (latestResponse.statusCode != 200) {
+        throw Exception(
+          'Frankfurter latest returned HTTP ${latestResponse.statusCode}.',
+        );
+      }
+      final decoded = jsonDecode(latestResponse.body);
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected Frankfurter USD/INR response format.');
+      }
+      final rates = decoded['rates'];
+      final rawInr = rates is Map<String, dynamic> ? rates['INR'] : null;
+      if (rawInr is! num || !rawInr.isFinite || rawInr <= 0) {
+        throw Exception('Invalid Frankfurter USD/INR rate received.');
+      }
+      final fxDateStr =
+          decoded['date']?.toString() ?? _dateKey(fallbackLatestDate);
+      return (
+        rates: {fxDateStr: rawInr.toDouble()},
+        source: 'Frankfurter USD/INR',
       );
+    } catch (frankfurterError) {
+      try {
+        final backupResponse = await MarketProxyClient.get(
+          _client,
+          Uri.parse('https://open.er-api.com/v6/latest/USD'),
+          headers: const {
+            'Accept': 'application/json',
+            'User-Agent': 'MyMoneyMarketWatch/1.0',
+          },
+        ).timeout(const Duration(seconds: 8));
+        if (backupResponse.statusCode != 200) {
+          throw Exception(
+            'open.er-api.com returned HTTP ${backupResponse.statusCode}.',
+          );
+        }
+        final decoded = jsonDecode(backupResponse.body);
+        if (decoded is! Map<String, dynamic>) {
+          throw Exception('Unexpected open.er-api.com response format.');
+        }
+        final rates = decoded['rates'];
+        final rawInr = rates is Map<String, dynamic> ? rates['INR'] : null;
+        if (rawInr is! num || !rawInr.isFinite || rawInr <= 0) {
+          throw Exception('Invalid open.er-api.com USD/INR rate received.');
+        }
+        final timestamp = DateTime.tryParse(
+          decoded['time_last_update_utc']?.toString() ?? '',
+        );
+        final fxDate = timestamp == null
+            ? _dateKey(fallbackLatestDate)
+            : _dateKey(timestamp);
+        return (
+          rates: {fxDate: rawInr.toDouble()},
+          source: 'open.er-api.com USD/INR',
+        );
+      } catch (backupError) {
+        throw Exception(
+          'Frankfurter failed ($frankfurterError); open.er-api.com failed ($backupError).',
+        );
+      }
     }
-    final decoded = jsonDecode(latestResponse.body);
-    if (decoded is! Map<String, dynamic>) {
-      throw Exception('Unexpected USD/INR response format.');
-    }
-    final rates = decoded['rates'];
-    final rawInr = rates is Map<String, dynamic> ? rates['INR'] : null;
-    if (rawInr is! num || !rawInr.isFinite || rawInr <= 0) {
-      throw Exception('Invalid USD/INR rate received.');
-    }
-    final fxDateStr =
-        decoded['date']?.toString() ?? _dateKey(fallbackLatestDate);
-    return {fxDateStr: rawInr.toDouble()};
   }
 
   ({DateTime date, double rate})? _nearestFxOnOrBefore(
@@ -393,7 +548,7 @@ class CopperBenchmarkService {
       usdPerTonne * usdInr / 1000.0;
 
   static double usdPerPoundToUsdPerTonne(double usdPerPound) =>
-      usdPerPound * 2204.62262185;
+      usdPerPound * 2204.62262;
 
   static double calculateInrPerKgFromUsdPerPound(
     double usdPerPound,
