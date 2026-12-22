@@ -1,0 +1,128 @@
+name: Build MyMoney Windows
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "lib/**"
+      - "windows/**"
+      - "assets/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/build-windows.yml"
+  workflow_dispatch:
+    inputs:
+      attach_to_release:
+        description: "Upload/replace MyMoney-Windows-release.zip on GitHub release v1.0.0"
+        required: false
+        type: boolean
+        default: false
+      release_tag:
+        description: "Release tag to attach the zip to"
+        required: false
+        type: string
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Windows Release
+        env:
+          WHATSAPP_BUSINESS_NUMBER: ${{ secrets.WHATSAPP_BUSINESS_NUMBER }}
+        run: >
+          flutter build windows --release
+          --dart-define=WHATSAPP_BUSINESS_NUMBER="$env:WHATSAPP_BUSINESS_NUMBER"
+
+      - name: Package Windows release bundle
+        shell: pwsh
+        run: |
+          $releaseDir = "build/windows/x64/runner/Release"
+          if (-not (Test-Path $releaseDir)) {
+            throw "Release directory not found at $releaseDir"
+          }
+
+          $stageDir = "build/windows_package"
+          if (Test-Path $stageDir) {
+            Remove-Item -Recurse -Force $stageDir
+          }
+          New-Item -ItemType Directory -Path $stageDir | Out-Null
+
+          # Copy .exe, all .dll files, and data/ folder from Release/
+          Copy-Item -Path "$releaseDir/*" -Destination $stageDir -Recurse -Force
+
+          # Include VC++ runtime DLLs from System32/redist if not already bundled
+          $vcDlls = @(
+            "vcruntime140.dll",
+            "vcruntime140_1.dll",
+            "msvcp140.dll",
+            "msvcp140_1.dll",
+            "msvcp140_2.dll"
+          )
+          $vcRedistDirs = Get-ChildItem -Path "C:\Program Files\Microsoft Visual Studio" -Recurse -Directory -Filter "Microsoft.VC*.CRT" -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match "x64" } |
+            Select-Object -ExpandProperty FullName
+
+          foreach ($dll in $vcDlls) {
+            $dest = Join-Path $stageDir $dll
+            if (-not (Test-Path $dest)) {
+              $found = $null
+              foreach ($dir in $vcRedistDirs) {
+                $candidate = Join-Path $dir $dll
+                if (Test-Path $candidate) {
+                  $found = $candidate
+                  break
+                }
+              }
+              if (-not $found) {
+                $sysCandidate = Join-Path "$env:SystemRoot\System32" $dll
+                if (Test-Path $sysCandidate) {
+                  $found = $sysCandidate
+                }
+              }
+              if ($found) {
+                Copy-Item -Path $found -Destination $dest -Force
+                Write-Host "Bundled VC++ runtime DLL: $dll from $found"
+              }
+            }
+          }
+
+          $zipPath = "MyMoney-Windows-release.zip"
+          if (Test-Path $zipPath) {
+            Remove-Item -Force $zipPath
+          }
+          Compress-Archive -Path "$stageDir/*" -DestinationPath $zipPath -CompressionLevel Optimal
+          Write-Host "Created $zipPath ($((Get-Item $zipPath).Length) bytes)"
+          Get-ChildItem -Path $stageDir | Select-Object Name, Length
+
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyMoney-Windows-release
+          path: MyMoney-Windows-release.zip
+          retention-days: 30
+
+      - name: Attach to GitHub Release
+        if: github.event_name == 'workflow_dispatch' && inputs.attach_to_release == true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        shell: pwsh
+        run: |
+          $tag = if ([string]::IsNullOrWhiteSpace($env:RELEASE_TAG)) { "v1.0.0" } else { $env:RELEASE_TAG }
+          gh release upload $tag MyMoney-Windows-release.zip --clobber
