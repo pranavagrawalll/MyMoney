@@ -5,6 +5,12 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class AccountRepository {
   static const String openingBalanceSettingPrefix = 'opening_balance:';
+  static const Set<String> starterAccountIds = {
+    'default_cash',
+    'default_card',
+    'default_upi',
+  };
+  static const String _balanceReconcileV2Key = 'balance_reconcile_v2_done';
 
   final AppDatabase _appDatabase;
 
@@ -46,6 +52,34 @@ class AccountRepository {
       where: 'deleted_at IS NULL',
     );
     if (accounts.isEmpty) return false;
+
+    // One-time cleanup for any poisoned implicit opening_balance keys saved
+    // for starter accounts by an earlier sync build.
+    final v2DoneRows = await db.query(
+      'app_settings',
+      columns: ['setting_value'],
+      where: 'setting_key = ?',
+      whereArgs: [_balanceReconcileV2Key],
+      limit: 1,
+    );
+    if (v2DoneRows.isEmpty) {
+      for (final starterId in starterAccountIds) {
+        await db.delete(
+          'app_settings',
+          where: 'setting_key = ?',
+          whereArgs: ['$openingBalanceSettingPrefix$starterId'],
+        );
+      }
+      await db.insert(
+        'app_settings',
+        {
+          'setting_key': _balanceReconcileV2Key,
+          'setting_value': '1',
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
 
     final openingRows = await db.query(
       'app_settings',
@@ -166,6 +200,37 @@ class AccountRepository {
     }
 
     return anyChanged;
+  }
+
+  /// Clears any implicit stale opening balance on starter accounts, recomputes
+  /// every active account strictly from its non-deleted ledger, and notifies
+  /// cloud sync so corrected balances propagate to Supabase immediately.
+  Future<bool> resetImplicitOpeningBalancesAndRecompute() async {
+    final db = await _appDatabase.database;
+    final changed = await db.transaction((txn) async {
+      for (final starterId in starterAccountIds) {
+        await txn.delete(
+          'app_settings',
+          where: 'setting_key = ?',
+          whereArgs: ['$openingBalanceSettingPrefix$starterId'],
+        );
+      }
+      await txn.insert(
+        'app_settings',
+        {
+          'setting_key': _balanceReconcileV2Key,
+          'setting_value': '1',
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      return recomputeAllAccountBalancesInDb(
+        txn,
+        onlyTouchUpdatedAtIfChanged: true,
+      );
+    });
+    CloudSyncService.instance.notifyLocalChange();
+    return changed;
   }
 
   // CREATE ACCOUNT

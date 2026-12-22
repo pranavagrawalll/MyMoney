@@ -462,4 +462,76 @@ void main() {
       expect(await db.query('sync_queue'), isEmpty);
     },
   );
+
+  test(
+    'stale remote accounts.balance (72433.40) with zero transactions and no opening_balance recomputes to 0.0 and pushes 0.0',
+    () async {
+      final now = DateTime.utc(2026, 12, 22, 13, 0, 0);
+      final remoteUpdatedAt = now.add(const Duration(hours: 1));
+      final pushedAccounts = <Map<String, dynamic>>[];
+
+      // Simulate a clean device or post-delete state with NO opening_balance key
+      // and NO transactions/transfers/investments/sync_queue entries.
+      final mockClient = MockClient((req) async {
+        final table = req.url.pathSegments.last;
+        if (req.method == 'GET') {
+          if (table == 'accounts') {
+            return http.Response(
+              jsonEncode([
+                {
+                  'id': 'default_upi',
+                  'owner_account_id': testAccount.id,
+                  'name': 'UPI',
+                  'type': 'UPI',
+                  'balance': 72433.40,
+                  'currency': 'INR',
+                  'created_at': now.toIso8601String(),
+                  'updated_at': remoteUpdatedAt.toIso8601String(),
+                },
+              ]),
+              200,
+            );
+          }
+          return http.Response('[]', 200);
+        }
+        if (req.method == 'POST') {
+          if (table == 'accounts') {
+            final rows = (jsonDecode(req.body) as List<dynamic>)
+                .cast<Map<String, dynamic>>();
+            pushedAccounts.addAll(rows);
+          }
+          return http.Response('', 201);
+        }
+        return http.Response('Not found', 404);
+      });
+
+      // Also seed a poisoned opening_balance key for default_upi to prove v2 cleanup wipes it.
+      final db = await AppDatabase.instance.database;
+      await db.insert('app_settings', {
+        'setting_key': 'opening_balance:default_upi',
+        'setting_value': '72433.4',
+        'updated_at': now.toIso8601String(),
+      });
+
+      final result = await CloudSyncService(client: mockClient).syncNow(
+        account: testAccount,
+        configOverride: testConfig,
+      );
+      expect(result.success, isTrue);
+
+      // Local account balance must strictly be ₹0.00.
+      final localUpi = await AccountRepository().getAccountById('default_upi');
+      expect(localUpi, isNotNull);
+      expect(localUpi!.balance, 0.0);
+
+      // Corrected ₹0.00 balance must be pushed to Supabase with updated_at newer than remote.
+      expect(pushedAccounts, hasLength(1));
+      expect(pushedAccounts.first['id'], 'default_upi');
+      expect((pushedAccounts.first['balance'] as num).toDouble(), 0.0);
+      final pushedUpdatedAt = DateTime.parse(
+        pushedAccounts.first['updated_at'].toString(),
+      ).toUtc();
+      expect(pushedUpdatedAt.isAfter(remoteUpdatedAt), isTrue);
+    },
+  );
 }

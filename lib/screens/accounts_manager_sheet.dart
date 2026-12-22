@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/repositories/account_repository.dart';
 import 'package:mymoney/widgets/app_animations.dart';
@@ -22,6 +23,7 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
   final AccountRepository _repository = AccountRepository();
   List<FinanceAccount> _accounts = [];
   bool _loading = true;
+  bool _recalculating = false;
   FinanceAccount? _pendingDelete;
   int _undoToken = 0;
 
@@ -37,6 +39,32 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
       unawaited(_commitPendingDelete(_pendingDelete!, reload: false));
     }
     super.dispose();
+  }
+
+  Future<void> _recalculateBalances() async {
+    if (_recalculating) return;
+    setState(() => _recalculating = true);
+    try {
+      await _repository.resetImplicitOpeningBalancesAndRecompute();
+      await _load();
+      widget.onChanged?.call();
+      unawaited(CloudSyncService.instance.flushPendingSync());
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Account balances recalculated from ledger.'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not recalculate balances: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _recalculating = false);
+    }
   }
 
   Future<void> _load() async {
@@ -276,12 +304,36 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
                 ],
               ),
               const SizedBox(height: 4),
-              Text(
-                'Total Balance across ${visibleAccounts.length} accounts: ₹${total.toStringAsFixed(2)}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w700,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Total Balance across ${visibleAccounts.length} accounts: ₹${total.toStringAsFixed(2)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: _recalculating ? null : _recalculateBalances,
+                    icon: _recalculating
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.refresh_rounded, size: 16),
+                    label: const Text('Recalculate'),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
               Expanded(
