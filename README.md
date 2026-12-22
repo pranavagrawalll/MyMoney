@@ -1,203 +1,141 @@
 # MyMoney
 
-## Email OTP configuration
+**A local-first personal finance suite built with Flutter & Supabase** — featuring live commodity markets (Gold, Silver & Copper), a streaming Gemini-powered AI finance assistant, a smart allocation planner, curated card & student offers with step-by-step redemption guides, and optional biometric app lock across **Web**, **Android**, and **macOS**.
 
-Email verification in the app sends `POST /auth/v1/otp` without a redirect URL, then verifies the entered code through `POST /auth/v1/verify`. **The Flutter app cannot change the hosted email format.** The Supabase email template controls whether the email contains a six-digit code or a confirmation link; a `localhost:3000` link means a hosted template is still rendering `{{ .ConfirmationURL }}` (or the running app is an older build). Updating the app alone will not convert that link to a code.
+<p>
+  <a href="https://flutter.dev/"><img src="https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter&logoColor=white" alt="Flutter" /></a>
+  <a href="https://supabase.com/"><img src="https://img.shields.io/badge/Supabase-Auth%20%7C%20Postgres%20%7C%20Edge-3FCF8E?logo=supabase&logoColor=white" alt="Supabase" /></a>
+  <img src="https://img.shields.io/badge/Platforms-Web%20%7C%20Android%20%7C%20macOS-064635" alt="Platforms" />
+  <a href="https://pranavagrawalll.github.io/MyMoney/"><img src="https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-064635?logo=githubpages&logoColor=white" alt="Live Demo" /></a>
+  <a href="https://github.com/pranavagrawalll/MyMoney/releases/latest"><img src="https://img.shields.io/github/v/release/pranavagrawalll/MyMoney?color=064635&label=Release" alt="Latest Release" /></a>
+</p>
 
-In the Supabase Dashboard, open **Authentication → Email Templates** and update **both** templates:
+---
 
-- **Confirm signup**: used for new or unconfirmed email addresses.
-- **Magic link** (also labelled **Magic link or OTP**): used for confirmed email addresses.
+## Live App & Downloads
 
-Remove `{{ .ConfirmationURL }}` and any clickable confirmation link from each template, and render `{{ .Token }}` instead. For example:
+- **Web App (Live):** [https://pranavagrawalll.github.io/MyMoney/](https://pranavagrawalll.github.io/MyMoney/)
+- **Latest Releases (Android APK, macOS `.zip`, Web bundle):** [https://github.com/pranavagrawalll/MyMoney/releases/latest](https://github.com/pranavagrawalll/MyMoney/releases/latest)
 
-```html
-<h2>Your MyMoney verification code</h2>
-<p>Enter this code in the app to verify your email address:</p>
-<p style="font-size: 24px; font-weight: bold; letter-spacing: 6px;">{{ .Token }}</p>
+| Platform | Artifact | Install Tip |
+| :--- | :--- | :--- |
+| **Android** | `MyMoney-Android-release.apk` | Download and install (enable *Install unknown apps* if prompted). |
+| **macOS** | `MyMoney-macOS-release.zip` | Extract `mymoney.app` and move it to `/Applications`. |
+| **Web** | `MyMoney-Web-release.zip` | Static release bundle configured with `--base-href /MyMoney/`. |
+
+---
+
+## Key Features
+
+### Smart Dashboard & Tracking
+- **Account-Isolated Ledger:** Manage Cash, Card, and UPI balances separately from investment holdings. Total Balance tracks liquid accounts only (`Cash + Card + UPI`).
+- **Logging Streak & Momentum:** Home streak pill and summary sheet tracking daily non-transfer activity—including **investment buy/sell transactions**, expenses, income, and emergency entries—using local calendar dates.
+- **Bulk Selection & Recovery:** Smart **Select / Deselect All** controls, Undo Delete toast, and a dedicated **Trash** screen for restoring deleted records.
+- **Budgets, Refunds & Autopay:** Category budgets with alerts, a **Refund & Reference Interest Tracker**, **Autopay Reminders**, **Emergency Transactions** (excluded from standard budgets), and bank statement import (PDF/Excel/CSV).
+
+### Investments & Market Watch
+- **Portfolio Tracking:** Separate buy/sell investment ledger with average cost basis, holding quantities, and over-sell protection.
+- **Live Commodity Benchmarks:** Gold 24K & Silver rates, Physical Copper Benchmark (`HG=F` / LME fallback), and Copper & Scrap Market data via CORS-safe public sources.
+- **Interactive Performance Charts:** Indexed comparison charts with toggleable series, zoom/pan controls, and crisp Light/Dark palettes.
+
+### AI & Smart Planning
+- **Streaming AI Finance Assistant:** Real-time Server-Sent Events (SSE) chat powered by the Gemini API via a Supabase Edge Function, with automatic local fallback analysis when offline or unconfigured.
+- **Smart Allocation Planner:** Interactive planner supporting any amount from **₹1+** with proportional splits and custom horizons across **Days / Weeks / Months / Years**.
+- **Enriched Grow Money Cards:** Personalized asset cards surfacing your existing holdings alongside saved benchmark rates and clear next steps.
+
+### Offers & Finance News
+- **Card Offers & Points Optimizer:** Check card perks, lounge rules, fee waivers, and illustrative reward point redemption values for popular Indian cards—plus tappable **How to Avail** guides on every offer, milestone, and redemption row.
+- **Student Offers Catalog:** **79** curated, offline-ready student offers with live search, category filtering, and step-by-step **How to Avail** bottom sheets (eligibility, redemption steps, tips/caveats, and direct official links).
+- **Finance News Feed:** Clean, optional news tab configurable from settings.
+
+### Security & Multi-Platform UX
+- **Passkey / Biometric App Lock:** Optional device-level authentication (`local_auth`) with password fallback and automatic lock on backgrounding.
+- **Auth & Optional Verification:** Supabase Auth with 6-digit email OTP verification, optional TOTP authenticator app (MFA), and optional reverse WhatsApp verification.
+- **Responsive Design:** Switches cleanly between a collapsible desktop sidebar (`>= 900px`) and a compact 5-tab mobile `NavigationBar` (`Home`, `Transactions`, `Analysis`, `Investment`, `More`) on phones and narrow web viewports (`< 900px`).
+- **Themes & Motion:** Emerald Green (`#064635`) Light Mode default, Dark Mode support, switchable dashboard layouts, and reduced-motion-safe animations (`disableAnimations`).
+
+---
+
+## Tech Stack
+
+- **Frontend:** Flutter (Dart SDK `^3.14.0`), `material_ui`, targeting **Web**, **Android**, and **macOS**
+- **Local Storage:** SQLite (`sqflite`, `sqflite_common_ffi`, `sqflite_common_ffi_web`), `shared_preferences`, `flutter_secure_storage`
+- **Backend & Cloud Sync:** Supabase (Auth, Postgres with Row Level Security, Realtime, Edge Functions)
+- **AI & Market Services:** Gemini API (server-side Edge Function with streaming SSE), public market/commodity APIs via CORS-safe `market-proxy`
+- **CI/CD & Hosting:** GitHub Actions & GitHub Pages (`deploy-web.yml`)
+
+---
+
+## Local Development & Setup
+
+### Prerequisites
+- [Flutter SDK](https://docs.flutter.dev/get-started/install) (with Dart `^3.14.0`)
+- [Supabase CLI](https://supabase.com/docs/guides/cli) (optional, only if deploying Edge Functions or migrations)
+- Android Studio / Xcode (for native Android or macOS builds)
+
+### Quick Start
+
+```bash
+# 1. Install dependencies
+flutter pub get
+
+# 2. Run locally (uses configured public Supabase URL/key or pass Dart defines)
+flutter run
+
+# 3. Run static analysis & tests
+flutter analyze
+flutter test
 ```
 
-Save both templates, install/rebuild the current app version, and request a fresh code. Changing only one template is insufficient; links already sent remain invalid. Changing the Supabase Site URL does not turn a link email into an OTP email.
+### Build Release Artifacts
 
-## OTP delivery prerequisites
+```bash
+# Web (configured for GitHub Pages)
+flutter build web --release --base-href /MyMoney/
 
-The app sends email requests to Supabase Auth. It deliberately does not embed
-mail-provider credentials in the Flutter app. For real users to receive codes,
-configure custom SMTP in the Supabase project:
+# Android APK
+flutter build apk --release
 
-1. **Email** — go to **Authentication → Settings → SMTP Settings**, enable
-   custom SMTP, and enter the host, port, username, password, sender address,
-   and sender name from an email provider such as Resend, SES, Postmark,
-   SendGrid, ZeptoMail, or Brevo. The built-in Supabase sender only delivers to
-   project-team addresses and is limited to two emails per hour.
-2. **Templates** — use the `{{ .Token }}` templates above so email messages
-   contain the six-digit OTP instead of a redirect link.
-
-## Optional phone verification: reverse WhatsApp message
-
-Phone verification is optional and does not send or charge for SMS. It creates
-a unique five-minute challenge for the signed-in user and opens WhatsApp with a
-pre-filled message to the configured business number. The Supabase Edge
-Function accepts either Meta's signed JSON webhook or Twilio's signed
-`application/x-www-form-urlencoded` webhook, matches the sender and code, and
-marks the user's challenge and profile as verified. The app listens for
-completion through Supabase Realtime and also provides a manual status check.
-
-Deploy the included database migrations and function to the Supabase project.
-Only set credentials for the provider in use; these are **server-side** secrets,
-never Flutter build values. For Meta, `META_APP_SECRET` validates signed POST
-webhooks, while the access token and phone-number ID enable an optional
-confirmation reply:
-
-```sh
-supabase db push
-supabase secrets set \
-  WHATSAPP_VERIFY_TOKEN='replace-with-a-long-random-token' \
-  WHATSAPP_ACCESS_TOKEN='replace-with-your-permanent-access-token' \
-  WHATSAPP_PHONE_NUMBER_ID='replace-with-your-meta-phone-number-id' \
-  META_APP_SECRET='replace-with-your-meta-app-secret'
-supabase functions deploy whatsapp-reverse-otp --no-verify-jwt
+# macOS Desktop App
+flutter build macos --release
 ```
 
-For Twilio Sandbox, set its inbound message webhook to
-`https://<project-ref>.supabase.co/functions/v1/whatsapp-reverse-otp` using
-HTTP POST, and configure the Twilio auth token used to sign webhook requests:
+### Environment Variables & Secrets (Placeholders Only)
 
-```sh
-supabase secrets set TWILIO_AUTH_TOKEN='replace-with-your-twilio-auth-token'
-supabase functions deploy whatsapp-reverse-otp --no-verify-jwt
-```
+Copy `.env.example` to an untracked `.env` file for local configuration. Never commit real credentials or put server-side API keys into Flutter client code.
 
-Meta continues to use the same function URL with its existing verify token.
+| Variable | Scope | Purpose |
+| :--- | :--- | :--- |
+| `SUPABASE_URL` | Client (`--dart-define`) | Public Supabase project URL |
+| `SUPABASE_ANON_KEY` | Client (`--dart-define`) | Public publishable/anon key (protected by RLS) |
+| `WHATSAPP_BUSINESS_NUMBER` | Client (`--dart-define`, optional) | Public destination number for reverse WhatsApp verification |
+| `GEMINI_API_KEY` | Supabase Edge Function secret | Server-side key for `ai-finance-assistant` (and optional `GEMINI_MODEL`) |
+| `META_APP_SECRET` / `WHATSAPP_VERIFY_TOKEN` / `TWILIO_AUTH_TOKEN` | Supabase Edge Function secret (optional) | Webhook verification for `whatsapp-reverse-otp` |
 
-Set `WHATSAPP_BUSINESS_NUMBER` to the public destination number in `.env` or
-pass it at build time. Flutter does not load `.env` automatically, so source it
-before running. Do not hardcode the number in Dart, and keep Meta tokens out of
-Flutter builds:
+#### Deploying Public Edge Functions (Optional)
 
-```sh
-set -a; . ./.env; set +a
-flutter run --dart-define=WHATSAPP_BUSINESS_NUMBER="$WHATSAPP_BUSINESS_NUMBER"
-```
-
-In Meta's webhook configuration, use
-`https://<project-ref>.supabase.co/functions/v1/whatsapp-reverse-otp` and the
-same verify token. Keep `.env` local; only [`.env.example`](.env.example)
-belongs in source control.
-
-## Optional authenticator app (TOTP)
-
-The Account → Security toggle enrolls a user-owned authenticator app through
-Supabase MFA, shows a QR/setup key, and supports disabling the verified factor.
-Enable Supabase MFA in the project before using it. The app stores no TOTP
-secret—the secret is displayed once by Supabase for the user to add to their
-authenticator app.
-
-## Apply the feedback migration
-
-The feedback client inserts into `public.app_feedback`. Link the CLI to the live
-project and apply the checked-in migration:
-
-```sh
-supabase link --project-ref sqfmybmrgkjygxnvwwyo
-supabase db push --linked
-```
-
-The migration grants authenticated users insert access only for rows whose
-`user_id` matches `auth.uid()`; it grants no authenticated read access. Verify
-the migration history and table in the Supabase Dashboard after the push.
-The cloud-sync hardening migration also replaces policies on any existing
-MyMoney sync tables with a single authenticated-owner policy. The original
-cloud-sync table-creation schema is not checked into this repository; if the
-migration reports a missing table, deploy that schema first, then rerun
-`supabase db push --linked`. Confirm every table name in
-`cloud_sync_service.dart` exists and has its expected owner column.
-
-## Web market-data proxy
-
-Browser builds route market requests through the included `market-proxy` Edge
-Function because direct publisher requests are blocked by CORS. Its exact
-host/path allowlist covers OroPocket, Westmetall, Frankfurter, National
-Recycling, Groww, MFAPI, TrackLivePrice, and Dharun; it is not an open proxy.
-Deploy with:
-
-```sh
+```bash
+supabase functions deploy ai-finance-assistant
+supabase functions deploy card-offers-assistant
 supabase functions deploy market-proxy --no-verify-jwt
+supabase functions deploy news-proxy --no-verify-jwt
+supabase functions deploy notify-feedback
+supabase functions deploy whatsapp-reverse-otp --no-verify-jwt
 ```
 
-The function needs no third-party secrets; the client sends the public Supabase
-publishable/anon key as the Edge Function `apikey`. Configure the app's public
-Supabase URL and publishable/anon key in the Web build. The function limits
-origins, target paths, request rate, duration, and upstream body size. Native
-builds keep their direct provider requests, and saved prices remain visible
-when a live source or the proxy is unavailable.
-For GitHub Pages reverse-WhatsApp setup, add `WHATSAPP_BUSINESS_NUMBER` as a
-repository Actions secret before running the Pages workflow; use a public
-business destination, not a private personal number. Configure it under
-**Repository Settings → Secrets and variables → Actions**. The build embeds the
-destination so it is publicly recoverable from the deployed app; it must not be
-treated as an authentication secret.
+---
 
-## Edge Function secrets checklist
+## Security & Privacy
 
-- `ai-finance-assistant`: set `GEMINI_API_KEY` (optionally `GEMINI_MODEL`) with
-  `supabase secrets set`, then deploy `supabase functions deploy
-  ai-finance-assistant`. The function validates the user's bearer token and
-  keeps provider credentials server-side.
-- `whatsapp-reverse-otp`: set only the credentials for the selected provider:
-  `META_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, and optionally
-  `WHATSAPP_ACCESS_TOKEN`/`WHATSAPP_PHONE_NUMBER_ID` for Meta; or
-  `TWILIO_AUTH_TOKEN` for Twilio. Deploy with
-  `supabase functions deploy whatsapp-reverse-otp --no-verify-jwt` because
-  webhook signatures are verified inside the function.
-- `market-proxy` requires no custom secret. Never put a service-role key,
-  Gemini key, SMTP password, or WhatsApp provider token in Dart defines, GitHub
-  Pages artifacts, or app configuration.
+- All user tables are protected by Supabase **Row Level Security (RLS)** so authenticated users can only access their own records.
+- Server-side credentials (Gemini API key, SMTP credentials, webhook signing tokens) live exclusively in **Supabase Edge Function secrets**—never in client source, `.env.example`, or GitHub Pages bundles.
+- `.env*` (except `.env.example`), local SQLite databases, backups, and release binary folders are ignored in `.gitignore`.
+- When using the AI assistant, a compact financial summary and your question are sent through the authenticated Edge Function to generate tailored insights.
 
-## Run locally
+---
 
-MyMoney is a Flutter personal-finance tracker. Install the Flutter SDK, then run
-`flutter pub get` followed by `flutter run`. Platform release builds can be
-created with `flutter build web --release`, `flutter build apk --release`, or
-`flutter build macos --release` on a supported macOS environment.
+## Disclaimer & License
 
-Supabase URL and publishable key can be supplied with `SUPABASE_URL` and
-`SUPABASE_ANON_KEY` Dart defines. The app also has a public client configuration
-for its Supabase project. A publishable/anon key is intentionally visible in
-client apps and browser bundles; it is **not** an API secret or an authorization
-boundary. Protect user data with correctly configured Row Level Security (RLS)
-and least-privilege policies. Never put a Supabase `service_role`/secret key,
-SMTP password, Gemini key, WhatsApp token, or other provider credential in
-Flutter source or any client build configuration. Use Supabase Function secrets
-for deployed server-side credentials.
+> **Disclaimer:** MyMoney is provided for **educational, personal tracking, and informational purposes only**. It does **not** constitute financial, tax, legal, or investment advice, and is **not** a SEBI-registered advisory service. Market quotes, reward point valuations, and AI-generated insights are illustrative and may vary from official sources. Always verify rates, terms, and offers directly with your issuing bank, broker, or official provider before transacting.
 
-## Security and privacy
-
-- Keep real local credentials in an untracked `.env` file. `.env.example` must
-  contain placeholders only. The repository ignores `.env*` except that example.
-- Set Edge Function credentials with Supabase Function secrets, for example
-  `supabase secrets set GEMINI_API_KEY='...'`; do not commit secret values or
-  paste them into client build arguments. Rotate any provider secret that was
-  ever committed or shared.
-- Generated `.nexus/` indexes and `supabase/.temp/` CLI metadata are local-only;
-  do not add them to version control. Never commit SQLite databases, exports,
-  backups, logs, screenshots, or real transaction/account data.
-- Feedback contact details and screenshots are optional user-submitted data.
-  Review the feedback migration's RLS and private storage policies before
-  deploying. When configured, the AI assistant forwards a compact finance
-  summary and the user's question to Gemini; do not enable a provider without
-  reviewing its privacy terms.
-- Git history can retain information from older revisions after files are
-  removed. If sensitive information is exposed, rotate credentials and
-  coordinate any history rewrite/force-push with collaborators; a normal new
-  commit does not erase old public objects. Use GitHub's private noreply address
-  for future commits.
-
-No repository scan can prove that already-public GitHub objects, forks, caches,
-or clones have been erased. If a genuine credential was exposed, revoke/rotate
-it first, then coordinate history cleanup and verify the public repository.
-
-## Flutter resources
-
-- [Flutter documentation](https://docs.flutter.dev/)
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
+**License:** Private / All Rights Reserved unless otherwise specified by the repository owner.
