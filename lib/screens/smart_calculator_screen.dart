@@ -658,19 +658,6 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                         ],
                       ],
                     ),
-                    if (_physicalKeyboardEnabled)
-                      Chip(
-                        avatar: Icon(
-                          Icons.keyboard_outlined,
-                          size: 14,
-                          color: palette.accent,
-                        ),
-                        label: const Text(
-                          'Keyboard ready',
-                          style: TextStyle(fontSize: 11),
-                        ),
-                        visualDensity: VisualDensity.compact,
-                      ),
                     if (_hasMemory)
                       Chip(
                         label: Text(
