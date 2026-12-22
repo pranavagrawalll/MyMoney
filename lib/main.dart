@@ -144,6 +144,11 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
 
         final routeName =
             WidgetsBinding.instance.platformDispatcher.defaultRouteName;
+        final disableAnimations = WidgetsBinding
+            .instance
+            .platformDispatcher
+            .accessibilityFeatures
+            .disableAnimations;
         return MaterialApp(
           debugShowCheckedModeBanner: false,
           title: 'MyMoney',
@@ -155,8 +160,8 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
           // The normal home remains reactive to authentication changes. Only
           // a browser that explicitly opens the recovery path gets a route.
           home: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 320),
-            switchInCurve: Curves.easeOutCubic,
+            duration: disableAnimations ? Duration.zero : MotionTokens.normal,
+            switchInCurve: MotionTokens.easeOut,
             switchOutCurve: Curves.easeInCubic,
             child: homeWidget,
           ),

@@ -216,6 +216,7 @@ void main() {
         monthlyExpenses: 50000,
         riskProfile: AllocationRiskProfile.balanced,
         timeHorizon: AllocationTimeHorizon.medium,
+        prioritizeEmergencyBuffer: true,
         goldPricePerGram: 12000,
         silverPricePerGram: 100,
       );

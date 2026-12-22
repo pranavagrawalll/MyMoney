@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/auth/services/secure_session_storage.dart';
@@ -26,8 +27,14 @@ class FinanceAssistantService {
   final SecureSessionStorage _sessionStorage;
   final RefundRepository _refundRepository;
   bool _lastReplyWasLiveAi = false;
+  String? _lastProvider;
+  String? _lastModel;
+  String? _lastFallbackReason;
 
   bool get lastReplyWasLiveAi => _lastReplyWasLiveAi;
+  String? get lastProvider => _lastProvider;
+  String? get lastModel => _lastModel;
+  String? get lastFallbackReason => _lastFallbackReason;
 
   void close() => _client.close();
 
@@ -67,6 +74,9 @@ class FinanceAssistantService {
     List<Map<String, String>> conversationHistory = const [],
   }) async {
     _lastReplyWasLiveAi = false;
+    _lastProvider = 'local';
+    _lastModel = null;
+    _lastFallbackReason = null;
     List<RefundRecord> refunds = const [];
     try {
       refunds = await _refundRepository.getRefunds();
@@ -82,16 +92,28 @@ class FinanceAssistantService {
     );
     try {
       final config = await CloudSyncConfig.load();
-      if (!config.hasSupabase) return localReply;
+      if (!config.hasSupabase) {
+        _lastFallbackReason = 'supabase_not_configured';
+        return localReply;
+      }
       var session = await _sessionStorage.readCloudSession(account.id);
-      if (session == null) return localReply;
+      if (session == null) {
+        _lastFallbackReason = 'no_cloud_session';
+        return localReply;
+      }
       if (session.accessToken.isEmpty && session.refreshToken.isNotEmpty) {
         session = await SupabaseAuthBridge(client: _client)
             .refreshSession(refreshToken: session.refreshToken, config: config);
-        if (session == null) return localReply;
+        if (session == null) {
+          _lastFallbackReason = 'session_refresh_failed';
+          return localReply;
+        }
         await _sessionStorage.writeCloudSession(account.id, session);
       }
-      if (session.accessToken.isEmpty) return localReply;
+      if (session.accessToken.isEmpty) {
+        _lastFallbackReason = 'missing_access_token';
+        return localReply;
+      }
 
       Future<http.Response> send(String token) => _client
           .post(
@@ -138,7 +160,7 @@ class FinanceAssistantService {
                   .toList(),
             }),
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(const Duration(seconds: 30));
       var response = await send(session.accessToken);
       if (response.statusCode == 401 && session.refreshToken.isNotEmpty) {
         final refreshed = await SupabaseAuthBridge(client: _client)
@@ -150,20 +172,54 @@ class FinanceAssistantService {
         }
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
+        _lastFallbackReason = _extractFallbackReason(response);
+        debugPrint(
+          '[FinanceAssistantService] Fallback (${response.statusCode}): $_lastFallbackReason',
+        );
         return localReply;
       }
       final body = jsonDecode(response.body) as Map<String, dynamic>;
       final remoteReply = (body['reply'] as String?)?.trim();
-      _lastReplyWasLiveAi =
+      final source = (body['source'] ?? body['provider']) as String?;
+      final isLive =
           remoteReply != null &&
           remoteReply.isNotEmpty &&
-          const {'gemini', 'openai', 'anthropic'}.contains(body['source']);
-      return remoteReply == null || remoteReply.isEmpty
-          ? localReply
-          : remoteReply;
-    } catch (_) {
+          const {'gemini', 'openai', 'anthropic'}.contains(source);
+      if (isLive) {
+        _lastReplyWasLiveAi = true;
+        _lastProvider = source;
+        _lastModel = body['model'] as String?;
+        _lastFallbackReason = null;
+        return remoteReply;
+      }
+      _lastFallbackReason =
+          (body['fallbackReason'] as String?) ?? 'empty_or_invalid_ai_response';
+      debugPrint(
+        '[FinanceAssistantService] Fallback (non-live body): $_lastFallbackReason',
+      );
+      return localReply;
+    } catch (error) {
+      _lastFallbackReason = 'client_error:${error.runtimeType}';
+      debugPrint('[FinanceAssistantService] Fallback exception: $error');
       return localReply;
     }
+  }
+
+  static String _extractFallbackReason(http.Response response) {
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) {
+        final reason = decoded['fallbackReason'] as String?;
+        if (reason != null && reason.trim().isNotEmpty) {
+          return reason.trim();
+        }
+        final err = decoded['error'] as String?;
+        if (err != null && err.trim().isNotEmpty) {
+          return 'http_${response.statusCode}:${err.trim()}';
+        }
+      }
+    } catch (_) {}
+    return 'http_${response.statusCode}';
   }
 
   static Map<String, dynamic> _contextFor(
@@ -286,23 +342,28 @@ class FinanceAssistantService {
     }
     final requestedAmount = _requestedAmount(query);
     if (query.contains('plan') && requestedAmount != null) {
+      final durationDays = _requestedDurationDays(query);
       final plan = SmartAllocationPlan.calculate(
         amount: requestedAmount,
         monthlyExpenses: snapshot.monthlyExpense,
         riskProfile: AllocationRiskProfile.balanced,
-        timeHorizon: AllocationTimeHorizon.medium,
+        durationDays: durationDays,
+        prioritizeEmergencyBuffer: false,
         goldPricePerGram: marketPrices['goldPerGram'],
         silverPricePerGram: marketPrices['silverPerGram'],
       );
       final goldGrams = plan.approximateGoldGrams;
       final silverGrams = plan.approximateSilverGrams;
-      return '**Illustrative allocation for ${formattedMoney(plan.totalAmount)}**\n'
-          '- Emergency fund / liquid: ${formattedMoney(plan.emergencyFund)}.\n'
-          '- Index funds: ${formattedMoney(plan.indexFunds)}.\n'
-          '- Diversified large-cap stocks: ${formattedMoney(plan.largeCapStocks)}.\n'
-          '- Gold: ${formattedMoney(plan.gold)}${goldGrams == null ? '' : ' (about ${goldGrams.toStringAsFixed(2)} g at ${formattedMoney(marketPrices['goldPerGram']!)}/g)'}.\n'
-          '- Silver: ${formattedMoney(plan.silver)}${silverGrams == null ? '' : ' (about ${silverGrams.toStringAsFixed(2)} g at ${formattedMoney(marketPrices['silverPerGram']!)}/g)'}.\n'
-          '- Educational illustration using a balanced profile and your recorded monthly expenses; verify live prices, bills, fees, and risk before acting.';
+      final horizonNote = durationDays == null
+          ? ''
+          : ' for ${durationDays.round()} day(s)';
+      return '**Illustrative allocation for ${formattedMoney(plan.totalAmount)}$horizonNote**\n'
+          '- Emergency fund / liquid: ${formattedMoney(plan.emergencyFund)} (${plan.percentageOf(plan.emergencyFund).toStringAsFixed(1)}%).\n'
+          '- Index funds: ${formattedMoney(plan.indexFunds)} (${plan.percentageOf(plan.indexFunds).toStringAsFixed(1)}%).\n'
+          '- Diversified large-cap stocks: ${formattedMoney(plan.largeCapStocks)} (${plan.percentageOf(plan.largeCapStocks).toStringAsFixed(1)}%).\n'
+          '- Gold: ${formattedMoney(plan.gold)} (${plan.percentageOf(plan.gold).toStringAsFixed(1)}%)${goldGrams == null ? '' : ' (about ${goldGrams.toStringAsFixed(goldGrams < 0.01 ? 4 : 2)} g at ${formattedMoney(marketPrices['goldPerGram']!)}/g)'}.\n'
+          '- Silver: ${formattedMoney(plan.silver)} (${plan.percentageOf(plan.silver).toStringAsFixed(1)}%)${silverGrams == null ? '' : ' (about ${silverGrams.toStringAsFixed(silverGrams < 0.01 ? 4 : 2)} g at ${formattedMoney(marketPrices['silverPerGram']!)}/g)'}.\n'
+          '- Educational proportional split using a balanced profile; verify live prices, bills, fees, and risk before acting.';
     }
     if ((query.contains('price') || query.contains('rate')) &&
         (query.contains('gold') ||
@@ -507,6 +568,22 @@ class FinanceAssistantService {
       _ => 1.0,
     };
     return value * multiplier;
+  }
+
+  static double? _requestedDurationDays(String query) {
+    final match = RegExp(
+      r'\b(\d+(?:\.\d+)?)\s*(day|days|week|weeks|month|months|year|years|yr|yrs)\b',
+    ).firstMatch(query);
+    if (match == null) return null;
+    final value = double.tryParse(match.group(1)!);
+    if (value == null || !value.isFinite || value <= 0) return null;
+    final unit = match.group(2)!.toLowerCase();
+    return switch (unit) {
+      'day' || 'days' => value,
+      'week' || 'weeks' => value * 7.0,
+      'month' || 'months' => value * 30.4375,
+      _ => value * 365.25,
+    };
   }
 
   static String _monthName(int month) => const [

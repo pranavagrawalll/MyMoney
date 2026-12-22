@@ -193,11 +193,18 @@ void main() {
         expect(target, contains('Illustrative allocation for ₹10,00,000.00'));
         expect(target, contains('Index funds:'));
         final custom = FinanceAssistantService.answerLocally(
-          'Plan my ₹5,000',
+          'Plan my ₹5,000 for 1 week',
           snapshot,
         );
         expect(custom, contains('Illustrative allocation for ₹5,000.00'));
+        expect(custom, contains('7 day(s)'));
         expect(custom, contains('Gold:'));
+        final tiny = FinanceAssistantService.answerLocally(
+          'Plan my ₹1 for 5 years',
+          snapshot,
+        );
+        expect(tiny, contains('Illustrative allocation for ₹1.00'));
+        expect(tiny, contains('Index funds:'));
       },
     );
 

@@ -252,8 +252,25 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
               _buildPersonalizedSuggestions(),
               const SizedBox(height: 16),
               AnimatedSwitcher(
-                duration: MotionTokens.normal,
-                switchInCurve: Curves.easeOutCubic,
+                duration: MotionTokens.resolveDuration(
+                  context,
+                  MotionTokens.normal,
+                ),
+                switchInCurve: MotionTokens.easeOut,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) {
+                  if (MotionTokens.reducedMotion(context)) return child;
+                  return FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.015),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  );
+                },
                 child: _section == _SuggestionSection.save
                     ? _saveSection(key: const ValueKey('save_more_section'))
                     : _growSection(key: const ValueKey('grow_money_section')),

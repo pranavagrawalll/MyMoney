@@ -36,6 +36,8 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
   final List<({bool isUser, String text})> _messages = [];
   bool _thinking = false;
   bool _isLiveAi = false;
+  String? _liveModel;
+  String? _fallbackReason;
 
   static const _prompts = [
     'Analyze my spending',
@@ -88,6 +90,8 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
       _messages.add((isUser: false, text: reply));
       _thinking = false;
       _isLiveAi = assistant.lastReplyWasLiveAi;
+      _liveModel = assistant.lastModel;
+      _fallbackReason = assistant.lastFallbackReason;
     });
     _scrollToEnd();
   }
@@ -118,6 +122,8 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
                 : () => setState(() {
                     _messages.clear();
                     _isLiveAi = false;
+                    _liveModel = null;
+                    _fallbackReason = null;
                   }),
             icon: const Icon(Icons.delete_sweep_outlined),
           ),
@@ -219,22 +225,40 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
     ],
   );
 
-  Widget _statusBadge(ThemeData theme) => Chip(
-    avatar: Icon(
-      _isLiveAi ? Icons.cloud_done_outlined : Icons.phone_android_rounded,
-      size: 16,
-      color: _isLiveAi
-          ? theme.colorScheme.primary
-          : theme.colorScheme.secondary,
-    ),
-    label: Text(_isLiveAi ? 'Live AI' : 'Local Analyzer'),
-    visualDensity: VisualDensity.compact,
-    side: BorderSide(
-      color:
-          (_isLiveAi ? theme.colorScheme.primary : theme.colorScheme.secondary)
-              .withValues(alpha: .35),
-    ),
-  );
+  Widget _statusBadge(ThemeData theme) {
+    final tooltipMessage = _isLiveAi
+        ? 'Connected to Live AI${_liveModel == null ? '' : ' ($_liveModel)'}'
+        : _fallbackReason == null
+        ? 'Using on-device Local Analyzer'
+        : 'Using Local Analyzer (reason: $_fallbackReason)';
+    return Tooltip(
+      message: tooltipMessage,
+      child: AnimatedSwitcher(
+        duration: MotionTokens.resolveDuration(context, MotionTokens.fast),
+        child: Chip(
+          key: ValueKey('assistant_badge_${_isLiveAi ? 'live' : 'local'}'),
+          avatar: Icon(
+            _isLiveAi
+                ? Icons.cloud_done_outlined
+                : Icons.phone_android_rounded,
+            size: 16,
+            color: _isLiveAi
+                ? theme.colorScheme.primary
+                : theme.colorScheme.secondary,
+          ),
+          label: Text(_isLiveAi ? 'Live AI' : 'Local Analyzer'),
+          visualDensity: VisualDensity.compact,
+          side: BorderSide(
+            color:
+                (_isLiveAi
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.secondary)
+                    .withValues(alpha: .35),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _quickPromptChips() => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
@@ -260,100 +284,104 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
     final receivedSurface = theme.brightness == Brightness.dark
         ? theme.colorScheme.surfaceContainerHigh
         : Colors.white;
+    final duration = MotionTokens.resolveDuration(context, MotionTokens.normal);
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-      child: AnimatedSlide(
-        offset: Offset.zero,
-        duration: MotionTokens.normal,
-        curve: Curves.easeOutCubic,
-        child: AnimatedOpacity(
-          opacity: 1,
-          duration: MotionTokens.normal,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 700),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (!isUser) ...[
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2, right: 8),
-                    child: CircleAvatar(
-                      radius: 15,
-                      backgroundColor: emerald.withValues(alpha: .12),
-                      child: const Icon(
-                        Icons.auto_awesome_rounded,
-                        size: 16,
-                        color: emerald,
-                      ),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: duration == Duration.zero ? 1.0 : 0.0, end: 1.0),
+        duration: duration,
+        curve: MotionTokens.easeOut,
+        builder: (context, progress, child) => Opacity(
+          opacity: progress.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(isUser ? (1 - progress) * 12 : -(1 - progress) * 12, (1 - progress) * 8),
+            child: child,
+          ),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 700),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (!isUser) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 2, right: 8),
+                  child: CircleAvatar(
+                    radius: 15,
+                    backgroundColor: emerald.withValues(alpha: .12),
+                    child: const Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 16,
+                      color: emerald,
                     ),
-                  ),
-                ],
-                Flexible(
-                  child: Container(
-                    key: ValueKey(
-                      '${isUser ? 'user' : 'assistant'}-message-bubble',
-                    ),
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 11,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isUser ? emerald : receivedSurface,
-                      border: isUser
-                          ? null
-                          : Border.all(color: emerald.withValues(alpha: .28)),
-                      borderRadius: isUser
-                          ? const BorderRadius.only(
-                              topLeft: Radius.circular(16),
-                              topRight: Radius.circular(16),
-                              bottomLeft: Radius.circular(16),
-                              bottomRight: Radius.circular(5),
-                            )
-                          : BorderRadius.circular(16),
-                    ),
-                    child: isUser
-                        ? Text(
-                            text,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: Colors.white,
-                            ),
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _markdownContent(text),
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: IconButton(
-                                  tooltip: 'Copy reply',
-                                  visualDensity: VisualDensity.compact,
-                                  onPressed: () async {
-                                    await Clipboard.setData(
-                                      ClipboardData(text: text),
-                                    );
-                                    if (!mounted) return;
-                                    ScaffoldMessenger.maybeOf(context)
-                                        ?.showSnackBar(
-                                          const SnackBar(
-                                            content: Text('Reply copied'),
-                                          ),
-                                        );
-                                  },
-                                  icon: const Icon(
-                                    Icons.copy_rounded,
-                                    size: 17,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
                   ),
                 ),
               ],
-            ),
+              Flexible(
+                child: Container(
+                  key: ValueKey(
+                    '${isUser ? 'user' : 'assistant'}-message-bubble',
+                  ),
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isUser ? emerald : receivedSurface,
+                    border: isUser
+                        ? null
+                        : Border.all(color: emerald.withValues(alpha: .28)),
+                    borderRadius: isUser
+                        ? const BorderRadius.only(
+                            topLeft: Radius.circular(16),
+                            topRight: Radius.circular(16),
+                            bottomLeft: Radius.circular(16),
+                            bottomRight: Radius.circular(5),
+                          )
+                        : BorderRadius.circular(16),
+                  ),
+                  child: isUser
+                      ? Text(
+                          text,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: Colors.white,
+                          ),
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _markdownContent(text),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: IconButton(
+                                tooltip: 'Copy reply',
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () async {
+                                  await Clipboard.setData(
+                                    ClipboardData(text: text),
+                                  );
+                                  if (!mounted) return;
+                                  ScaffoldMessenger.maybeOf(context)
+                                      ?.showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Reply copied'),
+                                        ),
+                                      );
+                                },
+                                icon: const Icon(
+                                  Icons.copy_rounded,
+                                  size: 17,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
