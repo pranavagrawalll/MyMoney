@@ -426,13 +426,16 @@ void main() {
         await tester.pump();
         await tester.ensureVisible(find.text('Edit'));
         await tester.tap(find.text('Edit'));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
         expect(find.text('Manage Quick add'), findsOneWidget);
         for (final shortcut in ['Transfer', 'Emergency']) {
           await tester.tap(find.text('Add'));
-          await tester.pumpAndSettle();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
           await tester.tap(find.text(shortcut));
-          await tester.pumpAndSettle();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
         }
         expect(find.text('Transfer'), findsWidgets);
         final preferences = await SharedPreferences.getInstance();
@@ -443,14 +446,17 @@ void main() {
         expect(savedShortcuts, contains('tool_transfer'));
         expect(savedShortcuts, contains('tool_emergency'));
         Navigator.of(tester.element(find.text('Manage Quick add'))).pop();
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
         expect(find.text('Emergency'), findsOneWidget);
         await tester.tap(find.text('Transfer').first);
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
         expect(find.text('Transfer Between Accounts'), findsOneWidget);
         await tester.ensureVisible(find.byIcon(Icons.close).last);
         await tester.tap(find.byIcon(Icons.close).last);
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
 
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
@@ -462,7 +468,7 @@ void main() {
     );
 
     testWidgets(
-      'renders cleanly across all 6 tabs on compact mobile layout (< 750 px)',
+      'renders cleanly across all 5 tabs on compact mobile layout (< 750 px)',
       (WidgetTester tester) async {
         await tester.binding.setSurfaceSize(const Size(390, 844));
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -477,13 +483,12 @@ void main() {
         }
 
         expect(find.byType(NavigationBar), findsOneWidget);
-        expect(find.byType(NavigationDestination), findsNWidgets(6));
+        expect(find.byType(NavigationDestination), findsNWidgets(5));
 
         for (final tab in [
           'Transactions',
           'Analysis',
           'Investment',
-          'Suggestions',
           'More',
           'Home',
         ]) {
@@ -545,7 +550,9 @@ void main() {
 
       await tester.tap(find.widgetWithText(NavigationDestination, 'More'));
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('More Tools'), findsOneWidget);
+      const moreSubtitle =
+          'Organized shortcuts to every MyMoney tool, offer, and setting.';
+      expect(find.text(moreSubtitle), findsOneWidget);
 
       await newsPreferences.setEnabled(true, accountId: accountId);
       await tester.pump();
@@ -553,7 +560,7 @@ void main() {
       var navigationBar = tester.widget<NavigationBar>(
         find.byType(NavigationBar),
       );
-      expect(navigationBar.selectedIndex, 6);
+      expect(navigationBar.selectedIndex, 4);
       expect(
         tester
             .widgetList<NavigationDestination>(
@@ -566,18 +573,16 @@ void main() {
           'Transactions',
           'Analysis',
           'Investment',
-          'Suggestions',
-          'News',
           'More',
         ],
       );
-      expect(find.text('More Tools'), findsOneWidget);
+      expect(find.text(moreSubtitle), findsOneWidget);
 
       await newsPreferences.setEnabled(false, accountId: accountId);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       navigationBar = tester.widget<NavigationBar>(find.byType(NavigationBar));
-      expect(navigationBar.selectedIndex, 5);
+      expect(navigationBar.selectedIndex, 4);
       expect(
         tester
             .widgetList<NavigationDestination>(
@@ -590,11 +595,10 @@ void main() {
           'Transactions',
           'Analysis',
           'Investment',
-          'Suggestions',
           'More',
         ],
       );
-      expect(find.text('More Tools'), findsOneWidget);
+      expect(find.text(moreSubtitle), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());
