@@ -1286,9 +1286,10 @@ class _InvestmentPriceHistorySectionState
                           )
                           .toList(),
                       child: Container(
+                        constraints: const BoxConstraints(minHeight: 40),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 11,
-                          vertical: 9,
+                          horizontal: 12,
+                          vertical: 8,
                         ),
                         decoration: BoxDecoration(
                           border: Border.all(color: theme.colorScheme.outline),
@@ -1310,6 +1311,13 @@ class _InvestmentPriceHistorySectionState
                       ),
                     ),
                     OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                      ),
                       onPressed: _openChartCustomizationDialog,
                       icon: const Icon(Icons.tune_rounded, size: 17),
                       label: Text(
@@ -1319,6 +1327,13 @@ class _InvestmentPriceHistorySectionState
                       ),
                     ),
                     OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                      ),
                       onPressed: _openIndicatorPicker,
                       icon: const Icon(Icons.insights_rounded, size: 18),
                       label: Text(
@@ -1328,7 +1343,10 @@ class _InvestmentPriceHistorySectionState
                       ),
                     ),
                     IconButton(
-                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(
+                        minWidth: 40,
+                        minHeight: 40,
+                      ),
                       tooltip: 'Refresh chart data',
                       onPressed: (_loading || _refreshing)
                           ? null
@@ -1663,30 +1681,39 @@ class _InvestmentPriceHistorySectionState
               ),
               if (selected != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 6),
+                  padding: const EdgeInsets.only(top: 6, right: 48),
                   child: Text(
                     _selectedPointSummary(selected),
+                    softWrap: true,
                     style: theme.textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.w700,
+                      height: 1.35,
                     ),
                   ),
                 ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Wrap(
-                spacing: 6,
-                runSpacing: 6,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   for (final ind in TechnicalIndicator.values)
                     FilterChip(
                       label: Text(
                         ind.shortLabel,
-                        style: const TextStyle(fontSize: 11),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 4,
+                      ),
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
                       selected: _enabledIndicators.contains(ind),
                       selectedColor: _indicatorColor(ind)
                           .withValues(alpha: 0.18),
                       checkmarkColor: _indicatorColor(ind),
-                      visualDensity: VisualDensity.compact,
                       onSelected: (value) {
                         setState(() {
                           if (value) {

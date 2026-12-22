@@ -6,6 +6,8 @@ import 'package:mymoney/features/offers/widgets/student_offers_screen.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/dashboard_layouts/dashboard_shared_widgets.dart';
+import 'package:mymoney/widgets/market_charts/market_price_painters.dart';
+import 'package:mymoney/widgets/undo_delete_toast.dart';
 
 DashboardViewData _makeData(List<Transaction> txs) => DashboardViewData(
   palette: ThemeController.builtInPresets['Emerald Green']!,
@@ -171,6 +173,109 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Card Offers & Points Optimizer'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Undo snackbar platform-aware shortcut & MarketBarChartPainter', () {
+    test('returns null on Android/Web and command-Z on native macOS', () {
+      expect(
+        UndoDeleteBanner.shortcutHintForPlatform(
+          platform: TargetPlatform.android,
+          isWeb: false,
+        ),
+        isNull,
+      );
+      expect(
+        UndoDeleteBanner.shortcutHintForPlatform(
+          platform: TargetPlatform.macOS,
+          isWeb: true,
+        ),
+        isNull,
+      );
+      expect(
+        UndoDeleteBanner.shortcutHintForPlatform(
+          platform: TargetPlatform.android,
+          isWeb: true,
+        ),
+        isNull,
+      );
+      expect(
+        UndoDeleteBanner.shortcutHintForPlatform(
+          platform: TargetPlatform.macOS,
+          isWeb: false,
+        ),
+        '⌘Z',
+      );
+    });
+
+    testWidgets('renders Undo button clearly at 360px without Ctrl+Z', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      var undone = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Stack(
+              children: [
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 92,
+                  child: Center(
+                    child: UndoDeleteBanner(
+                      message: '"Travel" deleted',
+                      accentColor: const Color(0xFF064635),
+                      shortcutHintOverride: '',
+                      onUndo: () => undone = true,
+                      onTimeout: () {},
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('Undo'), findsOneWidget);
+      expect(find.textContaining('Ctrl+Z'), findsNothing);
+      await tester.tap(find.text('Undo'));
+      expect(undone, isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('MarketBarChartPainter renders 1, 2, and 6 bars cleanly', (
+      tester,
+    ) async {
+      for (final values in [
+        <double>[100.0],
+        <double>[95.0, 105.0],
+        <double>[90.0, 100.0, 102.0, 98.0, 110.0, 105.0],
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 320,
+                height: 150,
+                child: CustomPaint(
+                  painter: MarketBarChartPainter(
+                    values: values,
+                    average: 100,
+                    gridColor: Colors.grey.shade300,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+      }
     });
   });
 }

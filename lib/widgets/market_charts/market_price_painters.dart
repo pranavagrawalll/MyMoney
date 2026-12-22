@@ -1003,43 +1003,70 @@ class MarketBarChartPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (values.isEmpty) return;
-    for (var i = 1; i <= 3; i++) {
-      final y = size.height * i / 4;
+    const topPad = 14.0;
+    const bottomPad = 4.0;
+    final usableHeight = math.max(1.0, size.height - topPad - bottomPad);
+    final baselineY = size.height - bottomPad;
+
+    for (var i = 0; i <= 3; i++) {
+      final y = topPad + usableHeight * i / 3;
       canvas.drawLine(
         Offset(0, y),
         Offset(size.width, y),
-        Paint()..color = gridColor,
+        Paint()..color = gridColor.withValues(alpha: 0.65),
       );
     }
+
     final maxValue = values.reduce(math.max);
     final slot = size.width / values.length;
+    final barWidth = math.min(34.0, math.max(6.0, slot * 0.62)).toDouble();
     final prog = revealProgress.clamp(0.0, 1.0);
+
+    if (maxValue > 0 && average.isFinite && average > 0) {
+      final avgY = (baselineY - (average / maxValue).clamp(0.0, 1.0) * usableHeight)
+          .clamp(topPad, baselineY);
+      final dashPaint = Paint()
+        ..color = Colors.blueGrey.withValues(alpha: 0.55)
+        ..strokeWidth = 1.0;
+      for (double x = 0; x < size.width; x += 8) {
+        canvas.drawLine(
+          Offset(x, avgY),
+          Offset(math.min(x + 4.5, size.width), avgY),
+          dashPaint,
+        );
+      }
+    }
+
     for (var i = 0; i < values.length; i++) {
       final barProg = ChartMath.staggeredBarProgress(prog, i, values.length);
       final height = maxValue <= 0
           ? 0.0
-          : (values[i] / maxValue).clamp(0.0, 1.0) *
-                (size.height - 8) *
-                barProg;
+          : (values[i] / maxValue).clamp(0.0, 1.0) * usableHeight * barProg;
+      final clampedHeight = math.max(3.0, height);
+      final barLeft = i * slot + (slot - barWidth) / 2;
       final rect = Rect.fromLTWH(
-        i * slot + slot * .15,
-        size.height - math.max(2.0, height),
-        math.min(36.0, math.max(2.0, slot * .7)).toDouble(),
-        math.max(2.0, height),
+        barLeft,
+        baselineY - clampedHeight,
+        barWidth,
+        clampedHeight,
       );
       canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(3)),
+        RRect.fromRectAndCorners(
+          rect,
+          topLeft: const Radius.circular(5),
+          topRight: const Radius.circular(5),
+        ),
         Paint()
           ..color =
               (values[i] >= average
                       ? Colors.green.shade700
                       : Colors.red.shade700)
-                  .withValues(alpha: selectedIndex == i ? 1 : .78),
+                  .withValues(alpha: selectedIndex == i ? 1 : .82),
       );
       if (selectedIndex == i) {
         canvas.drawLine(
-          Offset(rect.center.dx, 0),
-          Offset(rect.center.dx, size.height),
+          Offset(rect.center.dx, topPad),
+          Offset(rect.center.dx, baselineY),
           Paint()
             ..color = values[i] >= average
                 ? Colors.green.shade700
