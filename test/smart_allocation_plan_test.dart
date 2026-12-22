@@ -7,9 +7,12 @@ import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 
 void main() {
-  test('planner calculates exact positive and comma-formatted amounts', () {
+  test('every amount from ₹1 gives non-zero proportional split by default', () {
     final inputs = <String, double>{
+      '₹1': 1,
+      '₹10': 10,
       '₹100': 100,
+      '₹500': 500,
       '₹5,000': 5000,
       '99,999': 99999,
       '10,00,000': 1000000,
@@ -21,14 +24,17 @@ void main() {
       expect(parsed, entry.value, reason: 'Failed to parse ${entry.key}');
       final plan = SmartAllocationPlan.calculate(
         amount: parsed!,
-        monthlyExpenses: 0,
-        riskProfile: AllocationRiskProfile.balanced,
-        timeHorizon: AllocationTimeHorizon.medium,
+        monthlyExpenses: 50000, // Large expense should NOT zero out buckets by default.
+        riskProfile: AllocationRiskProfile.growth,
+        durationDays: 365.25 * 2,
         goldPricePerGram: 7200,
         silverPricePerGram: 90,
       );
       expect(plan.totalAmount, entry.value);
       expect(plan.allocatedTotal, closeTo(entry.value, 0.000001));
+      expect(plan.emergencyFund, greaterThan(0));
+      expect(plan.indexFunds, greaterThan(0));
+      expect(plan.largeCapStocks, greaterThan(0));
       expect(plan.gold, greaterThan(0));
       expect(plan.silver, greaterThan(0));
       expect(plan.approximateGoldGrams, greaterThan(0));
@@ -42,13 +48,59 @@ void main() {
     expect(CurrencyFormatter.format(1000000, decimals: 2), '₹10,00,000.00');
   });
 
-  testWidgets('planner refreshes its Indian-formatted summary on edits', (
+  test('prioritizeEmergencyBuffer toggle reserves buffer first when enabled', () {
+    final plan = SmartAllocationPlan.calculate(
+      amount: 100,
+      monthlyExpenses: 25000,
+      riskProfile: AllocationRiskProfile.growth,
+      durationDays: 365,
+      prioritizeEmergencyBuffer: true,
+    );
+    expect(plan.emergencyFund, 100);
+    expect(plan.indexFunds, 0);
+    expect(plan.gold, 0);
+  });
+
+  test('custom durations smoothly shift allocation weights', () {
+    final oneWeek = SmartAllocationPlan.calculate(
+      amount: 10000,
+      monthlyExpenses: 0,
+      riskProfile: AllocationRiskProfile.balanced,
+      durationDays: 7,
+    );
+    final oneMonth = SmartAllocationPlan.calculate(
+      amount: 10000,
+      monthlyExpenses: 0,
+      riskProfile: AllocationRiskProfile.balanced,
+      durationDays: 30.4375,
+    );
+    final fiveYears = SmartAllocationPlan.calculate(
+      amount: 10000,
+      monthlyExpenses: 0,
+      riskProfile: AllocationRiskProfile.balanced,
+      durationDays: 365.25 * 5,
+    );
+    final tenYears = SmartAllocationPlan.calculate(
+      amount: 10000,
+      monthlyExpenses: 0,
+      riskProfile: AllocationRiskProfile.balanced,
+      durationDays: 365.25 * 10,
+    );
+
+    expect(oneWeek.emergencyFund, greaterThan(oneMonth.emergencyFund));
+    expect(oneMonth.emergencyFund, greaterThan(fiveYears.emergencyFund));
+    expect(fiveYears.emergencyFund, greaterThan(tenYears.emergencyFund));
+    expect(tenYears.indexFunds, greaterThan(fiveYears.indexFunds));
+    expect(fiveYears.indexFunds, greaterThan(oneWeek.indexFunds));
+  });
+
+  testWidgets('planner supports ₹1, Indian formatting, custom durations, and buffer toggle', (
     tester,
   ) async {
     final palette = ThemeController.builtInPresets['Emerald Green']!;
     final snapshot = FinanceSuggestionSnapshot(
-      monthlyIncome: 0,
-      monthlyExpense: 0,
+      monthlyIncome: 112200,
+      monthlyExpense: 50000,
       remainingBalance: 100,
       categorySpending: const {},
       budget: null,
@@ -70,9 +122,10 @@ void main() {
       ),
     );
 
-    final amountField = find.byType(TextField).first;
+    final amountField = find.byKey(const ValueKey('allocation_amount_field'));
     expect(tester.widget<TextField>(amountField).controller!.text, '100');
     for (final entry in <String, String>{
+      '₹1': '₹1.00',
       '₹100': '₹100.00',
       '₹5,000': '₹5,000.00',
       '99,999': '₹99,999.00',
@@ -85,6 +138,23 @@ void main() {
         findsOneWidget,
       );
     }
+
+    // Tap custom duration quick presets.
+    for (final preset in ['1 week', '1 month', '5 years']) {
+      await tester.tap(find.byKey(ValueKey('duration_preset_$preset')));
+      await tester.pump();
+      expect(find.textContaining(preset), findsWidgets);
+    }
+
+    // Enable emergency buffer priority switch on ₹100 with ₹50,000 expense.
+    await tester.enterText(amountField, '100');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('prioritize_emergency_switch')));
+    await tester.pump();
+    expect(
+      find.textContaining('Emergency buffer priority absorbed the full'),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 }

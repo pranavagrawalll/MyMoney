@@ -4,6 +4,34 @@ enum AllocationRiskProfile { conservative, balanced, growth }
 
 enum AllocationTimeHorizon { short, medium, long }
 
+enum AllocationDurationUnit { days, weeks, months, years }
+
+extension AllocationDurationUnitX on AllocationDurationUnit {
+  String get label => switch (this) {
+    AllocationDurationUnit.days => 'Days',
+    AllocationDurationUnit.weeks => 'Weeks',
+    AllocationDurationUnit.months => 'Months',
+    AllocationDurationUnit.years => 'Years',
+  };
+
+  String singularOrPlural(double value) {
+    final isOne = (value - 1).abs() < 0.0001;
+    return switch (this) {
+      AllocationDurationUnit.days => isOne ? 'day' : 'days',
+      AllocationDurationUnit.weeks => isOne ? 'week' : 'weeks',
+      AllocationDurationUnit.months => isOne ? 'month' : 'months',
+      AllocationDurationUnit.years => isOne ? 'year' : 'years',
+    };
+  }
+
+  double get daysPerUnit => switch (this) {
+    AllocationDurationUnit.days => 1.0,
+    AllocationDurationUnit.weeks => 7.0,
+    AllocationDurationUnit.months => 30.4375,
+    AllocationDurationUnit.years => 365.25,
+  };
+}
+
 class SmartAllocationPlan {
   final double totalAmount;
   final double emergencyFund;
@@ -12,6 +40,8 @@ class SmartAllocationPlan {
   final double silver;
   final double largeCapStocks;
   final int emergencyMonths;
+  final double durationDays;
+  final bool prioritizedEmergencyBuffer;
   final double? goldPricePerGram;
   final double? silverPricePerGram;
 
@@ -23,6 +53,8 @@ class SmartAllocationPlan {
     required this.silver,
     required this.largeCapStocks,
     required this.emergencyMonths,
+    required this.durationDays,
+    required this.prioritizedEmergencyBuffer,
     required this.goldPricePerGram,
     required this.silverPricePerGram,
   });
@@ -31,7 +63,9 @@ class SmartAllocationPlan {
     required double amount,
     required double monthlyExpenses,
     required AllocationRiskProfile riskProfile,
-    required AllocationTimeHorizon timeHorizon,
+    AllocationTimeHorizon timeHorizon = AllocationTimeHorizon.medium,
+    double? durationDays,
+    bool prioritizeEmergencyBuffer = false,
     double? goldPricePerGram,
     double? silverPricePerGram,
   }) {
@@ -44,48 +78,103 @@ class SmartAllocationPlan {
       AllocationRiskProfile.balanced => 4,
       AllocationRiskProfile.growth => 3,
     };
-    final emergency = (expenses * emergencyMonths).clamp(0.0, total);
-    final investable = total - emergency;
 
-    final baseEquityWeight = switch (riskProfile) {
-      AllocationRiskProfile.conservative => 0.40,
-      AllocationRiskProfile.balanced => 0.65,
-      AllocationRiskProfile.growth => 0.80,
+    final effectiveDays = durationDays != null && durationDays.isFinite && durationDays > 0
+        ? durationDays.clamp(1.0, 36525.0)
+        : switch (timeHorizon) {
+            AllocationTimeHorizon.short => 365.0,
+            AllocationTimeHorizon.medium => 365.25 * 3,
+            AllocationTimeHorizon.long => 365.25 * 7,
+          };
+
+    // Smooth continuous horizon factor: 0.0 (1 day) -> 1.0 (10+ years).
+    // Uses logarithmic scaling across days so 1 week vs 1 month vs 1 year vs 5 years
+    // all produce meaningful, distinct weight adjustments.
+    final durationYears = effectiveDays / 365.25;
+    final shortTermFactor = (1.0 - (durationYears / 5.0)).clamp(0.0, 1.0);
+    final longTermFactor = ((durationYears - 1.0) / 9.0).clamp(0.0, 1.0);
+
+    // Proportional baseline weights (always non-zero for every bucket).
+    final baseEmergencyWeight = switch (riskProfile) {
+      AllocationRiskProfile.conservative => 0.34,
+      AllocationRiskProfile.balanced => 0.20,
+      AllocationRiskProfile.growth => 0.12,
     };
-    final horizonAdjustment = switch (timeHorizon) {
-      AllocationTimeHorizon.short => -0.15,
-      AllocationTimeHorizon.medium => 0.0,
-      AllocationTimeHorizon.long => 0.10,
+    final baseIndexWeight = switch (riskProfile) {
+      AllocationRiskProfile.conservative => 0.26,
+      AllocationRiskProfile.balanced => 0.36,
+      AllocationRiskProfile.growth => 0.40,
     };
-    final equityWeight = (baseEquityWeight + horizonAdjustment).clamp(
-      0.25,
-      0.85,
-    );
+    final baseLargeCapWeight = switch (riskProfile) {
+      AllocationRiskProfile.conservative => 0.14,
+      AllocationRiskProfile.balanced => 0.22,
+      AllocationRiskProfile.growth => 0.28,
+    };
     final baseGoldWeight = switch (riskProfile) {
-      AllocationRiskProfile.conservative => 0.20,
+      AllocationRiskProfile.conservative => 0.18,
       AllocationRiskProfile.balanced => 0.15,
-      AllocationRiskProfile.growth => 0.10,
+      AllocationRiskProfile.growth => 0.13,
     };
+    final baseSilverWeight = switch (riskProfile) {
+      AllocationRiskProfile.conservative => 0.08,
+      AllocationRiskProfile.balanced => 0.07,
+      AllocationRiskProfile.growth => 0.07,
+    };
+
+    // Adjust smoothly by exact custom duration in days.
+    final emergencyWeight =
+        (baseEmergencyWeight + shortTermFactor * 0.22 - longTermFactor * 0.07)
+            .clamp(0.05, 0.62);
+    final indexWeight =
+        (baseIndexWeight - shortTermFactor * 0.10 + longTermFactor * 0.08)
+            .clamp(0.08, 0.50);
+    final largeCapWeight =
+        (baseLargeCapWeight - shortTermFactor * 0.09 + longTermFactor * 0.06)
+            .clamp(0.05, 0.38);
     final goldWeight =
-        (baseGoldWeight +
-                switch (timeHorizon) {
-                  AllocationTimeHorizon.short => 0.05,
-                  AllocationTimeHorizon.medium => 0.0,
-                  AllocationTimeHorizon.long => -0.03,
-                })
-            .clamp(0.05, 0.30);
-    const silverWeight = 0.05;
-    final totalMixWeight = equityWeight + goldWeight + silverWeight;
-    final equity = investable * (equityWeight / totalMixWeight);
+        (baseGoldWeight + shortTermFactor * 0.04 - longTermFactor * 0.02)
+            .clamp(0.06, 0.28);
+    final silverWeight =
+        (baseSilverWeight - shortTermFactor * 0.02 + longTermFactor * 0.01)
+            .clamp(0.03, 0.12);
+
+    if (prioritizeEmergencyBuffer && expenses > 0) {
+      final emergency = (expenses * emergencyMonths).clamp(0.0, total);
+      final investable = total - emergency;
+      final investWeightSum =
+          indexWeight + largeCapWeight + goldWeight + silverWeight;
+      return SmartAllocationPlan(
+        totalAmount: total,
+        emergencyFund: emergency,
+        indexFunds: investable * (indexWeight / investWeightSum),
+        largeCapStocks: investable * (largeCapWeight / investWeightSum),
+        gold: investable * (goldWeight / investWeightSum),
+        silver: investable * (silverWeight / investWeightSum),
+        emergencyMonths: emergencyMonths,
+        durationDays: effectiveDays,
+        prioritizedEmergencyBuffer: true,
+        goldPricePerGram: _validPrice(goldPricePerGram),
+        silverPricePerGram: _validPrice(silverPricePerGram),
+      );
+    }
+
+    final totalWeight =
+        emergencyWeight +
+        indexWeight +
+        largeCapWeight +
+        goldWeight +
+        silverWeight;
 
     return SmartAllocationPlan(
       totalAmount: total,
-      emergencyFund: emergency,
-      indexFunds: equity * 0.65,
-      gold: investable * (goldWeight / totalMixWeight),
-      silver: investable * (silverWeight / totalMixWeight),
-      largeCapStocks: equity * 0.35,
+      emergencyFund: total * (emergencyWeight / totalWeight),
+      indexFunds: total * (indexWeight / totalWeight),
+      largeCapStocks: total * (largeCapWeight / totalWeight),
+      gold: total * (goldWeight / totalWeight),
+      silver: total * (silverWeight / totalWeight),
       emergencyMonths: emergencyMonths,
+      durationDays: effectiveDays,
+      prioritizedEmergencyBuffer: false,
       goldPricePerGram: _validPrice(goldPricePerGram),
       silverPricePerGram: _validPrice(silverPricePerGram),
     );
@@ -95,6 +184,12 @@ class SmartAllocationPlan {
     final normalized = input.replaceAll(RegExp(r'[₹,\s]'), '');
     final amount = double.tryParse(normalized);
     return amount != null && amount.isFinite ? amount : null;
+  }
+
+  static double? parseDurationValue(String input) {
+    final normalized = input.replaceAll(RegExp(r'[,\s]'), '');
+    final value = double.tryParse(normalized);
+    return value != null && value.isFinite && value > 0 ? value : null;
   }
 
   double get allocatedTotal =>
