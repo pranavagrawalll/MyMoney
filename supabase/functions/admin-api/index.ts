@@ -22,17 +22,94 @@ const dbTables: Record<string, { columns: string; order?: string; writable: stri
   },
 };
 
+class AdminApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+let publicTablesCache: { expiresAt: number; tables: Array<{ name: string; columns: string[] }> } | null = null;
+
+function databaseError(error: unknown): AdminApiError {
+  const value = isRecord(error) ? error : {};
+  const code = typeof value.code === "string" ? value.code : "";
+  const message = typeof value.message === "string" ? value.message : String(error);
+  const details = typeof value.details === "string" ? value.details : "";
+  const hint = typeof value.hint === "string" ? value.hint : "";
+  const status = typeof value.status === "number" ? value.status :
+    code === "42501" ? 403 : code === "42P01" || code === "PGRST205" ? 404 :
+    code === "42703" || code === "PGRST204" ? 400 : code === "PGRST116" ? 406 : 500;
+  return new AdminApiError(
+    [message, code && `code ${code}`, details && `details: ${details}`, hint && `hint: ${hint}`]
+      .filter(Boolean).join(" · "),
+    status,
+  );
+}
+
+async function postgrestResponseError(response: Response, fallback: string): Promise<AdminApiError> {
+  const body = await response.text();
+  let payload: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = JSON.parse(body);
+    if (isRecord(parsed)) payload = parsed;
+  } catch (_) {
+    // Keep a plain-text PostgREST or proxy error readable.
+  }
+  const message = typeof payload.message === "string" ? payload.message :
+    typeof payload.error === "string" ? payload.error : body || `${fallback}: ${response.statusText}`;
+  const detail = [
+    typeof payload.code === "string" && `code ${payload.code}`,
+    typeof payload.details === "string" && `details: ${payload.details}`,
+    typeof payload.hint === "string" && `hint: ${payload.hint}`,
+  ].filter(Boolean).join(" · ");
+  return new AdminApiError(detail ? `${message} · ${detail}` : message, response.status);
+}
+
+async function listPublicTables(): Promise<Array<{ name: string; columns: string[] }>> {
+  if (publicTablesCache && publicTablesCache.expiresAt > Date.now()) return publicTablesCache.tables;
+
+  const response = await fetch(`${supabaseUrl}/rest/v1/`, {
+    headers: {
+      apikey: serviceRoleKey,
+      Authorization: `Bearer ${serviceRoleKey}`,
+      Accept: "application/openapi+json",
+      "Accept-Profile": "public",
+    },
+  });
+  if (!response.ok) throw await postgrestResponseError(response, "Could not list public tables");
+  const spec: unknown = await response.json();
+  if (!isRecord(spec) || !isRecord(spec.paths) || !isRecord(spec.definitions)) {
+    throw new AdminApiError("PostgREST returned an invalid public schema description", 502);
+  }
+
+  const tables = Object.entries(spec.paths).flatMap(([path, operations]) => {
+    const name = path.replace(/^\//, "");
+    if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name) || !isRecord(operations) || !operations.get) return [];
+    const definition = spec.definitions[name];
+    const properties = isRecord(definition) && isRecord(definition.properties) ? definition.properties : {};
+    return [{ name, columns: Object.keys(properties) }];
+  }).sort((left, right) => left.name.localeCompare(right.name));
+
+  publicTablesCache = { expiresAt: Date.now() + 60_000, tables };
+  return tables;
+}
+
 function corsHeaders(origin: string | null): Headers {
   const headers = new Headers({
-    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
     "Cache-Control": "no-store",
     "Vary": "Origin",
   });
-  if (origin && allowedOrigins.has(origin)) {
-    headers.set("Access-Control-Allow-Origin", origin);
+  if (origin && isAllowedOrigin(origin)) {
+    headers.set("Access-Control-Allow-Origin", allowedOrigins.has("*") ? "*" : origin);
   }
   return headers;
+}
+
+function isAllowedOrigin(origin: string): boolean {
+  return allowedOrigins.has("*") || allowedOrigins.has(origin) ||
+    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 }
 
 function jsonResponse(status: number, body: unknown, headers: Headers): Response {
@@ -41,7 +118,9 @@ function jsonResponse(status: number, body: unknown, headers: Headers): Response
 }
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Request failed";
+  if (error instanceof Error) return error.message;
+  if (isRecord(error) && typeof error.message === "string") return error.message;
+  return String(error);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -125,11 +204,14 @@ async function handleAction(
     delete_feedback: "feedback",
     list_users: "users",
     set_user_active_status: "users",
+    delete_user: "users",
+    list_public_tables: "database",
     query_table_safe: "database",
     update_row_safe: "database",
   };
   const superAdminActions = new Set([
-    "list_admins", "upsert_admin", "remove_admin", "get_monitoring_overview",
+    "list_admins", "upsert_admin", "remove_admin", "send_admin_password_reset", "get_monitoring_overview",
+    "list_storage_buckets", "list_storage_objects",
   ]);
   const required = requiredPermission[action];
   if (required) requirePermission(required);
@@ -209,7 +291,7 @@ async function handleAction(
     }
     case "list_users": {
       const search = typeof params.search === "string" ? params.search.trim().toLowerCase() : "";
-      return (await allAuthUsers(service)).filter((entry) => !search ||
+      const users = (await allAuthUsers(service)).filter((entry) => !search ||
         (entry.email ?? "").toLowerCase().includes(search) || entry.id.includes(search))
         .map((entry) => ({
           id: entry.id,
@@ -218,14 +300,31 @@ async function handleAction(
           last_sign_in_at: entry.last_sign_in_at,
           banned_until: entry.banned_until,
           is_active: !entry.banned_until || new Date(entry.banned_until).getTime() <= Date.now(),
-        })).slice(0, 200);
+          is_super_admin: false,
+        }));
+      const { data: adminRoles, error: rolesError } = await service.from("admin_roles")
+        .select("user_id,is_super_admin");
+      if (rolesError) throw rolesError;
+      const superAdmins = new Set((adminRoles ?? []).filter((row) => row.is_super_admin).map((row) => row.user_id));
+      for (const entry of users) entry.is_super_admin = superAdmins.has(entry.id);
+      const active = users.filter((entry) => entry.is_active).length;
+      return {
+        users: users.slice(0, 500),
+        counts: { all: users.length, active, suspended: users.length - active },
+        truncated: users.length > 500,
+      };
     }
     case "set_user_active_status": {
       const id = String(params.id ?? "");
       const active = params.active;
       if (!id || typeof active !== "boolean") throw new Error("User id and active status are required");
+      const { data: adminRole, error: roleLookupError } = await service.from("admin_roles")
+        .select("is_super_admin").eq("user_id", id).maybeSingle();
+      if (roleLookupError) throw roleLookupError;
+      if (adminRole?.is_super_admin) throw new AdminApiError("The Super Admin account is locked", 403);
       const { data: before } = await service.auth.admin.getUserById(id);
       if (!before.user) throw new Error("User not found");
+      if (id === user.id) throw new AdminApiError("You cannot suspend your own signed-in admin account", 403);
       const { data, error } = await service.auth.admin.updateUserById(id, {
         ban_duration: active ? "none" : "876000h",
       });
@@ -233,6 +332,23 @@ async function handleAction(
       await logAudit(service, user, action, "auth.users", id,
         { banned_until: before.user.banned_until }, { banned_until: data.user.banned_until });
       return { id, is_active: active };
+    }
+    case "delete_user": {
+      const id = String(params.id ?? "");
+      if (!id) throw new Error("User id is required");
+      if (id === user.id) throw new AdminApiError("You cannot delete your own signed-in admin account", 403);
+      const { data: targetRole, error: roleLookupError } = await service.from("admin_roles")
+        .select("is_super_admin,email").eq("user_id", id).maybeSingle();
+      if (roleLookupError) throw roleLookupError;
+      if (targetRole?.is_super_admin) throw new AdminApiError("The Super Admin account is locked", 403);
+      const { data: target, error: userLookupError } = await service.auth.admin.getUserById(id);
+      if (userLookupError) throw userLookupError;
+      if (!target.user) throw new Error("User not found");
+      const { error } = await service.auth.admin.deleteUser(id);
+      if (error) throw error;
+      await logAudit(service, user, action, "auth.users", id,
+        { email: target.user.email, created_at: target.user.created_at }, null);
+      return { id, deleted: true };
     }
     case "get_app_config": {
       const { data, error } = await service.from("app_config").select("*").order("key");
@@ -250,6 +366,17 @@ async function handleAction(
         maintenance_message: "website",
         finance_news_enabled: "features",
         market_watch_enabled: "features",
+        suggestions_enabled: "features",
+        ai_chatbot_enabled: "features",
+        budget_planner_enabled: "features",
+        refund_tracker_enabled: "features",
+        autopay_reminders_enabled: "features",
+        bank_import_enabled: "features",
+        sms_autodetect_enabled: "features",
+        emergency_payments_enabled: "features",
+        calendar_view_enabled: "features",
+        investments_enabled: "features",
+        cloud_sync_enabled: "features",
       };
       const permission = requiredForKey[key];
       if (!permission || !has(permission)) throw new Error("Forbidden or unsupported app config key");
@@ -328,6 +455,23 @@ async function handleAction(
       await logAudit(service, user, action, "admin_roles", id, oldRow, null);
       return { removed: true };
     }
+    case "send_admin_password_reset": {
+      const id = String(params.user_id ?? "");
+      if (!id) throw new Error("Admin user id is required");
+      if (id === user.id) throw new AdminApiError("Use Change Password to update your own password", 403);
+      const { data: targetRole, error: roleError } = await service.from("admin_roles")
+        .select("email,is_super_admin").eq("user_id", id).maybeSingle();
+      if (roleError) throw roleError;
+      if (!targetRole) throw new Error("Sub-admin not found");
+      if (targetRole.is_super_admin) throw new AdminApiError("The Super Admin account is locked", 403);
+      const { error } = await userClient.auth.resetPasswordForEmail(targetRole.email, {
+        redirectTo: Deno.env.get("ADMIN_PASSWORD_RESET_REDIRECT_URL") ?? undefined,
+      });
+      if (error) throw error;
+      await logAudit(service, user, action, "admin_roles", id,
+        { email: targetRole.email }, { reset_email_sent: true });
+      return { sent: true };
+    }
     case "get_monitoring_overview": {
       const since = new Date(Date.now() - 86_400_000).toISOString();
       const [
@@ -372,15 +516,68 @@ async function handleAction(
     }
     case "query_table_safe": {
       const table = String(params.table ?? "");
-      const rule = dbTables[table];
-      if (!rule) throw new Error("Table is not allow-listed");
+      const tables = await listPublicTables();
+      const metadata = tables.find((entry) => entry.name === table);
+      if (!metadata) throw new AdminApiError("Table is not an accessible public table", 404);
+      const rule = dbTables[table] ?? { columns: "*", order: undefined, writable: [] };
       const offset = Number.isInteger(params.offset) ? Math.max(0, Number(params.offset)) : 0;
       const limit = Number.isInteger(params.limit) ? Math.min(100, Math.max(1, Number(params.limit))) : 50;
-      let query = service.from(table).select(rule.columns).range(offset, offset + limit - 1);
-      if (rule.order) query = query.order(rule.order, { ascending: false });
-      const { data, error } = await query;
+      const orderColumn = rule.order ?? (metadata.columns.includes("created_at") ? "created_at" :
+        metadata.columns.includes("updated_at") ? "updated_at" : metadata.columns.includes("id") ? "id" : undefined);
+      const query = new URLSearchParams({ select: "*", offset: String(offset), limit: String(limit + 1) });
+      if (orderColumn) query.set("order", `${orderColumn}.desc`);
+      const response = await fetch(`${supabaseUrl}/rest/v1/${encodeURIComponent(table)}?${query}`, {
+        headers: {
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+          Accept: "application/json",
+          "Accept-Profile": "public",
+        },
+      });
+      if (!response.ok) throw await postgrestResponseError(response, `Could not read table ${table}`);
+      const rows: unknown = await response.json();
+      if (!Array.isArray(rows)) throw new AdminApiError(`Unexpected response while reading table ${table}`, 502);
+      const columns = metadata.columns.length ? metadata.columns : rows.length && isRecord(rows[0]) ? Object.keys(rows[0]) : [];
+      return { table, columns, rows: rows.slice(0, limit), offset, limit, has_more: rows.length > limit };
+    }
+    case "list_storage_buckets": {
+      requireSuperAdmin();
+      const { data, error } = await service.storage.listBuckets();
       if (error) throw error;
-      return { table, rows: data ?? [], offset, limit };
+      return (data ?? []).map((bucket) => ({
+        id: bucket.id,
+        name: bucket.name,
+        public: bucket.public,
+        file_size_limit: bucket.file_size_limit,
+        allowed_mime_types: bucket.allowed_mime_types,
+        created_at: bucket.created_at,
+        updated_at: bucket.updated_at,
+      }));
+    }
+    case "list_storage_objects": {
+      requireSuperAdmin();
+      const bucket = String(params.bucket ?? "");
+      const path = typeof params.path === "string" ? params.path.trim().replace(/^\/+|\/+$/g, "") : "";
+      if (!bucket || bucket.length > 100 || path.length > 1024 || path.split("/").includes("..")) {
+        throw new Error("A valid storage bucket and path are required");
+      }
+      const offset = Number.isInteger(params.offset) ? Math.max(0, Number(params.offset)) : 0;
+      const limit = Number.isInteger(params.limit) ? Math.min(100, Math.max(1, Number(params.limit))) : 100;
+      const { data, error } = await service.storage.from(bucket).list(path, {
+        limit: limit + 1,
+        offset,
+        sortBy: { column: "name", order: "asc" },
+      });
+      if (error) throw error;
+      const objects = data ?? [];
+      return {
+        bucket,
+        path,
+        objects: objects.slice(0, limit),
+        offset,
+        limit,
+        has_more: objects.length > limit,
+      };
     }
     case "update_row_safe": {
       const table = String(params.table ?? "");
@@ -396,12 +593,15 @@ async function handleAction(
         throw new Error("Invalid feedback status");
       }
       const { data: oldRow, error: readError } = await service.from(table).select(rule.columns).eq("id", id).maybeSingle();
-      if (readError) throw readError;
+      if (readError) throw databaseError(readError);
       if (!oldRow) throw new Error("Row not found");
       const { data, error } = await service.from(table).update(values).eq("id", id).select(rule.columns).single();
-      if (error) throw error;
+      if (error) throw databaseError(error);
       await logAudit(service, user, action, table, id, oldRow, data);
       return data;
+    }
+    case "list_public_tables": {
+      return await listPublicTables();
     }
     default:
       throw new Error("Unknown admin action");
@@ -411,8 +611,8 @@ async function handleAction(
 Deno.serve(async (request) => {
   const origin = request.headers.get("origin");
   const cors = corsHeaders(origin);
-  if (origin && !allowedOrigins.has(origin)) return jsonResponse(403, { error: "Origin not allowed" }, cors);
-  if (request.method === "OPTIONS") return new Response(null, { headers: cors });
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  if (origin && !isAllowedOrigin(origin)) return jsonResponse(403, { error: "Origin not allowed" }, cors);
   if (request.method !== "POST") return jsonResponse(405, { error: "Method not allowed" }, cors);
   if (!supabaseUrl || !anonKey || !serviceRoleKey) {
     return jsonResponse(500, { error: "Admin API is not configured" }, cors);
@@ -443,7 +643,10 @@ Deno.serve(async (request) => {
     if (!isRecord(body) || typeof body.action !== "string") return jsonResponse(400, { error: "An action is required" }, cors);
     const action = body.action;
     const params = isRecord(body.params) ? body.params : {};
-    const superAdminActions = new Set(["list_admins", "upsert_admin", "remove_admin", "get_monitoring_overview"]);
+    const superAdminActions = new Set([
+      "list_admins", "upsert_admin", "remove_admin", "send_admin_password_reset", "get_monitoring_overview",
+      "list_storage_buckets", "list_storage_objects",
+    ]);
     const aal2 = tokenHasAal2(accessToken);
     if ((action !== "get_dashboard_summary" || superAdminActions.has(action)) && !aal2) {
       return jsonResponse(403, { error: "MFA_REQUIRED", message: "Complete authenticator verification to continue." }, cors);
@@ -452,7 +655,7 @@ Deno.serve(async (request) => {
     return jsonResponse(200, { data: result }, cors);
   } catch (error) {
     const message = errorMessage(error);
-    const status = message.startsWith("Forbidden") ? 403 :
+    const status = error instanceof AdminApiError ? error.status : message.startsWith("Forbidden") ? 403 :
       /not found/i.test(message) ? 404 : /invalid|required|allow-listed/i.test(message) ? 400 : 500;
     console.error("admin-api request failed", message);
     return jsonResponse(status, { error: message }, cors);

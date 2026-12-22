@@ -12,6 +12,7 @@ import 'package:mymoney/features/auth/widgets/change_password_screen.dart';
 import 'package:mymoney/features/auth/widgets/reverse_whatsapp_verification_dialog.dart';
 import 'package:mymoney/features/auth/widgets/totp_setup_dialog.dart';
 import 'package:mymoney/features/auth/widgets/welcome_auth_screen.dart';
+import 'package:mymoney/features/config/app_remote_config.dart';
 import 'package:mymoney/screens/feedback_screen.dart';
 import 'package:mymoney/screens/terms_and_conditions_screen.dart';
 import 'package:mymoney/features/sync/services/supabase_auth_bridge.dart';
@@ -57,6 +58,7 @@ class _AccountScreenState extends State<AccountScreen> {
     super.initState();
     widget.authService.addListener(_onAuthChanged);
     CloudSyncService.instance.addListener(_onSyncChanged);
+    AppRemoteConfig.instance.addListener(_onSyncChanged);
     FinanceNewsPreferences.instance.addListener(_onNewsPreferenceChanged);
     _loadVaultPath();
     _loadSyncConfig();
@@ -68,6 +70,7 @@ class _AccountScreenState extends State<AccountScreen> {
   void dispose() {
     widget.authService.removeListener(_onAuthChanged);
     CloudSyncService.instance.removeListener(_onSyncChanged);
+    AppRemoteConfig.instance.removeListener(_onSyncChanged);
     FinanceNewsPreferences.instance.removeListener(_onNewsPreferenceChanged);
     super.dispose();
   }
@@ -105,7 +108,8 @@ class _AccountScreenState extends State<AccountScreen> {
         enabled,
         accountId: account.id,
       );
-      if (_syncConfig.profileSettingsSyncEnabled) {
+      if (_syncConfig.profileSettingsSyncEnabled &&
+          AppRemoteConfig.instance.cloudSyncEnabled) {
         final synced = await CloudSyncService.instance.syncProfileSettings(
           account: account,
         );
@@ -655,17 +659,21 @@ class _AccountScreenState extends State<AccountScreen> {
                               style: TextStyle(fontWeight: FontWeight.w700),
                             ),
                             Text(
-                              CloudSyncService.instance.lastStatusMessage ??
-                                  (!_syncConfig.hasSupabase
-                                      ? 'Saved locally on this device · Cloud sync standby'
-                                      : (!account.emailVerified
-                                            ? 'Verify your email above to sync across macOS, Android & Web'
-                                            : (CloudSyncService
-                                                          .instance
-                                                          .pendingCount >
-                                                      0
-                                                  ? '${CloudSyncService.instance.pendingCount} changes ready to sync across devices'
-                                                  : 'Ready to sync across macOS, Android & Web'))),
+                              !AppRemoteConfig.instance.cloudSyncEnabled
+                                  ? 'Cloud Sync is disabled by admin. Your data remains saved on this device.'
+                                  : CloudSyncService
+                                            .instance
+                                            .lastStatusMessage ??
+                                        (!_syncConfig.hasSupabase
+                                            ? 'Saved locally on this device · Cloud sync standby'
+                                            : (!account.emailVerified
+                                                  ? 'Verify your email above to sync across macOS, Android & Web'
+                                                  : (CloudSyncService
+                                                                .instance
+                                                                .pendingCount >
+                                                            0
+                                                        ? '${CloudSyncService.instance.pendingCount} changes ready to sync across devices'
+                                                        : 'Ready to sync across macOS, Android & Web'))),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -684,7 +692,9 @@ class _AccountScreenState extends State<AccountScreen> {
                       Expanded(
                         child: FilledButton.icon(
                           key: const ValueKey('account_sync_now_btn'),
-                          onPressed: CloudSyncService.instance.isSyncing
+                          onPressed:
+                              !AppRemoteConfig.instance.cloudSyncEnabled ||
+                                  CloudSyncService.instance.isSyncing
                               ? null
                               : () async {
                                   final result = await CloudSyncService.instance
@@ -715,7 +725,9 @@ class _AccountScreenState extends State<AccountScreen> {
                                 )
                               : const Icon(Icons.sync_rounded, size: 17),
                           label: Text(
-                            CloudSyncService.instance.isSyncing
+                            !AppRemoteConfig.instance.cloudSyncEnabled
+                                ? 'Disabled by admin'
+                                : CloudSyncService.instance.isSyncing
                                 ? 'Syncing...'
                                 : 'Sync Now',
                           ),

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mymoney/features/config/app_remote_config.dart';
 import 'package:mymoney/repositories/budget_repository.dart';
 
 class BudgetAlert {
@@ -119,6 +120,7 @@ class BudgetAlertService {
 
   // Check active budgets and generate 80% / 100% alerts.
   Future<List<BudgetAlert>> checkAndNotify() async {
+    if (!AppRemoteConfig.instance.budgetPlannerEnabled) return const [];
     await initialize();
 
     final prefs = await SharedPreferences.getInstance();

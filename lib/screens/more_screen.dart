@@ -11,14 +11,14 @@ class MoreScreen extends StatelessWidget {
   final VoidCallback? onOpenTerms;
   final VoidCallback? onOpenAssistant;
   final VoidCallback? onOpenNews;
-  final VoidCallback onOpenStatementImport;
+  final VoidCallback? onOpenStatementImport;
   final VoidCallback onOpenManageAccounts;
-  final VoidCallback onOpenRefunds;
-  final VoidCallback onOpenAutopay;
-  final VoidCallback onOpenAutoDetect;
-  final VoidCallback onOpenBudget;
-  final VoidCallback onOpenEmergency;
-  final VoidCallback onOpenCalendar;
+  final VoidCallback? onOpenRefunds;
+  final VoidCallback? onOpenAutopay;
+  final VoidCallback? onOpenAutoDetect;
+  final VoidCallback? onOpenBudget;
+  final VoidCallback? onOpenEmergency;
+  final VoidCallback? onOpenCalendar;
   final VoidCallback onOpenTrash;
   final VoidCallback onOpenThemeSettings;
   final VoidCallback onConfirmExit;
@@ -32,14 +32,14 @@ class MoreScreen extends StatelessWidget {
     this.onOpenTerms,
     this.onOpenAssistant,
     this.onOpenNews,
-    required this.onOpenStatementImport,
+    this.onOpenStatementImport,
     required this.onOpenManageAccounts,
-    required this.onOpenRefunds,
-    required this.onOpenAutopay,
-    required this.onOpenAutoDetect,
-    required this.onOpenBudget,
-    required this.onOpenEmergency,
-    required this.onOpenCalendar,
+    this.onOpenRefunds,
+    this.onOpenAutopay,
+    this.onOpenAutoDetect,
+    this.onOpenBudget,
+    this.onOpenEmergency,
+    this.onOpenCalendar,
     required this.onOpenTrash,
     required this.onOpenThemeSettings,
     required this.onConfirmExit,
@@ -93,49 +93,55 @@ class MoreScreen extends StatelessWidget {
         icon: Icons.credit_card_rounded,
         onTap: onOpenManageAccounts,
       ),
-      (
-        title: 'Refund Tracker & Interest',
-        subtitle: 'Track blocked refunds, days held & opportunity interest',
-        icon: Icons.receipt_long_outlined,
-        onTap: onOpenRefunds,
-      ),
-      (
-        title: 'Auto-Debit Alerts (Autopay)',
-        subtitle: 'Manage recurring debits & minimum balance reminders',
-        icon: Icons.notifications_active_outlined,
-        onTap: onOpenAutopay,
-      ),
-      (
-        title: 'SMS & Notification Auto-Detect',
-        subtitle: 'Configure Android SMS/app listeners & detection rules',
-        icon: Icons.sms_outlined,
-        onTap: onOpenAutoDetect,
-      ),
-      (
-        title: 'Bank Statement Import & PDF Analysis',
-        subtitle:
-            'Smart-sort CSV, Excel (.xlsx) or PDF statements & export reports',
-        icon: Icons.upload_file_rounded,
-        onTap: onOpenStatementImport,
-      ),
-      (
-        title: 'Budget Planner',
-        subtitle: 'Create and monitor spending limits (emergency-excluded)',
-        icon: Icons.account_balance_wallet_outlined,
-        onTap: onOpenBudget,
-      ),
-      (
-        title: 'Emergency Payments',
-        subtitle: 'View & record urgent expenses with mandatory reasons',
-        icon: Icons.emergency_outlined,
-        onTap: onOpenEmergency,
-      ),
-      (
-        title: 'Calendar View',
-        subtitle: 'Inspect daily net movement and scheduled cashflows',
-        icon: Icons.calendar_month_rounded,
-        onTap: onOpenCalendar,
-      ),
+      if (onOpenRefunds != null)
+        (
+          title: 'Refund Tracker & Interest',
+          subtitle: 'Track blocked refunds, days held & opportunity interest',
+          icon: Icons.receipt_long_outlined,
+          onTap: onOpenRefunds!,
+        ),
+      if (onOpenAutopay != null)
+        (
+          title: 'Auto-Debit Alerts (Autopay)',
+          subtitle: 'Manage recurring debits & minimum balance reminders',
+          icon: Icons.notifications_active_outlined,
+          onTap: onOpenAutopay!,
+        ),
+      if (onOpenAutoDetect != null)
+        (
+          title: 'SMS & Notification Auto-Detect',
+          subtitle: 'Configure Android SMS/app listeners & detection rules',
+          icon: Icons.sms_outlined,
+          onTap: onOpenAutoDetect!,
+        ),
+      if (onOpenStatementImport != null)
+        (
+          title: 'Bank Statement Import & PDF Analysis',
+          subtitle: 'Smart-sort CSV, Excel (.xlsx) or PDF statements & export reports',
+          icon: Icons.upload_file_rounded,
+          onTap: onOpenStatementImport!,
+        ),
+      if (onOpenBudget != null)
+        (
+          title: 'Budget Planner',
+          subtitle: 'Create and monitor spending limits (emergency-excluded)',
+          icon: Icons.account_balance_wallet_outlined,
+          onTap: onOpenBudget!,
+        ),
+      if (onOpenEmergency != null)
+        (
+          title: 'Emergency Payments',
+          subtitle: 'View & record urgent expenses with mandatory reasons',
+          icon: Icons.emergency_outlined,
+          onTap: onOpenEmergency!,
+        ),
+      if (onOpenCalendar != null)
+        (
+          title: 'Calendar View',
+          subtitle: 'Inspect daily net movement and scheduled cashflows',
+          icon: Icons.calendar_month_rounded,
+          onTap: onOpenCalendar!,
+        ),
       (
         title: 'Trash & Recovery',
         subtitle: 'Restore or permanently erase deleted records',

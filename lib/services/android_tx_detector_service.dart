@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:mymoney/features/config/app_remote_config.dart';
 import 'package:mymoney/services/notification_transaction_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -26,7 +27,9 @@ class AndroidTxDetectorService {
   static final AndroidTxDetectorService instance = AndroidTxDetectorService._();
 
   static const MethodChannel _channel = MethodChannel('mymoney/tx_detector');
-  static const EventChannel _events = EventChannel('mymoney/tx_detector_events');
+  static const EventChannel _events = EventChannel(
+    'mymoney/tx_detector_events',
+  );
 
   static const List<String> supportedApps = [
     'GPay',
@@ -63,7 +66,7 @@ class AndroidTxDetectorService {
     if (isAndroidPlatform) {
       try {
         await _channel.invokeMethod('setDetectionEnabled', {
-          'enabled': enabled,
+          'enabled': enabled && AppRemoteConfig.instance.smsAutodetectEnabled,
         });
       } catch (_) {}
     }
@@ -130,23 +133,38 @@ class AndroidTxDetectorService {
   }
 
   Future<void> startListening() async {
+    if (!AppRemoteConfig.instance.smsAutodetectEnabled) return;
     if (_started) return;
     _started = true;
 
     if (isAndroidPlatform) {
-      _nativeSub = _events.receiveBroadcastStream().listen(
-        (event) {
-          if (event is Map) {
-            _handleRawNativePayload(Map<String, dynamic>.from(event));
-          }
-        },
-        onError: (_) {},
-      );
+      try {
+        await _channel.invokeMethod('setDetectionEnabled', {
+          'enabled': await isMasterEnabled(),
+        });
+      } catch (_) {}
+      _nativeSub = _events.receiveBroadcastStream().listen((event) {
+        if (event is Map) {
+          _handleRawNativePayload(Map<String, dynamic>.from(event));
+        }
+      }, onError: (_) {});
       await pollPendingNativeDetections();
     }
   }
 
-  Future<List<DetectedTransactionCandidate>> pollPendingNativeDetections() async {
+  Future<void> stopListening() async {
+    await _nativeSub?.cancel();
+    _nativeSub = null;
+    _started = false;
+    if (isAndroidPlatform) {
+      try {
+        await _channel.invokeMethod('setDetectionEnabled', {'enabled': false});
+      } catch (_) {}
+    }
+  }
+
+  Future<List<DetectedTransactionCandidate>>
+  pollPendingNativeDetections() async {
     if (isAndroidPlatform) {
       try {
         final rawList = await _channel.invokeListMethod<dynamic>(
@@ -170,7 +188,10 @@ class AndroidTxDetectorService {
     DateTime? timestamp,
     bool emitToStream = true,
   }) async {
-    if (!(await isMasterEnabled())) return null;
+    if (!AppRemoteConfig.instance.smsAutodetectEnabled ||
+        !(await isMasterEnabled())) {
+      return null;
+    }
     final candidate = NotificationTransactionParser.parse(
       rawText: rawText,
       sourcePackage: sourcePackage,
@@ -202,11 +223,7 @@ class AndroidTxDetectorService {
     final dt = tsMillis is num
         ? DateTime.fromMillisecondsSinceEpoch(tsMillis.toInt())
         : DateTime.now();
-    await ingestRawMessage(
-      rawText: rawText,
-      sourcePackage: pkg,
-      timestamp: dt,
-    );
+    await ingestRawMessage(rawText: rawText, sourcePackage: pkg, timestamp: dt);
   }
 
   void dispose() {

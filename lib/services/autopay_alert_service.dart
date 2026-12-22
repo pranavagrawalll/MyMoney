@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:mymoney/features/config/app_remote_config.dart';
 import 'package:mymoney/models/autopay_mandate.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/repositories/account_repository.dart';
@@ -35,6 +36,7 @@ class AutopayAlertService {
     DateTime? asOf,
     bool triggerSystemNotifications = true,
   }) async {
+    if (!AppRemoteConfig.instance.autopayRemindersEnabled) return const [];
     final now = asOf ?? DateTime.now();
     final mandates = await _autopays.getMandates();
     final accounts = await _accounts.getAccounts();
