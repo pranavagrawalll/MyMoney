@@ -11,6 +11,10 @@ import 'package:mymoney/features/auth/services/auth_service.dart';
 import 'package:mymoney/features/config/app_remote_config.dart';
 import 'package:mymoney/features/news/services/finance_news_preferences.dart';
 import 'package:mymoney/features/news/widgets/finance_news_screen.dart';
+import 'package:mymoney/features/offers/widgets/card_offers_screen.dart';
+import 'package:mymoney/features/offers/widgets/student_offers_screen.dart';
+import 'package:mymoney/features/security/services/app_lock_service.dart';
+import 'package:mymoney/features/security/widgets/app_lock_screen.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/features/suggestions/models/finance_suggestion_snapshot.dart';
 import 'package:mymoney/features/auth/widgets/welcome_splash_screen.dart';
@@ -304,7 +308,7 @@ class MainScreen extends StatefulWidget {
   State<MainScreen> createState() => _MainScreenState();
 }
 
-class _MainScreenState extends State<MainScreen> {
+class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   AppRemoteConfig get _remoteConfig => AppRemoteConfig.instance;
   bool get _newsEnabled =>
       _newsPreferences.enabled && _remoteConfig.financeNewsEnabled;
@@ -418,6 +422,11 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    AppLockService.instance.addListener(_onAppLockChanged);
+    unawaited(
+      AppLockService.instance.load(accountId: _authService.currentAccount?.id),
+    );
     _lastNewsEnabled = _newsEnabled;
     _lastSmsAutodetectEnabled = _remoteConfig.smsAutodetectEnabled;
     _lastRemoteFeatureStates = {
@@ -559,8 +568,21 @@ class _MainScreenState extends State<MainScreen> {
     });
   }
 
+  void _onAppLockChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      AppLockService.instance.lockNow();
+    }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    AppLockService.instance.removeListener(_onAppLockChanged);
     if (_pendingDeleteTx != null) {
       unawaited(_commitPendingDelete(_pendingDeleteTx!, reload: false));
     }
@@ -1742,6 +1764,25 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
+  Future<void> _openCardOffers() async {
+    await Navigator.of(context).push(
+      AnimatedScreenRoute(
+        builder: (_) => CardOffersScreen(
+          palette: palette,
+          account: _authService.currentAccount,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openStudentOffers() async {
+    await Navigator.of(context).push(
+      AnimatedScreenRoute(
+        builder: (_) => StudentOffersScreen(palette: palette),
+      ),
+    );
+  }
+
   Future<void> _confirmExit() async {
     final shouldExit = await showDialog<bool>(
       context: context,
@@ -1910,6 +1951,12 @@ class _MainScreenState extends State<MainScreen> {
     switch (hit.subSectionHint) {
       case 'manage_accounts':
         _openManageAccounts();
+        return;
+      case 'card_offers':
+        _openCardOffers();
+        return;
+      case 'student_offers':
+        _openStudentOffers();
         return;
       case 'import_statement':
         _openStatementImport();
@@ -2133,6 +2180,20 @@ class _MainScreenState extends State<MainScreen> {
         onOpenAssistant: _remoteConfig.aiChatbotEnabled
             ? _openFinanceAssistant
             : null,
+        onOpenSuggestions: _remoteConfig.suggestionsEnabled
+            ? () => _selectTab(4)
+            : null,
+        onOpenCardOffers: _openCardOffers,
+        onOpenStudentOffers: _openStudentOffers,
+        onOpenLiveMarkets: _remoteConfig.marketWatchEnabled
+            ? () {
+                setState(() {
+                  _investmentInitialSectionMode = 'Market Watch';
+                  _investmentNavigationRequestId++;
+                });
+                _selectTab(3);
+              }
+            : null,
         onOpenNews: !_remoteConfig.financeNewsEnabled
             ? null
             : () {
@@ -2177,7 +2238,15 @@ class _MainScreenState extends State<MainScreen> {
         const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
             _undoPendingDelete,
       },
-      child: LayoutBuilder(
+      child: AppLockService.instance.isLocked
+          ? AppLockScreen(
+              service: AppLockService.instance,
+              onUsePasswordFallback: () {
+                AppLockService.instance.unlockAfterPasswordAuth();
+                _openAccountScreen();
+              },
+            )
+          : LayoutBuilder(
         builder: (context, constraints) {
           final isDesktop = constraints.maxWidth >= 750;
           return Scaffold(
@@ -2259,21 +2328,36 @@ class _MainScreenState extends State<MainScreen> {
             bottomNavigationBar: isDesktop
                 ? null
                 : NavigationBar(
-                    selectedIndex: selectedIndex,
+                    selectedIndex: selectedIndex < 4 ? selectedIndex : 4,
                     labelBehavior:
                         NavigationDestinationLabelBehavior.onlyShowSelected,
                     animationDuration: const Duration(milliseconds: 360),
-                    onDestinationSelected: _selectTab,
+                    onDestinationSelected: (idx) =>
+                        _selectTab(idx == 4 ? _moreTabIndex : idx),
                     backgroundColor: palette.card,
                     indicatorColor: palette.accent.withValues(alpha: 0.14),
-                    destinations: _navigationItems
-                        .map(
-                          (item) => NavigationDestination(
-                            icon: Icon(item.icon),
-                            label: item.label,
-                          ),
-                        )
-                        .toList(),
+                    destinations: const [
+                      NavigationDestination(
+                        icon: Icon(Icons.home_rounded),
+                        label: 'Home',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.receipt_long_rounded),
+                        label: 'Transactions',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.analytics_rounded),
+                        label: 'Analysis',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.trending_up_rounded),
+                        label: 'Investment',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.grid_view_rounded),
+                        label: 'More',
+                      ),
+                    ],
                   ),
             floatingActionButton: selectedIndex == 0 || selectedIndex == 1
                 ? FloatingActionButton.extended(

@@ -160,6 +160,22 @@ List<GlobalSearchHit> queryMyMoneyApp({
     ),
     const GlobalSearchHit(
       kind: GlobalSearchKind.section,
+      title: 'Card Offers & Points Optimizer',
+      subtitle: 'Discounts, lounge access, fee waivers & reward redemption',
+      icon: Icons.card_giftcard_rounded,
+      targetTab: 4,
+      subSectionHint: 'card_offers',
+    ),
+    const GlobalSearchHit(
+      kind: GlobalSearchKind.section,
+      title: 'Student Offers & Discounts',
+      subtitle: 'Curated free software, AI tools, cloud & student deals',
+      icon: Icons.school_rounded,
+      targetTab: 4,
+      subSectionHint: 'student_offers',
+    ),
+    const GlobalSearchHit(
+      kind: GlobalSearchKind.section,
       title: 'Tab Colour Studio & Themes',
       subtitle: 'Full per-tab colour palette & HSV colour picker',
       icon: Icons.palette_outlined,

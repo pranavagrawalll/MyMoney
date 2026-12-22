@@ -556,7 +556,8 @@ void main() {
     await tester.tap(stocks);
     await tester.pumpAndSettle();
     expect(find.text('How it works'), findsOneWidget);
-    expect(find.text('What to research'), findsOneWidget);
+    expect(find.text('Your Snapshot for Stocks'), findsOneWidget);
+    expect(find.text('Key checklist before investing'), findsOneWidget);
 
     final terms = find.text('Read Terms & Risk Disclosure');
     await tester.ensureVisible(terms);
