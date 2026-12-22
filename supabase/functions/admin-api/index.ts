@@ -211,6 +211,7 @@ async function handleAction(
     query_table_safe: "database",
     update_row_safe: "database",
     market_usage_summary: "database",
+    get_feature_analytics: "feedback",
   };
   const superAdminActions = new Set([
     "list_admins", "upsert_admin", "remove_admin", "send_admin_password_reset", "get_monitoring_overview",
@@ -380,6 +381,13 @@ async function handleAction(
         calendar_view_enabled: "features",
         investments_enabled: "features",
         cloud_sync_enabled: "features",
+        smart_calculator_enabled: "features",
+        duplicate_charge_tracker_enabled: "features",
+        bill_scan_and_attach_enabled: "features",
+        mymoney_coins_enabled: "features",
+        news_feed_enabled: "features",
+        passkey_login_enabled: "features",
+        help_support_enabled: "features",
       };
       const permission = requiredForKey[key];
       if (!permission || !has(permission)) throw new Error("Forbidden or unsupported app config key");
@@ -393,6 +401,121 @@ async function handleAction(
       if (error) throw error;
       await logAudit(service, user, action, "app_config", key, oldRow, data);
       return data;
+    }
+    case "get_feature_analytics": {
+      const { data: feedbackRows, error: fbError } = await service
+        .from("app_feedback")
+        .select("id,feedback_type,title,message,status,created_at,contact_email")
+        .order("created_at", { ascending: false })
+        .limit(200);
+      if (fbError) throw fbError;
+
+      const helpTickets = (feedbackRows ?? [])
+        .filter((row) => {
+          const type = String(row.feedback_type ?? "").toLowerCase();
+          const msg = String(row.message ?? "");
+          return type.includes("support") || type.includes("help") || msg.includes("MM-SUP-");
+        })
+        .map((row) => {
+          const msg = String(row.message ?? "");
+          const refMatch = msg.match(/MM-SUP-[A-Z0-9-]+/i);
+          const categoryMatch = msg.match(/Category:\s*(.+)/i);
+          const bullets = msg
+            .split(/\r?\n/)
+            .map((line) => line.trim())
+            .filter((line) => /^[-•*]\s+/.test(line))
+            .map((line) => line.replace(/^[-•*]\s+/, ""));
+          return {
+            id: row.id,
+            reference_id: refMatch ? refMatch[0].toUpperCase() : `MM-SUP-${String(row.id ?? "").replaceAll("-", "").slice(0, 6).toUpperCase()}`,
+            category: categoryMatch ? categoryMatch[1].trim() : String(row.feedback_type ?? "Support"),
+            title: row.title ?? "Support Ticket",
+            bullets,
+            status: row.status ?? "new",
+            created_at: row.created_at,
+          };
+        });
+
+      const coinsSummary = {
+        total_coins_issued: 0,
+        scans_count: 0,
+        duplicate_blocks: 0,
+        reversals: 0,
+        recent_events: [] as Array<Record<string, unknown>>,
+      };
+      try {
+        const { data: coinsRows, error: coinsErr } = await service
+          .from("coins_ledger_events")
+          .select("id,event_type,amount,reason,source,created_at")
+          .order("created_at", { ascending: false })
+          .limit(200);
+        if (!coinsErr && coinsRows) {
+          for (const row of coinsRows) {
+            const type = String(row.event_type ?? "");
+            const amt = Number(row.amount ?? 0);
+            if (type === "issued" || amt > 0) coinsSummary.total_coins_issued += Math.max(0, amt);
+            if (type === "scan") coinsSummary.scans_count += 1;
+            if (type === "duplicate_block") coinsSummary.duplicate_blocks += 1;
+            if (type === "reversal") coinsSummary.reversals += 1;
+          }
+          coinsSummary.recent_events = coinsRows.slice(0, 30);
+        }
+      } catch (_) {
+        // Table not migrated yet; keep safe zeroed metadata.
+      }
+
+      const duplicateSummary = {
+        flagged_count: 0,
+        merged_count: 0,
+        pending_count: 0,
+        received_count: 0,
+      };
+      try {
+        const { data: dupRows, error: dupErr } = await service
+          .from("duplicate_charge_stats")
+          .select("event_type,amount")
+          .limit(500);
+        if (!dupErr && dupRows) {
+          for (const row of dupRows) {
+            const type = String(row.event_type ?? "");
+            if (type === "flagged") duplicateSummary.flagged_count += 1;
+            if (type === "merged") duplicateSummary.merged_count += 1;
+            if (type === "pending") duplicateSummary.pending_count += 1;
+            if (type === "received") duplicateSummary.received_count += 1;
+          }
+        }
+      } catch (_) {
+        // Table not migrated yet; keep safe zeroed metadata.
+      }
+
+      const billScanSummary = {
+        scanned_count: 0,
+        attached_count: 0,
+        total_events: 0,
+      };
+      try {
+        const { data: billRows, error: billErr } = await service
+          .from("bill_scan_usage_events")
+          .select("event_type")
+          .limit(500);
+        if (!billErr && billRows) {
+          billScanSummary.total_events = billRows.length;
+          for (const row of billRows) {
+            const type = String(row.event_type ?? "");
+            if (type === "scanned") billScanSummary.scanned_count += 1;
+            if (type === "attached") billScanSummary.attached_count += 1;
+          }
+        }
+      } catch (_) {
+        // Table not migrated yet; keep safe zeroed metadata.
+      }
+
+      return {
+        help_tickets: helpTickets,
+        coins_summary: coinsSummary,
+        duplicate_summary: duplicateSummary,
+        bill_scan_summary: billScanSummary,
+      };
     }
     case "list_admins": {
       const { data, error } = await service.from("admin_roles").select("*").order("created_at");

@@ -31,6 +31,9 @@ class MoreScreen extends StatelessWidget {
   final VoidCallback? onOpenStatementImport;
   final VoidCallback onOpenManageAccounts;
   final VoidCallback? onOpenCalculator;
+  final VoidCallback? onOpenScanBill;
+  final VoidCallback? onOpenCoinsWallet;
+  final VoidCallback? onOpenHelpSupport;
   final VoidCallback? onOpenRefunds;
   final VoidCallback? onOpenAutopay;
   final VoidCallback? onOpenAutoDetect;
@@ -57,6 +60,9 @@ class MoreScreen extends StatelessWidget {
     this.onOpenStatementImport,
     required this.onOpenManageAccounts,
     this.onOpenCalculator,
+    this.onOpenScanBill,
+    this.onOpenCoinsWallet,
+    this.onOpenHelpSupport,
     this.onOpenRefunds,
     this.onOpenAutopay,
     this.onOpenAutoDetect,
@@ -139,14 +145,28 @@ class MoreScreen extends StatelessWidget {
           if (onOpenCalculator != null)
             _MoreMenuItem(
               title: 'Smart Calculator & FX',
-              subtitle: 'Basic/Scientific, live currency rates, EMI, SIP, GST & bill split',
+              subtitle: 'Basic/Scientific, live currency rates, EMI, SIP, GST & split',
               icon: Icons.calculate_outlined,
               onTap: onOpenCalculator!,
             ),
+          if (onOpenScanBill != null)
+            _MoreMenuItem(
+              title: 'Bill Scan (OCR)',
+              subtitle: 'Scan receipts to auto-fill expenses & earn coins',
+              icon: Icons.document_scanner_outlined,
+              onTap: onOpenScanBill!,
+            ),
+          if (onOpenCoinsWallet != null)
+            _MoreMenuItem(
+              title: 'Coins Wallet',
+              subtitle: 'View earned rewards, scan streaks & ledger history',
+              icon: Icons.monetization_on_outlined,
+              onTap: onOpenCoinsWallet!,
+            ),
           if (onOpenRefunds != null)
             _MoreMenuItem(
-              title: 'Refunds & Interest',
-              subtitle: 'Track blocked refunds, days held & opportunity interest',
+              title: 'Duplicate Charges & Refunds',
+              subtitle: 'Track duplicate debits, days held & opportunity interest',
               icon: Icons.receipt_long_outlined,
               onTap: onOpenRefunds!,
             ),
@@ -234,6 +254,13 @@ class MoreScreen extends StatelessWidget {
               subtitle: 'Send a report or suggestion to the developer',
               icon: Icons.feedback_outlined,
               onTap: onOpenFeedback!,
+            ),
+          if (onOpenHelpSupport != null)
+            _MoreMenuItem(
+              title: 'Help & Support',
+              subtitle: 'Raise a structured support ticket (MM-SUP)',
+              icon: Icons.support_agent_outlined,
+              onTap: onOpenHelpSupport!,
             ),
           if (onOpenTerms != null)
             _MoreMenuItem(

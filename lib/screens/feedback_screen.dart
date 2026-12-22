@@ -13,6 +13,7 @@ class FeedbackScreen extends StatefulWidget {
   final ThemePalette palette;
   final FeedbackSubmissionService? submissionService;
   final FeedbackScreenMode initialMode;
+  final bool helpSupportEnabled;
 
   const FeedbackScreen({
     super.key,
@@ -20,6 +21,7 @@ class FeedbackScreen extends StatefulWidget {
     required this.palette,
     this.submissionService,
     this.initialMode = FeedbackScreenMode.feedback,
+    this.helpSupportEnabled = true,
   });
 
   @override
@@ -59,7 +61,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   @override
   void initState() {
     super.initState();
-    _mode = widget.initialMode;
+    _mode = widget.helpSupportEnabled
+        ? widget.initialMode
+        : FeedbackScreenMode.feedback;
     _emailController.text = widget.account.email;
   }
 
@@ -253,38 +257,39 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 : Column(
                     key: const ValueKey('feedback_active_shell'),
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: SegmentedButton<FeedbackScreenMode>(
-                            segments: const [
-                              ButtonSegment(
-                                value: FeedbackScreenMode.feedback,
-                                icon: Icon(Icons.rate_review_outlined, size: 16),
-                                label: Text(
-                                  'Feedback',
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              ButtonSegment(
-                                value: FeedbackScreenMode.support,
-                                icon: Icon(Icons.support_agent_rounded, size: 16),
-                                label: Text(
-                                  'Help & Support',
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                            selected: {_mode},
-                            onSelectionChanged: _submitting
-                                ? null
-                                : (selection) => setState(
-                                    () => _mode = selection.first,
+                      if (widget.helpSupportEnabled)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: SegmentedButton<FeedbackScreenMode>(
+                              segments: const [
+                                ButtonSegment(
+                                  value: FeedbackScreenMode.feedback,
+                                  icon: Icon(Icons.rate_review_outlined, size: 16),
+                                  label: Text(
+                                    'Feedback',
+                                    overflow: TextOverflow.ellipsis,
                                   ),
+                                ),
+                                ButtonSegment(
+                                  value: FeedbackScreenMode.support,
+                                  icon: Icon(Icons.support_agent_rounded, size: 16),
+                                  label: Text(
+                                    'Help & Support',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                              selected: {_mode},
+                              onSelectionChanged: _submitting
+                                  ? null
+                                  : (selection) => setState(
+                                      () => _mode = selection.first,
+                                    ),
+                            ),
                           ),
                         ),
-                      ),
                       Expanded(
                         child: _mode == FeedbackScreenMode.feedback
                             ? _feedbackForm(theme)

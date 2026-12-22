@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/screens/smart_calculator_screen.dart';
 import 'package:mymoney/services/currency_exchange_service.dart';
 import 'package:mymoney/services/smart_calculator_engine.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -208,5 +211,258 @@ void main() {
       expect(cached!.isFromCache, isTrue);
       expect(cached.rateFor('INR'), 85.0);
     });
+
+    test('formats currency metadata with symbol, code, name, and country', () {
+      expect(
+        CurrencyExchangeService.formatCurrencyLabel('INR'),
+        '₹ INR — Indian Rupee (India)',
+      );
+      expect(
+        CurrencyExchangeService.formatCurrencyLabel('USD'),
+        '\$ USD — US Dollar (United States)',
+      );
+      expect(
+        CurrencyExchangeService.formatCurrencyLabel('GBP'),
+        '£ GBP — British Pound (United Kingdom)',
+      );
+      expect(
+        CurrencyExchangeService.formatCurrencyLabel('EUR'),
+        '€ EUR — Euro (Eurozone)',
+      );
+      expect(
+        CurrencyExchangeService.formatCurrencyLabel('AED'),
+        'د.إ AED — UAE Dirham (UAE)',
+      );
+      expect(
+        CurrencyExchangeService.formatCurrencyLabel('CHF'),
+        'CHF — Swiss Franc (Switzerland)',
+      );
+    });
+  });
+
+  group('Physical Keyboard Mapping & GST Widget Tests', () {
+    test('maps digits, operators, enter, backspace, and clear cleanly', () {
+      expect(
+        SmartCalculatorScreen.mapPhysicalKey(LogicalKeyboardKey.digit7)?.token,
+        '7',
+      );
+      expect(
+        SmartCalculatorScreen.mapPhysicalKey(LogicalKeyboardKey.numpad9)?.token,
+        '9',
+      );
+      expect(
+        SmartCalculatorScreen.mapPhysicalKey(LogicalKeyboardKey.period)?.token,
+        '.',
+      );
+      expect(
+        SmartCalculatorScreen.mapPhysicalKey(
+          LogicalKeyboardKey.numpadMultiply,
+        )?.token,
+        '×',
+      );
+      expect(
+        SmartCalculatorScreen.mapPhysicalKey(
+          LogicalKeyboardKey.numpadDivide,
+        )?.token,
+        '÷',
+      );
+      expect(
+        SmartCalculatorScreen.mapPhysicalKey(
+          LogicalKeyboardKey.minus,
+        )?.token,
+        '−',
+      );
+      expect(
+        SmartCalculatorScreen.mapPhysicalKey(
+          LogicalKeyboardKey.enter,
+        )?.type,
+        CalculatorKeyActionType.evaluate,
+      );
+      expect(
+        SmartCalculatorScreen.mapPhysicalKey(
+          LogicalKeyboardKey.equal,
+        )?.type,
+        CalculatorKeyActionType.evaluate,
+      );
+      expect(
+        SmartCalculatorScreen.mapPhysicalKey(
+          LogicalKeyboardKey.backspace,
+        )?.type,
+        CalculatorKeyActionType.backspace,
+      );
+      expect(
+        SmartCalculatorScreen.mapPhysicalKey(
+          LogicalKeyboardKey.escape,
+        )?.type,
+        CalculatorKeyActionType.clear,
+      );
+      expect(
+        SmartCalculatorScreen.mapPhysicalKey(
+          LogicalKeyboardKey.keyC,
+        )?.type,
+        CalculatorKeyActionType.clear,
+      );
+    });
+
+    testWidgets(
+      'GST tab supports 0% preset and decimal custom % (2.5% on 1000 -> 25 GST, 1025 total)',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final mockFx = CurrencyExchangeService(
+          client: MockClient((_) async => http.Response('{}', 503)),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SmartCalculatorScreen(
+              initialTabIndex: 4,
+              exchangeService: mockFx,
+              enablePhysicalKeyboard: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('0%'), findsOneWidget);
+        expect(find.byKey(const ValueKey('gst_custom_rate_field')), findsOneWidget);
+
+        await tester.enterText(
+          find.byKey(const ValueKey('gst_custom_rate_field')),
+          '2.5',
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('GST (2.5%)'), findsOneWidget);
+        expect(find.text('₹25.00'), findsOneWidget);
+        expect(find.text('₹1,025.00'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Currency tab renders metadata labels with zero overflow at 360px mobile and desktop',
+      (tester) async {
+        final mockFx = CurrencyExchangeService(
+          client: MockClient((_) async => http.Response(
+            jsonEncode({
+              'base': 'USD',
+              'date': '2026-12-22',
+              'rates': {'INR': 85.0, 'EUR': 0.92, 'GBP': 0.79, 'AED': 3.67},
+            }),
+            200,
+          )),
+        );
+
+        for (final size in const [Size(360, 800), Size(1280, 800)]) {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+          await tester.pumpWidget(
+            MaterialApp(
+              home: SmartCalculatorScreen(
+                initialTabIndex: 1,
+                exchangeService: mockFx,
+                enablePhysicalKeyboard: size.width >= 900,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('fx_from_dropdown')), findsOneWidget);
+          expect(find.byKey(const ValueKey('fx_to_dropdown')), findsOneWidget);
+          expect(
+            find.text('₹ INR — Indian Rupee (India)'),
+            findsWidgets,
+          );
+          expect(tester.takeException(), isNull);
+        }
+        tester.view.resetPhysicalSize();
+      },
+    );
+
+    testWidgets(
+      'Physical keyboard listener is active on desktop/web and disabled on Android/iOS',
+      (tester) async {
+        final mockFx = CurrencyExchangeService(
+          client: MockClient((_) async => http.Response('{}', 503)),
+        );
+
+        // Disabled mode (Android / iOS)
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SmartCalculatorScreen(
+              initialTabIndex: 0,
+              exchangeService: mockFx,
+              enablePhysicalKeyboard: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('calculator_keyboard_listener')),
+          findsNothing,
+        );
+
+        // Enabled mode (Desktop / Web)
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SmartCalculatorScreen(
+              initialTabIndex: 0,
+              exchangeService: mockFx,
+              enablePhysicalKeyboard: true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('calculator_keyboard_listener')),
+          findsOneWidget,
+        );
+
+        // Verify physical key presses evaluate an expression: 2 + 3 Enter -> 5
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+        await tester.sendKeyEvent(LogicalKeyboardKey.numpadAdd);
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+        await tester.pumpAndSettle();
+        expect(find.text('2+3'), findsOneWidget);
+        expect(find.text('= 5'), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(find.text('5'), findsWidgets);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text('0'), findsWidgets);
+      },
+    );
+
+    testWidgets(
+      'Physical keyboard shortcuts are ignored when a TextField has focus',
+      (tester) async {
+        final mockFx = CurrencyExchangeService(
+          client: MockClient((_) async => http.Response('{}', 503)),
+        );
+        final externalCtrl = TextEditingController();
+        addTearDown(externalCtrl.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SmartCalculatorScreen(
+              initialTabIndex: 1,
+              exchangeService: mockFx,
+              enablePhysicalKeyboard: true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final amountField = find.byType(TextField).first;
+        await tester.tap(amountField);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit9);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

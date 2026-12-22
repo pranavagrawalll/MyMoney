@@ -28,7 +28,17 @@ class AppRemoteConfig extends ChangeNotifier {
   bool calendarViewEnabled = true;
   bool investmentsEnabled = true;
   bool cloudSyncEnabled = true;
+  bool smartCalculatorEnabled = true;
+  bool duplicateChargeTrackerEnabled = true;
+  bool billScanAndAttachEnabled = true;
+  bool mymoneyCoinsEnabled = true;
+  bool newsFeedEnabled = true;
+  bool passkeyLoginEnabled = true;
+  bool helpSupportEnabled = true;
   bool isLoaded = false;
+
+  /// Effective news availability combining legacy and new flag keys.
+  bool get effectiveNewsEnabled => financeNewsEnabled && newsFeedEnabled;
 
   Future<void> load({http.Client? client}) async {
     final prefs = await SharedPreferences.getInstance();
@@ -93,6 +103,13 @@ class AppRemoteConfig extends ChangeNotifier {
     final calendar = values['calendar_view_enabled'];
     final investments = values['investments_enabled'];
     final cloudSync = values['cloud_sync_enabled'];
+    final smartCalculator = values['smart_calculator_enabled'];
+    final duplicateTracker = values['duplicate_charge_tracker_enabled'];
+    final billScanAndAttach = values['bill_scan_and_attach_enabled'];
+    final coins = values['mymoney_coins_enabled'];
+    final newsFeed = values['news_feed_enabled'];
+    final passkeyLogin = values['passkey_login_enabled'];
+    final helpSupport = values['help_support_enabled'];
     if (live is bool) publicSiteLive = live;
     if (maintenance is String && maintenance.trim().isNotEmpty) {
       maintenanceMessage = maintenance.trim();
@@ -110,5 +127,14 @@ class AppRemoteConfig extends ChangeNotifier {
     if (calendar is bool) calendarViewEnabled = calendar;
     if (investments is bool) investmentsEnabled = investments;
     if (cloudSync is bool) cloudSyncEnabled = cloudSync;
+    if (smartCalculator is bool) smartCalculatorEnabled = smartCalculator;
+    if (duplicateTracker is bool) {
+      duplicateChargeTrackerEnabled = duplicateTracker;
+    }
+    if (billScanAndAttach is bool) billScanAndAttachEnabled = billScanAndAttach;
+    if (coins is bool) mymoneyCoinsEnabled = coins;
+    if (newsFeed is bool) newsFeedEnabled = newsFeed;
+    if (passkeyLogin is bool) passkeyLoginEnabled = passkeyLogin;
+    if (helpSupport is bool) helpSupportEnabled = helpSupport;
   }
 }

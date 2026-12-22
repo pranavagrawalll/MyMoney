@@ -9,6 +9,7 @@ import 'package:mymoney/features/auth/services/auth_service.dart';
 import 'package:mymoney/features/auth/services/otp_delivery_service.dart';
 import 'package:mymoney/features/auth/widgets/phone_link_dialog.dart';
 import 'package:mymoney/features/auth/widgets/reset_password_screen.dart';
+import 'package:mymoney/features/config/app_remote_config.dart';
 import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:mymoney/screens/terms_and_conditions_screen.dart';
 
@@ -1334,7 +1335,8 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                           ),
                         ),
                       ),
-                      if (_passkeyAvailable) ...[
+                      if (_passkeyAvailable &&
+                          AppRemoteConfig.instance.passkeyLoginEnabled) ...[
                         Divider(
                           height: 1,
                           indent: 16,

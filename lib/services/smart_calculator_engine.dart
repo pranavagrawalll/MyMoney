@@ -255,6 +255,18 @@ class SmartCalculatorEngine {
     );
   }
 
+  /// Formats a percentage value cleanly without trailing zeros (e.g. `2.5`, `0`, `18`).
+  static String formatPercentLabel(double value) {
+    if (!value.isFinite) return '0';
+    if ((value - value.roundToDouble()).abs() < 1e-9) {
+      return value.round().toString();
+    }
+    return value
+        .toStringAsFixed(4)
+        .replaceFirst(RegExp(r'0+$'), '')
+        .replaceFirst(RegExp(r'\.$'), '');
+  }
+
   /// Calculates GST (Add/Remove) with optional stacked discounts.
   static GstResult calculateGst({
     required double amount,
@@ -264,13 +276,14 @@ class SmartCalculatorEngine {
     double discount2Percent = 0,
   }) {
     final safeAmt = math.max(0.0, amount);
+    final safeGst = math.max(0.0, gstPercent);
     final d1 = discount1Percent.clamp(0.0, 100.0);
     final d2 = discount2Percent.clamp(0.0, 100.0);
     final discounted = safeAmt * (1 - d1 / 100.0) * (1 - d2 / 100.0);
     final discountAmt = safeAmt - discounted;
 
     if (isExclusive) {
-      final gstAmt = discounted * (gstPercent / 100.0);
+      final gstAmt = discounted * (safeGst / 100.0);
       return GstResult(
         baseAmount: safeAmt,
         discountAmount: discountAmt,
@@ -279,7 +292,7 @@ class SmartCalculatorEngine {
         totalAmount: discounted + gstAmt,
       );
     } else {
-      final divisor = 1 + (gstPercent / 100.0);
+      final divisor = 1 + (safeGst / 100.0);
       final taxable = divisor > 0 ? discounted / divisor : discounted;
       final gstAmt = discounted - taxable;
       return GstResult(

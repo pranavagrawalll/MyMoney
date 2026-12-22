@@ -29,6 +29,13 @@ void main() {
         ..calendarViewEnabled = true
         ..investmentsEnabled = true
         ..cloudSyncEnabled = true
+        ..smartCalculatorEnabled = true
+        ..duplicateChargeTrackerEnabled = true
+        ..billScanAndAttachEnabled = true
+        ..mymoneyCoinsEnabled = true
+        ..newsFeedEnabled = true
+        ..passkeyLoginEnabled = true
+        ..helpSupportEnabled = true
         ..isLoaded = false;
       final remoteClient = MockClient((request) async {
         expect(request.url.path, '/rest/v1/app_config');
@@ -49,6 +56,13 @@ void main() {
             {'key': 'calendar_view_enabled', 'value': false},
             {'key': 'investments_enabled', 'value': false},
             {'key': 'cloud_sync_enabled', 'value': true},
+            {'key': 'smart_calculator_enabled', 'value': false},
+            {'key': 'duplicate_charge_tracker_enabled', 'value': false},
+            {'key': 'bill_scan_and_attach_enabled', 'value': false},
+            {'key': 'mymoney_coins_enabled', 'value': false},
+            {'key': 'news_feed_enabled', 'value': false},
+            {'key': 'passkey_login_enabled', 'value': false},
+            {'key': 'help_support_enabled', 'value': false},
           ]),
           200,
         );
@@ -70,6 +84,14 @@ void main() {
       expect(remoteConfig.calendarViewEnabled, isFalse);
       expect(remoteConfig.investmentsEnabled, isFalse);
       expect(remoteConfig.cloudSyncEnabled, isTrue);
+      expect(remoteConfig.smartCalculatorEnabled, isFalse);
+      expect(remoteConfig.duplicateChargeTrackerEnabled, isFalse);
+      expect(remoteConfig.billScanAndAttachEnabled, isFalse);
+      expect(remoteConfig.mymoneyCoinsEnabled, isFalse);
+      expect(remoteConfig.newsFeedEnabled, isFalse);
+      expect(remoteConfig.passkeyLoginEnabled, isFalse);
+      expect(remoteConfig.helpSupportEnabled, isFalse);
+      expect(remoteConfig.effectiveNewsEnabled, isFalse);
 
       remoteConfig
         ..publicSiteLive = true

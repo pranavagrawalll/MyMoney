@@ -30,6 +30,7 @@ class TransactionsScreen extends StatefulWidget {
   final String? initialSearchQuery;
   final VoidCallback? onOpenRefunds;
   final RefundRepository? refundRepository;
+  final bool duplicateTrackerEnabled;
 
   const TransactionsScreen({
     super.key,
@@ -50,6 +51,7 @@ class TransactionsScreen extends StatefulWidget {
     this.initialSearchQuery,
     this.onOpenRefunds,
     this.refundRepository,
+    this.duplicateTrackerEnabled = true,
   });
 
   @override
@@ -177,6 +179,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 
   List<Widget> _buildDuplicateAndRefundBanners(BuildContext context) {
+    if (!widget.duplicateTrackerEnabled) {
+      return const [];
+    }
     if (widget.allTransactions.isEmpty && _refundRecords.isEmpty) {
       return const [];
     }
