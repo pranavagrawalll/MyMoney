@@ -13,12 +13,12 @@ on:
   workflow_dispatch:
     inputs:
       attach_to_release:
-        description: "Upload/replace MyMoney-Windows-release.zip on GitHub release v1.0.0"
+        description: "Upload/replace MyMoney-Windows-x64-release.zip and MyMoney-Windows-arm64-release.zip on GitHub release (removes legacy MyMoney-Windows-release.zip)"
         required: false
         type: boolean
         default: false
       release_tag:
-        description: "Release tag to attach the zip to"
+        description: "Release tag to attach the zips to"
         required: false
         type: string
         default: "v1.0.0"
@@ -28,7 +28,23 @@ permissions:
 
 jobs:
   build-windows:
-    runs-on: windows-latest
+    name: Build Windows (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+            artifact_name: MyMoney-Windows-x64-release
+            zip_name: MyMoney-Windows-x64-release.zip
+            vc_arch_pattern: x64
+          - arch: arm64
+            runner: windows-11-arm
+            artifact_name: MyMoney-Windows-arm64-release
+            zip_name: MyMoney-Windows-arm64-release.zip
+            vc_arch_pattern: arm64
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -39,25 +55,41 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Write architecture support note to summary
+        shell: pwsh
+        run: |
+          @"
+          ## MyMoney Windows Build (${{ matrix.arch }})
+          - **Runner:** `${{ matrix.runner }}`
+          - **Artifact:** `${{ matrix.zip_name }}`
+          - **Architecture support:** Flutter does **not** support 32-bit (`x86`) Windows. Windows release builds cover **64-bit (`x64`)** and **ARM64 (`arm64`)** only.
+          "@ | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build Windows Release
+      - name: Build Windows Release (${{ matrix.arch }})
         env:
           WHATSAPP_BUSINESS_NUMBER: ${{ secrets.WHATSAPP_BUSINESS_NUMBER }}
         run: >
           flutter build windows --release
           --dart-define=WHATSAPP_BUSINESS_NUMBER="$env:WHATSAPP_BUSINESS_NUMBER"
 
-      - name: Package Windows release bundle
+      - name: Package Windows release bundle (${{ matrix.arch }})
         shell: pwsh
         run: |
-          $releaseDir = "build/windows/x64/runner/Release"
-          if (-not (Test-Path $releaseDir)) {
-            throw "Release directory not found at $releaseDir"
+          $expectedDir = "build/windows/${{ matrix.arch }}/runner/Release"
+          $fallbackDir = "build/windows/x64/runner/Release"
+          if (Test-Path $expectedDir) {
+            $releaseDir = $expectedDir
+          } elseif (Test-Path $fallbackDir) {
+            $releaseDir = $fallbackDir
+          } else {
+            throw "Release directory not found at $expectedDir or $fallbackDir"
           }
+          Write-Host "Packaging from: $releaseDir"
 
-          $stageDir = "build/windows_package"
+          $stageDir = "build/windows_package_${{ matrix.arch }}"
           if (Test-Path $stageDir) {
             Remove-Item -Recurse -Force $stageDir
           }
@@ -66,7 +98,7 @@ jobs:
           # Copy .exe, all .dll files, and data/ folder from Release/
           Copy-Item -Path "$releaseDir/*" -Destination $stageDir -Recurse -Force
 
-          # Include VC++ runtime DLLs from System32/redist if not already bundled
+          # Include VC++ runtime DLLs matching target architecture if not already bundled
           $vcDlls = @(
             "vcruntime140.dll",
             "vcruntime140_1.dll",
@@ -75,7 +107,7 @@ jobs:
             "msvcp140_2.dll"
           )
           $vcRedistDirs = Get-ChildItem -Path "C:\Program Files\Microsoft Visual Studio" -Recurse -Directory -Filter "Microsoft.VC*.CRT" -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -match "x64" } |
+            Where-Object { $_.FullName -match "${{ matrix.vc_arch_pattern }}" } |
             Select-Object -ExpandProperty FullName
 
           foreach ($dll in $vcDlls) {
@@ -102,7 +134,7 @@ jobs:
             }
           }
 
-          $zipPath = "MyMoney-Windows-release.zip"
+          $zipPath = "${{ matrix.zip_name }}"
           if (Test-Path $zipPath) {
             Remove-Item -Force $zipPath
           }
@@ -110,14 +142,14 @@ jobs:
           Write-Host "Created $zipPath ($((Get-Item $zipPath).Length) bytes)"
           Get-ChildItem -Path $stageDir | Select-Object Name, Length
 
-      - name: Upload Windows release artifact
+      - name: Upload Windows release artifact (${{ matrix.arch }})
         uses: actions/upload-artifact@v4
         with:
-          name: MyMoney-Windows-release
-          path: MyMoney-Windows-release.zip
+          name: ${{ matrix.artifact_name }}
+          path: ${{ matrix.zip_name }}
           retention-days: 30
 
-      - name: Attach to GitHub Release
+      - name: Attach to GitHub Release (${{ matrix.arch }})
         if: github.event_name == 'workflow_dispatch' && inputs.attach_to_release == true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -125,4 +157,14 @@ jobs:
         shell: pwsh
         run: |
           $tag = if ([string]::IsNullOrWhiteSpace($env:RELEASE_TAG)) { "v1.0.0" } else { $env:RELEASE_TAG }
-          gh release upload $tag MyMoney-Windows-release.zip --clobber
+          gh release upload $tag "${{ matrix.zip_name }}" --clobber
+          # Remove legacy ambiguous asset name if it still exists
+          try {
+            $assets = gh release view $tag --json assets -q ".assets[].name"
+            if ($assets -contains "MyMoney-Windows-release.zip") {
+              gh release delete-asset $tag "MyMoney-Windows-release.zip" --yes
+              Write-Host "Removed legacy MyMoney-Windows-release.zip from $tag"
+            }
+          } catch {
+            Write-Host "Legacy asset cleanup skipped (may already be removed): $_"
+          }
