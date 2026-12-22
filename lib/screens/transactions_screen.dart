@@ -18,6 +18,7 @@ class TransactionsScreen extends StatefulWidget {
   final VoidCallback onImportStatement;
   final VoidCallback onTransfer;
   final VoidCallback onAddTransaction;
+  final VoidCallback? onScanBill;
   final Future<void> Function(Transaction) onEditEmergency;
   final Future<void> Function(Transaction) onDeleteTransaction;
   final Future<void> Function(List<String> ids) onDeleteManyTransactions;
@@ -35,6 +36,7 @@ class TransactionsScreen extends StatefulWidget {
     required this.onImportStatement,
     required this.onTransfer,
     required this.onAddTransaction,
+    this.onScanBill,
     required this.onEditEmergency,
     required this.onDeleteTransaction,
     required this.onDeleteManyTransactions,
@@ -714,6 +716,27 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         icon: const Icon(Icons.delete_outline),
                       ),
                     ] else ...[
+                      if (widget.onScanBill != null)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 4),
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 40),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                            ),
+                            onPressed: widget.onScanBill,
+                            icon: const Icon(
+                              Icons.document_scanner_outlined,
+                              size: 16,
+                            ),
+                            label: const Text(
+                              'Scan Bill',
+                              style: TextStyle(fontSize: 12.5),
+                            ),
+                          ),
+                        ),
                       IconButton(
                         visualDensity: VisualDensity.compact,
                         tooltip: 'Transfer between accounts',

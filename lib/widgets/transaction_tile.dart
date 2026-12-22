@@ -3,6 +3,7 @@ import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
+import 'package:mymoney/widgets/bill_widgets.dart';
 
 class TransactionTile extends StatelessWidget {
   final Transaction transaction;
@@ -197,6 +198,56 @@ class TransactionTile extends StatelessWidget {
                               _Badge(
                                 label: 'INVESTMENT',
                                 color: palette.accent,
+                              ),
+                            if (transaction.hasBillAttachment)
+                              GestureDetector(
+                                onTap: () => showBillAttachmentPreview(
+                                  context: context,
+                                  path: transaction.billAttachmentPath!,
+                                  fileName: transaction.billAttachmentName,
+                                  palette: palette,
+                                ),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 1.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: palette.accent.withValues(
+                                      alpha: 0.12,
+                                    ),
+                                    borderRadius: BorderRadius.circular(5),
+                                    border: Border.all(
+                                      color: palette.accent.withValues(
+                                        alpha: 0.25,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.receipt_long_rounded,
+                                        size: 10,
+                                        color: palette.accent,
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        'BILL',
+                                        style: TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: palette.accent,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            if (transaction.isBillScanned)
+                              const _Badge(
+                                label: '🪙 +10',
+                                color: Color(0xFFB45309),
                               ),
                           ],
                         ),

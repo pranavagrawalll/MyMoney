@@ -16,6 +16,10 @@ class Transaction {
   final bool isTransfer;
   final String? fromAccountId;
   final String? toAccountId;
+  final String? billAttachmentPath;
+  final String? billAttachmentName;
+  final String? billFingerprint;
+  final bool isBillScanned;
 
   const Transaction({
     required this.id,
@@ -33,5 +37,12 @@ class Transaction {
     this.isTransfer = false,
     this.fromAccountId,
     this.toAccountId,
+    this.billAttachmentPath,
+    this.billAttachmentName,
+    this.billFingerprint,
+    this.isBillScanned = false,
   });
+
+  bool get hasBillAttachment =>
+      billAttachmentPath != null && billAttachmentPath!.trim().isNotEmpty;
 }

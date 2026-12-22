@@ -1,7 +1,8 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-const FEEDBACK_TO_EMAIL = Deno.env.get("FEEDBACK_TO_EMAIL");
+const FEEDBACK_TO_EMAIL =
+  Deno.env.get("FEEDBACK_TO_EMAIL") || "getmymoney.app@gmail.com";
 const WEBHOOK_SECRET = Deno.env.get("FEEDBACK_WEBHOOK_SECRET");
 
 function recordHealth(statusCode: number, latencyMs: number): void {

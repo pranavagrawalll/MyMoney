@@ -2,6 +2,7 @@ import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/models/finance_transaction.dart';
 import 'package:mymoney/repositories/account_repository.dart';
+import 'package:mymoney/repositories/coins_repository.dart';
 
 class TransactionRepository {
   final AppDatabase _appDatabase;
@@ -15,6 +16,16 @@ class TransactionRepository {
 
     await db.transaction((txn) async {
       await txn.insert('finance_transactions', transaction.toMap());
+      if (transaction.isBillScanned &&
+          transaction.billFingerprint != null &&
+          transaction.billFingerprint!.isNotEmpty) {
+        await CoinsRepository.awardForBillScanInTxn(
+          txn,
+          transactionId: transaction.id,
+          fingerprint: transaction.billFingerprint!,
+          merchant: transaction.title,
+        );
+      }
       if (transaction.accountId != null) {
         await AccountRepository.recomputeAllAccountBalancesInDb(txn);
       }
@@ -47,6 +58,16 @@ class TransactionRepository {
       }
 
       await txn.insert('finance_transactions', transaction.toMap());
+      if (transaction.isBillScanned &&
+          transaction.billFingerprint != null &&
+          transaction.billFingerprint!.isNotEmpty) {
+        await CoinsRepository.awardForBillScanInTxn(
+          txn,
+          transactionId: transaction.id,
+          fingerprint: transaction.billFingerprint!,
+          merchant: transaction.title,
+        );
+      }
       await AccountRepository.recomputeAllAccountBalancesInDb(txn);
     });
     CloudSyncService.instance.notifyLocalChange();
@@ -188,6 +209,7 @@ class TransactionRepository {
         where: 'id = ? AND deleted_at IS NULL',
         whereArgs: [id],
       );
+      await CoinsRepository.deductForDeletedTransactionInTxn(txn, id);
       await AccountRepository.recomputeAllAccountBalancesInDb(txn);
     });
     CloudSyncService.instance.notifyLocalChange();
@@ -242,6 +264,7 @@ class TransactionRepository {
         where: 'id = ? AND deleted_at IS NOT NULL',
         whereArgs: [id],
       );
+      await CoinsRepository.restoreForRestoredTransactionInTxn(txn, id);
       await AccountRepository.recomputeAllAccountBalancesInDb(txn);
     });
     CloudSyncService.instance.notifyLocalChange();
@@ -294,6 +317,9 @@ class TransactionRepository {
           where: 'id IN ($placeholders) AND deleted_at IS NULL',
           whereArgs: chunk,
         );
+      }
+      for (final id in existingIds) {
+        await CoinsRepository.deductForDeletedTransactionInTxn(txn, id);
       }
       await AccountRepository.recomputeAllAccountBalancesInDb(txn);
     });
@@ -349,6 +375,9 @@ class TransactionRepository {
           where: 'id IN ($placeholders) AND deleted_at IS NOT NULL',
           whereArgs: chunk,
         );
+      }
+      for (final id in existingIds) {
+        await CoinsRepository.restoreForRestoredTransactionInTxn(txn, id);
       }
       await AccountRepository.recomputeAllAccountBalancesInDb(txn);
     });
