@@ -54,6 +54,7 @@ jobs:
         with:
           channel: stable
           cache: true
+          architecture: x64
 
       - name: Write architecture support note to summary
         shell: pwsh

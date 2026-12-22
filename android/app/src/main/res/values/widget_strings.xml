@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_quick_balance_label">MyMoney Quick Balance</string>
+    <string name="widget_quick_balance_desc">Total balance with 1-tap + Expense, + Income, and Calculator actions.</string>
+    <string name="widget_monthly_summary_label">MyMoney Monthly Summary</string>
+    <string name="widget_monthly_summary_desc">Income, Expense, Savings and 7-day spending trend graph.</string>
+    <string name="widget_market_rates_label">MyMoney Live Markets</string>
+    <string name="widget_market_rates_desc">Top cached watchlist rates with percentage change.</string>
+    <string name="widget_recent_tx_label">MyMoney Recent Transactions</string>
+    <string name="widget_recent_tx_desc">Latest 4 entries with quick + action button.</string>
+</resources>

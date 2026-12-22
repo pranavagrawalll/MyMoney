@@ -37,6 +37,7 @@ class MoreScreen extends StatelessWidget {
   final VoidCallback? onOpenRefunds;
   final VoidCallback? onOpenAutopay;
   final VoidCallback? onOpenAutoDetect;
+  final VoidCallback? onOpenWidgetSettings;
   final VoidCallback? onOpenBudget;
   final VoidCallback? onOpenLiveMarkets;
   final VoidCallback? onOpenEmergency;
@@ -66,6 +67,7 @@ class MoreScreen extends StatelessWidget {
     this.onOpenRefunds,
     this.onOpenAutopay,
     this.onOpenAutoDetect,
+    this.onOpenWidgetSettings,
     this.onOpenBudget,
     this.onOpenLiveMarkets,
     this.onOpenEmergency,
@@ -235,6 +237,13 @@ class MoreScreen extends StatelessWidget {
               subtitle: 'Configure Android SMS/notification listeners',
               icon: Icons.sms_outlined,
               onTap: onOpenAutoDetect!,
+            ),
+          if (onOpenWidgetSettings != null)
+            _MoreMenuItem(
+              title: 'Widgets & Quick Access',
+              subtitle: 'Home screen widgets, market symbols & tray shortcuts',
+              icon: Icons.widgets_outlined,
+              onTap: onOpenWidgetSettings!,
             ),
           _MoreMenuItem(
             title: 'Trash & Recovery',

@@ -53,10 +53,13 @@ import 'package:mymoney/screens/suggestions_screen.dart';
 import 'package:mymoney/screens/terms_and_conditions_screen.dart';
 import 'package:mymoney/screens/trash_screen.dart';
 import 'package:mymoney/screens/tx_detector_settings_screen.dart';
+import 'package:mymoney/screens/widget_settings_screen.dart';
 import 'package:mymoney/services/android_tx_detector_service.dart';
 import 'package:mymoney/services/autopay_alert_service.dart';
 import 'package:mymoney/services/budget_alert_service.dart';
 import 'package:mymoney/services/notification_transaction_parser.dart';
+import 'package:mymoney/services/widget_sync_service.dart';
+import 'package:mymoney/services/windows_tray_service.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/app_global_search.dart';
@@ -463,6 +466,17 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _loadFinanceData();
     _loadSidebarWidth();
     if (_remoteConfig.smsAutodetectEnabled) unawaited(_initTxDetector());
+    unawaited(
+      WidgetSyncService.instance.initialize(
+        onDeepLink: _handleWidgetDeepLink,
+      ),
+    );
+    unawaited(
+      WindowsTrayService.instance.initialize(
+        onDeepLink: _handleWidgetDeepLink,
+        onQuit: _confirmExit,
+      ),
+    );
   }
 
   void _onNewsPreferenceChanged() {
@@ -629,6 +643,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _remoteConfig.removeListener(_onNewsPreferenceChanged);
     _cloudSyncService.cancelPendingTimers();
     _cloudSyncService.removeListener(_onCloudSyncChanged);
+    unawaited(WidgetSyncService.instance.disposeListeners());
+    WindowsTrayService.instance.dispose();
     super.dispose();
   }
 
@@ -1002,6 +1018,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       });
       await _loadBudgetOverview(loadGeneration: loadGeneration);
       await _checkAutopayAlerts();
+      unawaited(_syncWidgets());
     } catch (error, stackTrace) {
       debugPrint('MYMONEY DATABASE ERROR: $error');
       debugPrintStack(stackTrace: stackTrace);
@@ -1807,6 +1824,52 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     );
   }
 
+  Future<WidgetSnapshot?> _syncWidgets({bool force = false}) {
+    final totalBalance = cashBalance + cardBalance + upiBalance;
+    return WidgetSyncService.instance.sync(
+      totalBalance: totalBalance,
+      monthlyIncome: monthlyIncome,
+      monthlyExpense: monthlyExpense,
+      transactions: List<Transaction>.from(transactions),
+      force: force,
+    );
+  }
+
+  void _handleWidgetDeepLink(WidgetDeepLink link) {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      switch (link.target) {
+        case WidgetDeepLinkTarget.addExpense:
+          showAddTransaction(isIncome: false);
+        case WidgetDeepLinkTarget.addIncome:
+          showAddTransaction(isIncome: true);
+        case WidgetDeepLinkTarget.addTransfer:
+          showTransferSheet();
+        case WidgetDeepLinkTarget.markets:
+          _openLiveMarketsFromHome();
+        case WidgetDeepLinkTarget.analytics:
+          _selectTab(2);
+        case WidgetDeepLinkTarget.calculator:
+          if (_remoteConfig.smartCalculatorEnabled) {
+            unawaited(_openSmartCalculator());
+          }
+      }
+    });
+  }
+
+  Future<void> _openWidgetSettings() async {
+    await Navigator.of(context).push(
+      AnimatedScreenRoute(
+        builder: (_) => WidgetSettingsScreen(
+          palette: palette,
+          onRefreshNow: () => _syncWidgets(force: true),
+          onTriggerDeepLink: _handleWidgetDeepLink,
+        ),
+      ),
+    );
+  }
+
   Future<void> _openAutoDetect() async {
     if (!_requireFeature('sms_autodetect_enabled', 'SMS Auto-Detect')) return;
     await Navigator.of(context).push(
@@ -2427,6 +2490,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         onOpenAutoDetect: _remoteConfig.smsAutodetectEnabled
             ? _openAutoDetect
             : null,
+        onOpenWidgetSettings: _openWidgetSettings,
         onOpenBudget: _remoteConfig.budgetPlannerEnabled ? _openBudget : null,
         onOpenEmergency: _remoteConfig.emergencyPaymentsEnabled
             ? _openEmergency
