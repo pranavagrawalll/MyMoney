@@ -1811,12 +1811,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
   Widget _buildTopBar({required bool isDesktop}) {
     final theme = Theme.of(context);
+    final compactMobile = !isDesktop && MediaQuery.sizeOf(context).width < 430;
+    const minTapConstraints = BoxConstraints(minWidth: 44, minHeight: 44);
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        isDesktop ? 22 : 16,
-        isDesktop ? 12 : 10,
-        isDesktop ? 22 : 12,
-        6,
+        isDesktop ? 22 : 14,
+        isDesktop ? 12 : 8,
+        isDesktop ? 22 : 10,
+        4,
       ),
       child: Row(
         children: [
@@ -1836,7 +1838,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 20,
+                        fontSize: compactMobile ? 18 : 20,
                         fontWeight: FontWeight.bold,
                         color: palette.accent,
                       ),
@@ -1862,7 +1864,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           Tooltip(
             message: 'Search anywhere in MyMoney',
             child: IconButton(
-              visualDensity: VisualDensity.compact,
+              constraints: minTapConstraints,
               onPressed: _openGlobalSearch,
               icon: const Icon(Icons.search_rounded, size: 20),
             ),
@@ -1871,16 +1873,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             Tooltip(
               message: 'AI Finance Assistant',
               child: IconButton(
-                visualDensity: VisualDensity.compact,
+                constraints: minTapConstraints,
                 onPressed: _openFinanceAssistant,
                 icon: const Icon(Icons.auto_awesome_outlined, size: 20),
               ),
             ),
-          if (_remoteConfig.emergencyPaymentsEnabled)
+          if (!compactMobile && _remoteConfig.emergencyPaymentsEnabled)
             Tooltip(
               message: 'Record Emergency spend',
               child: IconButton(
-                visualDensity: VisualDensity.compact,
+                constraints: minTapConstraints,
                 onPressed: showAddEmergencyTransaction,
                 icon: const Icon(Icons.emergency_outlined, size: 20),
               ),
@@ -1888,19 +1890,20 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           Tooltip(
             message: 'Transfer between accounts',
             child: IconButton(
-              visualDensity: VisualDensity.compact,
+              constraints: minTapConstraints,
               onPressed: showTransferSheet,
               icon: const Icon(Icons.sync_alt_rounded, size: 20),
             ),
           ),
-          Tooltip(
-            message: 'Appearance & Themes',
-            child: IconButton(
-              visualDensity: VisualDensity.compact,
-              onPressed: showThemeSettings,
-              icon: const Icon(Icons.palette_outlined, size: 20),
+          if (!compactMobile)
+            Tooltip(
+              message: 'Appearance & Themes',
+              child: IconButton(
+                constraints: minTapConstraints,
+                onPressed: showThemeSettings,
+                icon: const Icon(Icons.palette_outlined, size: 20),
+              ),
             ),
-          ),
           GlobalAccountAvatar(authService: _authService, palette: palette),
         ],
       ),
@@ -2248,7 +2251,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             )
           : LayoutBuilder(
         builder: (context, constraints) {
-          final isDesktop = constraints.maxWidth >= 750;
+          final isDesktop = constraints.maxWidth >= 900;
           return Scaffold(
             backgroundColor: palette.background,
             body: SafeArea(

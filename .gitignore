@@ -69,3 +69,4 @@ app.*.map.json
 supabase/.temp/
 
 admin_app/
+release_artifacts/

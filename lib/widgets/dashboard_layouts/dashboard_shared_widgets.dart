@@ -191,11 +191,11 @@ class DashboardViewData {
 
     var cursor = loggedDays.contains(today)
         ? today
-        : today.subtract(const Duration(days: 1));
+        : DateTime(today.year, today.month, today.day - 1);
     var days = 0;
     while (loggedDays.contains(cursor)) {
       days++;
-      cursor = cursor.subtract(const Duration(days: 1));
+      cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
     }
     return days;
   }
@@ -212,7 +212,17 @@ class DashboardViewData {
     var best = 1;
     var current = 1;
     for (var i = 1; i < sorted.length; i++) {
-      final diff = sorted[i].difference(sorted[i - 1]).inDays;
+      final prevUtc = DateTime.utc(
+        sorted[i - 1].year,
+        sorted[i - 1].month,
+        sorted[i - 1].day,
+      );
+      final currUtc = DateTime.utc(
+        sorted[i].year,
+        sorted[i].month,
+        sorted[i].day,
+      );
+      final diff = currUtc.difference(prevUtc).inDays;
       if (diff == 1) {
         current++;
         if (current > best) best = current;
@@ -226,8 +236,9 @@ class DashboardViewData {
   Set<DateTime> _loggedDaySet() {
     final loggedDays = <DateTime>{};
     for (final tx in recentTransactions) {
-      if (tx.isTransfer || tx.isInvestment) continue;
-      loggedDays.add(DateTime(tx.date.year, tx.date.month, tx.date.day));
+      if (tx.isTransfer) continue;
+      final local = tx.date.toLocal();
+      loggedDays.add(DateTime(local.year, local.month, local.day));
     }
     return loggedDays;
   }

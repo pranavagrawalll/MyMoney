@@ -37,6 +37,284 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
+  ({String eligibility, List<String> steps, String tip}) _howToAvail(
+    StudentOfferItem offer,
+  ) {
+    final nameLower = offer.name.toLowerCase();
+    final descLower = '${offer.benefitSummary} ${offer.description}'
+        .toLowerCase();
+    final isIndia = offer.location.toLowerCase().contains('india');
+
+    String eligibility;
+    if (offer.isGithubPack) {
+      eligibility =
+          'Active student (13+) verified on GitHub Education with a valid school/college email, student ID, or enrollment letter.';
+    } else if (nameLower.contains('jio')) {
+      eligibility =
+          'Eligible Jio 5G subscriber in India on a qualifying prepaid/postpaid plan (check MyJio app for banner eligibility).';
+    } else if (nameLower.contains('internshala')) {
+      eligibility =
+          'Verified Indian college student with an active Internshala account and valid college ID / student email.';
+    } else if (isIndia) {
+      eligibility =
+          'Indian resident or student at an accredited Indian university/college. Keep your college ID or .edu/.ac.in email ready.';
+    } else if (descLower.contains('sheerid')) {
+      eligibility =
+          'Enrolled student verified via SheerID using your college name, email, or enrollment proof.';
+    } else if (offer.location != 'Global') {
+      eligibility =
+          'Eligible students located in ${offer.location} with a valid school/university email or student ID card.';
+    } else {
+      eligibility =
+          'Enrolled student with a valid .edu / institutional email address or accepted student verification (college ID / enrollment letter).';
+    }
+
+    final steps = <String>[
+      offer.isGithubPack
+          ? 'Sign in to GitHub Education and confirm your GitHub Student Developer Pack is active.'
+          : 'Tap "Open Official Offer Link" below to visit ${offer.name}\'s student offer page.',
+      isIndia && nameLower.contains('jio')
+          ? 'Log in with your Jio number in the MyJio app and locate the ${offer.name} benefit banner.'
+          : 'Create an account or sign in using your institutional (.edu / college) email address.',
+      offer.isGithubPack
+          ? 'Authorize your GitHub account on ${offer.name} to automatically unlock: ${offer.benefitSummary}.'
+          : 'Complete student verification (email OTP, SheerID, or student ID upload) if prompted.',
+      'Confirm the discount or credits appear in your billing/account page before adding any payment method.',
+    ];
+
+    String tip;
+    if (descLower.contains('then ') ||
+        descLower.contains('/mo') ||
+        descLower.contains('month') ||
+        descLower.contains('year') ||
+        descLower.contains('trial')) {
+      tip =
+          'Check renewal & auto-pay rules: set a calendar reminder before the promo period ends so you are not charged full price automatically.';
+    } else if (offer.location != 'Global') {
+      tip =
+          'This perk is region-restricted (${offer.location}). Availability and pricing can vary if accessed from another country or via VPN.';
+    } else {
+      tip =
+          'Keep a PDF/photo of your student ID handy in case your college domain is not auto-recognized. Offers may change without notice.';
+    }
+
+    return (eligibility: eligibility, steps: steps, tip: tip);
+  }
+
+  void _showHowToAvailSheet(BuildContext context, StudentOfferItem offer) {
+    final theme = Theme.of(context);
+    final accent = widget.palette.accent;
+    final guide = _howToAvail(offer);
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: widget.palette.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.68,
+        minChildSize: 0.45,
+        maxChildSize: 0.9,
+        builder: (_, scrollController) => SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  controller: scrollController,
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                  children: [
+                    Text(
+                      'How to Avail',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: accent,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      offer.name,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        Chip(
+                          label: Text(
+                            offer.category,
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        Chip(
+                          avatar: const Icon(Icons.public_rounded, size: 14),
+                          label: Text(
+                            offer.location,
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        if (offer.isGithubPack)
+                          Chip(
+                            label: const Text(
+                              'GitHub Pack',
+                              style: TextStyle(fontSize: 11),
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            backgroundColor:
+                                theme.colorScheme.secondaryContainer,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: accent.withValues(alpha: 0.22),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.card_giftcard_rounded,
+                            color: accent,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              offer.benefitSummary,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: accent,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      '1. Eligibility Requirements',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      guide.eligibility,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      '2. Step-by-Step Redemption',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    for (var i = 0; i < guide.steps.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 24,
+                              height: 24,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: accent.withValues(alpha: 0.14),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Text(
+                                '${i + 1}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: accent,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                guide.steps[i],
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  height: 1.38,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.amber.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: Colors.amber.shade700.withValues(alpha: 0.28),
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.lightbulb_outline_rounded,
+                            size: 18,
+                            color: Colors.amber.shade800,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              guide.tip,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                height: 1.38,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
+                child: FilledButton.icon(
+                  key: const ValueKey('how_to_avail_open_link_btn'),
+                  onPressed: () => _openUrl(offer.claimUrl),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: accent,
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                  label: const Text('Open Official Offer Link'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -165,6 +443,7 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                             child: Card(
                               color: widget.palette.card,
                               margin: EdgeInsets.zero,
+                              clipBehavior: Clip.antiAlias,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
                                 side: BorderSide(
@@ -173,11 +452,16 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                                   ),
                                 ),
                               ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
+                              child: InkWell(
+                                key: ValueKey('student_offer_card_${offer.id}'),
+                                onTap: () =>
+                                    _showHowToAvailSheet(context, offer),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
                                     Wrap(
                                       spacing: 8,
                                       runSpacing: 6,
@@ -273,6 +557,8 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                                         Expanded(
                                           child: Text(
                                             offer.location,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                             style: theme.textTheme.labelSmall
                                                 ?.copyWith(
                                                   color: theme
@@ -280,6 +566,29 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                                                       .onSurfaceVariant,
                                                 ),
                                           ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      alignment: WrapAlignment.end,
+                                      children: [
+                                        OutlinedButton.icon(
+                                          key: ValueKey(
+                                            'student_offer_guide_${offer.id}',
+                                          ),
+                                          onPressed: () =>
+                                              _showHowToAvailSheet(
+                                                context,
+                                                offer,
+                                              ),
+                                          icon: const Icon(
+                                            Icons.menu_book_rounded,
+                                            size: 15,
+                                          ),
+                                          label: const Text('How to Avail'),
                                         ),
                                         FilledButton.tonalIcon(
                                           onPressed: () =>
@@ -294,6 +603,7 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                                     ),
                                   ],
                                 ),
+                              ),
                               ),
                             ),
                           );
