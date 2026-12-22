@@ -1,6 +1,7 @@
 import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/models/finance_transaction.dart';
+import 'package:mymoney/repositories/account_repository.dart';
 
 class TransactionRepository {
   final AppDatabase _appDatabase;
@@ -12,7 +13,12 @@ class TransactionRepository {
   Future<void> addTransaction(FinanceTransaction transaction) async {
     final db = await _appDatabase.database;
 
-    await db.insert('finance_transactions', transaction.toMap());
+    await db.transaction((txn) async {
+      await txn.insert('finance_transactions', transaction.toMap());
+      if (transaction.accountId != null) {
+        await AccountRepository.recomputeAllAccountBalancesInDb(txn);
+      }
+    });
     CloudSyncService.instance.notifyLocalChange();
   }
 
@@ -29,21 +35,19 @@ class TransactionRepository {
     }
 
     await db.transaction((txn) async {
-      await txn.insert('finance_transactions', transaction.toMap());
-
-      final updatedRows = await txn.update(
+      final accountRows = await txn.query(
         'accounts',
-        {
-          'balance': updatedBalance,
-          'updated_at': DateTime.now().toIso8601String(),
-        },
+        columns: ['id'],
         where: 'id = ? AND deleted_at IS NULL',
         whereArgs: [accountId],
+        limit: 1,
       );
-
-      if (updatedRows != 1) {
+      if (accountRows.isEmpty) {
         throw StateError('The linked account was not found.');
       }
+
+      await txn.insert('finance_transactions', transaction.toMap());
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
     });
     CloudSyncService.instance.notifyLocalChange();
   }
@@ -109,51 +113,32 @@ class TransactionRepository {
       }
 
       final old = FinanceTransaction.fromMap(rows.first);
-      final oldEffect = old.isIncome ? old.amount : -old.amount;
-      final newEffect = transaction.isIncome
-          ? transaction.amount
-          : -transaction.amount;
-
-      if (old.accountId == transaction.accountId) {
-        if (transaction.accountId != null) {
-          final changed = await txn.rawUpdate(
-            '''
-            UPDATE accounts
-            SET balance = balance + ?, updated_at = ?
-            WHERE id = ? AND deleted_at IS NULL
-            ''',
-            [newEffect - oldEffect, now, transaction.accountId],
-          );
-          if (changed != 1) {
-            throw StateError('The linked account was not found.');
-          }
+      if (old.accountId != null && old.accountId != transaction.accountId) {
+        final oldAcct = await txn.query(
+          'accounts',
+          columns: ['id'],
+          where: 'id = ? AND deleted_at IS NULL',
+          whereArgs: [old.accountId],
+          limit: 1,
+        );
+        if (oldAcct.isEmpty) {
+          throw StateError('The original linked account was not found.');
         }
-      } else {
-        if (old.accountId != null) {
-          final reversed = await txn.rawUpdate(
-            '''
-            UPDATE accounts
-            SET balance = balance - ?, updated_at = ?
-            WHERE id = ? AND deleted_at IS NULL
-            ''',
-            [oldEffect, now, old.accountId],
+      }
+      if (transaction.accountId != null) {
+        final newAcct = await txn.query(
+          'accounts',
+          columns: ['id'],
+          where: 'id = ? AND deleted_at IS NULL',
+          whereArgs: [transaction.accountId],
+          limit: 1,
+        );
+        if (newAcct.isEmpty) {
+          throw StateError(
+            old.accountId == transaction.accountId
+                ? 'The linked account was not found.'
+                : 'The new linked account was not found.',
           );
-          if (reversed != 1) {
-            throw StateError('The original linked account was not found.');
-          }
-        }
-        if (transaction.accountId != null) {
-          final applied = await txn.rawUpdate(
-            '''
-            UPDATE accounts
-            SET balance = balance + ?, updated_at = ?
-            WHERE id = ? AND deleted_at IS NULL
-            ''',
-            [newEffect, now, transaction.accountId],
-          );
-          if (applied != 1) {
-            throw StateError('The new linked account was not found.');
-          }
         }
       }
 
@@ -164,6 +149,7 @@ class TransactionRepository {
         where: 'id = ? AND deleted_at IS NULL',
         whereArgs: [transaction.id],
       );
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
     });
     CloudSyncService.instance.notifyLocalChange();
   }
@@ -183,18 +169,15 @@ class TransactionRepository {
       if (rows.isEmpty) return;
 
       final item = FinanceTransaction.fromMap(rows.first);
-      final effect = item.isIncome ? item.amount : -item.amount;
-
       if (item.accountId != null) {
-        final changed = await txn.rawUpdate(
-          '''
-          UPDATE accounts
-          SET balance = balance - ?, updated_at = ?
-          WHERE id = ? AND deleted_at IS NULL
-          ''',
-          [effect, now, item.accountId],
+        final acct = await txn.query(
+          'accounts',
+          columns: ['id'],
+          where: 'id = ? AND deleted_at IS NULL',
+          whereArgs: [item.accountId],
+          limit: 1,
         );
-        if (changed != 1) {
+        if (acct.isEmpty) {
           throw StateError('The linked account was not found.');
         }
       }
@@ -205,6 +188,7 @@ class TransactionRepository {
         where: 'id = ? AND deleted_at IS NULL',
         whereArgs: [id],
       );
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
     });
     CloudSyncService.instance.notifyLocalChange();
   }
@@ -237,18 +221,15 @@ class TransactionRepository {
       if (rows.isEmpty) return;
 
       final item = FinanceTransaction.fromMap(rows.first);
-      final effect = item.isIncome ? item.amount : -item.amount;
-
       if (item.accountId != null) {
-        final changed = await txn.rawUpdate(
-          '''
-          UPDATE accounts
-          SET balance = balance + ?, updated_at = ?
-          WHERE id = ? AND deleted_at IS NULL
-          ''',
-          [effect, now, item.accountId],
+        final acct = await txn.query(
+          'accounts',
+          columns: ['id'],
+          where: 'id = ? AND deleted_at IS NULL',
+          whereArgs: [item.accountId],
+          limit: 1,
         );
-        if (changed != 1) {
+        if (acct.isEmpty) {
           throw StateError(
             'The linked account was not found; restore the account first.',
           );
@@ -261,17 +242,21 @@ class TransactionRepository {
         where: 'id = ? AND deleted_at IS NOT NULL',
         whereArgs: [id],
       );
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
     });
     CloudSyncService.instance.notifyLocalChange();
   }
 
-  // BULK SOFT DELETE: reverse account effects and move selected records to Trash atomically.
+  // BULK SOFT DELETE: move selected records to Trash and recompute balances atomically.
   Future<void> deleteTransactions(List<String> ids) async {
     if (ids.isEmpty) return;
     final db = await _appDatabase.database;
     final now = DateTime.now().toIso8601String();
+    final uniqueIds = ids.toSet().toList();
     await db.transaction((txn) async {
-      for (final id in ids.toSet()) {
+      final verifiedAccounts = <String>{};
+      final existingIds = <String>[];
+      for (final id in uniqueIds) {
         final rows = await txn.query(
           'finance_transactions',
           where: 'id = ? AND deleted_at IS NULL',
@@ -280,34 +265,51 @@ class TransactionRepository {
         );
         if (rows.isEmpty) continue;
         final item = FinanceTransaction.fromMap(rows.first);
-        final effect = item.isIncome ? item.amount : -item.amount;
-        if (item.accountId != null) {
-          final changed = await txn.rawUpdate(
-            'UPDATE accounts SET balance = balance - ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL',
-            [effect, now, item.accountId],
+        if (item.accountId != null &&
+            verifiedAccounts.add(item.accountId!)) {
+          final acct = await txn.query(
+            'accounts',
+            columns: ['id'],
+            where: 'id = ? AND deleted_at IS NULL',
+            whereArgs: [item.accountId],
+            limit: 1,
           );
-          if (changed != 1) {
+          if (acct.isEmpty) {
             throw StateError('Linked account not found for ${item.title}.');
           }
         }
+        existingIds.add(id);
+      }
+      if (existingIds.isEmpty) return;
+
+      for (var i = 0; i < existingIds.length; i += 200) {
+        final chunk = existingIds.sublist(
+          i,
+          (i + 200).clamp(0, existingIds.length),
+        );
+        final placeholders = List.filled(chunk.length, '?').join(',');
         await txn.update(
           'finance_transactions',
           {'deleted_at': now, 'updated_at': now, 'sync_status': 'pending'},
-          where: 'id = ? AND deleted_at IS NULL',
-          whereArgs: [id],
+          where: 'id IN ($placeholders) AND deleted_at IS NULL',
+          whereArgs: chunk,
         );
       }
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
     });
     CloudSyncService.instance.notifyLocalChange();
   }
 
-  // BULK RESTORE: reapply each selected transaction's account effect atomically.
+  // BULK RESTORE: restore selected records and recompute balances atomically.
   Future<void> restoreTransactions(List<String> ids) async {
     if (ids.isEmpty) return;
     final db = await _appDatabase.database;
     final now = DateTime.now().toIso8601String();
+    final uniqueIds = ids.toSet().toList();
     await db.transaction((txn) async {
-      for (final id in ids.toSet()) {
+      final verifiedAccounts = <String>{};
+      final existingIds = <String>[];
+      for (final id in uniqueIds) {
         final rows = await txn.query(
           'finance_transactions',
           where: 'id = ? AND deleted_at IS NOT NULL',
@@ -316,25 +318,39 @@ class TransactionRepository {
         );
         if (rows.isEmpty) continue;
         final item = FinanceTransaction.fromMap(rows.first);
-        final effect = item.isIncome ? item.amount : -item.amount;
-        if (item.accountId != null) {
-          final changed = await txn.rawUpdate(
-            'UPDATE accounts SET balance = balance + ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL',
-            [effect, now, item.accountId],
+        if (item.accountId != null &&
+            verifiedAccounts.add(item.accountId!)) {
+          final acct = await txn.query(
+            'accounts',
+            columns: ['id'],
+            where: 'id = ? AND deleted_at IS NULL',
+            whereArgs: [item.accountId],
+            limit: 1,
           );
-          if (changed != 1) {
+          if (acct.isEmpty) {
             throw StateError(
               'Restore the linked account first (${item.title}).',
             );
           }
         }
+        existingIds.add(id);
+      }
+      if (existingIds.isEmpty) return;
+
+      for (var i = 0; i < existingIds.length; i += 200) {
+        final chunk = existingIds.sublist(
+          i,
+          (i + 200).clamp(0, existingIds.length),
+        );
+        final placeholders = List.filled(chunk.length, '?').join(',');
         await txn.update(
           'finance_transactions',
           {'deleted_at': null, 'updated_at': now, 'sync_status': 'pending'},
-          where: 'id = ? AND deleted_at IS NOT NULL',
-          whereArgs: [id],
+          where: 'id IN ($placeholders) AND deleted_at IS NOT NULL',
+          whereArgs: chunk,
         );
       }
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
     });
     CloudSyncService.instance.notifyLocalChange();
   }
@@ -395,15 +411,11 @@ class TransactionRepository {
     final now = DateTime.now().toIso8601String();
 
     return db.transaction((txn) async {
-      final accountDeltas = <String, double>{};
       final touchedAccounts = <String>{};
 
       for (final tx in toInsert) {
         await txn.insert('finance_transactions', tx.toMap());
-        final effect = tx.isIncome ? tx.amount : -tx.amount;
-        final acctId = tx.accountId!;
-        touchedAccounts.add(acctId);
-        accountDeltas.update(acctId, (v) => v + effect, ifAbsent: () => effect);
+        touchedAccounts.add(tx.accountId!);
       }
 
       for (final tx in toReplace) {
@@ -419,25 +431,10 @@ class TransactionRepository {
           );
         }
         final old = FinanceTransaction.fromMap(rows.first);
-        final oldEffect = old.isIncome ? old.amount : -old.amount;
-        final newEffect = tx.isIncome ? tx.amount : -tx.amount;
-
         if (old.accountId != null) {
           touchedAccounts.add(old.accountId!);
-          accountDeltas.update(
-            old.accountId!,
-            (v) => v - oldEffect,
-            ifAbsent: () => -oldEffect,
-          );
         }
-
-        final newAcctId = tx.accountId!;
-        touchedAccounts.add(newAcctId);
-        accountDeltas.update(
-          newAcctId,
-          (v) => v + newEffect,
-          ifAbsent: () => newEffect,
-        );
+        touchedAccounts.add(tx.accountId!);
 
         final map = tx.toMap()..remove('created_at');
         await txn.update(
@@ -449,19 +446,19 @@ class TransactionRepository {
       }
 
       for (final acctId in touchedAccounts) {
-        final delta = accountDeltas[acctId] ?? 0.0;
-        final changed = await txn.rawUpdate(
-          '''
-          UPDATE accounts
-          SET balance = balance + ?, updated_at = ?
-          WHERE id = ? AND deleted_at IS NULL
-          ''',
-          [delta, now, acctId],
+        final acct = await txn.query(
+          'accounts',
+          columns: ['id'],
+          where: 'id = ? AND deleted_at IS NULL',
+          whereArgs: [acctId],
+          limit: 1,
         );
-        if (changed != 1) {
+        if (acct.isEmpty) {
           throw StateError('Linked account ($acctId) was not found.');
         }
       }
+
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
 
       return (inserted: toInsert.length, replaced: toReplace.length);
     }).then((result) {

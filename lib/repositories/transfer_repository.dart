@@ -1,6 +1,7 @@
 import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/models/finance_transfer.dart';
+import 'package:mymoney/repositories/account_repository.dart';
 
 class TransferRepository {
   static int _idCounter = 0;
@@ -28,34 +29,30 @@ class TransferRepository {
     }
   }
 
-  Future<void> _applyTransferBalances(
+  Future<void> _ensureAccountsExist(
     dynamic txn, {
     required String fromAccountId,
     required String toAccountId,
-    required double amount,
-    required String now,
   }) async {
-    final debited = await txn.rawUpdate(
-      '''
-      UPDATE accounts
-      SET balance = balance - ?, updated_at = ?
-      WHERE id = ? AND deleted_at IS NULL
-      ''',
-      [amount, now, fromAccountId],
+    final fromRows = await txn.query(
+      'accounts',
+      columns: ['id'],
+      where: 'id = ? AND deleted_at IS NULL',
+      whereArgs: [fromAccountId],
+      limit: 1,
     );
-    if (debited != 1) {
+    if (fromRows.isEmpty) {
       throw StateError('The source account was not found or is in Trash.');
     }
 
-    final credited = await txn.rawUpdate(
-      '''
-      UPDATE accounts
-      SET balance = balance + ?, updated_at = ?
-      WHERE id = ? AND deleted_at IS NULL
-      ''',
-      [amount, now, toAccountId],
+    final toRows = await txn.query(
+      'accounts',
+      columns: ['id'],
+      where: 'id = ? AND deleted_at IS NULL',
+      whereArgs: [toAccountId],
+      limit: 1,
     );
-    if (credited != 1) {
+    if (toRows.isEmpty) {
       throw StateError(
         'The destination account was not found or is in Trash.',
       );
@@ -67,17 +64,15 @@ class TransferRepository {
   Future<void> addTransfer(FinanceTransfer transfer) async {
     _validate(transfer);
     final db = await _appDatabase.database;
-    final now = DateTime.now().toIso8601String();
 
     await db.transaction((txn) async {
-      await _applyTransferBalances(
+      await _ensureAccountsExist(
         txn,
         fromAccountId: transfer.fromAccountId,
         toAccountId: transfer.toAccountId,
-        amount: transfer.amount,
-        now: now,
       );
       await txn.insert('transfers', transfer.toMap());
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
     });
     CloudSyncService.instance.notifyLocalChange();
   }
@@ -131,23 +126,15 @@ class TransferRepository {
         throw StateError('The transfer was not found or is in Trash.');
       }
       final old = FinanceTransfer.fromMap(rows.first);
-
-      // Reverse old movement (credit old source, debit old destination).
-      await _applyTransferBalances(
+      await _ensureAccountsExist(
         txn,
-        fromAccountId: old.toAccountId,
-        toAccountId: old.fromAccountId,
-        amount: old.amount,
-        now: now,
+        fromAccountId: old.fromAccountId,
+        toAccountId: old.toAccountId,
       );
-
-      // Apply new movement.
-      await _applyTransferBalances(
+      await _ensureAccountsExist(
         txn,
         fromAccountId: transfer.fromAccountId,
         toAccountId: transfer.toAccountId,
-        amount: transfer.amount,
-        now: now,
       );
 
       final map = transfer.toMap()..remove('created_at');
@@ -157,6 +144,7 @@ class TransferRepository {
         where: 'id = ? AND deleted_at IS NULL',
         whereArgs: [transfer.id],
       );
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
     });
     CloudSyncService.instance.notifyLocalChange();
   }
@@ -176,12 +164,10 @@ class TransferRepository {
       if (rows.isEmpty) return;
 
       final item = FinanceTransfer.fromMap(rows.first);
-      await _applyTransferBalances(
+      await _ensureAccountsExist(
         txn,
-        fromAccountId: item.toAccountId,
-        toAccountId: item.fromAccountId,
-        amount: item.amount,
-        now: now,
+        fromAccountId: item.fromAccountId,
+        toAccountId: item.toAccountId,
       );
 
       await txn.update(
@@ -190,6 +176,7 @@ class TransferRepository {
         where: 'id = ? AND deleted_at IS NULL',
         whereArgs: [id],
       );
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
     });
     CloudSyncService.instance.notifyLocalChange();
   }
@@ -209,12 +196,10 @@ class TransferRepository {
       if (rows.isEmpty) return;
 
       final item = FinanceTransfer.fromMap(rows.first);
-      await _applyTransferBalances(
+      await _ensureAccountsExist(
         txn,
         fromAccountId: item.fromAccountId,
         toAccountId: item.toAccountId,
-        amount: item.amount,
-        now: now,
       );
 
       await txn.update(
@@ -223,6 +208,7 @@ class TransferRepository {
         where: 'id = ? AND deleted_at IS NOT NULL',
         whereArgs: [id],
       );
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
     });
     CloudSyncService.instance.notifyLocalChange();
   }

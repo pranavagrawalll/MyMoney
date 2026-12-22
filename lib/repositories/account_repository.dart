@@ -1,18 +1,193 @@
 import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/models/finance_account.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class AccountRepository {
+  static const String openingBalanceSettingPrefix = 'opening_balance:';
+
   final AppDatabase _appDatabase;
 
   AccountRepository({AppDatabase? appDatabase})
     : _appDatabase = appDatabase ?? AppDatabase.instance;
 
+  static double roundCurrency(double value) {
+    final rounded = (value * 100).roundToDouble() / 100;
+    return rounded.abs() < 0.005 ? 0.0 : rounded;
+  }
+
+  /// Deterministically recomputes every active account's balance strictly from
+  /// its persisted opening balance and non-deleted ledger entries:
+  /// `openingBalance + income - expenses - investmentBuys + investmentSells + transfersIn - transfersOut`.
+  ///
+  /// Returns `true` if any account balance changed.
+  Future<bool> recomputeAllAccountBalances({
+    bool onlyTouchUpdatedAtIfChanged = true,
+  }) async {
+    final db = await _appDatabase.database;
+    return db.transaction(
+      (txn) => recomputeAllAccountBalancesInDb(
+        txn,
+        onlyTouchUpdatedAtIfChanged: onlyTouchUpdatedAtIfChanged,
+      ),
+    );
+  }
+
+  /// Transaction-safe version of [recomputeAllAccountBalances] so repositories
+  /// can reconcile balances inside the same atomic SQLite transaction as the
+  /// ledger mutation.
+  static Future<bool> recomputeAllAccountBalancesInDb(
+    DatabaseExecutor db, {
+    bool onlyTouchUpdatedAtIfChanged = true,
+  }) async {
+    final accounts = await db.query(
+      'accounts',
+      columns: ['id', 'balance'],
+      where: 'deleted_at IS NULL',
+    );
+    if (accounts.isEmpty) return false;
+
+    final openingRows = await db.query(
+      'app_settings',
+      columns: ['setting_key', 'setting_value'],
+      where: 'setting_key LIKE ?',
+      whereArgs: ['$openingBalanceSettingPrefix%'],
+    );
+    final openingBalances = <String, double>{};
+    for (final row in openingRows) {
+      final key = row['setting_key']?.toString() ?? '';
+      if (!key.startsWith(openingBalanceSettingPrefix)) continue;
+      final accountId = key.substring(openingBalanceSettingPrefix.length);
+      final parsed = double.tryParse(row['setting_value']?.toString() ?? '');
+      if (accountId.isNotEmpty && parsed != null && parsed.isFinite) {
+        openingBalances[accountId] = parsed;
+      }
+    }
+
+    final txNetByAccount = <String, double>{};
+    final txRows = await db.rawQuery('''
+      SELECT account_id,
+             COALESCE(SUM(CASE WHEN is_income = 1 THEN amount ELSE -amount END), 0) AS net
+      FROM finance_transactions
+      WHERE deleted_at IS NULL AND account_id IS NOT NULL
+      GROUP BY account_id
+    ''');
+    for (final row in txRows) {
+      final accountId = row['account_id']?.toString();
+      if (accountId == null || accountId.isEmpty) continue;
+      txNetByAccount[accountId] = (row['net'] as num?)?.toDouble() ?? 0.0;
+    }
+
+    final invNetByAccount = <String, double>{};
+    final invRows = await db.rawQuery('''
+      SELECT account_id,
+             COALESCE(
+               SUM(
+                 CASE
+                   WHEN UPPER(transaction_type) = 'SELL' THEN total_amount
+                   WHEN UPPER(transaction_type) = 'BUY' THEN -total_amount
+                   ELSE 0
+                 END
+               ),
+               0
+             ) AS net
+      FROM investment_transactions
+      WHERE deleted_at IS NULL AND account_id IS NOT NULL
+      GROUP BY account_id
+    ''');
+    for (final row in invRows) {
+      final accountId = row['account_id']?.toString();
+      if (accountId == null || accountId.isEmpty) continue;
+      invNetByAccount[accountId] = (row['net'] as num?)?.toDouble() ?? 0.0;
+    }
+
+    final transferInByAccount = <String, double>{};
+    final trfInRows = await db.rawQuery('''
+      SELECT to_account_id AS account_id, COALESCE(SUM(amount), 0) AS total
+      FROM transfers
+      WHERE deleted_at IS NULL
+      GROUP BY to_account_id
+    ''');
+    for (final row in trfInRows) {
+      final accountId = row['account_id']?.toString();
+      if (accountId == null || accountId.isEmpty) continue;
+      transferInByAccount[accountId] = (row['total'] as num?)?.toDouble() ?? 0.0;
+    }
+
+    final transferOutByAccount = <String, double>{};
+    final trfOutRows = await db.rawQuery('''
+      SELECT from_account_id AS account_id, COALESCE(SUM(amount), 0) AS total
+      FROM transfers
+      WHERE deleted_at IS NULL
+      GROUP BY from_account_id
+    ''');
+    for (final row in trfOutRows) {
+      final accountId = row['account_id']?.toString();
+      if (accountId == null || accountId.isEmpty) continue;
+      transferOutByAccount[accountId] =
+          (row['total'] as num?)?.toDouble() ?? 0.0;
+    }
+
+    final now = DateTime.now().toIso8601String();
+    var anyChanged = false;
+    for (final row in accounts) {
+      final id = row['id']?.toString();
+      if (id == null || id.isEmpty) continue;
+
+      final opening = openingBalances[id] ?? 0.0;
+      final expected = roundCurrency(
+        opening +
+            (txNetByAccount[id] ?? 0.0) +
+            (invNetByAccount[id] ?? 0.0) +
+            (transferInByAccount[id] ?? 0.0) -
+            (transferOutByAccount[id] ?? 0.0),
+      );
+      final current = (row['balance'] as num?)?.toDouble() ?? 0.0;
+      final changed =
+          (expected - current).abs() > 0.001 ||
+          (expected == 0.0 && current.isNegative);
+
+      if (changed) {
+        await db.update(
+          'accounts',
+          {'balance': expected, 'updated_at': now},
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+        anyChanged = true;
+      } else if (!onlyTouchUpdatedAtIfChanged) {
+        await db.update(
+          'accounts',
+          {'balance': expected},
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+      }
+    }
+
+    return anyChanged;
+  }
+
   // CREATE ACCOUNT
   Future<void> addAccount(FinanceAccount account) async {
     final db = await _appDatabase.database;
+    final now = DateTime.now().toIso8601String();
+    final opening = roundCurrency(
+      account.balance.isFinite ? account.balance : 0.0,
+    );
 
-    await db.insert('accounts', account.toMap());
+    await db.transaction((txn) async {
+      await txn.insert('accounts', account.toMap());
+      await txn.insert(
+        'app_settings',
+        {
+          'setting_key': '$openingBalanceSettingPrefix${account.id}',
+          'setting_value': opening.toString(),
+          'updated_at': now,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    });
     CloudSyncService.instance.notifyLocalChange();
   }
 
@@ -145,6 +320,11 @@ class AccountRepository {
         'accounts',
         where: 'id = ? AND deleted_at IS NOT NULL',
         whereArgs: [id],
+      );
+      await txn.delete(
+        'app_settings',
+        where: 'setting_key = ?',
+        whereArgs: ['$openingBalanceSettingPrefix$id'],
       );
       await txn.insert('sync_queue', {
         'id': 'del_account_${id}_${DateTime.now().microsecondsSinceEpoch}',

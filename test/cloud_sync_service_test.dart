@@ -356,4 +356,110 @@ void main() {
       expect(offlineService.syncState, CloudSyncState.offlineQueued);
     },
   );
+
+  test(
+    'bulk permanent delete batches HTTP DELETE with id=in.(...) and sync recomputes drifted balances',
+    () async {
+      final db = await AppDatabase.instance.database;
+      await AccountRepository().addAccount(
+        const FinanceAccount(
+          id: 'default_cash',
+          name: 'Cash',
+          type: 'Cash',
+          balance: 0,
+        ),
+      );
+
+      final now = DateTime.utc(2026, 12, 22, 12, 0, 0);
+      final deletedIds = ['tx_b1', 'tx_b2', 'tx_b3', 'tx_b4', 'tx_b5'];
+      for (final id in deletedIds) {
+        await db.insert('finance_transactions', {
+          'id': id,
+          'account_id': 'default_cash',
+          'title': 'Bulk $id',
+          'category': 'Food',
+          'payment_method': 'Cash',
+          'amount': 100.0,
+          'is_income': 0,
+          'transaction_date': now.toIso8601String(),
+          'is_emergency': 0,
+          'created_at': now.toIso8601String(),
+          'updated_at': now.toIso8601String(),
+          'deleted_at': now.toIso8601String(),
+        });
+      }
+      await TransactionRepository().permanentlyDeleteTransactions(deletedIds);
+
+      final deleteRequests = <Uri>[];
+      final pushedAccounts = <Map<String, dynamic>>[];
+
+      final mockClient = MockClient((req) async {
+        final table = req.url.pathSegments.last;
+        if (req.method == 'GET') {
+          if (table == 'accounts') {
+            // Simulate a newer drifted remote balance of ₹72,433.40 with 0 active txs.
+            return http.Response(
+              jsonEncode([
+                {
+                  'id': 'default_cash',
+                  'owner_account_id': testAccount.id,
+                  'name': 'Cash',
+                  'type': 'Cash',
+                  'balance': 72433.40,
+                  'currency': 'INR',
+                  'created_at': now.toIso8601String(),
+                  'updated_at': now
+                      .add(const Duration(minutes: 5))
+                      .toIso8601String(),
+                },
+              ]),
+              200,
+            );
+          }
+          return http.Response('[]', 200);
+        }
+        if (req.method == 'DELETE') {
+          deleteRequests.add(req.url);
+          return http.Response('', 204);
+        }
+        if (req.method == 'POST') {
+          if (table == 'accounts') {
+            final rows = (jsonDecode(req.body) as List<dynamic>)
+                .cast<Map<String, dynamic>>();
+            pushedAccounts.addAll(rows);
+          }
+          return http.Response('', 201);
+        }
+        return http.Response('Not found', 404);
+      });
+
+      final syncService = CloudSyncService(client: mockClient);
+      final result = await syncService.syncNow(
+        account: testAccount,
+        configOverride: testConfig,
+      );
+      expect(result.success, isTrue);
+
+      // All 5 deletions must be sent in ONE batched DELETE request using id=in.(...).
+      expect(deleteRequests, hasLength(1));
+      final idFilter = deleteRequests.first.queryParameters['id'] ?? '';
+      expect(idFilter, startsWith('in.('));
+      for (final id in deletedIds) {
+        expect(idFilter, contains(id));
+      }
+
+      // Drifted remote balance (₹72,433.40) must be corrected to ₹0.00 locally
+      // and pushed back to Supabase in the same sync cycle.
+      final localCash = await AccountRepository().getAccountById('default_cash');
+      expect(localCash!.balance, 0.0);
+      expect(pushedAccounts, isNotEmpty);
+      expect(
+        pushedAccounts.any(
+          (a) => a['id'] == 'default_cash' && (a['balance'] as num) == 0.0,
+        ),
+        isTrue,
+      );
+      expect(await db.query('sync_queue'), isEmpty);
+    },
+  );
 }

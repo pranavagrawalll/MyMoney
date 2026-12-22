@@ -1,6 +1,7 @@
 import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/models/investment_transaction.dart';
+import 'package:mymoney/repositories/account_repository.dart';
 
 class InvestmentRepository {
   static int _idCounter = 0;
@@ -121,9 +122,19 @@ class InvestmentRepository {
     }
 
     final db = await _appDatabase.database;
-    final now = DateTime.now().toIso8601String();
 
     await db.transaction((txn) async {
+      final acct = await txn.query(
+        'accounts',
+        columns: ['id'],
+        where: 'id = ? AND deleted_at IS NULL',
+        whereArgs: [accountId],
+        limit: 1,
+      );
+      if (acct.isEmpty) {
+        throw StateError('The selected account was not found or is in Trash.');
+      }
+
       if (type == 'SELL') {
         final available = await _getQuantity(
           txn,
@@ -158,20 +169,7 @@ class InvestmentRepository {
       );
 
       await txn.insert('investment_transactions', entry.toMap());
-
-      final balanceEffect = type == 'BUY' ? -total : total;
-      final changed = await txn.rawUpdate(
-        '''
-        UPDATE accounts
-        SET balance = balance + ?, updated_at = ?
-        WHERE id = ? AND deleted_at IS NULL
-        ''',
-        [balanceEffect, now, accountId],
-      );
-
-      if (changed != 1) {
-        throw StateError('The selected account was not found or is in Trash.');
-      }
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
     });
     CloudSyncService.instance.notifyLocalChange();
   }
@@ -315,16 +313,14 @@ class InvestmentRepository {
 
       final accountId = item.accountId;
       if (accountId != null) {
-        final balanceEffect = item.isBuy ? item.totalAmount : -item.totalAmount;
-        final changed = await txn.rawUpdate(
-          '''
-          UPDATE accounts
-          SET balance = balance + ?, updated_at = ?
-          WHERE id = ? AND deleted_at IS NULL
-          ''',
-          [balanceEffect, now, accountId],
+        final acct = await txn.query(
+          'accounts',
+          columns: ['id'],
+          where: 'id = ? AND deleted_at IS NULL',
+          whereArgs: [accountId],
+          limit: 1,
         );
-        if (changed != 1) {
+        if (acct.isEmpty) {
           throw StateError(
             'The linked account was not found. Restore the account first.',
           );
@@ -337,6 +333,7 @@ class InvestmentRepository {
         where: 'id = ? AND deleted_at IS NULL',
         whereArgs: [id],
       );
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
     });
     CloudSyncService.instance.notifyLocalChange();
   }
@@ -376,16 +373,14 @@ class InvestmentRepository {
 
       final accountId = item.accountId;
       if (accountId != null) {
-        final balanceEffect = item.isBuy ? -item.totalAmount : item.totalAmount;
-        final changed = await txn.rawUpdate(
-          '''
-          UPDATE accounts
-          SET balance = balance + ?, updated_at = ?
-          WHERE id = ? AND deleted_at IS NULL
-          ''',
-          [balanceEffect, now, accountId],
+        final acct = await txn.query(
+          'accounts',
+          columns: ['id'],
+          where: 'id = ? AND deleted_at IS NULL',
+          whereArgs: [accountId],
+          limit: 1,
         );
-        if (changed != 1) {
+        if (acct.isEmpty) {
           throw StateError(
             'The linked account was not found. Restore the account first.',
           );
@@ -398,6 +393,7 @@ class InvestmentRepository {
         where: 'id = ? AND deleted_at IS NOT NULL',
         whereArgs: [id],
       );
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
     });
     CloudSyncService.instance.notifyLocalChange();
   }
