@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/features/auth/services/auth_service.dart';
+import 'package:mymoney/features/news/services/finance_news_preferences.dart';
 import 'package:mymoney/main.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/repositories/account_repository.dart';
@@ -521,6 +522,86 @@ void main() {
         await tester.pump(const Duration(seconds: 12));
       },
     );
+
+    testWidgets('keeps More aligned when the optional News tab is toggled', (
+      WidgetTester tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final accountId = AuthService.instance.currentAccount!.id;
+      final newsPreferences = FinanceNewsPreferences.instance;
+      await newsPreferences.load(accountId: accountId);
+      expect(newsPreferences.enabled, isFalse);
+
+      await tester.pumpWidget(const MyMoneyApp());
+      for (var i = 0; i < 30; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+        if (find.text('Good day! 👋').evaluate().isNotEmpty) break;
+      }
+
+      await tester.tap(find.widgetWithText(NavigationDestination, 'More'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('More Tools'), findsOneWidget);
+
+      await newsPreferences.setEnabled(true, accountId: accountId);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      var navigationBar = tester.widget<NavigationBar>(
+        find.byType(NavigationBar),
+      );
+      expect(navigationBar.selectedIndex, 6);
+      expect(
+        tester
+            .widgetList<NavigationDestination>(
+              find.byType(NavigationDestination),
+            )
+            .map((destination) => destination.label)
+            .toList(),
+        [
+          'Home',
+          'Transactions',
+          'Analysis',
+          'Investment',
+          'Suggestions',
+          'News',
+          'More',
+        ],
+      );
+      expect(find.text('More Tools'), findsOneWidget);
+
+      await newsPreferences.setEnabled(false, accountId: accountId);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      navigationBar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+      expect(navigationBar.selectedIndex, 5);
+      expect(
+        tester
+            .widgetList<NavigationDestination>(
+              find.byType(NavigationDestination),
+            )
+            .map((destination) => destination.label)
+            .toList(),
+        [
+          'Home',
+          'Transactions',
+          'Analysis',
+          'Investment',
+          'Suggestions',
+          'More',
+        ],
+      );
+      expect(find.text('More Tools'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+    });
 
     testWidgets(
       'FinancialAnalysisCharts handles dark mode, empty data, and single data point without error',

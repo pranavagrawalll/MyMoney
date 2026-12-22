@@ -202,6 +202,7 @@ class _MainScreenState extends State<MainScreen> {
       widget.cloudSyncService ?? CloudSyncService.instance;
   final FinanceNewsPreferences _newsPreferences =
       FinanceNewsPreferences.instance;
+  bool _lastNewsEnabled = false;
   int selectedIndex = 0;
   double _sidebarWidth = 242;
   bool _sidebarCollapsed = false;
@@ -274,18 +275,24 @@ class _MainScreenState extends State<MainScreen> {
     (icon: Icons.analytics_rounded, label: 'Analysis'),
     (icon: Icons.trending_up_rounded, label: 'Investment'),
     (icon: Icons.lightbulb_outline_rounded, label: 'Suggestions'),
-    (icon: Icons.grid_view_rounded, label: 'More'),
   ];
+
+  static const int _newsTabIndex = 5;
+
+  int get _moreTabIndex =>
+      _newsPreferences.enabled ? _newsTabIndex + 1 : _newsTabIndex;
 
   List<({IconData icon, String label})> get _navigationItems => [
     ..._baseNavigationItems,
     if (_newsPreferences.enabled)
       (icon: Icons.newspaper_rounded, label: 'News'),
+    (icon: Icons.grid_view_rounded, label: 'More'),
   ];
 
   @override
   void initState() {
     super.initState();
+    _lastNewsEnabled = _newsPreferences.enabled;
     _newsPreferences.addListener(_onNewsPreferenceChanged);
     unawaited(
       _newsPreferences.load(accountId: _authService.currentAccount?.id),
@@ -304,8 +311,16 @@ class _MainScreenState extends State<MainScreen> {
 
   void _onNewsPreferenceChanged() {
     if (!mounted) return;
+    final newsEnabled = _newsPreferences.enabled;
     setState(() {
-      if (!_newsPreferences.enabled && selectedIndex == 6) selectedIndex = 5;
+      if (_lastNewsEnabled != newsEnabled) {
+        if (newsEnabled && selectedIndex == _newsTabIndex) {
+          selectedIndex = _newsTabIndex + 1;
+        } else if (!newsEnabled && selectedIndex >= _newsTabIndex) {
+          selectedIndex = _newsTabIndex;
+        }
+      }
+      _lastNewsEnabled = newsEnabled;
     });
   }
 
@@ -1715,9 +1730,9 @@ class _MainScreenState extends State<MainScreen> {
         icon: Icons.lightbulb_outline_rounded,
         label: 'Suggestions',
       ),
-      const VideoSidebarNavItem(icon: Icons.grid_view_rounded, label: 'More'),
       if (_newsPreferences.enabled)
         const VideoSidebarNavItem(icon: Icons.newspaper_rounded, label: 'News'),
+      const VideoSidebarNavItem(icon: Icons.grid_view_rounded, label: 'More'),
     ];
 
     return VideoNavigationSidebar(
@@ -1865,6 +1880,7 @@ class _MainScreenState extends State<MainScreen> {
         },
         onOpenTerms: _openTermsScreen,
       ),
+      if (_newsPreferences.enabled) const FinanceNewsScreen(),
       MoreScreen(
         palette: palette,
         currentAccount: _authService.currentAccount,
@@ -1874,7 +1890,7 @@ class _MainScreenState extends State<MainScreen> {
         onOpenAssistant: _openFinanceAssistant,
         onOpenNews: () {
           if (_newsPreferences.enabled) {
-            _selectTab(6);
+            _selectTab(_newsTabIndex);
           } else {
             Navigator.of(context).push(
               MaterialPageRoute<void>(
@@ -1895,7 +1911,6 @@ class _MainScreenState extends State<MainScreen> {
         onOpenThemeSettings: showThemeSettings,
         onConfirmExit: _confirmExit,
       ),
-      const FinanceNewsScreen(),
     ];
 
     return CallbackShortcuts(
@@ -2014,7 +2029,7 @@ class _MainScreenState extends State<MainScreen> {
                 : selectedIndex == 2 ||
                       selectedIndex == 3 ||
                       selectedIndex == 4 ||
-                      selectedIndex == 5
+                      selectedIndex == _moreTabIndex
                 ? FloatingActionButton.small(
                     tooltip: 'AI Finance Assistant',
                     onPressed: _openFinanceAssistant,

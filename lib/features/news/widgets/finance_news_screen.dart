@@ -210,6 +210,12 @@ class _FinanceNewsScreenState extends State<FinanceNewsScreen> {
       children: [
         Row(
           children: [
+            if (Navigator.of(context).canPop())
+              IconButton(
+                tooltip: 'Back',
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.arrow_back),
+              ),
             Expanded(
               child: Text(
                 'Finance News',
