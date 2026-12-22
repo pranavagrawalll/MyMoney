@@ -1,4 +1,5 @@
 import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/models/autopay_mandate.dart';
 
 class AutopayRepository {
@@ -10,6 +11,7 @@ class AutopayRepository {
   Future<void> addMandate(AutopayMandate mandate) async {
     final db = await _appDatabase.database;
     await db.insert('autopay_mandates', mandate.toMap());
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   Future<List<AutopayMandate>> getMandates() async {
@@ -31,6 +33,7 @@ class AutopayRepository {
       where: 'id = ? AND deleted_at IS NULL',
       whereArgs: [mandate.id],
     );
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   Future<void> markAlertSent(String mandateId, String cycleKey) async {
@@ -44,6 +47,7 @@ class AutopayRepository {
       where: 'id = ?',
       whereArgs: [mandateId],
     );
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   Future<void> deleteMandate(String id) async {
@@ -55,5 +59,6 @@ class AutopayRepository {
       where: 'id = ? AND deleted_at IS NULL',
       whereArgs: [id],
     );
+    CloudSyncService.instance.notifyLocalChange();
   }
 }

@@ -1,4 +1,5 @@
 import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/models/refund_record.dart';
 
 class RefundRepository {
@@ -10,6 +11,7 @@ class RefundRepository {
   Future<void> addRefund(RefundRecord record) async {
     final db = await _appDatabase.database;
     await db.insert('refund_trackers', record.toMap());
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   Future<List<RefundRecord>> getRefunds() async {
@@ -31,6 +33,7 @@ class RefundRepository {
       where: 'id = ? AND deleted_at IS NULL',
       whereArgs: [record.id],
     );
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   Future<void> restoreRefund(String id) async {
@@ -42,6 +45,7 @@ class RefundRepository {
       where: 'id = ? AND deleted_at IS NOT NULL',
       whereArgs: [id],
     );
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   Future<void> deleteRefund(String id) async {
@@ -53,5 +57,6 @@ class RefundRepository {
       where: 'id = ? AND deleted_at IS NULL',
       whereArgs: [id],
     );
+    CloudSyncService.instance.notifyLocalChange();
   }
 }

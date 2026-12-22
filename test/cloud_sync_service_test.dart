@@ -1,0 +1,359 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/features/auth/models/user_account.dart';
+import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
+import 'package:mymoney/models/finance_account.dart';
+import 'package:mymoney/models/finance_transaction.dart';
+import 'package:mymoney/repositories/account_repository.dart';
+import 'package:mymoney/repositories/transaction_repository.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  const testConfig = CloudSyncConfig(
+    supabaseUrl: 'https://demo.supabase.co',
+    supabaseAnonKey: 'anon_key_test',
+    autoSyncEnabled: true,
+  );
+
+  late Directory tempDir;
+  late UserAccount testAccount;
+
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    tempDir = await Directory.systemTemp.createTemp('mymoney_cloud_sync_test_');
+    await AppDatabase.instance.close();
+    AppDatabase.setEnforceAccountScope(false);
+    AppDatabase.setDatabasePathForTesting(p.join(tempDir.path, 'device_a.db'));
+    CloudSyncService.instance.resetForTesting();
+    final now = DateTime.now().toUtc();
+    testAccount = UserAccount(
+      id: 'user_sync_test',
+      username: 'sync_tester',
+      email: 'sync_tester@example.com',
+      fullName: 'Sync Tester',
+      occupation: 'Engineer',
+      emailVerified: true,
+      passwordHash: 'hash',
+      passwordSalt: 'salt',
+      createdAt: now,
+      updatedAt: now,
+    );
+  });
+
+  tearDown(() async {
+    CloudSyncService.instance.resetForTesting();
+    await AppDatabase.instance.close();
+    AppDatabase.setDatabasePathForTesting(null);
+    if (await tempDir.exists()) {
+      await tempDir.delete(recursive: true);
+    }
+  });
+
+  test('local repository mutation triggers debounced auto-sync', () async {
+    CloudSyncService.instance.attachActiveAccount(
+      testAccount,
+      configOverride: testConfig,
+    );
+    expect(CloudSyncService.instance.hasPendingAutoSync, isFalse);
+
+    await AccountRepository().addAccount(
+      const FinanceAccount(
+        id: 'acc_auto',
+        name: 'Cash',
+        type: 'Cash',
+        balance: 1000,
+      ),
+    );
+
+    expect(CloudSyncService.instance.hasPendingAutoSync, isTrue);
+  });
+
+  test(
+    'bidirectional merge preserves records added on both Device A and Device B',
+    () async {
+      // Simulated shared Supabase backend table store keyed by (table -> id -> row)
+      final remoteStore = <String, Map<String, Map<String, dynamic>>>{};
+
+      MockClient makeBackendClient() => MockClient((req) async {
+        final table = req.url.pathSegments.last;
+        final tableMap = remoteStore.putIfAbsent(table, () => {});
+        if (req.method == 'GET') {
+          return http.Response(jsonEncode(tableMap.values.toList()), 200);
+        }
+        if (req.method == 'POST') {
+          final rows = (jsonDecode(req.body) as List<dynamic>)
+              .cast<Map<String, dynamic>>();
+          for (final row in rows) {
+            tableMap[row['id'].toString()] = Map<String, dynamic>.from(row);
+          }
+          return http.Response('', 201);
+        }
+        if (req.method == 'DELETE') {
+          final idParam = req.url.queryParameters['id'] ?? '';
+          if (idParam.startsWith('eq.')) {
+            tableMap.remove(idParam.substring(3));
+          }
+          return http.Response('', 204);
+        }
+        return http.Response('Not found', 404);
+      });
+
+      final syncService = CloudSyncService(client: makeBackendClient());
+      final now = DateTime.utc(2026, 12, 22, 12, 0, 0);
+
+      // Device A adds Account + Record X
+      await AccountRepository().addAccount(
+        const FinanceAccount(
+          id: 'acc_shared',
+          name: 'Cash',
+          type: 'Cash',
+          balance: 5000,
+        ),
+      );
+      await TransactionRepository().addTransaction(
+        FinanceTransaction(
+          id: 'tx_x',
+          accountId: 'acc_shared',
+          title: 'Record X (Web)',
+          category: 'Food',
+          paymentMethod: 'Cash',
+          amount: 120,
+          isIncome: false,
+          date: now,
+        ),
+      );
+
+      // Remote already has Record Y (added by Device B / Phone)
+      remoteStore['finance_transactions'] = {
+        'tx_y': {
+          'id': 'tx_y',
+          'owner_account_id': testAccount.id,
+          'account_id': 'acc_shared',
+          'title': 'Record Y (Phone)',
+          'category': 'Travel',
+          'payment_method': 'Cash',
+          'amount': 340.0,
+          'is_income': 0,
+          'transaction_date': now.toIso8601String(),
+          'is_emergency': 0,
+          'created_at': now.toIso8601String(),
+          'updated_at': now.toIso8601String(),
+        },
+      };
+
+      // Device A syncs -> should pull Y and push X
+      final firstResult = await syncService.syncNow(
+        account: testAccount,
+        configOverride: testConfig,
+      );
+      expect(firstResult.success, isTrue);
+
+      final localIds = (await TransactionRepository().getTransactions())
+          .map((t) => t.id)
+          .toSet();
+      expect(localIds, containsAll(['tx_x', 'tx_y']));
+      expect(
+        remoteStore['finance_transactions']!.keys,
+        containsAll(['tx_x', 'tx_y']),
+      );
+    },
+  );
+
+  test(
+    'soft-delete tombstone propagates and is never overwritten by stale local row',
+    () async {
+      final tOld = DateTime.utc(2026, 12, 22, 10, 0, 0);
+      final tDeleted = DateTime.utc(2026, 12, 22, 10, 5, 0);
+
+      // Local Device B still has an older active copy of tx_del
+      final db = await AppDatabase.instance.database;
+      await AccountRepository().addAccount(
+        const FinanceAccount(
+          id: 'acc_1',
+          name: 'Cash',
+          type: 'Cash',
+          balance: 1000,
+        ),
+      );
+      await db.insert('finance_transactions', {
+        'id': 'tx_del',
+        'account_id': 'acc_1',
+        'title': 'Deleted on Phone',
+        'category': 'Food',
+        'payment_method': 'Cash',
+        'amount': 250.0,
+        'is_income': 0,
+        'transaction_date': tOld.toIso8601String(),
+        'is_emergency': 0,
+        'created_at': tOld.toIso8601String(),
+        'updated_at': tOld.toIso8601String(),
+      });
+
+      final pushedTxIds = <String>[];
+      final mockClient = MockClient((req) async {
+        final table = req.url.pathSegments.last;
+        if (req.method == 'GET') {
+          if (table == 'finance_transactions') {
+            return http.Response(
+              jsonEncode([
+                {
+                  'id': 'tx_del',
+                  'owner_account_id': testAccount.id,
+                  'account_id': 'acc_1',
+                  'title': 'Deleted on Phone',
+                  'category': 'Food',
+                  'payment_method': 'Cash',
+                  'amount': 250.0,
+                  'is_income': 0,
+                  'transaction_date': tOld.toIso8601String(),
+                  'is_emergency': 0,
+                  'created_at': tOld.toIso8601String(),
+                  'updated_at': tDeleted.toIso8601String(),
+                  'deleted_at': tDeleted.toIso8601String(),
+                },
+              ]),
+              200,
+            );
+          }
+          return http.Response('[]', 200);
+        }
+        if (req.method == 'POST') {
+          if (table == 'finance_transactions') {
+            final rows = (jsonDecode(req.body) as List<dynamic>)
+                .cast<Map<String, dynamic>>();
+            pushedTxIds.addAll(rows.map((r) => r['id'].toString()));
+          }
+          return http.Response('', 201);
+        }
+        return http.Response('Not found', 404);
+      });
+
+      final syncService = CloudSyncService(client: mockClient);
+      final result = await syncService.syncNow(
+        account: testAccount,
+        configOverride: testConfig,
+      );
+      expect(result.success, isTrue);
+
+      // Active list should no longer contain tx_del
+      final active = await TransactionRepository().getTransactions();
+      expect(active.where((t) => t.id == 'tx_del'), isEmpty);
+
+      // Trash should contain tx_del
+      final deleted = await TransactionRepository().getDeletedTransactions();
+      expect(deleted.where((t) => t.id == 'tx_del'), hasLength(1));
+
+      // Stale local active copy must NOT have been pushed over the tombstone
+      expect(pushedTxIds, isNot(contains('tx_del')));
+    },
+  );
+
+  test(
+    'newer updated_at wins conflicts and offline errors mark offlineQueued',
+    () async {
+      final tOld = DateTime.utc(2026, 12, 22, 9, 0, 0);
+      final tNew = DateTime.utc(2026, 12, 22, 9, 30, 0);
+
+      final db = await AppDatabase.instance.database;
+      await AccountRepository().addAccount(
+        const FinanceAccount(
+          id: 'acc_c',
+          name: 'Cash',
+          type: 'Cash',
+          balance: 2000,
+        ),
+      );
+      await db.insert('finance_transactions', {
+        'id': 'tx_conflict',
+        'account_id': 'acc_c',
+        'title': 'Older Local Title',
+        'category': 'Food',
+        'payment_method': 'Cash',
+        'amount': 100.0,
+        'is_income': 0,
+        'transaction_date': tOld.toIso8601String(),
+        'is_emergency': 0,
+        'created_at': tOld.toIso8601String(),
+        'updated_at': tOld.toIso8601String(),
+      });
+
+      final pushedTitles = <String>[];
+      final mockClient = MockClient((req) async {
+        final table = req.url.pathSegments.last;
+        if (req.method == 'GET') {
+          if (table == 'finance_transactions') {
+            return http.Response(
+              jsonEncode([
+                {
+                  'id': 'tx_conflict',
+                  'owner_account_id': testAccount.id,
+                  'account_id': 'acc_c',
+                  'title': 'Newer Remote Title',
+                  'category': 'Food',
+                  'payment_method': 'Cash',
+                  'amount': 180.0,
+                  'is_income': 0,
+                  'transaction_date': tOld.toIso8601String(),
+                  'is_emergency': 0,
+                  'created_at': tOld.toIso8601String(),
+                  'updated_at': tNew.toIso8601String(),
+                },
+              ]),
+              200,
+            );
+          }
+          return http.Response('[]', 200);
+        }
+        if (req.method == 'POST') {
+          if (table == 'finance_transactions') {
+            final rows = (jsonDecode(req.body) as List<dynamic>)
+                .cast<Map<String, dynamic>>();
+            pushedTitles.addAll(rows.map((r) => r['title'].toString()));
+          }
+          return http.Response('', 201);
+        }
+        return http.Response('Not found', 404);
+      });
+
+      final syncService = CloudSyncService(client: mockClient);
+      final result = await syncService.syncNow(
+        account: testAccount,
+        configOverride: testConfig,
+      );
+      expect(result.success, isTrue);
+      expect(syncService.syncState, CloudSyncState.synced);
+
+      final tx = await TransactionRepository().getTransactionById('tx_conflict');
+      expect(tx?.title, 'Newer Remote Title');
+      expect(tx?.amount, 180.0);
+      expect(pushedTitles, isNot(contains('Older Local Title')));
+
+      // Offline error transitions state to offlineQueued instead of crashing.
+      final offlineClient = MockClient(
+        (_) async => throw const SocketException('No internet connection'),
+      );
+      final offlineService = CloudSyncService(client: offlineClient);
+      final offlineResult = await offlineService.syncNow(
+        account: testAccount,
+        configOverride: testConfig,
+      );
+      expect(offlineResult.success, isFalse);
+      expect(offlineService.syncState, CloudSyncState.offlineQueued);
+    },
+  );
+}

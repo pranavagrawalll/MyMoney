@@ -1,4 +1,5 @@
 import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/models/finance_transaction.dart';
 
 class TransactionRepository {
@@ -12,6 +13,7 @@ class TransactionRepository {
     final db = await _appDatabase.database;
 
     await db.insert('finance_transactions', transaction.toMap());
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   // ADD A TRANSACTION AND UPDATE ITS ACCOUNT BALANCE ATOMICALLY.
@@ -43,6 +45,7 @@ class TransactionRepository {
         throw StateError('The linked account was not found.');
       }
     });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   // GET ALL ACTIVE TRANSACTIONS
@@ -162,6 +165,7 @@ class TransactionRepository {
         whereArgs: [transaction.id],
       );
     });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   // SOFT DELETE: MOVE TO TRASH AND REVERSE ITS ACCOUNT EFFECT ATOMICALLY.
@@ -202,6 +206,7 @@ class TransactionRepository {
         whereArgs: [id],
       );
     });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   // GET DELETED TRANSACTIONS (TRASH)
@@ -257,6 +262,7 @@ class TransactionRepository {
         whereArgs: [id],
       );
     });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   // BULK SOFT DELETE: reverse account effects and move selected records to Trash atomically.
@@ -292,6 +298,7 @@ class TransactionRepository {
         );
       }
     });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   // BULK RESTORE: reapply each selected transaction's account effect atomically.
@@ -329,6 +336,7 @@ class TransactionRepository {
         );
       }
     });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   // BULK PERMANENT DELETE: only removes records already in Trash.
@@ -347,8 +355,17 @@ class TransactionRepository {
           where: 'id = ? AND deleted_at IS NOT NULL',
           whereArgs: [id],
         );
+        await txn.insert('sync_queue', {
+          'id': 'del_tx_${id}_${DateTime.now().microsecondsSinceEpoch}',
+          'entity_type': 'transaction',
+          'entity_id': id,
+          'operation': 'delete',
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+          'retry_count': 0,
+        });
       }
     });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   // ATOMIC BANK STATEMENT BATCH IMPORT: inserts new rows, replaces resolved
@@ -447,6 +464,9 @@ class TransactionRepository {
       }
 
       return (inserted: toInsert.length, replaced: toReplace.length);
+    }).then((result) {
+      CloudSyncService.instance.notifyLocalChange();
+      return result;
     });
   }
 
@@ -469,6 +489,15 @@ class TransactionRepository {
         where: 'id = ? AND deleted_at IS NOT NULL',
         whereArgs: [id],
       );
+      await txn.insert('sync_queue', {
+        'id': 'del_tx_${id}_${DateTime.now().microsecondsSinceEpoch}',
+        'entity_type': 'transaction',
+        'entity_id': id,
+        'operation': 'delete',
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'retry_count': 0,
+      });
     });
+    CloudSyncService.instance.notifyLocalChange();
   }
 }

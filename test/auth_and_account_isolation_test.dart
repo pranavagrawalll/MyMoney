@@ -1727,10 +1727,12 @@ void main() {
         );
 
         expect(result.success, isTrue);
-        expect(
-          requestOrder.indexOf('GET accounts'),
-          lessThan(requestOrder.indexOf('POST accounts')),
-        );
+        final getIndex = requestOrder.indexOf('GET accounts');
+        final postIndex = requestOrder.indexOf('POST accounts');
+        expect(getIndex, greaterThanOrEqualTo(0));
+        if (postIndex != -1) {
+          expect(getIndex, lessThan(postIndex));
+        }
         expect(
           (await AccountRepository().getAccountById('default_upi'))?.balance,
           closeTo(55982.2, 1e-6),

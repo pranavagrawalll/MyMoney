@@ -16,6 +16,7 @@ import 'package:mymoney/features/offers/widgets/student_offers_screen.dart';
 import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:mymoney/features/security/widgets/app_lock_screen.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
+import 'package:mymoney/features/sync/widgets/cloud_sync_status_pill.dart';
 import 'package:mymoney/features/suggestions/models/finance_suggestion_snapshot.dart';
 import 'package:mymoney/features/auth/widgets/welcome_splash_screen.dart';
 import 'package:mymoney/features/auth/widgets/reset_password_screen.dart';
@@ -439,6 +440,17 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     );
     _cloudSyncDataRevision = _cloudSyncService.dataRevision;
     _cloudSyncService.addListener(_onCloudSyncChanged);
+    final activeAccount = _authService.currentAccount;
+    if (activeAccount != null) {
+      _cloudSyncService.attachActiveAccount(activeAccount);
+      unawaited(
+        _cloudSyncService.startRealtimeSubscription(account: activeAccount),
+      );
+      _cloudSyncService.scheduleAutoSync(
+        account: activeAccount,
+        delay: const Duration(milliseconds: 250),
+      );
+    }
     _budgetAlertService.onNotificationTap = () {
       if (mounted) _openBudget();
     };
@@ -575,7 +587,26 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
+      final active = _authService.currentAccount;
+      if (active != null) {
+        unawaited(
+          _cloudSyncService.flushPendingSync(
+            account: active,
+            timeout: const Duration(seconds: 4),
+          ),
+        );
+      }
       AppLockService.instance.lockNow();
+    } else if (state == AppLifecycleState.resumed) {
+      final active = _authService.currentAccount;
+      if (active != null) {
+        _cloudSyncService.attachActiveAccount(active);
+        unawaited(_cloudSyncService.startRealtimeSubscription(account: active));
+        _cloudSyncService.scheduleAutoSync(
+          account: active,
+          delay: const Duration(milliseconds: 150),
+        );
+      }
     }
   }
 
@@ -594,6 +625,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _txDetectorSub?.cancel();
     _newsPreferences.removeListener(_onNewsPreferenceChanged);
     _remoteConfig.removeListener(_onNewsPreferenceChanged);
+    _cloudSyncService.cancelPendingTimers();
     _cloudSyncService.removeListener(_onCloudSyncChanged);
     super.dispose();
   }
@@ -1904,6 +1936,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                 icon: const Icon(Icons.palette_outlined, size: 20),
               ),
             ),
+          CloudSyncStatusPill(
+            syncService: _cloudSyncService,
+            compact: compactMobile,
+          ),
           GlobalAccountAvatar(authService: _authService, palette: palette),
         ],
       ),

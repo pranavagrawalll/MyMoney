@@ -1,4 +1,5 @@
 import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/models/finance_transfer.dart';
 
 class TransferRepository {
@@ -78,6 +79,7 @@ class TransferRepository {
       );
       await txn.insert('transfers', transfer.toMap());
     });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   Future<List<FinanceTransfer>> getTransfers() async {
@@ -156,6 +158,7 @@ class TransferRepository {
         whereArgs: [transfer.id],
       );
     });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   /// Soft deletes a transfer and reverses both account balances atomically.
@@ -188,6 +191,7 @@ class TransferRepository {
         whereArgs: [id],
       );
     });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   /// Restores a soft-deleted transfer and reapplies both account balances atomically.
@@ -220,6 +224,7 @@ class TransferRepository {
         whereArgs: [id],
       );
     });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   /// Permanently removes a trashed transfer without modifying account balances.
@@ -236,6 +241,15 @@ class TransferRepository {
         where: 'id = ? AND deleted_at IS NOT NULL',
         whereArgs: [id],
       );
+      await txn.insert('sync_queue', {
+        'id': 'del_transfer_${id}_${DateTime.now().microsecondsSinceEpoch}',
+        'entity_type': 'transfer',
+        'entity_id': id,
+        'operation': 'delete',
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'retry_count': 0,
+      });
     });
+    CloudSyncService.instance.notifyLocalChange();
   }
 }
