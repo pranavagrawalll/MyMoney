@@ -49,6 +49,7 @@ class RefundInterestService {
         sourceLabel: savedSource,
         fetchedAt: DateTime.tryParse(savedDate) ?? DateTime.now(),
         isLivePublicSource:
+            savedSource.startsWith('Reserve Bank of India') ||
             savedSource.startsWith('World Bank') ||
             savedSource.startsWith('State Bank of India'),
       );
@@ -72,11 +73,14 @@ class RefundInterestService {
     await prefs.setString(_prefDateKey, DateTime.now().toIso8601String());
   }
 
-  /// Tries the World Bank India deposit-rate series, then SBI's savings rate.
+  /// Tries RBI policy rates before the World Bank and SBI deposit benchmarks.
   /// Browser requests go through `market-proxy`; offline and timeout cases
   /// return the saved or indicative benchmark without throwing.
   Future<ReferenceInterestRateQuote> fetchPublicReferenceRate() async {
-    final quote = await _fetchWorldBankRate() ?? await _fetchSbiSavingsRate();
+    final quote =
+        await _fetchRbiBenchmark() ??
+        await _fetchWorldBankRate() ??
+        await _fetchSbiSavingsRate();
     if (quote != null) {
       try {
         final prefs = await SharedPreferences.getInstance();
@@ -89,6 +93,73 @@ class RefundInterestService {
       return quote;
     }
     return getSavedOrIndicativeRate();
+  }
+
+  Future<ReferenceInterestRateQuote?> _fetchRbiBenchmark() async {
+    try {
+      final response = await MarketProxyClient.getReferenceInterestRate(_client)
+          .timeout(const Duration(seconds: 12));
+      if (response.statusCode != 200) return null;
+      final decoded = _decodeJson(response.body);
+      if (decoded is Map<String, dynamic> && decoded['ok'] == true) {
+        final rate = decoded['rate'];
+        final sourceName = decoded['sourceName']?.toString();
+        if (rate is num &&
+            rate.isFinite &&
+            rate > 0 &&
+            rate < 40 &&
+            sourceName != null &&
+            sourceName.isNotEmpty) {
+          return ReferenceInterestRateQuote(
+            annualRatePercent: rate.toDouble(),
+            sourceLabel: '$sourceName (editable)',
+            fetchedAt:
+                DateTime.tryParse(decoded['fetchedAt']?.toString() ?? '') ??
+                DateTime.now(),
+            isLivePublicSource: true,
+            wasFetchedNow: true,
+          );
+        }
+      }
+
+      final text = response.body
+          .replaceAll(
+            RegExp(r'<script\b[^>]*>[\s\S]*?</script>', caseSensitive: false),
+            ' ',
+          )
+          .replaceAll(
+            RegExp(r'<style\b[^>]*>[\s\S]*?</style>', caseSensitive: false),
+            ' ',
+          )
+          .replaceAll(RegExp(r'<[^>]+>'), ' ')
+          .replaceAll('&nbsp;', ' ')
+          .replaceAll(RegExp(r'\s+'), ' ');
+      for (final (label, source) in [
+        (
+          'Policy Repo Rate',
+          'Reserve Bank of India Policy Repo Rate (editable)',
+        ),
+        ('Bank Rate', 'Reserve Bank of India Bank Rate (editable)'),
+      ]) {
+        final match = RegExp(
+          '${RegExp.escape(label)}[^\\d]{0,100}(\\d{1,2}(?:\\.\\d{1,2})?)\\s*%',
+          caseSensitive: false,
+        ).firstMatch(text);
+        final rate = double.tryParse(match?.group(1) ?? '');
+        if (rate != null && rate.isFinite && rate > 0 && rate < 40) {
+          return ReferenceInterestRateQuote(
+            annualRatePercent: rate,
+            sourceLabel: source,
+            fetchedAt: DateTime.now(),
+            isLivePublicSource: true,
+            wasFetchedNow: true,
+          );
+        }
+      }
+    } catch (_) {
+      // Try the World Bank and bank-deposit sources next.
+    }
+    return null;
   }
 
   Future<ReferenceInterestRateQuote?> _fetchWorldBankRate() async {

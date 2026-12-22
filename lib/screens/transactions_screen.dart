@@ -239,7 +239,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       } else {
         _selectedIds.add(tx.id);
       }
-      if (_selectedIds.isEmpty) _selectionMode = false;
     });
   }
 
@@ -265,7 +264,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       _selectedIds
         ..clear()
         ..addAll(nextSelection);
-      _selectionMode = _selectedIds.isNotEmpty;
+      _selectionMode = true;
     });
   }
 

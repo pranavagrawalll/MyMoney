@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/suggestions/models/finance_personalized_suggestion.dart';
 import 'package:mymoney/features/suggestions/models/finance_suggestion_snapshot.dart';
+import 'package:mymoney/features/suggestions/widgets/smart_allocation_planner_card.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/app_animations.dart';
@@ -552,6 +553,11 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       key: key,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        SmartAllocationPlannerCard(
+          snapshot: snapshot,
+          currency: widget.currency,
+        ),
+        const SizedBox(height: 12),
         _riskBanner(),
         const SizedBox(height: 12),
         _metricCard(

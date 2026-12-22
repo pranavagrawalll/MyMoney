@@ -34,12 +34,13 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
   final _assistant = FinanceAssistantService();
   final List<({bool isUser, String text})> _messages = [];
   bool _thinking = false;
+  bool _isLiveAi = false;
 
   static const _prompts = [
-    'How much did I spend on food this month?',
-    'Where is my money going?',
-    'What is my remaining balance?',
-    'Summarize my investments.',
+    'Analyze my spending',
+    'How can I save more?',
+    'Review my portfolio',
+    'Plan my ₹10L',
   ];
 
   @override
@@ -53,22 +54,33 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
   Future<void> _send([String? prompt]) async {
     final question = (prompt ?? _messageController.text).trim();
     if (question.isEmpty || _thinking) return;
+    final conversationHistory = _messages
+        .map(
+          (message) => {
+            'role': message.isUser ? 'user' : 'assistant',
+            'text': message.text,
+          },
+        )
+        .toList();
     _messageController.clear();
     setState(() {
       _messages.add((isUser: true, text: question));
       _thinking = true;
     });
     _scrollToEnd();
-    final reply = await (widget.assistant ?? _assistant).reply(
+    final assistant = widget.assistant ?? _assistant;
+    final reply = await assistant.reply(
       question: question,
       snapshot: widget.snapshot,
       transactions: widget.transactions,
       account: widget.account,
+      conversationHistory: conversationHistory,
     );
     if (!mounted) return;
     setState(() {
       _messages.add((isUser: false, text: reply));
       _thinking = false;
+      _isLiveAi = assistant.lastReplyWasLiveAi;
     });
     _scrollToEnd();
   }
@@ -99,9 +111,16 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 color: widget.palette.accent.withValues(alpha: 0.08),
-                child: Text(
-                  'Informational only—double-check your records. When configured, a compact finance summary and your question may be sent to the server-side AI provider; otherwise answers use a local rule-based analyzer.',
-                  style: theme.textTheme.bodySmall,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Informational only—double-check your records. A compact finance summary and your question are sent only to the server-side assistant when configured; otherwise answers use the local analyzer.',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 6),
+                    _statusBadge(theme),
+                  ],
                 ),
               ),
               Expanded(
@@ -120,6 +139,7 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
                         },
                       ),
               ),
+              _quickPromptChips(),
               SafeArea(
                 top: false,
                 child: Padding(
@@ -175,19 +195,42 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
         'Ask about your recent expenses, monthly totals, budget, balance, or portfolio.',
         style: theme.textTheme.bodyMedium,
       ),
-      const SizedBox(height: 18),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final prompt in _prompts)
-            ActionChip(
+    ],
+  );
+
+  Widget _statusBadge(ThemeData theme) => Chip(
+    avatar: Icon(
+      _isLiveAi ? Icons.cloud_done_outlined : Icons.phone_android_rounded,
+      size: 16,
+      color: _isLiveAi
+          ? theme.colorScheme.primary
+          : theme.colorScheme.secondary,
+    ),
+    label: Text(_isLiveAi ? 'Live AI' : 'Local Analyzer'),
+    visualDensity: VisualDensity.compact,
+    side: BorderSide(
+      color:
+          (_isLiveAi ? theme.colorScheme.primary : theme.colorScheme.secondary)
+              .withValues(alpha: .35),
+    ),
+  );
+
+  Widget _quickPromptChips() => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    child: Row(
+      children: [
+        for (final prompt in _prompts) ...[
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: ActionChip(
               label: Text(prompt),
               onPressed: _thinking ? null : () => _send(prompt),
             ),
+          ),
         ],
-      ),
-    ],
+      ],
+    ),
   );
 
   Widget _messageBubble(bool isUser, String text) {
@@ -211,7 +254,7 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
                   : theme.colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(16),
             ),
-            child: Text(text),
+            child: isUser ? Text(text) : _markdownContent(text),
           ),
         ),
       ),
@@ -234,4 +277,130 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
       ),
     ),
   );
+
+  Widget _markdownContent(String markdown) {
+    final theme = Theme.of(context);
+    final lines = markdown.split('\n');
+    final children = <Widget>[];
+    List<String>? tableHeaders;
+
+    for (final rawLine in lines) {
+      final line = rawLine.trim();
+      if (line.isEmpty) {
+        children.add(const SizedBox(height: 5));
+        continue;
+      }
+      if (line.startsWith('|') && line.endsWith('|')) {
+        final cells = line
+            .substring(1, line.length - 1)
+            .split('|')
+            .map((cell) => cell.trim())
+            .toList();
+        if (cells.every((cell) => RegExp(r'^:?-{3,}:?$').hasMatch(cell))) {
+          continue;
+        }
+        if (tableHeaders == null) {
+          tableHeaders = cells;
+          continue;
+        }
+        children.add(
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                for (var index = 0; index < cells.length; index++)
+                  RichText(
+                    text: TextSpan(
+                      style: theme.textTheme.bodySmall,
+                      children: [
+                        TextSpan(
+                          text:
+                              '${tableHeaders[index < tableHeaders.length ? index : tableHeaders.length - 1]}: ',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        ..._inlineMarkdownSpans(cells[index]),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+        continue;
+      }
+      tableHeaders = null;
+
+      final heading = RegExp(r'^#{1,6}\s+').hasMatch(line);
+      final bullet = RegExp(r'^(?:[-*+]\s+|\d+\.\s+)').hasMatch(line);
+      final content = line
+          .replaceFirst(RegExp(r'^#{1,6}\s+'), '')
+          .replaceFirst(RegExp(r'^(?:[-*+]\s+|\d+\.\s+)'), '');
+      final style = heading
+          ? theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)
+          : theme.textTheme.bodyMedium;
+      children.add(
+        Padding(
+          padding: EdgeInsets.only(left: bullet ? 2 : 0, bottom: 3),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (bullet)
+                Padding(
+                  padding: const EdgeInsets.only(right: 7, top: 7),
+                  child: Icon(
+                    Icons.circle,
+                    size: 5,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              Expanded(
+                child: RichText(
+                  text: TextSpan(
+                    style: style,
+                    children: _inlineMarkdownSpans(content),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: children,
+    );
+  }
+
+  List<InlineSpan> _inlineMarkdownSpans(String text) {
+    final spans = <InlineSpan>[];
+    final boldPattern = RegExp(r'\*\*(.+?)\*\*');
+    var cursor = 0;
+    for (final match in boldPattern.allMatches(text)) {
+      if (match.start > cursor) {
+        spans.add(TextSpan(text: text.substring(cursor, match.start)));
+      }
+      spans.add(
+        TextSpan(
+          text: match.group(1),
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+      );
+      cursor = match.end;
+    }
+    if (cursor < text.length) {
+      spans.add(TextSpan(text: text.substring(cursor)));
+    }
+    if (spans.isEmpty) spans.add(TextSpan(text: text));
+    return spans;
+  }
 }

@@ -3,6 +3,12 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:mymoney/services/market_proxy_client.dart';
 
+typedef _CopperPriceRow = ({
+  DateTime date,
+  double cashUsdPerTonne,
+  double? threeMonthUsdPerTonne,
+});
+
 /// Day-delayed LME Grade-A Copper cash-settlement benchmark converted to INR/kg.
 /// Global indicative benchmark only; not a local Indian supplier quote.
 class CopperBenchmarkQuote {
@@ -13,6 +19,7 @@ class CopperBenchmarkQuote {
   final DateTime lmeDate;
   final DateTime fxDate;
   final DateTime fetchedAt;
+  final String sourceName;
 
   const CopperBenchmarkQuote({
     required this.cashUsdPerTonne,
@@ -22,6 +29,7 @@ class CopperBenchmarkQuote {
     required this.lmeDate,
     required this.fxDate,
     required this.fetchedAt,
+    required this.sourceName,
   });
 }
 
@@ -51,27 +59,29 @@ class CopperBenchmarkService {
   }
 
   Future<CopperBenchmarkSeries> fetchWithHistory() async {
-    final lmeResponse = await MarketProxyClient.get(
-      _client,
-      _westmetallUri,
-      headers: const {
-        'Accept':
-            'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-      },
-    ).timeout(const Duration(seconds: 14));
-
-    if (lmeResponse.statusCode != 200) {
-      throw Exception(
-        'Westmetall LME Copper source returned HTTP ${lmeResponse.statusCode}.',
-      );
-    }
-
-    final parsedRows = parseWestmetallRows(lmeResponse.body);
-    if (parsedRows.isEmpty) {
-      throw Exception(
-        'Westmetall LME Copper table did not contain verifiable dated prices. No new price was saved.',
-      );
+    var sourceName = 'Westmetall LME Copper cash';
+    List<_CopperPriceRow> parsedRows = [];
+    try {
+      final lmeResponse = await MarketProxyClient.get(
+        _client,
+        _westmetallUri,
+        headers: const {
+          'Accept':
+              'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'User-Agent': 'MyMoneyMarketWatch/1.0',
+        },
+      ).timeout(const Duration(seconds: 14));
+      if (lmeResponse.statusCode == 200) {
+        parsedRows = parseWestmetallRows(lmeResponse.body);
+      }
+      if (parsedRows.isEmpty) {
+        throw Exception(
+          'Westmetall returned no verifiable dated Copper prices.',
+        );
+      }
+    } catch (_) {
+      parsedRows = await _fetchYahooCopperRows();
+      sourceName = 'Yahoo Finance HG=F Copper futures';
     }
 
     parsedRows.sort((a, b) => a.date.compareTo(b.date));
@@ -109,6 +119,7 @@ class CopperBenchmarkService {
           lmeDate: row.date,
           fxDate: fxMatch.date,
           fetchedAt: fetchedAt,
+          sourceName: sourceName,
         ),
       );
     }
@@ -121,6 +132,79 @@ class CopperBenchmarkService {
       latest: dailyQuotes.last,
       dailyQuotes: dailyQuotes,
     );
+  }
+
+  Future<List<_CopperPriceRow>> _fetchYahooCopperRows() async {
+    final now = DateTime.now().toUtc();
+    final start = now.subtract(const Duration(days: 5 * 366));
+    final uri = Uri.https(
+      'query1.finance.yahoo.com',
+      '/v8/finance/chart/HG=F',
+      {
+        'period1': '${start.millisecondsSinceEpoch ~/ 1000}',
+        'period2': '${now.millisecondsSinceEpoch ~/ 1000}',
+        'interval': '1d',
+      },
+    );
+    final response = await MarketProxyClient.get(
+      _client,
+      uri,
+      headers: const {'Accept': 'application/json'},
+    ).timeout(const Duration(seconds: 14));
+    if (response.statusCode != 200) {
+      throw Exception(
+        'Yahoo Finance HG=F source returned HTTP ${response.statusCode}.',
+      );
+    }
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map<String, dynamic>) {
+      throw Exception('Yahoo Finance HG=F returned an invalid response.');
+    }
+    final chart = decoded['chart'];
+    final result = chart is Map<String, dynamic> ? chart['result'] : null;
+    final first = result is List && result.isNotEmpty ? result.first : null;
+    if (first is! Map<String, dynamic>) {
+      throw Exception('Yahoo Finance HG=F returned no Copper price history.');
+    }
+    final timestamps = first['timestamp'];
+    final indicators = first['indicators'];
+    final quoteRows = indicators is Map<String, dynamic>
+        ? indicators['quote']
+        : null;
+    final quote = quoteRows is List && quoteRows.isNotEmpty
+        ? quoteRows.first
+        : null;
+    final closes = quote is Map<String, dynamic> ? quote['close'] : null;
+    if (timestamps is! List || closes is! List) {
+      throw Exception('Yahoo Finance HG=F history is missing daily closes.');
+    }
+    final rows = <_CopperPriceRow>[];
+    for (
+      var index = 0;
+      index < timestamps.length && index < closes.length;
+      index++
+    ) {
+      final timestamp = timestamps[index];
+      final close = closes[index];
+      if (timestamp is! num || close is! num || !close.isFinite || close <= 0) {
+        continue;
+      }
+      final date = DateTime.fromMillisecondsSinceEpoch(
+        timestamp.toInt() * 1000,
+        isUtc: true,
+      );
+      rows.add((
+        date: date,
+        cashUsdPerTonne: usdPerPoundToUsdPerTonne(close.toDouble()),
+        threeMonthUsdPerTonne: null,
+      ));
+    }
+    if (rows.isEmpty) {
+      throw Exception(
+        'Yahoo Finance HG=F returned no valid daily Copper closes.',
+      );
+    }
+    return rows;
   }
 
   Future<Map<String, double>> _fetchFxRange(
@@ -210,14 +294,7 @@ class CopperBenchmarkService {
   /// Parses Westmetall's LME Copper Cash-Settlement HTML table rows.
   List<({DateTime date, double cashUsdPerTonne, double? threeMonthUsdPerTonne})>
   parseWestmetallRows(String html) {
-    final result =
-        <
-          ({
-            DateTime date,
-            double cashUsdPerTonne,
-            double? threeMonthUsdPerTonne,
-          })
-        >[];
+    final result = <_CopperPriceRow>[];
     final rows = RegExp(
       r'<tr\b[^>]*>(.*?)</tr>',
       caseSensitive: false,
@@ -314,6 +391,14 @@ class CopperBenchmarkService {
 
   static double calculateInrPerKg(double usdPerTonne, double usdInr) =>
       usdPerTonne * usdInr / 1000.0;
+
+  static double usdPerPoundToUsdPerTonne(double usdPerPound) =>
+      usdPerPound * 2204.62262185;
+
+  static double calculateInrPerKgFromUsdPerPound(
+    double usdPerPound,
+    double usdInr,
+  ) => calculateInrPerKg(usdPerPoundToUsdPerTonne(usdPerPound), usdInr);
 
   DateTime? _validDate(int year, int month, int day) {
     if (month < 1 || month > 12 || day < 1 || day > 31) return null;

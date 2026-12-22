@@ -6,17 +6,25 @@ import 'package:mymoney/features/auth/services/secure_session_storage.dart';
 import 'package:mymoney/features/suggestions/models/finance_suggestion_snapshot.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
 import 'package:mymoney/features/sync/services/supabase_auth_bridge.dart';
+import 'package:mymoney/models/refund_record.dart';
 import 'package:mymoney/models/ui_transaction.dart';
+import 'package:mymoney/repositories/refund_repository.dart';
 
 class FinanceAssistantService {
   FinanceAssistantService({
     http.Client? client,
     SecureSessionStorage? sessionStorage,
+    RefundRepository? refundRepository,
   }) : _client = client ?? http.Client(),
-       _sessionStorage = sessionStorage ?? SecureSessionStorage();
+       _sessionStorage = sessionStorage ?? SecureSessionStorage(),
+       _refundRepository = refundRepository ?? RefundRepository();
 
   final http.Client _client;
   final SecureSessionStorage _sessionStorage;
+  final RefundRepository _refundRepository;
+  bool _lastReplyWasLiveAi = false;
+
+  bool get lastReplyWasLiveAi => _lastReplyWasLiveAi;
 
   void close() => _client.close();
 
@@ -25,8 +33,16 @@ class FinanceAssistantService {
     required FinanceSuggestionSnapshot snapshot,
     required List<Transaction> transactions,
     required UserAccount account,
+    List<Map<String, String>> conversationHistory = const [],
   }) async {
-    final localReply = answerLocally(question, snapshot);
+    _lastReplyWasLiveAi = false;
+    List<RefundRecord> refunds = const [];
+    try {
+      refunds = await _refundRepository.getRefunds();
+    } catch (_) {
+      // Refund tracking is optional; the assistant still works without it.
+    }
+    final localReply = answerLocally(question, snapshot, refunds: refunds);
     try {
       final config = await CloudSyncConfig.load();
       if (!config.hasSupabase) return localReply;
@@ -52,7 +68,36 @@ class FinanceAssistantService {
             },
             body: jsonEncode({
               'question': question.trim(),
-              'context': _contextFor(snapshot, transactions),
+              'context': _contextFor(
+                snapshot,
+                transactions,
+                account: account,
+                refunds: refunds,
+              ),
+              'history': conversationHistory
+                  .where(
+                    (turn) =>
+                        (turn['role'] == 'user' ||
+                            turn['role'] == 'assistant') &&
+                        (turn['text']?.trim().isNotEmpty ?? false),
+                  )
+                  .toList()
+                  .reversed
+                  .take(8)
+                  .toList()
+                  .reversed
+                  .map(
+                    (turn) => {
+                      'role': turn['role'],
+                      'text': turn['text']!.trim().substring(
+                        0,
+                        turn['text']!.trim().length > 1200
+                            ? 1200
+                            : turn['text']!.trim().length,
+                      ),
+                    },
+                  )
+                  .toList(),
             }),
           )
           .timeout(const Duration(seconds: 15));
@@ -71,6 +116,10 @@ class FinanceAssistantService {
       }
       final body = jsonDecode(response.body) as Map<String, dynamic>;
       final remoteReply = (body['reply'] as String?)?.trim();
+      _lastReplyWasLiveAi =
+          remoteReply != null &&
+          remoteReply.isNotEmpty &&
+          const {'gemini', 'openai', 'anthropic'}.contains(body['source']);
       return remoteReply == null || remoteReply.isEmpty
           ? localReply
           : remoteReply;
@@ -81,12 +130,25 @@ class FinanceAssistantService {
 
   static Map<String, dynamic> _contextFor(
     FinanceSuggestionSnapshot snapshot,
-    List<Transaction> transactions,
-  ) {
+    List<Transaction> transactions, {
+    required UserAccount account,
+    required List<RefundRecord> refunds,
+  }) {
     final recent = transactions.toList()
       ..sort((a, b) => b.date.compareTo(a.date));
+    final pendingRefunds = refunds.where((refund) => !refund.isReceived);
+    final receivedRefunds = refunds.where((refund) => refund.isReceived);
+    final byAssetType = <String, double>{};
+    for (final holding in snapshot.holdings) {
+      byAssetType.update(
+        holding.assetType,
+        (total) => total + holding.investedAmount,
+        ifAbsent: () => holding.investedAmount,
+      );
+    }
     return {
       'month': DateTime.now().toIso8601String().substring(0, 7),
+      'ageYears': account.age,
       'monthlyIncome': snapshot.monthlyIncome,
       'monthlyExpense': snapshot.monthlyExpense,
       'remainingBalance': snapshot.remainingBalance,
@@ -99,6 +161,39 @@ class FinanceAssistantService {
               'spent': snapshot.budget!.spent,
               'remaining': snapshot.budget!.remaining,
             },
+      'activeAutopays': {
+        'count': snapshot.activeMandates.length,
+        'recordedAmountTotal': snapshot.activeMandates.fold<double>(
+          0,
+          (sum, mandate) => sum + mandate.amount,
+        ),
+        'nextDebits': snapshot.activeMandates
+            .take(5)
+            .map(
+              (mandate) => {
+                'amount': mandate.amount,
+                'cycle': mandate.billingCycle,
+                'nextDate': mandate.nextDebitDate.toIso8601String().substring(
+                  0,
+                  10,
+                ),
+              },
+            )
+            .toList(),
+      },
+      'refunds': {
+        'recordCount': refunds.length,
+        'pendingCount': pendingRefunds.length,
+        'pendingExpectedAmount': pendingRefunds.fold<double>(
+          0,
+          (sum, refund) => sum + refund.expectedAmount,
+        ),
+        'receivedCount': receivedRefunds.length,
+        'receivedAmount': receivedRefunds.fold<double>(
+          0,
+          (sum, refund) => sum + (refund.actualReceivedAmount ?? 0),
+        ),
+      },
       'recentActivity': recent
           .where((item) => !item.isTransfer)
           .take(8)
@@ -112,77 +207,194 @@ class FinanceAssistantService {
             },
           )
           .toList(),
-      'portfolio': snapshot.holdings
-          .map(
-            (holding) => {
-              'assetType': holding.assetType,
-              'name': holding.assetName,
-              'quantity': holding.quantity,
-              'costBasis': holding.investedAmount,
-            },
-          )
-          .toList(),
+      'portfolio': {
+        'holdingCount': snapshot.holdings.length,
+        'investmentActivityCount': snapshot.investmentActivityCount,
+        'recordedCostBasis': snapshot.holdings.fold<double>(
+          0,
+          (total, holding) => total + holding.investedAmount,
+        ),
+        'costBasisByAssetType': byAssetType,
+      },
     };
   }
 
   static String answerLocally(
     String question,
-    FinanceSuggestionSnapshot snapshot,
-  ) {
+    FinanceSuggestionSnapshot snapshot, {
+    List<RefundRecord> refunds = const [],
+  }) {
     final query = question.trim().toLowerCase();
     final month = DateTime.now();
     final monthName = _monthName(month.month);
+    String money(double value) => '₹${value.toStringAsFixed(2)}';
     final asksSpend = query.contains('spend') || query.contains('spent');
-    if (asksSpend) {
+    if (asksSpend && !query.contains('where') && !query.contains('going')) {
       for (final entry in snapshot.categorySpending.entries) {
         final category = entry.key.toLowerCase();
         final words = category.split(RegExp(r'[^a-z0-9]+'));
         if (query.contains(category) ||
             words.any((word) => word.length > 2 && query.contains(word))) {
-          return 'Your recorded ${entry.key} spending for $monthName is ₹${entry.value.toStringAsFixed(2)}. This includes only transactions saved in this MyMoney account.';
+          return '**${entry.key} spending**\n'
+              '- Recorded this month: ${money(entry.value)}.\n'
+              '- This is based only on categorized transactions saved in MyMoney.';
         }
       }
     }
-    if (query.contains('where') ||
-        query.contains('category') ||
-        query.contains('going')) {
-      final top = snapshot.topCategories;
-      if (top.isEmpty) {
-        return 'There are no categorized expenses recorded for $monthName yet. Add or import transactions to see where spending is going.';
+    if (query.contains('budget')) {
+      final budget = snapshot.budget;
+      if (budget == null) {
+        return '**Budget status**\n'
+            '- No active budget is recorded.\n'
+            '- Add a budget to compare spending with a limit.';
       }
-      final breakdown = top
-          .map((entry) => '${entry.key}: ₹${entry.value.toStringAsFixed(0)}')
-          .join(' · ');
-      return 'Your largest recorded expense categories for $monthName are $breakdown. Total tracked monthly spending is ₹${snapshot.monthlyExpense.toStringAsFixed(0)}.';
+      final over = budget.spent > budget.amount;
+      return '**${budget.name} budget**\n'
+          '- Limit: ${money(budget.amount)}; spent: ${money(budget.spent)}.\n'
+          '- ${over ? 'Over by ${money(budget.spent - budget.amount)}' : 'Remaining: ${money(budget.remaining)}'} (${(budget.progress * 100).toStringAsFixed(0)}% used).\n'
+          '- Check the budget period and review recent category entries before adjusting the limit.';
     }
-    if (query.contains('balance') || query.contains('remaining')) {
-      final balance =
-          'Your current recorded account balance is ₹${snapshot.remainingBalance.toStringAsFixed(2)}. This is a ledger figure and may not include pending transactions or obligations.';
-      if (query.contains('save')) {
-        return '$balance ${_savingPlan(query, snapshot, month)}';
+    if (query.contains('emergency') || query.contains('buffer')) {
+      if (snapshot.monthlyExpense <= 0) {
+        return '**Emergency buffer**\n'
+            '- There is no positive monthly expense figure to estimate coverage.\n'
+            '- Record normal monthly expenses to calculate a 3–6 month buffer.';
       }
-      return balance;
+      final months = snapshot.remainingBalance / snapshot.monthlyExpense;
+      final target = snapshot.monthlyExpense * 3;
+      final sixMonthTarget = snapshot.monthlyExpense * 6;
+      final shortfall = (target - snapshot.remainingBalance).clamp(0.0, target);
+      return '**Emergency buffer estimate**\n'
+          '- Ledger balance: ${money(snapshot.remainingBalance)}; monthly expenses: ${money(snapshot.monthlyExpense)}.\n'
+          '- Approximate coverage: ${months.clamp(0.0, 1000000).toStringAsFixed(1)} months; a 3–6 month reference range is ${money(target)}–${money(sixMonthTarget)}.\n'
+          '- ${shortfall > 0 ? 'About ${money(shortfall)} remains to reach three months of expenses.' : 'The ledger balance meets the three-month reference.'} Pending bills may reduce the usable amount.';
+    }
+    if (query.contains('refund')) {
+      final pending = refunds.where((refund) => !refund.isReceived);
+      final received = refunds.where((refund) => refund.isReceived);
+      final pendingAmount = pending.fold<double>(
+        0,
+        (sum, refund) => sum + refund.expectedAmount,
+      );
+      final receivedAmount = received.fold<double>(
+        0,
+        (sum, refund) => sum + (refund.actualReceivedAmount ?? 0),
+      );
+      return '**Refund tracker snapshot**\n'
+          '- ${pending.length} pending refund(s): ${money(pendingAmount)} expected.\n'
+          '- ${received.length} received refund(s): ${money(receivedAmount)} recorded.\n'
+          '- Check due dates and update records when funds arrive; estimates are not guaranteed.';
+    }
+    if (query.contains('autopay') || query.contains('recurring')) {
+      final mandates = snapshot.activeMandates;
+      final total = mandates.fold<double>(
+        0,
+        (sum, mandate) => sum + mandate.amount,
+      );
+      final upcoming = mandates
+          .where((mandate) => mandate.daysUntilDebit(from: month) >= 0)
+          .take(3)
+          .map(
+            (mandate) =>
+                '${mandate.name}: ${money(mandate.amount)} on ${mandate.nextDebitDate.toLocal().toString().substring(0, 10)}',
+          )
+          .join('\n');
+      return '**Active autopays**\n'
+          '- ${mandates.length} active mandate(s); recorded amounts total ${money(total)} (billing cycles differ).\n'
+          '${upcoming.isEmpty ? '- No upcoming debit dates are recorded.\n' : '$upcoming\n'}'
+          '- Confirm the next dates and keep expected debits in your available balance.';
+    }
+    if (query.contains('saving rate') || query.contains('savings rate')) {
+      final rate = snapshot.savingsRatePercent;
+      return '**Savings rate for $monthName**\n'
+          '- Income: ${money(snapshot.monthlyIncome)}; spending: ${money(snapshot.monthlyExpense)}.\n'
+          '- Net recorded savings: ${money(snapshot.netSavings)}${rate == null ? ' (rate unavailable because no income is recorded)' : ' (${rate.toStringAsFixed(1)}%)'}.\n'
+          '- This month-to-date ratio may change as transactions are added.';
     }
     if (query.contains('investment') ||
         query.contains('portfolio') ||
         query.contains('holding')) {
       if (snapshot.holdings.isEmpty) {
-        return 'There are no active investment holdings recorded in this MyMoney account.';
+        return '**Recorded portfolio**\n'
+            '- No active investment holdings are recorded in this MyMoney account.';
       }
       final invested = snapshot.holdings.fold<double>(
         0,
         (total, holding) => total + holding.investedAmount,
       );
-      final holdings = snapshot.holdings
-          .take(5)
-          .map((holding) => '${holding.assetName} (${holding.assetType})')
-          .join(', ');
-      return 'You have ${snapshot.holdings.length} active holding(s), including $holdings. Their recorded purchase cost is ₹${invested.toStringAsFixed(2)}; this is not a live valuation or return estimate.';
+      final byType = <String, double>{};
+      for (final holding in snapshot.holdings) {
+        byType.update(
+          holding.assetType,
+          (total) => total + holding.investedAmount,
+          ifAbsent: () => holding.investedAmount,
+        );
+      }
+      final mix = byType.entries
+          .map((entry) => '${entry.key}: ${money(entry.value)}')
+          .join('\n');
+      return '**Recorded portfolio**\n'
+          '- ${snapshot.holdings.length} active holding(s); recorded purchase cost: ${money(invested)}.\n'
+          '${mix.isEmpty ? '- No asset categories recorded yet.\n' : '$mix\n'}'
+          '- These are cost-basis figures, not current prices, returns, or performance. Review diversification and fees before making decisions.';
+    }
+    if (query.contains('where') ||
+        query.contains('category') ||
+        query.contains('going') ||
+        asksSpend ||
+        query.contains('analyz')) {
+      final top = snapshot.topCategories;
+      if (top.isEmpty) {
+        return '**Spending snapshot for $monthName**\n'
+            '- No categorized expenses are recorded yet.\n'
+            '- Add or import transactions to see a breakdown.';
+      }
+      final categoryTotal = snapshot.categorySpending.values.fold<double>(
+        0,
+        (sum, value) => sum + value,
+      );
+      final breakdown = top
+          .map(
+            (entry) =>
+                '- **${entry.key}:** ${money(entry.value)} (${snapshot.monthlyExpense <= 0 ? '0.0' : (entry.value / snapshot.monthlyExpense * 100).toStringAsFixed(1)}% of recorded expenses)',
+          )
+          .join('\n');
+      final biggest = top.first;
+      final rate = snapshot.savingsRatePercent;
+      return '**Spending snapshot for $monthName**\n'
+          '$breakdown\n'
+          '- Tracked monthly spending: ${money(snapshot.monthlyExpense)}; categorized total: ${money(categoryTotal)}.\n'
+          '- Net savings: ${money(snapshot.netSavings)}${rate == null ? '' : ' (${rate.toStringAsFixed(1)}% of recorded income)'}.\n'
+          '- Review ${biggest.key} first for recurring or flexible costs; category totals only include records saved in MyMoney.';
+    }
+    if (query.contains('balance') || query.contains('remaining')) {
+      if (query.contains('save')) {
+        return '**Balance and savings plan**\n'
+            '- Current recorded ledger balance: ${money(snapshot.remainingBalance)} (pending obligations may not be reflected).\n'
+            '- ${_savingPlan(query, snapshot, month)}';
+      }
+      return '**Recorded balance**\n'
+          '- Current ledger balance: ${money(snapshot.remainingBalance)}.\n'
+          '- It may not include pending transactions or upcoming obligations.';
     }
     if (query.contains('save')) {
-      return _savingPlan(query, snapshot, month);
+      final rate = snapshot.savingsRatePercent;
+      final topCategory = snapshot.topCategories.isEmpty
+          ? null
+          : snapshot.topCategories.first;
+      return '**Ways to save more**\n'
+          '- Recorded net savings: ${money(snapshot.netSavings)}${rate == null ? '' : ' (${rate.toStringAsFixed(1)}% of income)'}.\n'
+          '${topCategory == null ? '- Add categorized spending to identify the largest flexible cost.\n' : '- Largest category is ${topCategory.key} at ${money(topCategory.value)}; review recurring or optional purchases there.\n'}'
+          '- ${_savingPlan(query, snapshot, month)}';
     }
-    return 'For $monthName, you have recorded ₹${snapshot.monthlyIncome.toStringAsFixed(0)} income and ₹${snapshot.monthlyExpense.toStringAsFixed(0)} spending, with a current ledger balance of ₹${snapshot.remainingBalance.toStringAsFixed(0)}. Ask about a category, remaining balance, saving plan, or portfolio. This local assistant uses only your saved finance summary.';
+    if (query.contains('plan') && _requestedAmount(query) != null) {
+      return '**Target amount plan**\n'
+          '- ${_savingPlan(query, snapshot, month)}';
+    }
+    return '**Finance snapshot for $monthName**\n'
+        '- Income: ${money(snapshot.monthlyIncome)}; expenses: ${money(snapshot.monthlyExpense)}; net: ${money(snapshot.netSavings)}.\n'
+        '- Current ledger balance: ${money(snapshot.remainingBalance)}.\n'
+        '- Ask about spending, savings rate, budget, emergency buffer, autopays, refunds, or your portfolio. This local analyzer uses saved MyMoney records only.';
   }
 
   static String _savingPlan(
@@ -202,10 +414,18 @@ class FinanceAssistantService {
   }
 
   static double? _requestedAmount(String query) {
-    final match = RegExp(r'(?:₹|rs\.?\s*)([0-9][0-9,]*(?:\.[0-9]+)?)')
-        .firstMatch(query);
+    final match = RegExp(
+      r'(?:₹|rs\.?\s*)([0-9][0-9,]*(?:\.[0-9]+)?)\s*(lakh|lac|l|crore|cr)?',
+    ).firstMatch(query);
     final raw = match?.group(1)?.replaceAll(',', '');
-    return raw == null ? null : double.tryParse(raw);
+    final value = raw == null ? null : double.tryParse(raw);
+    if (value == null) return null;
+    final multiplier = switch (match!.group(2)?.toLowerCase()) {
+      'lakh' || 'lac' || 'l' => 100000.0,
+      'crore' || 'cr' => 10000000.0,
+      _ => 1.0,
+    };
+    return value * multiplier;
   }
 
   static String _monthName(int month) => const [
