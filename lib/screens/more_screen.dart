@@ -100,225 +100,225 @@ class MoreScreen extends StatelessWidget {
     final sections = <({String title, IconData icon, bool initiallyExpanded, List<_MoreMenuItem> items})>[
       if (onOpenLanguage != null || onOpenAccount != null)
         (
-          title: 'Account & Quick Settings',
+          title: l10n.sectionAccountQuickSettings,
           icon: Icons.tune_rounded,
           initiallyExpanded: true,
           items: [
             if (onOpenLanguage != null)
               _MoreMenuItem(
                 title: l10n.languageTitle,
-                subtitle: 'English, हिन्दी (Hindi), मराठी (Marathi)',
+                subtitle: l10n.languageListSubtitle,
                 icon: Icons.translate_rounded,
                 onTap: onOpenLanguage!,
               ),
             if (onOpenAccount != null)
               _MoreMenuItem(
                 title: account == null
-                    ? 'Account & Security'
-                    : 'Account & Security • @${account.username}',
+                    ? l10n.accountSecurityTitle
+                    : '${l10n.accountSecurityTitle} • @${account.username}',
                 subtitle: account == null
-                    ? 'Profile, Passkey / Biometric lock & account switching'
-                    : '${account.fullName} · Passkey / Biometric lock & 2FA',
+                    ? l10n.accountSecuritySubtitle
+                    : '${account.fullName} · ${l10n.accountSecuritySubtitleUser}',
                 icon: Icons.manage_accounts_rounded,
                 onTap: onOpenAccount!,
               ),
           ],
         ),
       (
-        title: 'AI & Planning',
+        title: l10n.sectionAiPlanning,
         icon: Icons.auto_awesome_rounded,
         initiallyExpanded: true,
         items: [
           if (onOpenAssistant != null)
             _MoreMenuItem(
-              title: 'AI Finance Assistant',
-              subtitle: 'Real-time streaming answers grounded in your records',
+              title: l10n.aiAssistantTitle,
+              subtitle: l10n.aiAssistantSubtitle,
               icon: Icons.auto_awesome_outlined,
               onTap: onOpenAssistant!,
             ),
           if (onOpenSuggestions != null)
             _MoreMenuItem(
-              title: 'Suggestions / Grow Money',
-              subtitle: 'Personalized saving ideas, allocation planner & asset guides',
+              title: l10n.suggestionsGrowTitle,
+              subtitle: l10n.suggestionsGrowSubtitle,
               icon: Icons.lightbulb_outline_rounded,
               onTap: onOpenSuggestions!,
             ),
           if (onOpenNews != null)
             _MoreMenuItem(
-              title: 'Finance News',
-              subtitle: 'Indian markets, policy updates, and fraud alerts',
+              title: l10n.financeNewsTitle,
+              subtitle: l10n.financeNewsSubtitle,
               icon: Icons.newspaper_rounded,
               onTap: onOpenNews!,
             ),
         ],
       ),
       (
-        title: 'Offers & Perks',
+        title: l10n.sectionOffersPerks,
         icon: Icons.card_giftcard_rounded,
         initiallyExpanded: true,
         items: [
           if (onOpenCardOffers != null)
             _MoreMenuItem(
-              title: 'Card Offers & Points',
-              subtitle: 'Discounts, lounge access & reward redemption optimizer',
+              title: l10n.cardOffersTitle,
+              subtitle: l10n.cardOffersSubtitle,
               icon: Icons.credit_score_rounded,
               onTap: onOpenCardOffers!,
             ),
           if (onOpenStudentOffers != null)
             _MoreMenuItem(
-              title: 'Student Offers',
-              subtitle: '79+ curated discounts for software, AI tools & cloud',
+              title: l10n.studentOffersTitle,
+              subtitle: l10n.studentOffersSubtitle,
               icon: Icons.school_outlined,
               onTap: onOpenStudentOffers!,
             ),
         ],
       ),
       (
-        title: 'Tools & Trackers',
+        title: l10n.sectionToolsTrackers,
         icon: Icons.handyman_outlined,
         initiallyExpanded: true,
         items: [
           if (onOpenBudget != null)
             _MoreMenuItem(
-              title: 'Budget Planner',
-              subtitle: 'Spending limits & emergency-excluded tracking',
+              title: l10n.budgetPlannerTitle,
+              subtitle: l10n.budgetPlannerSubtitle,
               icon: Icons.account_balance_wallet_outlined,
               onTap: onOpenBudget!,
             ),
           if (onOpenLending != null)
             _MoreMenuItem(
               title: l10n.lendingTitle,
-              subtitle: 'IOUs, custom reminders & loan calculator',
+              subtitle: l10n.lendingSubtitle,
               icon: Icons.handshake_outlined,
               onTap: onOpenLending!,
             ),
           if (onOpenHousehold != null)
             _MoreMenuItem(
               title: l10n.householdTitle,
-              subtitle: 'Shared family budgets & unlimited free bill splitting',
+              subtitle: l10n.householdSubtitle,
               icon: Icons.groups_outlined,
               onTap: onOpenHousehold!,
             ),
           if (onOpenSmartRules != null)
             _MoreMenuItem(
               title: l10n.smartRulesTitle,
-              subtitle: 'UPI cleanup, smart matching rules & batch sorting',
+              subtitle: l10n.smartRulesSubtitle,
               icon: Icons.auto_fix_high_rounded,
               onTap: onOpenSmartRules!,
             ),
           if (onOpenCalculator != null)
             _MoreMenuItem(
-              title: 'Smart Calculator & FX',
-              subtitle: 'Basic/Scientific, live currency rates, EMI, Loan, SIP, GST & split',
+              title: l10n.smartCalculatorTitle,
+              subtitle: l10n.smartCalculatorSubtitle,
               icon: Icons.calculate_outlined,
               onTap: onOpenCalculator!,
             ),
           if (onOpenScanBill != null)
             _MoreMenuItem(
-              title: 'Bill Scan',
-              subtitle: 'Scan receipts to auto-fill expenses & earn coins',
+              title: l10n.billScanTitle,
+              subtitle: l10n.billScanSubtitle,
               icon: Icons.document_scanner_outlined,
               onTap: onOpenScanBill!,
             ),
           if (onOpenCoinsWallet != null)
             _MoreMenuItem(
-              title: 'Coins Wallet',
-              subtitle: 'View earned rewards, scan streaks & reward history',
+              title: l10n.coinsWalletTitle,
+              subtitle: l10n.coinsWalletSubtitle,
               icon: Icons.monetization_on_outlined,
               onTap: onOpenCoinsWallet!,
             ),
           if (onOpenRefunds != null)
             _MoreMenuItem(
-              title: 'Duplicate Charges & Refunds',
-              subtitle: 'Track duplicate debits, days held & opportunity interest',
+              title: l10n.refundsTitle,
+              subtitle: l10n.refundsSubtitle,
               icon: Icons.receipt_long_outlined,
               onTap: onOpenRefunds!,
             ),
           if (onOpenAutopay != null)
             _MoreMenuItem(
-              title: 'Autopay Reminders',
-              subtitle: 'Manage recurring debits & minimum balance alerts',
+              title: l10n.autopayTitle,
+              subtitle: l10n.autopaySubtitle,
               icon: Icons.notifications_active_outlined,
               onTap: onOpenAutopay!,
             ),
           if (onOpenLiveMarkets != null)
             _MoreMenuItem(
-              title: 'Live Markets',
-              subtitle: 'Gold, Silver, Copper benchmark, Scrap & stock charts',
+              title: l10n.liveMarketsTitle,
+              subtitle: l10n.liveMarketsSubtitle,
               icon: Icons.show_chart_rounded,
               onTap: onOpenLiveMarkets!,
             ),
           if (onOpenEmergency != null)
             _MoreMenuItem(
-              title: 'Emergency Payments',
-              subtitle: 'Urgent expenses with mandatory reasons',
+              title: l10n.emergencyPaymentsTitle,
+              subtitle: l10n.emergencyPaymentsSubtitle,
               icon: Icons.emergency_outlined,
               onTap: onOpenEmergency!,
             ),
           if (onOpenCalendar != null)
             _MoreMenuItem(
-              title: 'Calendar View',
-              subtitle: 'Inspect daily net movement and cashflows',
+              title: l10n.calendarViewTitle,
+              subtitle: l10n.calendarViewSubtitle,
               icon: Icons.calendar_month_rounded,
               onTap: onOpenCalendar!,
             ),
         ],
       ),
       (
-        title: 'Account & Data',
+        title: l10n.sectionAccountData,
         icon: Icons.manage_accounts_outlined,
         initiallyExpanded: true,
         items: [
           _MoreMenuItem(
-            title: 'Cards & Accounts',
-            subtitle: 'Named Cash, Cards, and Bank/UPI accounts',
+            title: l10n.cardsAccountsTitle,
+            subtitle: l10n.cardsAccountsSubtitle,
             icon: Icons.credit_card_rounded,
             onTap: onOpenManageAccounts,
           ),
           if (onOpenStatementImport != null)
             _MoreMenuItem(
-              title: 'Import & Export',
-              subtitle: 'Smart-sort CSV, Excel (.xlsx) or PDF statements',
+              title: l10n.importExportTitle,
+              subtitle: l10n.importExportSubtitle,
               icon: Icons.upload_file_rounded,
               onTap: onOpenStatementImport!,
             ),
           if (onOpenExportData != null)
             _MoreMenuItem(
               title: l10n.exportDataTitle,
-              subtitle: 'Custom PDF charts, Excel (.xlsx), CSV & backup file',
+              subtitle: l10n.exportDataSubtitle,
               icon: Icons.download_rounded,
               onTap: onOpenExportData!,
             ),
           if (onOpenPermissions != null)
             _MoreMenuItem(
               title: l10n.permissionsTitle,
-              subtitle: 'Review Notifications, Camera, Location & device access',
+              subtitle: l10n.permissionsSubtitle,
               icon: Icons.security_rounded,
               onTap: onOpenPermissions!,
             ),
           if (onOpenAutoDetect != null)
             _MoreMenuItem(
-              title: 'SMS & App Auto-Detect',
-              subtitle: 'Configure Android SMS/notification listeners',
+              title: l10n.smsAutoDetectTitle,
+              subtitle: l10n.smsAutoDetectSubtitle,
               icon: Icons.sms_outlined,
               onTap: onOpenAutoDetect!,
             ),
           if (onOpenWidgetSettings != null)
             _MoreMenuItem(
-              title: 'Widgets & Quick Access',
-              subtitle: 'Home screen widgets, themes, backgrounds & shortcuts',
+              title: l10n.widgetsQuickAccessTitle,
+              subtitle: l10n.widgetsQuickAccessSubtitle,
               icon: Icons.widgets_outlined,
               onTap: onOpenWidgetSettings!,
             ),
           _MoreMenuItem(
-            title: 'Trash & Recovery',
-            subtitle: 'Restore or permanently erase deleted records',
+            title: l10n.trashRecoveryTitle,
+            subtitle: l10n.trashRecoverySubtitle,
             icon: Icons.delete_outline,
             onTap: onOpenTrash,
           ),
           _MoreMenuItem(
-            title: 'Appearance & Themes',
-            subtitle: 'Light, Dark, System modes and custom palettes',
+            title: l10n.appearanceThemesTitle,
+            subtitle: l10n.appearanceThemesSubtitle,
             icon: Icons.palette_outlined,
             onTap: onOpenThemeSettings,
           ),
@@ -331,14 +331,14 @@ class MoreScreen extends StatelessWidget {
             ),
           if (onOpenTerms != null)
             _MoreMenuItem(
-              title: 'Legal & Risk Disclosure',
-              subtitle: 'Beta notice, financial risk info & terms',
+              title: l10n.legalRiskTitle,
+              subtitle: l10n.legalRiskSubtitle,
               icon: Icons.policy_outlined,
               onTap: onOpenTerms!,
             ),
           _MoreMenuItem(
-            title: 'Exit MyMoney',
-            subtitle: 'Close the app safely (data stays local)',
+            title: l10n.exitAppTitle,
+            subtitle: l10n.exitAppSubtitle,
             icon: Icons.logout,
             onTap: onConfirmExit,
           ),
@@ -359,7 +359,7 @@ class MoreScreen extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          'Organized shortcuts to every MyMoney tool, offer, and setting.',
+          l10n.moreSubtitle,
           style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 16),
@@ -415,7 +415,7 @@ class MoreScreen extends StatelessWidget {
         const SizedBox(height: 14),
         Center(
           child: Text(
-            'MyMoney • Educational Purpose Only',
+            l10n.moreFooter,
             textAlign: TextAlign.center,
             style: TextStyle(
               color: theme.colorScheme.onSurfaceVariant,

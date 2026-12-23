@@ -1692,24 +1692,29 @@ class _InvestmentPriceHistorySectionState
                   ),
                 ),
               const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final ind in TechnicalIndicator.values)
-                    FilterChip(
+              SizedBox(
+                height: 36,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  itemCount: TechnicalIndicator.values.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 6),
+                  itemBuilder: (context, index) {
+                    final ind = TechnicalIndicator.values[index];
+                    return FilterChip(
                       label: Text(
                         ind.shortLabel,
                         style: const TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 11,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
+                      visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 6,
-                        vertical: 4,
+                        vertical: 0,
                       ),
-                      materialTapTargetSize: MaterialTapTargetSize.padded,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       selected: _enabledIndicators.contains(ind),
                       selectedColor: _indicatorColor(ind)
                           .withValues(alpha: 0.18),
@@ -1723,8 +1728,9 @@ class _InvestmentPriceHistorySectionState
                           }
                         });
                       },
-                    ),
-                ],
+                    );
+                  },
+                ),
               ),
               if (fullOverlays.isNotEmpty || fullBollinger != null)
                 Padding(
@@ -1816,7 +1822,7 @@ class _InvestmentPriceHistorySectionState
                     controller: _mainZoom,
                     itemCount: fullPoints.length,
                     minVisibleItems: math.min(5, fullPoints.length),
-                    height: 300,
+                    height: MediaQuery.sizeOf(context).width < 600 ? 360 : 400,
                     leftPlotInset: 6,
                     rightPlotInset: 64,
                     onGlobalIndexChanged: (globalIdx) {

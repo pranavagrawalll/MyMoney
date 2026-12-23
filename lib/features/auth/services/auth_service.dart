@@ -124,10 +124,12 @@ class AuthService extends ChangeNotifier {
 
     final lastId = await _sessionStorage.readLastSignedInAccountId();
     final savedActiveId = await _sessionStorage.readActiveAccountId();
-    final candidateId = (lastId != null && _accounts.any((a) => a.id == lastId))
-        ? lastId
-        : (savedActiveId != null && _accounts.any((a) => a.id == savedActiveId)
-              ? savedActiveId
+    final savedSignedInIds = await _sessionStorage.readSignedInAccountIds();
+    final candidateId = (savedActiveId != null &&
+            _accounts.any((a) => a.id == savedActiveId))
+        ? savedActiveId
+        : (lastId != null && _accounts.any((a) => a.id == lastId)
+              ? lastId
               : null);
 
     _lastSignedInAccountId = candidateId;
@@ -135,13 +137,38 @@ class AuthService extends ChangeNotifier {
       await _sessionStorage.writeLastSignedInAccountId(candidateId);
     }
 
-    // Security policy: NEVER auto-login on cold launch / restart. Clear any
-    // previously active token pointer so password entry is always required.
-    _signedInAccountIds = [];
-    _activeAccountId = null;
-    await _sessionStorage.writeActiveAccountId(null);
-    await _sessionStorage.writeSignedInAccountIds(const []);
-    await _activateAccountScope(null);
+    // Instagram-style persistent session: restore authenticated accounts that
+    // still have a valid persisted session token and verified email. Only an
+    // explicit Sign Out revokes the token and clears the active session.
+    final validSignedInIds = <String>[];
+    for (final id in {
+      ...savedSignedInIds,
+      ?savedActiveId,
+    }) {
+      UserAccount? match;
+      for (final account in _accounts) {
+        if (account.id == id) {
+          match = account;
+          break;
+        }
+      }
+      if (match == null || !match.emailVerified) continue;
+      final hasToken = await _sessionStorage.hasSessionToken(id);
+      if (hasToken) {
+        validSignedInIds.add(id);
+      }
+    }
+
+    final restoredActiveId = (savedActiveId != null &&
+            validSignedInIds.contains(savedActiveId))
+        ? savedActiveId
+        : (validSignedInIds.isNotEmpty ? validSignedInIds.first : null);
+
+    _signedInAccountIds = validSignedInIds;
+    _activeAccountId = restoredActiveId;
+    await _sessionStorage.writeSignedInAccountIds(_signedInAccountIds);
+    await _sessionStorage.writeActiveAccountId(_activeAccountId);
+    await _activateAccountScope(_activeAccountId);
     _initialized = true;
     notifyListeners();
   }

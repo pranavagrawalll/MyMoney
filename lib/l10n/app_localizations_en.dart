@@ -31,6 +31,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navMore => 'More';
 
   @override
+  String get navNews => 'News';
+
+  @override
   String get totalBalanceLabel => 'Total Balance';
 
   @override
@@ -94,14 +97,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settle => 'Settle';
 
   @override
+  String get close => 'Close';
+
+  @override
+  String get done => 'Done';
+
+  @override
+  String get confirm => 'Confirm';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String get edit => 'Edit';
+
+  @override
+  String get refresh => 'Refresh';
+
+  @override
+  String get signOut => 'Sign Out';
+
+  @override
+  String get loading => 'Loading…';
+
+  @override
   String get noAdsLoanNotice =>
       'Local-only tracker. Zero loan ads or BNPL promotions.';
 
   @override
-  String get navNews => 'News';
+  String get addTransaction => 'Add Transaction';
 
   @override
-  String get addTransaction => 'Add Transaction';
+  String get addIncome => 'Add Income';
+
+  @override
+  String get addExpense => 'Add Expense';
+
+  @override
+  String get transfer => 'Transfer';
 
   @override
   String get helpAndFeedback => 'Help & Feedback';
@@ -116,4 +149,300 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get languageAppliesImmediately =>
       'Changes apply immediately across the app.';
+
+  @override
+  String get moreSubtitle =>
+      'Organized shortcuts to every MyMoney tool, offer, and setting.';
+
+  @override
+  String get moreFooter => 'MyMoney • Educational Purpose Only';
+
+  @override
+  String get sectionAccountQuickSettings => 'Account & Quick Settings';
+
+  @override
+  String get sectionAiPlanning => 'AI & Planning';
+
+  @override
+  String get sectionOffersPerks => 'Offers & Perks';
+
+  @override
+  String get sectionToolsTrackers => 'Tools & Trackers';
+
+  @override
+  String get sectionAccountData => 'Account & Data';
+
+  @override
+  String get languageListSubtitle => 'English, हिन्दी (Hindi), मराठी (Marathi)';
+
+  @override
+  String get accountSecurityTitle => 'Account & Security';
+
+  @override
+  String get accountSecuritySubtitle =>
+      'Profile, Passkey / Biometric lock & account switching';
+
+  @override
+  String get accountSecuritySubtitleUser => 'Passkey / Biometric lock & 2FA';
+
+  @override
+  String get aiAssistantTitle => 'AI Finance Assistant';
+
+  @override
+  String get aiAssistantSubtitle =>
+      'Real-time streaming answers grounded in your records';
+
+  @override
+  String get suggestionsGrowTitle => 'Suggestions / Grow Money';
+
+  @override
+  String get suggestionsGrowSubtitle =>
+      'Personalized saving ideas, allocation planner & asset guides';
+
+  @override
+  String get financeNewsTitle => 'Finance News';
+
+  @override
+  String get financeNewsSubtitle =>
+      'Indian markets, policy updates, and fraud alerts';
+
+  @override
+  String get cardOffersTitle => 'Card Offers & Points';
+
+  @override
+  String get cardOffersSubtitle =>
+      'Discounts, lounge access & reward redemption optimizer';
+
+  @override
+  String get studentOffersTitle => 'Student Offers';
+
+  @override
+  String get studentOffersSubtitle =>
+      '79+ curated discounts for software, AI tools & cloud';
+
+  @override
+  String get budgetPlannerTitle => 'Budget Planner';
+
+  @override
+  String get budgetPlannerSubtitle =>
+      'Spending limits & emergency-excluded tracking';
+
+  @override
+  String get lendingSubtitle => 'IOUs, custom reminders & loan calculator';
+
+  @override
+  String get householdSubtitle =>
+      'Shared family budgets & unlimited free bill splitting';
+
+  @override
+  String get smartRulesSubtitle =>
+      'UPI cleanup, smart matching rules & batch sorting';
+
+  @override
+  String get smartCalculatorTitle => 'Smart Calculator & FX';
+
+  @override
+  String get smartCalculatorSubtitle =>
+      'Basic/Scientific, live currency rates, EMI, Loan, SIP, GST & split';
+
+  @override
+  String get billScanTitle => 'Bill Scan';
+
+  @override
+  String get billScanSubtitle =>
+      'Scan receipts to auto-fill expenses & earn coins';
+
+  @override
+  String get coinsWalletTitle => 'Coins Wallet';
+
+  @override
+  String get coinsWalletSubtitle =>
+      'View earned rewards, scan streaks & reward history';
+
+  @override
+  String get refundsTitle => 'Duplicate Charges & Refunds';
+
+  @override
+  String get refundsSubtitle =>
+      'Track duplicate debits, days held & opportunity interest';
+
+  @override
+  String get autopayTitle => 'Autopay Reminders';
+
+  @override
+  String get autopaySubtitle =>
+      'Manage recurring debits & minimum balance alerts';
+
+  @override
+  String get liveMarketsTitle => 'Live Markets';
+
+  @override
+  String get liveMarketsSubtitle =>
+      'Gold, Silver, Copper benchmark, Scrap & stock charts';
+
+  @override
+  String get emergencyPaymentsTitle => 'Emergency Payments';
+
+  @override
+  String get emergencyPaymentsSubtitle =>
+      'Urgent expenses with mandatory reasons';
+
+  @override
+  String get calendarViewTitle => 'Calendar View';
+
+  @override
+  String get calendarViewSubtitle => 'Inspect daily net movement and cashflows';
+
+  @override
+  String get cardsAccountsTitle => 'Cards & Accounts';
+
+  @override
+  String get cardsAccountsSubtitle =>
+      'Named Cash, Cards, and Bank/UPI accounts';
+
+  @override
+  String get importExportTitle => 'Import & Export';
+
+  @override
+  String get importExportSubtitle =>
+      'Smart-sort CSV, Excel (.xlsx) or PDF statements';
+
+  @override
+  String get exportDataSubtitle =>
+      'Custom PDF charts, Excel (.xlsx), CSV & backup file';
+
+  @override
+  String get permissionsSubtitle =>
+      'Review Notifications, Camera, Location & device access';
+
+  @override
+  String get smsAutoDetectTitle => 'SMS & App Auto-Detect';
+
+  @override
+  String get smsAutoDetectSubtitle =>
+      'Configure Android SMS/notification listeners';
+
+  @override
+  String get widgetsQuickAccessTitle => 'Widgets & Quick Access';
+
+  @override
+  String get widgetsQuickAccessSubtitle =>
+      'Home screen widgets, themes, backgrounds & shortcuts';
+
+  @override
+  String get trashRecoveryTitle => 'Trash & Recovery';
+
+  @override
+  String get trashRecoverySubtitle =>
+      'Restore or permanently erase deleted records';
+
+  @override
+  String get appearanceThemesTitle => 'Appearance & Themes';
+
+  @override
+  String get appearanceThemesSubtitle =>
+      'Light, Dark, System modes and custom palettes';
+
+  @override
+  String get legalRiskTitle => 'Legal & Risk Disclosure';
+
+  @override
+  String get legalRiskSubtitle => 'Beta notice, financial risk info & terms';
+
+  @override
+  String get exitAppTitle => 'Exit MyMoney';
+
+  @override
+  String get exitAppSubtitle => 'Close the app safely (data stays local)';
+
+  @override
+  String get appLockTitle => 'MyMoney is locked';
+
+  @override
+  String get appLockSubtitle =>
+      'Verify with Face ID, Touch ID, Fingerprint, or Passkey to continue.';
+
+  @override
+  String get appLockVerifying => 'Verifying…';
+
+  @override
+  String get appLockUnlockWithPin => 'Unlock with PIN';
+
+  @override
+  String get appLockUnlockBiometrics => 'Unlock with Biometrics / Passkey';
+
+  @override
+  String get appLockUsePin => 'Use Fallback PIN';
+
+  @override
+  String get appLockSignInPassword => 'Sign in with Password';
+
+  @override
+  String get cashLabel => 'Cash';
+
+  @override
+  String get cardLabel => 'Card';
+
+  @override
+  String get upiLabel => 'UPI';
+
+  @override
+  String get incomeLabel => 'Income';
+
+  @override
+  String get expenseLabel => 'Expense';
+
+  @override
+  String get monthlyIncome => 'Monthly Income';
+
+  @override
+  String get monthlyExpense => 'Monthly Expense';
+
+  @override
+  String get netSavings => 'Net Savings';
+
+  @override
+  String get recentTransactions => 'Recent Transactions';
+
+  @override
+  String get seeAll => 'See All';
+
+  @override
+  String get noTransactionsYet => 'No transactions yet';
+
+  @override
+  String get searchHint => 'Search transactions, categories…';
+
+  @override
+  String get filterAll => 'All';
+
+  @override
+  String get filterIncome => 'Income';
+
+  @override
+  String get filterExpense => 'Expense';
+
+  @override
+  String get filterTransfer => 'Transfer';
+
+  @override
+  String get spendingBreakdown => 'Spending Breakdown';
+
+  @override
+  String get incomeVsExpense => 'Income vs Expense';
+
+  @override
+  String get monthlyTrend => 'Monthly Trend';
+
+  @override
+  String get totalLent => 'Total Lent';
+
+  @override
+  String get totalBorrowed => 'Total Borrowed';
+
+  @override
+  String get indicatorsLabel => 'Indicators';
+
+  @override
+  String get settingsTitle => 'Settings';
 }

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/screens/autopay_screen.dart';
@@ -492,7 +493,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Analysis',
+            AppLocalizations.of(context).navAnalysis,
             style: TextStyle(
               fontSize: 26,
               fontWeight: FontWeight.bold,

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/refund_record.dart';
 import 'package:mymoney/models/ui_transaction.dart';
@@ -972,7 +973,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 Text(
                   _selectionMode
                       ? '${_selectedIds.length} selected'
-                      : 'Transactions',
+                      : AppLocalizations.of(context).navTransactions,
                   style: TextStyle(
                     fontSize: 27,
                     fontWeight: FontWeight.bold,

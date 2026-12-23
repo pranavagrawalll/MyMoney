@@ -22,7 +22,8 @@ import 'package:supabase_flutter/supabase_flutter.dart'
         PostgresChangeFilter,
         PostgresChangeFilterType,
         RealtimeChannel,
-        RealtimeClient;
+        RealtimeClient,
+        RealtimeSubscribeStatus;
 
 enum CloudSyncState { idle, syncing, synced, offlineQueued, error }
 
@@ -80,6 +81,9 @@ class CloudSyncService extends ChangeNotifier {
   RealtimeChannel? _realtimeChannel;
   String? _realtimeOwnerId;
   bool _isRealtimeSubscribed = false;
+  bool _realtimeUsingPollingFallback = false;
+  bool _loggedRealtimeFallbackNotice = false;
+  Timer? _realtimeFallbackTimer;
 
   bool _isSyncing = false;
   CloudSyncState _syncState = CloudSyncState.idle;
@@ -99,6 +103,7 @@ class CloudSyncService extends ChangeNotifier {
   int get pendingCount => _pendingCount;
   int get dataRevision => _dataRevision;
   bool get isRealtimeConnected => _isRealtimeSubscribed;
+  bool get isRealtimeUsingPollingFallback => _realtimeUsingPollingFallback;
   int get lastPulledTableCount => _lastPulledTableCount;
   int get lastSkippedWriteCount => _lastSkippedWriteCount;
   bool get hasPendingAutoSync =>
@@ -108,6 +113,7 @@ class CloudSyncService extends ChangeNotifier {
 
   static const Duration defaultDebounceDelay = Duration(milliseconds: 180);
   static const Duration _realtimePullDelay = Duration(milliseconds: 120);
+  static const Duration _realtimeFallbackPollInterval = Duration(seconds: 60);
   static const Duration _fullPullInterval = Duration(minutes: 10);
   static const Duration _incrementalCursorOverlap = Duration(minutes: 2);
   static const int _deleteBatchSize = 100;
@@ -325,10 +331,7 @@ class CloudSyncService extends ChangeNotifier {
       }
 
       channel.subscribe((status, [error]) {
-        _isRealtimeSubscribed = status.name == 'subscribed';
-        if (error != null && kDebugMode) {
-          debugPrint('MYMONEY REALTIME STATUS ($status): $error');
-        }
+        handleRealtimeStatus(status, error);
       });
 
       _realtimeClient = realtime;
@@ -342,6 +345,50 @@ class CloudSyncService extends ChangeNotifier {
     }
   }
 
+  /// Handles Supabase Realtime status transitions gracefully. On
+  /// `channelError` or `timedOut`, switches silently to periodic pull refresh
+  /// instead of spamming console exceptions.
+  @visibleForTesting
+  void handleRealtimeStatus(RealtimeSubscribeStatus status, [Object? error]) {
+    if (status == RealtimeSubscribeStatus.subscribed) {
+      _isRealtimeSubscribed = true;
+      _realtimeUsingPollingFallback = false;
+      _loggedRealtimeFallbackNotice = false;
+      _realtimeFallbackTimer?.cancel();
+      _realtimeFallbackTimer = null;
+      return;
+    }
+
+    _isRealtimeSubscribed = false;
+    if (status == RealtimeSubscribeStatus.channelError ||
+        status == RealtimeSubscribeStatus.timedOut) {
+      _activateRealtimePollingFallback(status: status, error: error);
+    }
+  }
+
+  void _activateRealtimePollingFallback({
+    required RealtimeSubscribeStatus status,
+    Object? error,
+  }) {
+    final firstTransition = !_loggedRealtimeFallbackNotice;
+    _realtimeUsingPollingFallback = true;
+    _loggedRealtimeFallbackNotice = true;
+    if (firstTransition && kDebugMode) {
+      debugPrint(
+        'MYMONEY REALTIME: Falling back to periodic pull sync ($status).',
+      );
+    }
+    if (_realtimeFallbackTimer?.isActive == true) return;
+    _realtimeFallbackTimer = Timer.periodic(
+      _realtimeFallbackPollInterval,
+      (_) {
+        final target = _activeAccount;
+        if (target == null || _isSyncing) return;
+        scheduleAutoSync(account: target, delay: _realtimePullDelay);
+      },
+    );
+  }
+
   /// Closes the active Supabase Realtime channel and WebSocket connection.
   void stopRealtimeSubscription() {
     final channel = _realtimeChannel;
@@ -350,6 +397,10 @@ class CloudSyncService extends ChangeNotifier {
     _realtimeClient = null;
     _realtimeOwnerId = null;
     _isRealtimeSubscribed = false;
+    _realtimeUsingPollingFallback = false;
+    _loggedRealtimeFallbackNotice = false;
+    _realtimeFallbackTimer?.cancel();
+    _realtimeFallbackTimer = null;
     if (channel != null && client != null) {
       unawaited(client.removeChannel(channel).catchError((_) => ''));
     }
