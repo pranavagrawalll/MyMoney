@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/savings_goal.dart';
@@ -294,10 +295,10 @@ class DashboardHeroBalanceCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'TOTAL BALANCE',
-                  style: TextStyle(
+                  AppLocalizations.of(context).totalBalanceUpper,
+                  style: const TextStyle(
                     color: Colors.white70,
                     letterSpacing: 1.4,
                     fontSize: 12,
@@ -619,9 +620,9 @@ class _DashboardQuickActionsBarState extends State<DashboardQuickActionsBar> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DashboardSectionHeading(
-          title: 'Quick add',
+          title: AppLocalizations.of(context).quickAddTitle,
           accent: palette.accent,
-          actionLabel: 'Edit',
+          actionLabel: AppLocalizations.of(context).edit,
           onAction: _openShortcutManager,
         ),
         const SizedBox(height: 10),
@@ -878,10 +879,10 @@ class _QuickShortcutManagerSheetState
           padding: const EdgeInsets.fromLTRB(20, 2, 20, 12),
           child: Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Manage Quick add',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                  AppLocalizations.of(context).manageQuickAdd,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
                 ),
               ),
               FilledButton.icon(

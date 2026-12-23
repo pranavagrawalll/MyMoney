@@ -445,4 +445,83 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsTitle => 'Settings';
+
+  @override
+  String get goodDayGreeting => 'Good day! 👋';
+
+  @override
+  String get financialOverviewSubtitle => 'Here is your financial overview.';
+
+  @override
+  String get totalBalanceUpper => 'TOTAL BALANCE';
+
+  @override
+  String get quickAddTitle => 'Quick add';
+
+  @override
+  String get manageQuickAdd => 'Manage Quick add';
+
+  @override
+  String get monthlyExpensesTitle => 'Monthly Expenses';
+
+  @override
+  String get monthlySavingsTitle => 'Monthly Savings';
+
+  @override
+  String get monthlySavingsSubtitle => 'Current month net cashflow';
+
+  @override
+  String get overallSavingsTitle => 'Overall Savings';
+
+  @override
+  String get overallSavingsSubtitle => 'Cumulative across history';
+
+  @override
+  String get investedAmountSeparateTitle =>
+      'Invested Amount (Separate from Savings)';
+
+  @override
+  String get investedAmountSeparateSubtitle =>
+      'Net principal across active holdings';
+
+  @override
+  String get monthlyIncomeVsExpensesTitle => 'Monthly Income vs Expenses';
+
+  @override
+  String get monthlyExpensesInclBuy => 'Monthly Expenses (incl. Buy)';
+
+  @override
+  String get scanBillLabel => 'Scan Bill';
+
+  @override
+  String get searchTransactionsLongHint =>
+      'Search transactions by title, category, card, or amount...';
+
+  @override
+  String get noTransactionsFilterEmpty =>
+      'No transactions match the active filter.';
+
+  @override
+  String get listViewLabel => 'List';
+
+  @override
+  String get calendarViewLabel => 'Calendar';
+
+  @override
+  String get analyticsTitle => 'Analytics';
+
+  @override
+  String get budgetsTitle => 'Budgets';
+
+  @override
+  String get emergencyTitle => 'Emergency';
+
+  @override
+  String get refundsShortTitle => 'Refunds';
+
+  @override
+  String get autopayShortTitle => 'Autopay';
+
+  @override
+  String get transferBetweenAccountsTooltip => 'Transfer between accounts';
 }

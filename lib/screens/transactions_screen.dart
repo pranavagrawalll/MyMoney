@@ -1027,15 +1027,15 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                               Icons.document_scanner_outlined,
                               size: 16,
                             ),
-                            label: const Text(
-                              'Scan Bill',
-                              style: TextStyle(fontSize: 12.5),
+                            label: Text(
+                              AppLocalizations.of(context).scanBillLabel,
+                              style: const TextStyle(fontSize: 12.5),
                             ),
                           ),
                         ),
                       IconButton(
                         visualDensity: VisualDensity.compact,
-                        tooltip: 'Transfer between accounts',
+                        tooltip: AppLocalizations.of(context).transferBetweenAccountsTooltip,
                         onPressed: widget.onTransfer,
                         icon: Icon(
                           Icons.sync_alt_rounded,
@@ -1122,7 +1122,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 filled: true,
                 fillColor: widget.palette.card,
                 prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                hintText: 'Search transactions by title, category, card, or amount...',
+                hintText: AppLocalizations.of(context).searchTransactionsLongHint,
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
                         tooltip: 'Clear transaction search',
@@ -1302,8 +1302,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                   const SizedBox(height: 10),
                                   Text(
                                     widget.allTransactions.isEmpty
-                                        ? 'No transactions yet.'
-                                        : 'No transactions match the active filter.',
+                                        ? AppLocalizations.of(context).noTransactionsYet
+                                        : AppLocalizations.of(context).noTransactionsFilterEmpty,
                                     textAlign: TextAlign.center,
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w600,

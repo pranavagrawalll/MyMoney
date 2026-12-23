@@ -589,9 +589,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                       Expanded(
                         child: _metricCard(
                           context,
-                          'Monthly Savings',
+                          AppLocalizations.of(context).monthlySavingsTitle,
                           monthlyNet,
-                          'Current month net cashflow',
+                          AppLocalizations.of(context).monthlySavingsSubtitle,
                           monthlyNet >= 0 ? incomeColor : expenseColor,
                         ),
                       ),
@@ -599,9 +599,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                       Expanded(
                         child: _metricCard(
                           context,
-                          'Overall Savings',
+                          AppLocalizations.of(context).overallSavingsTitle,
                           overallNet,
-                          'Cumulative across history',
+                          AppLocalizations.of(context).overallSavingsSubtitle,
                           overallNet >= 0 ? incomeColor : expenseColor,
                         ),
                       ),
@@ -612,9 +612,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     width: double.infinity,
                     child: _metricCard(
                       context,
-                      'Invested Amount (Separate from Savings)',
+                      AppLocalizations.of(context).investedAmountSeparateTitle,
                       widget.totalInvestedAmount,
-                      'Net principal across active holdings',
+                      AppLocalizations.of(context).investedAmountSeparateSubtitle,
                       widget.palette.accent,
                     ),
                   ),
@@ -634,7 +634,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Monthly Income vs Expenses',
+                          AppLocalizations.of(context).monthlyIncomeVsExpensesTitle,
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
@@ -644,7 +644,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                         const SizedBox(height: 16),
                         _ratioBar(
                           context,
-                          'Monthly Income',
+                          AppLocalizations.of(context).monthlyIncome,
                           widget.monthlyIncome,
                           monthlyMax,
                           incomeColor,
@@ -652,7 +652,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                         const SizedBox(height: 14),
                         _ratioBar(
                           context,
-                          'Monthly Expenses (incl. Buy)',
+                          AppLocalizations.of(context).monthlyExpensesInclBuy,
                           widget.monthlyExpense,
                           monthlyMax,
                           expenseColor,

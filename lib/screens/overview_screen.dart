@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/savings_goal.dart';
 import 'package:mymoney/models/ui_transaction.dart';
@@ -202,7 +203,7 @@ class OverviewScreen extends StatelessWidget {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
-                              'Good day! 👋',
+                              AppLocalizations.of(context).goodDayGreeting,
                               style: TextStyle(
                                 fontSize: 27,
                                 fontWeight: FontWeight.bold,
@@ -214,7 +215,7 @@ class OverviewScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Here is your financial overview.',
+                          AppLocalizations.of(context).financialOverviewSubtitle,
                           style: TextStyle(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
