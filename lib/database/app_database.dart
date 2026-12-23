@@ -66,7 +66,7 @@ class AppDatabase {
     _databasePathOverride = path;
   }
 
-  static const int _databaseVersion = 13;
+  static const int _databaseVersion = 14;
   static const String _databaseName = 'mymoney.db';
 
   static const String retentionSettingKey = 'trash_retention_days';
@@ -158,6 +158,7 @@ class AppDatabase {
         bill_attachment_name TEXT,
         bill_fingerprint TEXT,
         is_bill_scanned INTEGER NOT NULL DEFAULT 0 CHECK (is_bill_scanned IN (0, 1)),
+        tags TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         deleted_at TEXT,
@@ -405,6 +406,87 @@ class AppDatabase {
       )
     ''');
 
+    // LENDING & BORROWING (IOU) LEDGER — strictly separate from Total Balance
+    batch.execute('''
+      CREATE TABLE lending_entries (
+        id TEXT PRIMARY KEY,
+        counterparty TEXT NOT NULL,
+        direction TEXT NOT NULL CHECK (direction IN ('LENT', 'BORROWED')),
+        principal_amount REAL NOT NULL CHECK (principal_amount > 0),
+        interest_rate REAL NOT NULL DEFAULT 0,
+        interest_type TEXT NOT NULL DEFAULT 'none' CHECK (interest_type IN ('none', 'simple', 'compound')),
+        start_date TEXT NOT NULL,
+        due_date TEXT,
+        reminder_days_before INTEGER NOT NULL DEFAULT 3,
+        last_alert_for_date TEXT,
+        notes TEXT,
+        status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'settled')),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      )
+    ''');
+
+    batch.execute('''
+      CREATE TABLE lending_repayments (
+        id TEXT PRIMARY KEY,
+        lending_id TEXT NOT NULL,
+        amount REAL NOT NULL CHECK (amount > 0),
+        repayment_date TEXT NOT NULL,
+        notes TEXT,
+        created_at TEXT NOT NULL
+      )
+    ''');
+
+    // SPLIT TRANSACTIONS — line items that sum to a single parent transaction
+    batch.execute('''
+      CREATE TABLE transaction_splits (
+        id TEXT PRIMARY KEY,
+        transaction_id TEXT NOT NULL,
+        label TEXT NOT NULL,
+        category TEXT NOT NULL,
+        tags TEXT,
+        amount REAL NOT NULL CHECK (amount > 0),
+        created_at TEXT NOT NULL
+      )
+    ''');
+
+    // SMART CATEGORY RULES (contains / prefix / regex)
+    batch.execute('''
+      CREATE TABLE category_rules (
+        id TEXT PRIMARY KEY,
+        pattern TEXT NOT NULL,
+        match_type TEXT NOT NULL DEFAULT 'contains' CHECK (match_type IN ('contains', 'prefix', 'regex')),
+        category TEXT NOT NULL,
+        tags TEXT,
+        priority INTEGER NOT NULL DEFAULT 0,
+        is_enabled INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    // MUTUAL FUND / CAS HOLDINGS — strictly separate from Total Balance
+    batch.execute('''
+      CREATE TABLE cas_holdings (
+        id TEXT PRIMARY KEY,
+        folio TEXT NOT NULL,
+        amc TEXT NOT NULL,
+        scheme_name TEXT NOT NULL,
+        isin TEXT,
+        units REAL NOT NULL DEFAULT 0,
+        nav REAL NOT NULL DEFAULT 0,
+        invested_value REAL NOT NULL DEFAULT 0,
+        current_value REAL NOT NULL DEFAULT 0,
+        cashflows_json TEXT,
+        as_of_date TEXT NOT NULL,
+        source_file TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      )
+    ''');
+
     // Default Trash retention: 7 days.
     final now = DateTime.now().toIso8601String();
 
@@ -517,6 +599,26 @@ class AppDatabase {
     batch.execute('''
       CREATE INDEX idx_coins_ledger_fp
       ON coins_ledger(bill_fingerprint)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_lending_entries_status_due
+      ON lending_entries(status, due_date, deleted_at)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_lending_repayments_lending
+      ON lending_repayments(lending_id)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_transaction_splits_tx
+      ON transaction_splits(transaction_id)
+    ''');
+
+    batch.execute('''
+      CREATE INDEX idx_cas_holdings_folio
+      ON cas_holdings(folio, deleted_at)
     ''');
 
     await batch.commit(noResult: true);
@@ -887,6 +989,115 @@ class AppDatabase {
           'ALTER TABLE detected_notifications ADD COLUMN utr_ref TEXT',
         );
       }
+    }
+
+    if (oldVersion < 14) {
+      final txCols = await db.rawQuery(
+        'PRAGMA table_info(finance_transactions)',
+      );
+      final existingTxCols = txCols
+          .map((row) => row['name']?.toString())
+          .whereType<String>()
+          .toSet();
+      if (!existingTxCols.contains('tags')) {
+        await db.execute(
+          'ALTER TABLE finance_transactions ADD COLUMN tags TEXT',
+        );
+      }
+
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS lending_entries (
+          id TEXT PRIMARY KEY,
+          counterparty TEXT NOT NULL,
+          direction TEXT NOT NULL CHECK (direction IN ('LENT', 'BORROWED')),
+          principal_amount REAL NOT NULL CHECK (principal_amount > 0),
+          interest_rate REAL NOT NULL DEFAULT 0,
+          interest_type TEXT NOT NULL DEFAULT 'none' CHECK (interest_type IN ('none', 'simple', 'compound')),
+          start_date TEXT NOT NULL,
+          due_date TEXT,
+          reminder_days_before INTEGER NOT NULL DEFAULT 3,
+          last_alert_for_date TEXT,
+          notes TEXT,
+          status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'settled')),
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          deleted_at TEXT
+        )
+      ''');
+
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS lending_repayments (
+          id TEXT PRIMARY KEY,
+          lending_id TEXT NOT NULL,
+          amount REAL NOT NULL CHECK (amount > 0),
+          repayment_date TEXT NOT NULL,
+          notes TEXT,
+          created_at TEXT NOT NULL
+        )
+      ''');
+
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS transaction_splits (
+          id TEXT PRIMARY KEY,
+          transaction_id TEXT NOT NULL,
+          label TEXT NOT NULL,
+          category TEXT NOT NULL,
+          tags TEXT,
+          amount REAL NOT NULL CHECK (amount > 0),
+          created_at TEXT NOT NULL
+        )
+      ''');
+
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS category_rules (
+          id TEXT PRIMARY KEY,
+          pattern TEXT NOT NULL,
+          match_type TEXT NOT NULL DEFAULT 'contains' CHECK (match_type IN ('contains', 'prefix', 'regex')),
+          category TEXT NOT NULL,
+          tags TEXT,
+          priority INTEGER NOT NULL DEFAULT 0,
+          is_enabled INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )
+      ''');
+
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS cas_holdings (
+          id TEXT PRIMARY KEY,
+          folio TEXT NOT NULL,
+          amc TEXT NOT NULL,
+          scheme_name TEXT NOT NULL,
+          isin TEXT,
+          units REAL NOT NULL DEFAULT 0,
+          nav REAL NOT NULL DEFAULT 0,
+          invested_value REAL NOT NULL DEFAULT 0,
+          current_value REAL NOT NULL DEFAULT 0,
+          cashflows_json TEXT,
+          as_of_date TEXT NOT NULL,
+          source_file TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          deleted_at TEXT
+        )
+      ''');
+
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_lending_entries_status_due
+        ON lending_entries(status, due_date, deleted_at)
+      ''');
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_lending_repayments_lending
+        ON lending_repayments(lending_id)
+      ''');
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_transaction_splits_tx
+        ON transaction_splits(transaction_id)
+      ''');
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_cas_holdings_folio
+        ON cas_holdings(folio, deleted_at)
+      ''');
     }
   }
 

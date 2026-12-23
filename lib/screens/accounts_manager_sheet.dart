@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/repositories/account_repository.dart';
+import 'package:mymoney/services/multi_currency_ledger.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/undo_delete_toast.dart';
 
@@ -21,6 +22,7 @@ class AccountsManagerSheet extends StatefulWidget {
 
 class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
   final AccountRepository _repository = AccountRepository();
+  final MultiCurrencyLedger _fxLedger = MultiCurrencyLedger();
   List<FinanceAccount> _accounts = [];
   bool _loading = true;
   bool _recalculating = false;
@@ -69,6 +71,7 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
 
   Future<void> _load() async {
     final items = await _repository.getAccounts();
+    await _fxLedger.refreshRates();
     if (!mounted) return;
     setState(() {
       _accounts = items;
@@ -257,7 +260,8 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
     final visibleAccounts = _pendingDelete == null
         ? _accounts
         : _accounts.where((a) => a.id != _pendingDelete!.id).toList();
-    final total = visibleAccounts.fold<double>(0, (s, a) => s + a.balance);
+    final total = _fxLedger.totalBalanceInBase(visibleAccounts);
+    final baseSym = MultiCurrencyLedger.symbolFor(_fxLedger.baseCurrency);
 
     return CallbackShortcuts(
       bindings: {
@@ -308,7 +312,7 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Total Balance across ${visibleAccounts.length} accounts: ₹${total.toStringAsFixed(2)}',
+                      'Total Balance across ${visibleAccounts.length} accounts: $baseSym${total.toStringAsFixed(2)} (${_fxLedger.baseCurrency})',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.primary,
                         fontWeight: FontWeight.w700,
@@ -359,9 +363,21 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
-                                    subtitle: Text(
-                                      '${a.type} • ₹${a.balance.toStringAsFixed(2)}',
-                                    ),
+                                    subtitle: Text(() {
+                                      final nativeSym =
+                                          MultiCurrencyLedger.symbolFor(
+                                            a.currency,
+                                          );
+                                      final isSameCurrency =
+                                          a.currency.toUpperCase() ==
+                                          _fxLedger.baseCurrency.toUpperCase();
+                                      if (isSameCurrency) {
+                                        return '${a.type} • $nativeSym${a.balance.toStringAsFixed(2)}';
+                                      }
+                                      final converted = _fxLedger
+                                          .accountBalanceInBase(a);
+                                      return '${a.type} • $nativeSym${a.balance.toStringAsFixed(2)} ${a.currency} (≈ $baseSym${converted.toStringAsFixed(2)})';
+                                    }()),
                                     trailing: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [

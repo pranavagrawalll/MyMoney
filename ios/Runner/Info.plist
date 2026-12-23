@@ -41,6 +41,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>MyMoney uses the camera to scan bills and receipts with OCR.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>MyMoney uses your approximate region solely to suggest default language and currency.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>MyMoney uses Face ID to unlock the app and sign in with passkeys.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

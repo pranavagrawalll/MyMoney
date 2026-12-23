@@ -39,6 +39,12 @@ class MoreScreen extends StatelessWidget {
   final VoidCallback? onOpenAutoDetect;
   final VoidCallback? onOpenWidgetSettings;
   final VoidCallback? onOpenBudget;
+  final VoidCallback? onOpenLending;
+  final VoidCallback? onOpenHousehold;
+  final VoidCallback? onOpenSmartRules;
+  final VoidCallback? onOpenExportData;
+  final VoidCallback? onOpenLanguage;
+  final VoidCallback? onOpenPermissions;
   final VoidCallback? onOpenLiveMarkets;
   final VoidCallback? onOpenEmergency;
   final VoidCallback? onOpenCalendar;
@@ -69,6 +75,12 @@ class MoreScreen extends StatelessWidget {
     this.onOpenAutoDetect,
     this.onOpenWidgetSettings,
     this.onOpenBudget,
+    this.onOpenLending,
+    this.onOpenHousehold,
+    this.onOpenSmartRules,
+    this.onOpenExportData,
+    this.onOpenLanguage,
+    this.onOpenPermissions,
     this.onOpenLiveMarkets,
     this.onOpenEmergency,
     this.onOpenCalendar,
@@ -143,6 +155,27 @@ class MoreScreen extends StatelessWidget {
               subtitle: 'Spending limits & emergency-excluded tracking',
               icon: Icons.account_balance_wallet_outlined,
               onTap: onOpenBudget!,
+            ),
+          if (onOpenLending != null)
+            _MoreMenuItem(
+              title: 'Lending & Borrowing',
+              subtitle: 'IOUs, custom reminders & loan amortization calculator',
+              icon: Icons.handshake_outlined,
+              onTap: onOpenLending!,
+            ),
+          if (onOpenHousehold != null)
+            _MoreMenuItem(
+              title: 'Household & Group Splitting',
+              subtitle: 'Shared family budgets & unlimited free bill splitting',
+              icon: Icons.groups_outlined,
+              onTap: onOpenHousehold!,
+            ),
+          if (onOpenSmartRules != null)
+            _MoreMenuItem(
+              title: 'Smart Rules & AI Engine',
+              subtitle: 'UPI cleanup, regex rules & batch re-categorization',
+              icon: Icons.auto_fix_high_rounded,
+              onTap: onOpenSmartRules!,
             ),
           if (onOpenCalculator != null)
             _MoreMenuItem(
@@ -230,6 +263,27 @@ class MoreScreen extends StatelessWidget {
               subtitle: 'Smart-sort CSV, Excel (.xlsx) or PDF statements',
               icon: Icons.upload_file_rounded,
               onTap: onOpenStatementImport!,
+            ),
+          if (onOpenExportData != null)
+            _MoreMenuItem(
+              title: 'Export Data & Reports',
+              subtitle: 'Custom PDF charts, Excel (.xlsx), CSV & JSON backup',
+              icon: Icons.download_rounded,
+              onTap: onOpenExportData!,
+            ),
+          if (onOpenLanguage != null)
+            _MoreMenuItem(
+              title: 'Language',
+              subtitle: 'English, हिन्दी (Hindi), मराठी (Marathi)',
+              icon: Icons.translate_rounded,
+              onTap: onOpenLanguage!,
+            ),
+          if (onOpenPermissions != null)
+            _MoreMenuItem(
+              title: 'Permissions',
+              subtitle: 'Review Notifications, Camera, Location & Android access',
+              icon: Icons.security_rounded,
+              onTap: onOpenPermissions!,
             ),
           if (onOpenAutoDetect != null)
             _MoreMenuItem(

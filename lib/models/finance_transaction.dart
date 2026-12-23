@@ -14,6 +14,7 @@ class FinanceTransaction {
   final String? billAttachmentName;
   final String? billFingerprint;
   final bool isBillScanned;
+  final String? tags;
 
   const FinanceTransaction({
     required this.id,
@@ -31,6 +32,7 @@ class FinanceTransaction {
     this.billAttachmentName,
     this.billFingerprint,
     this.isBillScanned = false,
+    this.tags,
   });
 
   // Convert transaction into SQLite-compatible data.
@@ -53,6 +55,7 @@ class FinanceTransaction {
       'bill_attachment_name': billAttachmentName,
       'bill_fingerprint': billFingerprint,
       'is_bill_scanned': isBillScanned ? 1 : 0,
+      'tags': tags,
       'created_at': now,
       'updated_at': now,
       'sync_status': 'pending',
@@ -77,6 +80,7 @@ class FinanceTransaction {
       billAttachmentName: map['bill_attachment_name'] as String?,
       billFingerprint: map['bill_fingerprint'] as String?,
       isBillScanned: ((map['is_bill_scanned'] as num?)?.toInt() ?? 0) == 1,
+      tags: map['tags'] as String?,
     );
   }
 }

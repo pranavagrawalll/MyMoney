@@ -14,8 +14,15 @@ import 'package:mymoney/widgets/physical_copper_benchmark_section.dart';
 
 class InvestmentMarketWatch extends StatefulWidget {
   final String? initialSearchQuery;
+  /// `'all'` (default), `'prices_only'` (minimalist quotes & deltas),
+  /// or `'charts_only'` (all historical graphs & comparative visuals).
+  final String viewMode;
 
-  const InvestmentMarketWatch({super.key, this.initialSearchQuery});
+  const InvestmentMarketWatch({
+    super.key,
+    this.initialSearchQuery,
+    this.viewMode = 'all',
+  });
 
   @override
   State<InvestmentMarketWatch> createState() => _InvestmentMarketWatchState();
@@ -535,50 +542,52 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
-            if (_visibleGraphItems.contains('copper'))
-              ScrollReveal(
-                index: 1,
-                child: PhysicalCopperBenchmarkSection(
-                  onUpdated: () {
-                    if (mounted) setState(() => _historyReloadKey++);
-                  },
-                ),
-              ),
-            if (_visibleGraphItems.contains('copper') &&
-                _visibleGraphItems.contains('copperScrap'))
+            if (widget.viewMode != 'prices_only') ...[
               const SizedBox(height: 16),
-            if (_visibleGraphItems.contains('copperScrap')) ...[
-              const ScrollReveal(index: 2, child: CopperScrapMarketSection()),
-              const SizedBox(height: 16),
-            ],
-            ScrollReveal(
-              index: 3,
-              child: Card(
-                key: _historyKey,
-                elevation: 0,
-                child: ExpansionTile(
-                  initiallyExpanded: true,
-                  tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-                  childrenPadding: const EdgeInsets.only(bottom: 8),
-                  title: const Text(
-                    'Historical Market Analysis',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+              if (_visibleGraphItems.contains('copper'))
+                ScrollReveal(
+                  index: 1,
+                  child: PhysicalCopperBenchmarkSection(
+                    onUpdated: () {
+                      if (mounted) setState(() => _historyReloadKey++);
+                    },
                   ),
-                  subtitle: const Text('Charts, comparisons and price history'),
-                  children: [
-                    InvestmentPriceHistorySection(
-                      reloadToken: _historyReloadKey,
-                      externalAsset: _selectedChartAsset,
-                      externalSymbol: _selectedChartSymbol,
-                      externalSelectionToken: _selectionToken,
-                      visibleItems: _visibleGraphItems,
-                      onVisibilityChanged: _onVisibleGraphItemsChanged,
+                ),
+              if (_visibleGraphItems.contains('copper') &&
+                  _visibleGraphItems.contains('copperScrap'))
+                const SizedBox(height: 16),
+              if (_visibleGraphItems.contains('copperScrap')) ...[
+                const ScrollReveal(index: 2, child: CopperScrapMarketSection()),
+                const SizedBox(height: 16),
+              ],
+              ScrollReveal(
+                index: 3,
+                child: Card(
+                  key: _historyKey,
+                  elevation: 0,
+                  child: ExpansionTile(
+                    initiallyExpanded: true,
+                    tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+                    childrenPadding: const EdgeInsets.only(bottom: 8),
+                    title: const Text(
+                      'Historical Market Analysis',
+                      style: TextStyle(fontWeight: FontWeight.w700),
                     ),
-                  ],
+                    subtitle: const Text('Charts, comparisons and price history'),
+                    children: [
+                      InvestmentPriceHistorySection(
+                        reloadToken: _historyReloadKey,
+                        externalAsset: _selectedChartAsset,
+                        externalSymbol: _selectedChartSymbol,
+                        externalSelectionToken: _selectionToken,
+                        visibleItems: _visibleGraphItems,
+                        onVisibilityChanged: _onVisibleGraphItemsChanged,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),

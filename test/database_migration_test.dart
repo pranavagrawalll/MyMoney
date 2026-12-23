@@ -182,7 +182,7 @@ void main() {
       AppDatabase.setDatabasePathForTesting(dbPath);
       final upgraded = await AppDatabase.instance.database;
 
-      expect(await upgraded.getVersion(), 13);
+      expect(await upgraded.getVersion(), 14);
 
       final accounts = await upgraded.query('accounts');
       expect(accounts.length, 1);
