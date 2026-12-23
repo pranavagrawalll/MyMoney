@@ -1,9 +1,13 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:mymoney/repositories/coins_repository.dart';
+import 'package:mymoney/services/smart_rules_engine.dart';
 import 'package:path/path.dart' as p;
+import 'package:syncfusion_flutter_pdf/pdf.dart';
 
 class PickedBillAttachment {
   final String name;
@@ -19,6 +23,18 @@ class PickedBillAttachment {
   });
 }
 
+class BillLineItem {
+  final String description;
+  final double amount;
+  final String suggestedCategory;
+
+  const BillLineItem({
+    required this.description,
+    required this.amount,
+    required this.suggestedCategory,
+  });
+}
+
 class BillScanResult {
   final PickedBillAttachment attachment;
   final String merchant;
@@ -27,6 +43,9 @@ class BillScanResult {
   final String category;
   final String fingerprint;
   final bool alreadyScanned;
+  final String ocrEngine; // 'ML Kit' | 'PDF Text' | 'Gemini Vision'
+  final List<BillLineItem> lineItems;
+  final String rawText;
 
   const BillScanResult({
     required this.attachment,
@@ -36,15 +55,39 @@ class BillScanResult {
     required this.category,
     required this.fingerprint,
     required this.alreadyScanned,
+    this.ocrEngine = 'On-Device OCR',
+    this.lineItems = const [],
+    this.rawText = '',
   });
 }
 
+class BillScanException implements Exception {
+  final String message;
+  const BillScanException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+/// Real Bill Scan OCR service:
+/// - Extracts real text from PDFs via Syncfusion PDF Text Extractor.
+/// - Invokes on-device Google ML Kit / Apple Vision OCR via `mymoney/ocr`.
+/// - Supports optional Gemini Vision fallback when an API key is configured.
+/// - Never invents fake merchant names or amounts from filenames when OCR fails.
 class BillScanService {
-  BillScanService({CoinsRepository? coinsRepository})
-    : _coinsRepository = coinsRepository ?? CoinsRepository();
+  BillScanService({
+    CoinsRepository? coinsRepository,
+    this.geminiApiKey,
+    http.Client? httpClient,
+  }) : _coinsRepository = coinsRepository ?? CoinsRepository(),
+       // ignore: prefer_initializing_formals
+       _httpClient = httpClient;
 
   final CoinsRepository _coinsRepository;
+  final String? geminiApiKey;
+  final http.Client? _httpClient;
 
+  static const MethodChannel _ocrChannel = MethodChannel('mymoney/ocr');
   static const int maxFileSizeBytes = 5 * 1024 * 1024; // 5 MB
   static const List<String> allowedExtensions = [
     'png',
@@ -54,7 +97,7 @@ class BillScanService {
     'pdf',
   ];
 
-  /// Picks a bill/receipt image or PDF across Android, macOS, and Web.
+  /// Picks a bill/receipt image or PDF across Android, iOS, macOS, and Web.
   Future<PickedBillAttachment?> pickBillAttachment({
     bool allowPdf = true,
   }) async {
@@ -106,64 +149,295 @@ class BillScanService {
     return 'data:$mime;base64,${base64Encode(bytes)}';
   }
 
-  /// Extracts merchant, amount, date, and suggested category from a picked bill,
-  /// computes its anti-duplicate SHA-256 fingerprint, and checks if it was already
-  /// scanned for coins.
+  /// Runs real OCR (PDF text / ML Kit / optional Gemini Vision) and parses
+  /// merchant, date, total amount, and line items.
+  /// Throws [BillScanException] with a clear retry message if unreadable.
   Future<BillScanResult> scanBill({
     required PickedBillAttachment attachment,
   }) async {
-    final extracted = parseBillHeuristics(
-      fileName: attachment.name,
-      bytes: attachment.bytes,
-    );
+    String? extractedText;
+    String engine = 'On-Device OCR';
+
+    if (attachment.isPdf) {
+      extractedText = _extractPdfText(attachment.bytes);
+      engine = 'PDF Text';
+    } else {
+      extractedText = await _runNativeMlKitOcr(attachment.bytes);
+      if (extractedText != null && extractedText.trim().isNotEmpty) {
+        engine = 'ML Kit OCR';
+      } else if (geminiApiKey != null && geminiApiKey!.trim().isNotEmpty) {
+        final visionResult = await _runGeminiVisionFallback(attachment);
+        if (visionResult != null) {
+          final fp = CoinsRepository.computeBillFingerprint(
+            bytes: attachment.bytes,
+            merchant: visionResult.merchant,
+            amount: visionResult.amount,
+            date: visionResult.date,
+          );
+          final used = await _coinsRepository.isFingerprintUsed(fp);
+          return BillScanResult(
+            attachment: attachment,
+            merchant: visionResult.merchant,
+            amount: visionResult.amount,
+            date: visionResult.date,
+            category: visionResult.category,
+            fingerprint: fp,
+            alreadyScanned: used,
+            ocrEngine: 'Gemini Vision',
+            lineItems: visionResult.lineItems,
+            rawText: visionResult.rawText,
+          );
+        }
+      }
+    }
+
+    if (extractedText == null || extractedText.trim().length < 4) {
+      throw const BillScanException(
+        'Could not read text from this bill. Please ensure the image is well-lit, sharp, and try again — or use a text-based PDF receipt.',
+      );
+    }
+
+    final parsed = parseOcrText(extractedText);
+    if (parsed.amount <= 0) {
+      throw const BillScanException(
+        'Text was detected, but no valid total amount could be found. Please retry with a clearer photo of the total line.',
+      );
+    }
+
     final fingerprint = CoinsRepository.computeBillFingerprint(
       bytes: attachment.bytes,
-      merchant: extracted.merchant,
-      amount: extracted.amount,
-      date: extracted.date,
+      merchant: parsed.merchant,
+      amount: parsed.amount,
+      date: parsed.date,
     );
     final alreadyScanned = await _coinsRepository.isFingerprintUsed(
       fingerprint,
     );
+
     return BillScanResult(
       attachment: attachment,
-      merchant: extracted.merchant,
-      amount: extracted.amount,
-      date: extracted.date,
-      category: extracted.category,
+      merchant: parsed.merchant,
+      amount: parsed.amount,
+      date: parsed.date,
+      category: parsed.category,
       fingerprint: fingerprint,
       alreadyScanned: alreadyScanned,
+      ocrEngine: engine,
+      lineItems: parsed.lineItems,
+      rawText: extractedText,
     );
   }
 
-  /// Local deterministic parser that extracts receipt hints from filename and
-  /// readable ASCII/UTF-8 text inside receipts/PDFs without failing offline.
-  static ({String merchant, double amount, DateTime date, String category})
-  parseBillHeuristics({required String fileName, required Uint8List bytes}) {
-    final textChunks = <String>[];
-    final printable = String.fromCharCodes(
-      bytes.take(24000).where((b) => (b >= 32 && b <= 126) || b == 10),
-    );
-    if (printable.trim().isNotEmpty) textChunks.add(printable);
-    textChunks.add(fileName);
-    final haystack = textChunks.join('\n');
+  String? _extractPdfText(Uint8List bytes) {
+    PdfDocument? document;
+    try {
+      document = PdfDocument(inputBytes: bytes);
+      final extractor = PdfTextExtractor(document);
+      final buffer = StringBuffer();
+      for (var i = 0; i < document.pages.count; i++) {
+        buffer.writeln(extractor.extractText(startPageIndex: i, endPageIndex: i));
+      }
+      final text = buffer.toString().trim();
+      return text.isEmpty ? null : text;
+    } catch (_) {
+      return null;
+    } finally {
+      document?.dispose();
+    }
+  }
 
-    final amount = _extractTotalAmount(haystack) ?? 0.0;
-    final date = _extractDate(haystack) ?? DateTime.now();
-    final merchant = _extractMerchant(fileName, haystack);
-    final category = suggestCategory('$merchant $fileName $haystack');
+  Future<String?> _runNativeMlKitOcr(Uint8List bytes) async {
+    if (kIsWeb) return null;
+    try {
+      final result = await _ocrChannel.invokeMethod<String>(
+        'recognizeText',
+        {'bytes': bytes},
+      );
+      return result?.trim();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<
+    ({
+      String merchant,
+      double amount,
+      DateTime date,
+      String category,
+      List<BillLineItem> lineItems,
+      String rawText,
+    })?
+  >
+  _runGeminiVisionFallback(PickedBillAttachment attachment) async {
+    final key = geminiApiKey?.trim();
+    if (key == null || key.isEmpty) return null;
+    final client = _httpClient ?? http.Client();
+    final owns = _httpClient == null;
+    try {
+      final ext = p.extension(attachment.name).toLowerCase();
+      final mime = ext == '.png'
+          ? 'image/png'
+          : ext == '.webp'
+          ? 'image/webp'
+          : 'image/jpeg';
+      final uri = Uri.parse(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=$key',
+      );
+      final res = await client
+          .post(
+            uri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'contents': [
+                {
+                  'parts': [
+                    {
+                      'text':
+                          'Extract receipt JSON ONLY: {"merchant":"...","date":"YYYY-MM-DD","total":0.0,"category":"Food|Groceries|Fuel|Travel|Shopping|Health|Bills|Other","items":[{"description":"...","amount":0.0}]}',
+                    },
+                    {
+                      'inline_data': {
+                        'mime_type': mime,
+                        'data': base64Encode(attachment.bytes),
+                      },
+                    },
+                  ],
+                },
+              ],
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode != 200) return null;
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      final candidates = body['candidates'] as List<dynamic>?;
+      final text =
+          candidates?.firstOrNull?['content']?['parts']?.firstOrNull?['text']
+              ?.toString() ??
+          '';
+      final jsonStart = text.indexOf('{');
+      final jsonEnd = text.lastIndexOf('}');
+      if (jsonStart < 0 || jsonEnd <= jsonStart) return null;
+      final parsed =
+          jsonDecode(text.substring(jsonStart, jsonEnd + 1))
+              as Map<String, dynamic>;
+      final merchant = parsed['merchant']?.toString().trim() ?? 'Receipt';
+      final total = (parsed['total'] as num?)?.toDouble() ?? 0;
+      if (total <= 0) return null;
+      final date =
+          DateTime.tryParse(parsed['date']?.toString() ?? '') ?? DateTime.now();
+      final category =
+          parsed['category']?.toString() ?? suggestCategory(merchant);
+      final items = <BillLineItem>[];
+      final rawItems = parsed['items'] as List<dynamic>? ?? const [];
+      for (final entry in rawItems) {
+        if (entry is Map) {
+          final desc = entry['description']?.toString().trim() ?? '';
+          final amt = (entry['amount'] as num?)?.toDouble() ?? 0;
+          if (desc.isNotEmpty && amt > 0) {
+            items.add(
+              BillLineItem(
+                description: desc,
+                amount: amt,
+                suggestedCategory: suggestCategory(desc),
+              ),
+            );
+          }
+        }
+      }
+      return (
+        merchant: merchant,
+        amount: total,
+        date: date,
+        category: category,
+        lineItems: items,
+        rawText: text,
+      );
+    } catch (_) {
+      return null;
+    } finally {
+      if (owns) client.close();
+    }
+  }
+
+  /// Parses structured receipt fields & line items from real OCR text.
+  static ({
+    String merchant,
+    double amount,
+    DateTime date,
+    String category,
+    List<BillLineItem> lineItems,
+  })
+  parseOcrText(String rawText) {
+    final lines = rawText
+        .split('\n')
+        .map((l) => l.replaceAll(RegExp(r'\s+'), ' ').trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+
+    final amount = _extractTotalAmount(rawText) ?? 0.0;
+    final date = _extractDate(rawText) ?? DateTime.now();
+    final merchant = _extractMerchantFromText(lines);
+    final category = suggestCategory('$merchant $rawText');
+    final lineItems = _extractLineItems(lines, totalAmount: amount);
 
     return (
       merchant: merchant,
       amount: amount,
       date: date,
       category: category,
+      lineItems: lineItems,
     );
+  }
+
+  /// Kept strictly as a backwards-compatible helper that parses real UTF-8 text
+  /// only (never invents fake values from filenames).
+  static ({String merchant, double amount, DateTime date, String category})
+  parseBillHeuristics({required String fileName, required Uint8List bytes}) {
+    final text = utf8.decode(bytes, allowMalformed: true);
+    final parsed = parseOcrText(text);
+    return (
+      merchant: parsed.merchant,
+      amount: parsed.amount,
+      date: parsed.date,
+      category: parsed.category,
+    );
+  }
+
+  static List<BillLineItem> _extractLineItems(
+    List<String> lines, {
+    required double totalAmount,
+  }) {
+    final items = <BillLineItem>[];
+    final skipKeywords = RegExp(
+      r'\b(total|subtotal|sub total|gst|cgst|sgst|tax|discount|round off|balance|cash|change|card|upi)\b',
+      caseSensitive: false,
+    );
+    final lineRegex = RegExp(
+      r'^([A-Za-z][A-Za-z0-9 &\-\(\)]{2,40})\s+(?:rs\.?|inr|₹)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)$',
+    );
+    for (final line in lines) {
+      if (skipKeywords.hasMatch(line)) continue;
+      final m = lineRegex.firstMatch(line);
+      if (m == null) continue;
+      final desc = m.group(1)!.trim();
+      final amt = double.tryParse(m.group(2)!.replaceAll(',', '')) ?? 0;
+      if (amt > 0 && amt < totalAmount && desc.length >= 2) {
+        items.add(
+          BillLineItem(
+            description: desc,
+            amount: amt,
+            suggestedCategory: suggestCategory(desc),
+          ),
+        );
+      }
+    }
+    return items.take(25).toList();
   }
 
   static double? _extractTotalAmount(String text) {
     final labelled = RegExp(
-      r'(?:grand\s*total|total\s*amount|amount\s*paid|net\s*total|total|bill\s*amount|payable)\s*[:=\-]?\s*(?:rs\.?|inr|₹)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)',
+      r'(?:grand\s*total|total\s*amount|amount\s*paid|net\s*total|net\s*payable|total|bill\s*amount|payable)\s*[:=\-]?\s*(?:rs\.?|inr|₹)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)',
       caseSensitive: false,
     );
     double? best;
@@ -226,7 +500,7 @@ class BillScanService {
     return null;
   }
 
-  static String _extractMerchant(String fileName, String haystack) {
+  static String _extractMerchantFromText(List<String> lines) {
     const knownMerchants = [
       'Swiggy',
       'Zomato',
@@ -250,94 +524,28 @@ class BillScanService {
       'BPCL',
       'IndianOil',
     ];
-    final lower = haystack.toLowerCase();
+    final joined = lines.join('\n').toLowerCase();
     for (final merchant in knownMerchants) {
-      if (lower.contains(merchant.toLowerCase())) return merchant;
+      if (joined.contains(merchant.toLowerCase())) return merchant;
     }
 
-    final base = p.basenameWithoutExtension(fileName);
-    final cleaned = base
-        .replaceAll(RegExp(r'[_\-]+'), ' ')
-        .replaceAll(RegExp(r'\b\d{6,}\b'), '')
-        .replaceAll(
-          RegExp(r'\b(?:img|scan|bill|receipt|invoice|doc|pdf|photo)\b', caseSensitive: false),
-          '',
-        )
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-    if (cleaned.length >= 2) {
-      return cleaned
-          .split(' ')
-          .map(
-            (w) => w.isEmpty
-                ? ''
-                : '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}',
-          )
-          .join(' ');
+    for (final line in lines.take(5)) {
+      final lower = line.toLowerCase();
+      if (line.length >= 3 &&
+          line.length <= 45 &&
+          !RegExp(r'^[\d\W]+$').hasMatch(line) &&
+          !lower.startsWith('date') &&
+          !lower.startsWith('time') &&
+          !lower.startsWith('bill') &&
+          !lower.contains('tax invoice') &&
+          !lower.contains('receipt') &&
+          !lower.contains('gstin')) {
+        return SmartRulesEngine.cleanPayeeName(line);
+      }
     }
-    return 'Scanned Bill';
+    return 'Unknown Merchant';
   }
 
-  static String suggestCategory(String raw) {
-    final s = raw.toLowerCase();
-    if (s.contains('swiggy') ||
-        s.contains('zomato') ||
-        s.contains('starbucks') ||
-        s.contains('cafe') ||
-        s.contains('restaurant') ||
-        s.contains('food') ||
-        s.contains('dominos') ||
-        s.contains('mcdonald')) {
-      return 'Food';
-    }
-    if (s.contains('dmart') ||
-        s.contains('bigbasket') ||
-        s.contains('blinkit') ||
-        s.contains('zepto') ||
-        s.contains('grocery') ||
-        s.contains('mart') ||
-        s.contains('supermarket')) {
-      return 'Groceries';
-    }
-    if (s.contains('petrol') ||
-        s.contains('diesel') ||
-        s.contains('fuel') ||
-        s.contains('hpcl') ||
-        s.contains('bpcl') ||
-        s.contains('indianoil')) {
-      return 'Fuel';
-    }
-    if (s.contains('uber') ||
-        s.contains('ola') ||
-        s.contains('flight') ||
-        s.contains('train') ||
-        s.contains('irctc') ||
-        s.contains('metro')) {
-      return 'Travel';
-    }
-    if (s.contains('amazon') ||
-        s.contains('flipkart') ||
-        s.contains('myntra') ||
-        s.contains('ajio') ||
-        s.contains('shopping')) {
-      return 'Shopping';
-    }
-    if (s.contains('apollo') ||
-        s.contains('medplus') ||
-        s.contains('pharmacy') ||
-        s.contains('hospital') ||
-        s.contains('clinic') ||
-        s.contains('health')) {
-      return 'Health';
-    }
-    if (s.contains('airtel') ||
-        s.contains('jio') ||
-        s.contains('electricity') ||
-        s.contains('bescom') ||
-        s.contains('water') ||
-        s.contains('broadband')) {
-      return 'Bills';
-    }
-    return 'Bills';
-  }
+  static String suggestCategory(String raw) =>
+      SmartRulesEngine.suggest(text: raw).category;
 }

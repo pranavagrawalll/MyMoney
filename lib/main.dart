@@ -41,13 +41,17 @@ import 'package:mymoney/screens/autopay_screen.dart';
 import 'package:mymoney/screens/budget_screen.dart';
 import 'package:mymoney/screens/calendar_screen.dart';
 import 'package:mymoney/screens/emergency_screen.dart';
+import 'package:mymoney/screens/export_data_screen.dart';
 import 'package:mymoney/screens/feedback_screen.dart';
 import 'package:mymoney/screens/finance_assistant_screen.dart';
+import 'package:mymoney/screens/household_screen.dart';
 import 'package:mymoney/screens/investment_screen.dart';
+import 'package:mymoney/screens/lending_screen.dart';
 import 'package:mymoney/screens/more_screen.dart';
 import 'package:mymoney/screens/overview_screen.dart';
 import 'package:mymoney/screens/refund_tracker_screen.dart';
 import 'package:mymoney/screens/smart_calculator_screen.dart';
+import 'package:mymoney/screens/smart_rules_screen.dart';
 import 'package:mymoney/screens/transactions_screen.dart';
 import 'package:mymoney/screens/suggestions_screen.dart';
 import 'package:mymoney/screens/terms_and_conditions_screen.dart';
@@ -57,9 +61,13 @@ import 'package:mymoney/screens/widget_settings_screen.dart';
 import 'package:mymoney/services/android_tx_detector_service.dart';
 import 'package:mymoney/services/autopay_alert_service.dart';
 import 'package:mymoney/services/budget_alert_service.dart';
+import 'package:mymoney/services/locale_service.dart';
+import 'package:mymoney/services/macos_menubar_service.dart';
 import 'package:mymoney/services/notification_transaction_parser.dart';
 import 'package:mymoney/services/widget_sync_service.dart';
 import 'package:mymoney/services/windows_tray_service.dart';
+import 'package:mymoney/widgets/language_picker_sheet.dart';
+import 'package:mymoney/widgets/permission_onboarding_flow.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/app_global_search.dart';
@@ -110,6 +118,7 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
       await _authService.initialize();
     }
     _loadedScopeAccountId = _authService.activeAccountId;
+    await LocaleService.instance.load();
     await controller.load(accountId: _loadedScopeAccountId);
   }
 
@@ -125,7 +134,12 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: Listenable.merge([controller, _authService, _remoteConfig]),
+      animation: Listenable.merge([
+        controller,
+        _authService,
+        _remoteConfig,
+        LocaleService.instance,
+      ]),
       builder: (context, _) {
         final palette = controller.paletteFor(0);
         final activeAccount = _authService.currentAccount;
@@ -165,7 +179,8 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
           debugShowCheckedModeBanner: false,
           title: 'MyMoney',
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          supportedLocales: const [Locale('en', 'US')],
+          locale: LocaleService.instance.locale,
+          supportedLocales: const [Locale('en'), Locale('hi'), Locale('mr')],
           theme: buildAppTheme(palette, Brightness.light),
           darkTheme: buildAppTheme(palette, Brightness.dark),
           themeMode: controller.mode,
@@ -477,6 +492,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         onQuit: _confirmExit,
       ),
     );
+    unawaited(
+      MacOsMenuBarService.instance.initialize(
+        onDeepLink: _handleWidgetDeepLink,
+      ),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(PermissionOnboardingFlow.runIfNeeded(context));
+      }
+    });
   }
 
   void _onNewsPreferenceChanged() {
@@ -645,6 +670,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _cloudSyncService.removeListener(_onCloudSyncChanged);
     unawaited(WidgetSyncService.instance.disposeListeners());
     WindowsTrayService.instance.dispose();
+    MacOsMenuBarService.instance.dispose();
     super.dispose();
   }
 
@@ -2492,6 +2518,40 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             : null,
         onOpenWidgetSettings: _openWidgetSettings,
         onOpenBudget: _remoteConfig.budgetPlannerEnabled ? _openBudget : null,
+        onOpenLending: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => LendingScreen(accentColor: palette.accent),
+            ),
+          );
+        },
+        onOpenHousehold: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => HouseholdScreen(accentColor: palette.accent),
+            ),
+          );
+        },
+        onOpenSmartRules: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => SmartRulesScreen(
+                accentColor: palette.accent,
+                onTransactionsUpdated: _loadFinanceData,
+              ),
+            ),
+          );
+        },
+        onOpenExportData: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ExportDataScreen(accentColor: palette.accent),
+            ),
+          );
+        },
+        onOpenLanguage: () => LanguagePickerSheet.show(context),
+        onOpenPermissions: () =>
+            PermissionOnboardingFlow.runIfNeeded(context, forceAll: true),
         onOpenEmergency: _remoteConfig.emergencyPaymentsEnabled
             ? _openEmergency
             : null,

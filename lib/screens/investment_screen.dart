@@ -18,6 +18,7 @@ import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
 import 'package:mymoney/widgets/charts/chart_zoom_controller.dart';
 import 'package:mymoney/widgets/charts/interactive_chart_viewport.dart';
+import 'package:mymoney/widgets/cas_portfolio_section.dart';
 import 'package:mymoney/widgets/investment_market_watch.dart';
 import 'package:mymoney/widgets/undo_delete_toast.dart';
 
@@ -52,7 +53,7 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _portfolioQuery = '';
   bool _refreshingPrices = false;
-  late String _sectionMode; // 'Portfolio' | 'Market Watch'
+  late String _sectionMode; // 'Portfolio' | 'Market Watch' | 'Analytical Graphs'
   InvestmentTransaction? _pendingDeleteEntry;
   int _undoToken = 0;
 
@@ -400,8 +401,14 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                   if (widget.marketWatchEnabled)
                     const ButtonSegment(
                       value: 'Market Watch',
-                      icon: Icon(Icons.show_chart_rounded, size: 17),
+                      icon: Icon(Icons.price_change_outlined, size: 17),
                       label: Text('Market Watch'),
+                    ),
+                  if (widget.marketWatchEnabled)
+                    const ButtonSegment(
+                      value: 'Analytical Graphs',
+                      icon: Icon(Icons.show_chart_rounded, size: 17),
+                      label: Text('Graphs'),
                     ),
                 ],
                 selected: {_sectionMode},
@@ -413,8 +420,10 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
           const SizedBox(height: 4),
           Text(
             _sectionMode == 'Portfolio'
-                ? 'Holdings, allocation, and transaction history (separate from Total Balance).'
-                : 'Live gold, silver, copper, scrap & Groww equity/ETF charts.',
+                ? 'Holdings, Mutual Funds / CAS & XIRR (separate from Total Balance).'
+                : _sectionMode == 'Market Watch'
+                ? 'Current prices & 24h deltas — crisp minimalist quotes.'
+                : 'Historical price charts, trend graphs & comparative visuals.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -453,6 +462,14 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
       ),
       child: _sectionMode == 'Market Watch'
           ? InvestmentMarketWatch(
+              viewMode: 'prices_only',
+              initialSearchQuery: _portfolioQuery.trim().isEmpty
+                  ? widget.initialSearchQuery
+                  : _portfolioQuery.trim(),
+            )
+          : _sectionMode == 'Analytical Graphs'
+          ? InvestmentMarketWatch(
+              viewMode: 'charts_only',
               initialSearchQuery: _portfolioQuery.trim().isEmpty
                   ? widget.initialSearchQuery
                   : _portfolioQuery.trim(),
@@ -594,7 +611,9 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                         : '${filteredHoldings.length} of ${_holdings.length} matching',
                   ),
                   const SizedBox(height: 10),
-                  if (filteredHoldings.isEmpty)
+                  const CasPortfolioSection(),
+              const SizedBox(height: 8),
+              if (filteredHoldings.isEmpty)
                     _EmptyInvestmentCard(
                       icon: Icons.account_balance_wallet_outlined,
                       title: query.isEmpty
