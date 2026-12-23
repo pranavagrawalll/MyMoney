@@ -28,5 +28,11 @@
   "save": "जतन करा",
   "add": "जोडा",
   "settle": "निकाली काढा",
-  "noAdsLoanNotice": "फक्त स्थानिक ट्रॅकर. कोणतीही कर्ज जाहिरात नाही."
+  "noAdsLoanNotice": "फक्त स्थानिक ट्रॅकर. कोणतीही कर्ज जाहिरात नाही.",
+  "navNews": "बातम्या",
+  "addTransaction": "व्यवहार जोडा",
+  "helpAndFeedback": "मदत व अभिप्राय",
+  "helpAndFeedbackSubtitle": "अभिप्राय, नवीन फीचर विनंती किंवा मदत तिकीट पाठवा",
+  "chooseLanguage": "भाषा निवडा",
+  "languageAppliesImmediately": "बदल संपूर्ण ॲपमध्ये लगेच लागू होतात."
 }

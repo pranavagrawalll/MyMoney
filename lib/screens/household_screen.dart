@@ -257,7 +257,7 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Unlimited free group expenses • Supabase RLS sync when signed in.',
+                          'Unlimited free group expenses • Syncs securely when signed in.',
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: widget.accentColor,
                             fontWeight: FontWeight.w600,

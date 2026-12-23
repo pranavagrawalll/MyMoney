@@ -210,39 +210,42 @@ class _FinanceNewsScreenState extends State<FinanceNewsScreen> {
         ? _items
         : _items.where((item) => item.category == _selectedCategory).toList();
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 100),
-      children: [
-        Row(
-          children: [
-            if (Navigator.of(context).canPop())
-              IconButton(
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: Navigator.of(context).canPop()
+            ? IconButton(
                 tooltip: 'Back',
                 onPressed: () => Navigator.of(context).maybePop(),
                 icon: const Icon(Icons.arrow_back),
-              ),
-            Expanded(
-              child: Text(
-                'Finance News',
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-            ),
-            IconButton(
-              tooltip: _refreshing ? 'Refreshing news' : 'Refresh news',
-              onPressed: !_preferences.enabled || _refreshing ? null : _refresh,
-              icon: _refreshing
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.refresh_rounded),
-            ),
-          ],
+              )
+            : null,
+        title: Text(
+          'Finance News',
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w800,
+            color: theme.colorScheme.primary,
+          ),
         ),
+        actions: [
+          IconButton(
+            tooltip: _refreshing ? 'Refreshing news' : 'Refresh news',
+            onPressed: !_preferences.enabled || _refreshing ? null : _refresh,
+            icon: _refreshing
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
+      body: Material(
+        color: Colors.transparent,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 100),
+          children: [
         Card(
           elevation: 0,
           child: SwitchListTile.adaptive(
@@ -366,7 +369,9 @@ class _FinanceNewsScreenState extends State<FinanceNewsScreen> {
             ),
           ),
         ],
-      ],
+        ],
+      ),
+      ),
     );
   }
 

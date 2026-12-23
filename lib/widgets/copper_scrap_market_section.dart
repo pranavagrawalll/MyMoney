@@ -465,10 +465,12 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
     final rows = _rowsFor(assetType, assetName: assetName);
     final latest = rows.isEmpty ? null : rows.first;
     final source = latest?['source'] as String?;
+    final theme = Theme.of(context);
+    final freshnessText = latest == null ? 'No quote' : _freshness(latest);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest
+        color: theme.colorScheme.surfaceContainerHighest
             .withValues(alpha: 0.28),
         borderRadius: BorderRadius.circular(12),
       ),
@@ -480,12 +482,34 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
               Expanded(
                 child: Text(
                   title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
-              Text(
-                latest == null ? 'No quote' : _freshness(latest),
-                style: Theme.of(context).textTheme.labelSmall,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      freshnessText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
@@ -495,7 +519,9 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
             const SizedBox(height: 5),
             Text(
               'Source: ${_sourceLabel(source)}',
-              style: Theme.of(context).textTheme.labelSmall,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall,
             ),
           ],
         ],
@@ -606,26 +632,39 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
                 unit: 'kg',
               ),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: _compactPriceCard(
-                      title: 'Iron Scrap',
-                      assetType: 'Scrap',
-                      assetName: 'Iron Scrap',
-                      unit: 'kg',
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _compactPriceCard(
-                      title: 'Steel Scrap',
-                      assetType: 'Scrap',
-                      assetName: 'Steel Scrap',
-                      unit: 'kg',
-                    ),
-                  ),
-                ],
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final stackVertically = constraints.maxWidth < 430;
+                  final ironCard = _compactPriceCard(
+                    title: 'Iron Scrap',
+                    assetType: 'Scrap',
+                    assetName: 'Iron Scrap',
+                    unit: 'kg',
+                  );
+                  final steelCard = _compactPriceCard(
+                    title: 'Steel Scrap',
+                    assetType: 'Scrap',
+                    assetName: 'Steel Scrap',
+                    unit: 'kg',
+                  );
+                  if (stackVertically) {
+                    return Column(
+                      children: [
+                        ironCard,
+                        const SizedBox(height: 8),
+                        steelCard,
+                      ],
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: ironCard),
+                      const SizedBox(width: 8),
+                      Expanded(child: steelCard),
+                    ],
+                  );
+                },
               ),
             ],
             const SizedBox(height: 8),

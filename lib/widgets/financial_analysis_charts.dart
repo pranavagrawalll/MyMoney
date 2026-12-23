@@ -567,7 +567,7 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                       controller: _barZoom,
                       itemCount: periods.length,
                       minVisibleItems: math.min(2, periods.length),
-                      height: 205,
+                      height: 255,
                       leftPlotInset: 48,
                       rightPlotInset: 6,
                       tooltipBuilder: (context, window, visIdx, anchorX) {
@@ -668,7 +668,7 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                       controller: _lineZoom,
                       itemCount: periods.length,
                       minVisibleItems: math.min(2, periods.length),
-                      height: 205,
+                      height: 255,
                       leftPlotInset: 48,
                       rightPlotInset: 8,
                       tooltipBuilder: (context, window, visIdx, anchorX) {
@@ -1095,7 +1095,7 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                       controller: _histZoom,
                       itemCount: hist.length,
                       minVisibleItems: math.min(2, hist.length),
-                      height: 185,
+                      height: 225,
                       leftPlotInset: 34,
                       rightPlotInset: 6,
                       tooltipBuilder: (context, window, visIdx, anchorX) {
@@ -1160,7 +1160,7 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                 controller: _weekdayZoom,
                 itemCount: weekday.length,
                 minVisibleItems: math.min(2, weekday.length),
-                height: 175,
+                height: 215,
                 leftPlotInset: 48,
                 rightPlotInset: 6,
                 tooltipBuilder: (context, window, visIdx, anchorX) {

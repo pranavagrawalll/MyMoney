@@ -28,5 +28,11 @@
   "save": "सहेजें",
   "add": "जोड़ें",
   "settle": "निपटान करें",
-  "noAdsLoanNotice": "केवल लोकल ट्रैकर। कोई लोन विज्ञापन या BNPL प्रचार नहीं।"
+  "noAdsLoanNotice": "केवल लोकल ट्रैकर। कोई लोन विज्ञापन या BNPL प्रचार नहीं।",
+  "navNews": "समाचार",
+  "addTransaction": "लेन-देन जोड़ें",
+  "helpAndFeedback": "सहायता और फ़ीडबैक",
+  "helpAndFeedbackSubtitle": "फ़ीडबैक, फ़ीचर अनुरोध भेजें या सहायता टिकट खोलें",
+  "chooseLanguage": "भाषा चुनें",
+  "languageAppliesImmediately": "बदलाव पूरे ऐप में तुरंत लागू होते हैं।"
 }

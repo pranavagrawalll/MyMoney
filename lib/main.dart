@@ -17,6 +17,7 @@ import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:mymoney/features/security/widgets/app_lock_screen.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/features/sync/widgets/cloud_sync_status_pill.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/features/suggestions/models/finance_suggestion_snapshot.dart';
 import 'package:mymoney/features/auth/widgets/welcome_splash_screen.dart';
 import 'package:mymoney/features/auth/widgets/reset_password_screen.dart';
@@ -120,6 +121,11 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
     _loadedScopeAccountId = _authService.activeAccountId;
     await LocaleService.instance.load();
     await controller.load(accountId: _loadedScopeAccountId);
+    unawaited(
+      WidgetSyncService.instance.initialize(
+        onDeepLink: WidgetSyncService.instance.setPendingDeepLink,
+      ),
+    );
   }
 
   void _onAuthChanged() {
@@ -178,9 +184,12 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
         return MaterialApp(
           debugShowCheckedModeBanner: false,
           title: 'MyMoney',
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
           locale: LocaleService.instance.locale,
-          supportedLocales: const [Locale('en'), Locale('hi'), Locale('mr')],
+          supportedLocales: AppLocalizations.supportedLocales,
           theme: buildAppTheme(palette, Brightness.light),
           darkTheme: buildAppTheme(palette, Brightness.dark),
           themeMode: controller.mode,
@@ -499,6 +508,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
+        final pending = WidgetSyncService.instance.consumePendingDeepLink();
+        if (pending != null) {
+          _handleWidgetDeepLink(pending);
+        }
         unawaited(PermissionOnboardingFlow.runIfNeeded(context));
       }
     });
@@ -2275,29 +2288,30 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         : _investmentHoldings
               .where((h) => !_seenInvKeys.contains(_holdingBadgeKey(h)))
               .length;
+    final l10n = AppLocalizations.of(context);
     final sidebarItems = [
-      const VideoSidebarNavItem(icon: Icons.home_rounded, label: 'Home'),
+      VideoSidebarNavItem(icon: Icons.home_rounded, label: l10n.navHome),
       VideoSidebarNavItem(
         icon: Icons.receipt_long_rounded,
-        label: 'Transactions',
+        label: l10n.navTransactions,
         badgeCount: unseenTxCount > 0 ? unseenTxCount : null,
       ),
-      const VideoSidebarNavItem(
+      VideoSidebarNavItem(
         icon: Icons.analytics_rounded,
-        label: 'Analysis',
+        label: l10n.navAnalysis,
       ),
       VideoSidebarNavItem(
         icon: Icons.trending_up_rounded,
-        label: 'Investment',
+        label: l10n.navInvestment,
         badgeCount: unseenInvCount > 0 ? unseenInvCount : null,
       ),
-      const VideoSidebarNavItem(
+      VideoSidebarNavItem(
         icon: Icons.lightbulb_outline_rounded,
-        label: 'Suggestions',
+        label: l10n.navSuggestions,
       ),
       if (_newsEnabled)
-        const VideoSidebarNavItem(icon: Icons.newspaper_rounded, label: 'News'),
-      const VideoSidebarNavItem(icon: Icons.grid_view_rounded, label: 'More'),
+        VideoSidebarNavItem(icon: Icons.newspaper_rounded, label: l10n.navNews),
+      VideoSidebarNavItem(icon: Icons.grid_view_rounded, label: l10n.navMore),
     ];
 
     return VideoNavigationSidebar(
@@ -2672,26 +2686,26 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                         _selectTab(idx == 4 ? _moreTabIndex : idx),
                     backgroundColor: palette.card,
                     indicatorColor: palette.accent.withValues(alpha: 0.14),
-                    destinations: const [
+                    destinations: [
                       NavigationDestination(
-                        icon: Icon(Icons.home_rounded),
-                        label: 'Home',
+                        icon: const Icon(Icons.home_rounded),
+                        label: AppLocalizations.of(context).navHome,
                       ),
                       NavigationDestination(
-                        icon: Icon(Icons.receipt_long_rounded),
-                        label: 'Transactions',
+                        icon: const Icon(Icons.receipt_long_rounded),
+                        label: AppLocalizations.of(context).navTransactions,
                       ),
                       NavigationDestination(
-                        icon: Icon(Icons.analytics_rounded),
-                        label: 'Analysis',
+                        icon: const Icon(Icons.analytics_rounded),
+                        label: AppLocalizations.of(context).navAnalysis,
                       ),
                       NavigationDestination(
-                        icon: Icon(Icons.trending_up_rounded),
-                        label: 'Investment',
+                        icon: const Icon(Icons.trending_up_rounded),
+                        label: AppLocalizations.of(context).navInvestment,
                       ),
                       NavigationDestination(
-                        icon: Icon(Icons.grid_view_rounded),
-                        label: 'More',
+                        icon: const Icon(Icons.grid_view_rounded),
+                        label: AppLocalizations.of(context).navMore,
                       ),
                     ],
                   ),
@@ -2701,7 +2715,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                     backgroundColor: palette.accent,
                     foregroundColor: Theme.of(context).colorScheme.onPrimary,
                     icon: const Icon(Icons.add),
-                    label: const Text('Add Transaction'),
+                    label: Text(AppLocalizations.of(context).addTransaction),
                   )
                 : _remoteConfig.aiChatbotEnabled &&
                       (selectedIndex == 2 ||
