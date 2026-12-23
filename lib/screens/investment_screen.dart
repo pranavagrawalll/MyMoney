@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/investment_transaction.dart';
@@ -384,7 +385,7 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                'Investment',
+                AppLocalizations.of(context).navInvestment,
                 style: theme.textTheme.headlineMedium?.copyWith(
                   color: accent,
                   fontWeight: FontWeight.bold,
@@ -393,22 +394,24 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
               SegmentedButton<String>(
                 showSelectedIcon: false,
                 segments: [
-                  const ButtonSegment(
+                  ButtonSegment(
                     value: 'Portfolio',
-                    icon: Icon(Icons.pie_chart_outline_rounded, size: 17),
-                    label: Text('Portfolio'),
+                    icon: const Icon(Icons.pie_chart_outline_rounded, size: 17),
+                    label: Text(AppLocalizations.of(context).tabPortfolio),
                   ),
                   if (widget.marketWatchEnabled)
-                    const ButtonSegment(
+                    ButtonSegment(
                       value: 'Market Watch',
-                      icon: Icon(Icons.price_change_outlined, size: 17),
-                      label: Text('Market Watch'),
+                      icon: const Icon(Icons.price_change_outlined, size: 17),
+                      label: Text(AppLocalizations.of(context).tabMarketWatch),
                     ),
                   if (widget.marketWatchEnabled)
-                    const ButtonSegment(
+                    ButtonSegment(
                       value: 'Analytical Graphs',
-                      icon: Icon(Icons.show_chart_rounded, size: 17),
-                      label: Text('Graphs'),
+                      icon: const Icon(Icons.show_chart_rounded, size: 17),
+                      label: Text(
+                        AppLocalizations.of(context).tabAnalyticalGraphs,
+                      ),
                     ),
                 ],
                 selected: {_sectionMode},

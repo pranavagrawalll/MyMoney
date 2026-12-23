@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/lending_entry.dart';
 import 'package:mymoney/repositories/lending_repository.dart';
 import 'package:mymoney/services/lending_alert_service.dart';
@@ -386,7 +387,7 @@ class _LendingScreenState extends State<LendingScreen>
       body: NestedScrollView(
         headerSliverBuilder: (context, _) => [
           SliverAppBar(
-            title: const Text('Lending & Borrowing'),
+            title: Text(AppLocalizations.of(context).lendingTitle),
             floating: true,
             snap: true,
             pinned: false,
@@ -394,9 +395,15 @@ class _LendingScreenState extends State<LendingScreen>
               controller: _tabController,
               indicatorColor: widget.accentColor,
               labelColor: widget.accentColor,
-              tabs: const [
-                Tab(text: 'Lent / Borrowed', icon: Icon(Icons.swap_horiz_rounded)),
-                Tab(text: 'Loan Calculator', icon: Icon(Icons.calculate_outlined)),
+              tabs: [
+                Tab(
+                  text: AppLocalizations.of(context).tabLentBorrowed,
+                  icon: const Icon(Icons.swap_horiz_rounded),
+                ),
+                Tab(
+                  text: AppLocalizations.of(context).tabLoanCalculator,
+                  icon: const Icon(Icons.calculate_outlined),
+                ),
               ],
             ),
           ),
@@ -411,7 +418,7 @@ class _LendingScreenState extends State<LendingScreen>
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Tracked separately from Cash + Card + UPI Total Balance. Zero loan ads or BNPL promotions.',
+                      AppLocalizations.of(context).noAdsLoanNotice,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: widget.accentColor,
                         fontWeight: FontWeight.w600,

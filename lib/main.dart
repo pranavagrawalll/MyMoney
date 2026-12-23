@@ -377,6 +377,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   List<String>? _pendingBulkDeleteIds;
   int _undoToastToken = 0;
   StreamSubscription<DetectedTransactionCandidate>? _txDetectorSub;
+  WidgetDeepLink? _pendingPostUnlockDeepLink;
   BudgetRecord? _homeBudget;
   SavingsGoal? _savingsGoal;
   bool _budgetOverviewLoading = true;
@@ -635,7 +636,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   void _onAppLockChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    final unlocked = !AppLockService.instance.isLocked;
+    setState(() {});
+    if (unlocked && _pendingPostUnlockDeepLink != null) {
+      final pending = _pendingPostUnlockDeepLink!;
+      _pendingPostUnlockDeepLink = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _handleWidgetDeepLink(pending);
+      });
+    }
   }
 
   @override
@@ -1876,6 +1886,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
   void _handleWidgetDeepLink(WidgetDeepLink link) {
     if (!mounted) return;
+    if (AppLockService.instance.isLocked) {
+      _pendingPostUnlockDeepLink = link;
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       switch (link.target) {

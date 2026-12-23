@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,6 +18,7 @@ class AppLockService extends ChangeNotifier {
   static final AppLockService instance = AppLockService();
 
   static const String _prefPrefix = 'mymoney_app_lock_enabled_v1_';
+  static const String _pinPrefix = 'mymoney_app_lock_pin_hash_v1_';
 
   final LocalAuthentication? _localAuth;
   final AppLockVerifier? _verifier;
@@ -23,12 +27,14 @@ class AppLockService extends ChangeNotifier {
   bool _enabled = false;
   bool _isLocked = false;
   bool _supported = false;
+  bool _hasFallbackPin = false;
   bool _loaded = false;
   String? _accountId;
 
   bool get isEnabled => _enabled;
   bool get isLocked => _enabled && _isLocked;
   bool get isSupported => _supported;
+  bool get hasFallbackPin => _hasFallbackPin;
   bool get isLoaded => _loaded;
 
   LocalAuthentication get _auth => _localAuth ?? LocalAuthentication();
@@ -36,16 +42,26 @@ class AppLockService extends ChangeNotifier {
   String _prefKey(String? accountId) =>
       '$_prefPrefix${(accountId ?? _accountId ?? 'default').trim()}';
 
+  String _pinKey(String? accountId) =>
+      '$_pinPrefix${(accountId ?? _accountId ?? 'default').trim()}';
+
+  String _hashPin(String pin, String? accountId) {
+    final salt = (accountId ?? _accountId ?? 'default').trim();
+    return sha256.convert(utf8.encode('mymoney_pin:$salt:$pin')).toString();
+  }
+
   Future<void> load({String? accountId}) async {
     _accountId = accountId;
     final prefs = await SharedPreferences.getInstance();
     _enabled = prefs.getBool(_prefKey(accountId)) ?? false;
+    final savedPin = prefs.getString(_pinKey(accountId));
+    _hasFallbackPin = savedPin != null && savedPin.isNotEmpty;
     _supported = await _checkSupport();
     _loaded = true;
-    // Lock on fresh launch if enabled and device supports it.
-    if (_enabled && _supported) {
+    // Lock on fresh launch if enabled and device supports biometrics or has a fallback PIN.
+    if (_enabled && (_supported || _hasFallbackPin)) {
       _isLocked = true;
-    } else if (_enabled && !_supported) {
+    } else if (_enabled && !_supported && !_hasFallbackPin) {
       _isLocked = false;
     }
     notifyListeners();
@@ -177,8 +193,42 @@ class AppLockService extends ChangeNotifier {
     }
   }
 
+  /// Stores a hashed fallback PIN (4–6 digits) for unlocking when biometrics
+  /// are unavailable or declined.
+  Future<void> setFallbackPin(String pin, {String? accountId}) async {
+    final clean = pin.trim();
+    if (clean.length < 4) {
+      throw ArgumentError('PIN must be at least 4 digits.');
+    }
+    if (accountId != null) _accountId = accountId;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_pinKey(accountId), _hashPin(clean, accountId));
+    _hasFallbackPin = true;
+    notifyListeners();
+  }
+
+  Future<void> clearFallbackPin({String? accountId}) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_pinKey(accountId));
+    _hasFallbackPin = false;
+    notifyListeners();
+  }
+
+  Future<bool> verifyFallbackPin(String pin, {String? accountId}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedHash = prefs.getString(_pinKey(accountId));
+    if (savedHash == null || savedHash.isEmpty) return false;
+    final candidateHash = _hashPin(pin.trim(), accountId);
+    if (savedHash == candidateHash) {
+      _isLocked = false;
+      notifyListeners();
+      return true;
+    }
+    return false;
+  }
+
   void lockNow() {
-    if (_enabled && _supported && !_isLocked) {
+    if (_enabled && (_supported || _hasFallbackPin) && !_isLocked) {
       _isLocked = true;
       notifyListeners();
     }

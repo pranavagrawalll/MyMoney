@@ -43,8 +43,8 @@ class MarketOverlaySeries {
   }
   final rawSpan = hi - lo;
   final padSpan = rawSpan <= 1e-9
-      ? math.max(1.0, hi.abs() * 0.05)
-      : rawSpan * 0.06;
+      ? math.max(1.0, hi.abs() * 0.06)
+      : rawSpan * 0.12;
   return (lo - padSpan, hi + padSpan);
 }
 
