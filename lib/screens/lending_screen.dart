@@ -5,6 +5,7 @@ import 'package:mymoney/models/lending_entry.dart';
 import 'package:mymoney/repositories/lending_repository.dart';
 import 'package:mymoney/services/lending_alert_service.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
+import 'package:mymoney/utils/time_unit.dart';
 
 /// Dedicated Lending & Borrowing (IOU) & Loan Tracker screen.
 /// Strictly separate from Total Balance (Cash + Card + UPI).
@@ -32,6 +33,7 @@ class _LendingScreenState extends State<LendingScreen>
       TextEditingController(text: '500000');
   final TextEditingController _rateCtrl = TextEditingController(text: '9.5');
   final TextEditingController _tenureCtrl = TextEditingController(text: '36');
+  TimeUnit _tenureUnit = TimeUnit.months;
   LoanAmortizationResult? _calcResult;
 
   @override
@@ -81,10 +83,11 @@ class _LendingScreenState extends State<LendingScreen>
     final r = double.tryParse(_rateCtrl.text.trim()) ?? 0;
     final n = int.tryParse(_tenureCtrl.text.trim()) ?? 0;
     setState(() {
-      _calcResult = LoanAmortizationResult.calculate(
+      _calcResult = LoanAmortizationResult.calculateForUnit(
         principal: p,
         annualRatePercent: r,
-        tenureMonths: n.clamp(0, 600),
+        tenure: n.clamp(0, 3650),
+        unit: _tenureUnit,
       );
     });
   }
@@ -373,18 +376,6 @@ class _LendingScreenState extends State<LendingScreen>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Lending & Borrowing'),
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: widget.accentColor,
-          labelColor: widget.accentColor,
-          tabs: const [
-            Tab(text: 'Lent / Borrowed', icon: Icon(Icons.swap_horiz_rounded)),
-            Tab(text: 'Loan Calculator', icon: Icon(Icons.calculate_outlined)),
-          ],
-        ),
-      ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: widget.accentColor,
         foregroundColor: Colors.white,
@@ -392,38 +383,53 @@ class _LendingScreenState extends State<LendingScreen>
         icon: const Icon(Icons.add_rounded),
         label: const Text('New IOU'),
       ),
-      body: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: widget.accentColor.withValues(alpha: 0.08),
-            child: Row(
-              children: [
-                Icon(Icons.shield_outlined, size: 16, color: widget.accentColor),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Tracked separately from Cash + Card + UPI Total Balance. Zero loan ads or BNPL promotions.',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: widget.accentColor,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
+      body: NestedScrollView(
+        headerSliverBuilder: (context, _) => [
+          SliverAppBar(
+            title: const Text('Lending & Borrowing'),
+            floating: true,
+            snap: true,
+            pinned: false,
+            bottom: TabBar(
+              controller: _tabController,
+              indicatorColor: widget.accentColor,
+              labelColor: widget.accentColor,
+              tabs: const [
+                Tab(text: 'Lent / Borrowed', icon: Icon(Icons.swap_horiz_rounded)),
+                Tab(text: 'Loan Calculator', icon: Icon(Icons.calculate_outlined)),
               ],
             ),
           ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildLedgerTab(theme),
-                _buildCalculatorTab(theme),
-              ],
+          SliverToBoxAdapter(
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              color: widget.accentColor.withValues(alpha: 0.08),
+              child: Row(
+                children: [
+                  Icon(Icons.shield_outlined, size: 16, color: widget.accentColor),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Tracked separately from Cash + Card + UPI Total Balance. Zero loan ads or BNPL promotions.',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: widget.accentColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
+        body: TabBarView(
+          controller: _tabController,
+          children: [
+            _buildLedgerTab(theme),
+            _buildCalculatorTab(theme),
+          ],
+        ),
       ),
     );
   }
@@ -750,31 +756,52 @@ class _LendingScreenState extends State<LendingScreen>
                   onChanged: (_) => _recalculateLoan(),
                 ),
                 const SizedBox(height: 10),
+                TextField(
+                  controller: _rateCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Annual Rate (%)',
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (_) => _recalculateLoan(),
+                ),
+                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
+                      flex: 3,
                       child: TextField(
-                        controller: _rateCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Annual Rate (%)',
-                          border: OutlineInputBorder(),
+                        controller: _tenureCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: 'Tenure (${_tenureUnit.label})',
+                          border: const OutlineInputBorder(),
                         ),
                         onChanged: (_) => _recalculateLoan(),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: TextField(
-                        controller: _tenureCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Tenure (Months)',
-                          border: OutlineInputBorder(),
-                        ),
-                        onChanged: (_) => _recalculateLoan(),
+                      flex: 2,
+                      child: TimeUnitDropdown(
+                        value: _tenureUnit,
+                        labelText: 'Unit',
+                        onChanged: (next) {
+                          if (next == _tenureUnit) return;
+                          final current =
+                              double.tryParse(_tenureCtrl.text.trim()) ?? 0;
+                          if (current > 0) {
+                            final converted = _tenureUnit
+                                .convert(current, target: next)
+                                .round()
+                                .clamp(1, 3650);
+                            _tenureCtrl.text = converted.toString();
+                          }
+                          _tenureUnit = next;
+                          _recalculateLoan();
+                        },
                       ),
                     ),
                   ],
@@ -790,7 +817,12 @@ class _LendingScreenState extends State<LendingScreen>
               Expanded(
                 child: _summaryCard(
                   theme,
-                  label: 'Monthly EMI',
+                  label: switch (_tenureUnit) {
+                    TimeUnit.days => 'Daily Payment',
+                    TimeUnit.weeks => 'Weekly Payment',
+                    TimeUnit.months => 'Monthly EMI',
+                    TimeUnit.years => 'Yearly Payment',
+                  },
                   amount: res.emi,
                   color: widget.accentColor,
                   icon: Icons.event_repeat_rounded,
@@ -810,7 +842,7 @@ class _LendingScreenState extends State<LendingScreen>
           ),
           const SizedBox(height: 14),
           Text(
-            'Month-by-Month Schedule (${res.schedule.length} months)',
+            '${_tenureUnit.singularLabel}-by-${_tenureUnit.singularLabel} Schedule (${res.schedule.length} ${_tenureUnit.label.toLowerCase()})',
             style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
@@ -820,12 +852,12 @@ class _LendingScreenState extends State<LendingScreen>
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: DataTable(
-                columns: const [
-                  DataColumn(label: Text('Mo')),
-                  DataColumn(label: Text('EMI')),
-                  DataColumn(label: Text('Principal')),
-                  DataColumn(label: Text('Interest')),
-                  DataColumn(label: Text('Balance')),
+                columns: [
+                  DataColumn(label: Text(_tenureUnit.shortLabel)),
+                  const DataColumn(label: Text('Payment')),
+                  const DataColumn(label: Text('Principal')),
+                  const DataColumn(label: Text('Interest')),
+                  const DataColumn(label: Text('Balance')),
                 ],
                 rows: res.schedule.take(120).map((row) {
                   return DataRow(

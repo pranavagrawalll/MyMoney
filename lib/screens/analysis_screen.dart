@@ -480,240 +480,242 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       ),
     ];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(22, 10, 22, 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Analysis',
-                style: TextStyle(
-                  fontSize: 27,
-                  fontWeight: FontWeight.bold,
-                  color: widget.palette.accent,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: sections.map((sec) {
-                  final selected = _section == sec.key;
-                  return ChoiceChip(
-                    avatar: Icon(sec.icon, size: 16),
-                    label: Text(sec.label),
-                    selected: selected,
-                    onSelected: (_) => setState(() => _section = sec.key),
-                  );
-                }).toList(),
-              ),
-            ],
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(22, 10, 22, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Analysis',
+            style: TextStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.bold,
+              color: widget.palette.accent,
+            ),
           ),
-        ),
-        Expanded(
-          child: AnimatedTabStage(
-            activeKey: ValueKey<String>(_section),
-            child: switch (_section) {
-            'Budgets' => Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 22),
-                child: BudgetScreen(
-                  embedded: true,
-                  onChanged: () {
-                    widget.onDataChanged();
-                  },
-                ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: sections.map((sec) {
+              final selected = _section == sec.key;
+              return ChoiceChip(
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                avatar: Icon(sec.icon, size: 15),
+                label: Text(sec.label),
+                labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                selected: selected,
+                onSelected: (_) => setState(() => _section = sec.key),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+
+    return NestedScrollView(
+      headerSliverBuilder: (context, _) => [
+        SliverToBoxAdapter(child: header),
+      ],
+      body: AnimatedTabStage(
+        activeKey: ValueKey<String>(_section),
+        child: switch (_section) {
+          'Budgets' => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 22),
+              child: BudgetScreen(
+                embedded: true,
+                onChanged: () {
+                  widget.onDataChanged();
+                },
               ),
-            'Emergency' => Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 22),
-                child: EmergencyScreen(
-                  allTransactions: widget.transactions,
-                  palette: widget.palette,
-                  currency: widget.currency,
-                  embedded: true,
-                  onAddEmergency: widget.onAddEmergency,
-                  onEditEmergency: widget.onEditEmergency,
-                  onDeleteTransaction: widget.onDeleteTransaction,
-                ),
+            ),
+          'Emergency' => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 22),
+              child: EmergencyScreen(
+                allTransactions: widget.transactions,
+                palette: widget.palette,
+                currency: widget.currency,
+                embedded: true,
+                onAddEmergency: widget.onAddEmergency,
+                onEditEmergency: widget.onEditEmergency,
+                onDeleteTransaction: widget.onDeleteTransaction,
               ),
-            'Refunds' => Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 22),
-                child: RefundTrackerScreen(
-                  palette: widget.palette,
-                  currency: widget.currency,
-                  embedded: true,
-                  accounts: widget.accounts,
-                  onRecordReceivedInLedger: widget.onRecordRefundInLedger,
-                ),
+            ),
+          'Refunds' => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 22),
+              child: RefundTrackerScreen(
+                palette: widget.palette,
+                currency: widget.currency,
+                embedded: true,
+                accounts: widget.accounts,
+                onRecordReceivedInLedger: widget.onRecordRefundInLedger,
               ),
-            'Autopay' => Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 22),
-                child: AutopayScreen(
-                  palette: widget.palette,
-                  currency: widget.currency,
-                  embedded: true,
-                  accounts: widget.accounts,
-                ),
+            ),
+          'Autopay' => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 22),
+              child: AutopayScreen(
+                palette: widget.palette,
+                currency: widget.currency,
+                embedded: true,
+                accounts: widget.accounts,
               ),
-            _ => SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(22, 8, 22, 108),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+            ),
+          _ => SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(22, 8, 22, 108),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _metricCard(
+                          context,
+                          'Monthly Savings',
+                          monthlyNet,
+                          'Current month net cashflow',
+                          monthlyNet >= 0 ? incomeColor : expenseColor,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _metricCard(
+                          context,
+                          'Overall Savings',
+                          overallNet,
+                          'Cumulative across history',
+                          overallNet >= 0 ? incomeColor : expenseColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: _metricCard(
+                      context,
+                      'Invested Amount (Separate from Savings)',
+                      widget.totalInvestedAmount,
+                      'Net principal across active holdings',
+                      widget.palette.accent,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: widget.palette.card,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: theme.colorScheme.outline.withValues(
+                          alpha: 0.35,
+                        ),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: _metricCard(
-                            context,
-                            'Monthly Savings',
-                            monthlyNet,
-                            'Current month net cashflow',
-                            monthlyNet >= 0 ? incomeColor : expenseColor,
+                        Text(
+                          'Monthly Income vs Expenses',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                            color: widget.palette.accent,
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _metricCard(
-                            context,
-                            'Overall Savings',
-                            overallNet,
-                            'Cumulative across history',
-                            overallNet >= 0 ? incomeColor : expenseColor,
+                        const SizedBox(height: 16),
+                        _ratioBar(
+                          context,
+                          'Monthly Income',
+                          widget.monthlyIncome,
+                          monthlyMax,
+                          incomeColor,
+                        ),
+                        const SizedBox(height: 14),
+                        _ratioBar(
+                          context,
+                          'Monthly Expenses (incl. Buy)',
+                          widget.monthlyExpense,
+                          monthlyMax,
+                          expenseColor,
+                        ),
+                        const SizedBox(height: 20),
+                        Divider(
+                          color: theme.colorScheme.outline.withValues(
+                            alpha: 0.4,
                           ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          'Overall Income vs Expenses',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                            color: widget.palette.accent,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        _ratioBar(
+                          context,
+                          'Overall Income',
+                          widget.overallIncome,
+                          overallMax,
+                          incomeColor,
+                        ),
+                        const SizedBox(height: 14),
+                        _ratioBar(
+                          context,
+                          'Overall Expenses (incl. Buy)',
+                          widget.overallExpense,
+                          overallMax,
+                          expenseColor,
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: _metricCard(
-                        context,
-                        'Invested Amount (Separate from Savings)',
-                        widget.totalInvestedAmount,
-                        'Net principal across active holdings',
-                        widget.palette.accent,
-                      ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    'Cards & Accounts Breakdown',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: widget.palette.accent,
                     ),
-                    const SizedBox(height: 18),
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: widget.palette.card,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: theme.colorScheme.outline.withValues(
-                            alpha: 0.35,
-                          ),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Monthly Income vs Expenses',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              color: widget.palette.accent,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          _ratioBar(
-                            context,
-                            'Monthly Income',
-                            widget.monthlyIncome,
-                            monthlyMax,
-                            incomeColor,
-                          ),
-                          const SizedBox(height: 14),
-                          _ratioBar(
-                            context,
-                            'Monthly Expenses (incl. Buy)',
-                            widget.monthlyExpense,
-                            monthlyMax,
-                            expenseColor,
-                          ),
-                          const SizedBox(height: 20),
-                          Divider(
-                            color: theme.colorScheme.outline.withValues(
-                              alpha: 0.4,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Text(
-                            'Overall Income vs Expenses',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              color: widget.palette.accent,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          _ratioBar(
-                            context,
-                            'Overall Income',
-                            widget.overallIncome,
-                            overallMax,
-                            incomeColor,
-                          ),
-                          const SizedBox(height: 14),
-                          _ratioBar(
-                            context,
-                            'Overall Expenses (incl. Buy)',
-                            widget.overallExpense,
-                            overallMax,
-                            expenseColor,
-                          ),
-                        ],
-                      ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Balances, income, spending, and transfers per card/account (transfers do not alter Total Balance).',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                    const SizedBox(height: 20),
-                    Text(
-                      'Cards & Accounts Breakdown',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: widget.palette.accent,
-                      ),
+                  ),
+                  const SizedBox(height: 10),
+                  _buildAccountBreakdown(context, incomeColor, expenseColor),
+                  const SizedBox(height: 18),
+                  FinancialAnalysisCharts(
+                    transactions: chartData,
+                    accentColor: widget.palette.accent,
+                    cardColor: widget.palette.card,
+                    chartColor: widget.palette.chart,
+                    currency: widget.currency,
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    'Category Breakdown',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: widget.palette.accent,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Balances, income, spending, and transfers per card/account (transfers do not alter Total Balance).',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    _buildAccountBreakdown(context, incomeColor, expenseColor),
-                    const SizedBox(height: 18),
-                    FinancialAnalysisCharts(
-                      transactions: chartData,
-                      accentColor: widget.palette.accent,
-                      cardColor: widget.palette.card,
-                      chartColor: widget.palette.chart,
-                      currency: widget.currency,
-                    ),
-                    const SizedBox(height: 24),
-                    Text(
-                      'Category Breakdown',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: widget.palette.accent,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    ..._buildCategoryRows(context),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 10),
+                  ..._buildCategoryRows(context),
+                ],
               ),
-          },
-          ),
-        ),
-      ],
+            ),
+        },
+      ),
     );
   }
 }
