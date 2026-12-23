@@ -1340,6 +1340,18 @@ class AuthService extends ChangeNotifier {
     }
   }
 
+  /// Verifies [password] against the currently active account's stored hash
+  /// without mutating session state or navigating away.
+  Future<bool> verifyCurrentAccountPassword(String password) async {
+    final active = currentAccount;
+    if (active == null || password.isEmpty) return false;
+    return compute(_verifyLocalPassword, {
+      'password': password,
+      'storedHash': active.passwordHash,
+      'storedSalt': active.passwordSalt,
+    });
+  }
+
   @visibleForTesting
   Future<void> resetForTesting() async {
     AppDatabase.setEnforceAccountScope(false);

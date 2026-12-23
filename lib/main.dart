@@ -114,18 +114,21 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
 
   Future<void> _bootstrap() async {
     AppDatabase.setEnforceAccountScope(true);
-    await _remoteConfig.load();
+    // Restore local session first so persisted users skip onboarding immediately
+    // on cold/warm launch (including widget deep-link taps) without waiting on
+    // remote config network requests.
     if (!_authService.isInitialized) {
       await _authService.initialize();
     }
     _loadedScopeAccountId = _authService.activeAccountId;
-    await LocaleService.instance.load();
-    await controller.load(accountId: _loadedScopeAccountId);
     unawaited(
       WidgetSyncService.instance.initialize(
         onDeepLink: WidgetSyncService.instance.setPendingDeepLink,
       ),
     );
+    await LocaleService.instance.load();
+    await controller.load(accountId: _loadedScopeAccountId);
+    unawaited(_remoteConfig.load());
   }
 
   void _onAuthChanged() {
@@ -151,10 +154,12 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
         final activeAccount = _authService.currentAccount;
         Widget homeWidget;
         if (!_authService.isInitialized) {
-          homeWidget = WelcomeSplashScreen(
-            key: const ValueKey('welcome_splash_bootstrap'),
-            authService: _authService,
-            isReady: false,
+          homeWidget = const Scaffold(
+            key: ValueKey('auth_bootstrap_loader'),
+            backgroundColor: Color(0xFF064635),
+            body: Center(
+              child: CircularProgressIndicator(color: Colors.white),
+            ),
           );
         } else if (activeAccount == null) {
           homeWidget = WelcomeSplashScreen(
@@ -2621,10 +2626,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       child: AppLockService.instance.isLocked
           ? AppLockScreen(
               service: AppLockService.instance,
-              onUsePasswordFallback: () {
-                AppLockService.instance.unlockAfterPasswordAuth();
-                _openAccountScreen();
-              },
+              onVerifyPassword: (password) =>
+                  _authService.verifyCurrentAccountPassword(password),
+              onUsePasswordFallback: () {},
             )
           : LayoutBuilder(
         builder: (context, constraints) {

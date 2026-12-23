@@ -55,7 +55,7 @@ class AppLocalizationsMr extends AppLocalizations {
   String get tabMarketWatch => 'मार्केट वॉच';
 
   @override
-  String get tabAnalyticalGraphs => 'विश्लेषण आलेख';
+  String get tabAnalyticalGraphs => 'आलेख';
 
   @override
   String get importCasPdf => 'CAS PDF आयात करा (CAMS / KFintech)';
@@ -516,4 +516,77 @@ class AppLocalizationsMr extends AppLocalizations {
 
   @override
   String get transferBetweenAccountsTooltip => 'खात्यांमध्ये ट्रान्सफर';
+
+  @override
+  String get cashflowPortfolioMix => 'रोकड प्रवाह आणि पोर्टफोलिओ मिश्रण';
+
+  @override
+  String get investedLabel => 'गुंतवलेले';
+
+  @override
+  String get mixLabel => 'मिश्रण';
+
+  @override
+  String get budgetCreateMonthlyLimit =>
+      'मासिक मर्यादा तयार करा (आपत्कालीन वगळून).';
+
+  @override
+  String get myAccountsAndCards => 'माझी खाती व कार्ड्स';
+
+  @override
+  String get manageLabel => 'व्यवस्थापित करा';
+
+  @override
+  String get searchInvestmentsHint =>
+      'गुंतवणूक शोधा (सोने, चांदी, शेअर्स, म्युच्युअल फंड)...';
+
+  @override
+  String get totalInvestedUpper => 'एकूण गुंतवणूक';
+
+  @override
+  String activeHoldingsLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count सक्रिय होल्डिंग्ज',
+      one: '1 सक्रिय होल्डिंग',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get currentMarketValueWaiting =>
+      'सध्याचे बाजार मूल्य: समर्थित भावाची प्रतीक्षा';
+
+  @override
+  String currentMarketValuePriced(String value) {
+    return 'सध्याचे बाजार मूल्य (मूल्यांकित होल्डिंग्ज): $value';
+  }
+
+  @override
+  String get buyLabel => 'खरेदी करा';
+
+  @override
+  String get sellLabel => 'विका';
+
+  @override
+  String get myHoldingsTitle => 'माझी होल्डिंग्ज';
+
+  @override
+  String assetsCountLabel(int count) {
+    return '$count मालमत्ता';
+  }
+
+  @override
+  String get casHoldingsTitle => 'म्युच्युअल फंड / CAS होल्डिंग्ज';
+
+  @override
+  String get importCasLabel => 'CAS आयात करा';
+
+  @override
+  String get casSeparateSubtitle => 'रोख + कार्ड + UPI एकूण शिल्लकपासून वेगळे';
+
+  @override
+  String get casDescriptionText =>
+      'फोलिओ, युनिट्स, NAV, गुंतवलेले विरुद्ध सध्याचे मूल्य आणि स्वयंचलित XIRR स्थानिक पातळीवर काढण्यासाठी CAMS / KFintech CAS PDF आयात करा.';
 }

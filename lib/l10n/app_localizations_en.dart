@@ -55,7 +55,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tabMarketWatch => 'Market Watch';
 
   @override
-  String get tabAnalyticalGraphs => 'Analytical Graphs';
+  String get tabAnalyticalGraphs => 'Graphs';
 
   @override
   String get importCasPdf => 'Import CAS PDF (CAMS / KFintech)';
@@ -524,4 +524,78 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get transferBetweenAccountsTooltip => 'Transfer between accounts';
+
+  @override
+  String get cashflowPortfolioMix => 'Cashflow & Portfolio Mix';
+
+  @override
+  String get investedLabel => 'Invested';
+
+  @override
+  String get mixLabel => 'Mix';
+
+  @override
+  String get budgetCreateMonthlyLimit =>
+      'Create a monthly limit (excludes emergencies).';
+
+  @override
+  String get myAccountsAndCards => 'My Accounts & Cards';
+
+  @override
+  String get manageLabel => 'Manage';
+
+  @override
+  String get searchInvestmentsHint =>
+      'Search investments (Gold, Silver, Stocks, Mutual Funds)...';
+
+  @override
+  String get totalInvestedUpper => 'TOTAL INVESTED';
+
+  @override
+  String activeHoldingsLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count active holdings',
+      one: '1 active holding',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get currentMarketValueWaiting =>
+      'Current market value: Waiting for a supported quote';
+
+  @override
+  String currentMarketValuePriced(String value) {
+    return 'Current market value (priced holdings): $value';
+  }
+
+  @override
+  String get buyLabel => 'Buy';
+
+  @override
+  String get sellLabel => 'Sell';
+
+  @override
+  String get myHoldingsTitle => 'My Holdings';
+
+  @override
+  String assetsCountLabel(int count) {
+    return '$count assets';
+  }
+
+  @override
+  String get casHoldingsTitle => 'Mutual Funds / CAS Holdings';
+
+  @override
+  String get importCasLabel => 'Import CAS';
+
+  @override
+  String get casSeparateSubtitle =>
+      'Separate from Cash + Card + UPI Total Balance';
+
+  @override
+  String get casDescriptionText =>
+      'Import a CAMS / KFintech CAS PDF to extract folios, units, NAV, invested vs current value, and automatic XIRR locally.';
 }

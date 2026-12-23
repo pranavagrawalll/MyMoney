@@ -393,17 +393,34 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
               ),
               SegmentedButton<String>(
                 showSelectedIcon: false,
+                style: const ButtonStyle(
+                  visualDensity: VisualDensity.compact,
+                  padding: WidgetStatePropertyAll(
+                    EdgeInsets.symmetric(horizontal: 10),
+                  ),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 segments: [
                   ButtonSegment(
                     value: 'Portfolio',
                     icon: const Icon(Icons.pie_chart_outline_rounded, size: 17),
-                    label: Text(AppLocalizations.of(context).tabPortfolio),
+                    label: Text(
+                      AppLocalizations.of(context).tabPortfolio,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   if (widget.marketWatchEnabled)
                     ButtonSegment(
                       value: 'Market Watch',
                       icon: const Icon(Icons.price_change_outlined, size: 17),
-                      label: Text(AppLocalizations.of(context).tabMarketWatch),
+                      label: Text(
+                        AppLocalizations.of(context).tabMarketWatch,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   if (widget.marketWatchEnabled)
                     ButtonSegment(
@@ -411,6 +428,9 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                       icon: const Icon(Icons.show_chart_rounded, size: 17),
                       label: Text(
                         AppLocalizations.of(context).tabAnalyticalGraphs,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                 ],
@@ -517,7 +537,9 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                     decoration: InputDecoration(
                       isDense: true,
                       prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                      hintText: 'Search investments (Gold, Silver, Stocks, Mutual Funds)...',
+                      hintText: AppLocalizations.of(
+                        context,
+                      ).searchInvestmentsHint,
                       suffixIcon: _portfolioQuery.isNotEmpty
                           ? IconButton(
                               tooltip: 'Clear investment search',
@@ -595,7 +617,7 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                         child: FilledButton.icon(
                           onPressed: () => _openEntryForm(isBuy: true),
                           icon: const Icon(Icons.add),
-                          label: const Text('Buy'),
+                          label: Text(AppLocalizations.of(context).buyLabel),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -603,16 +625,18 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                         child: OutlinedButton.icon(
                           onPressed: () => _openEntryForm(isBuy: false),
                           icon: const Icon(Icons.sell_outlined),
-                          label: const Text('Sell'),
+                          label: Text(AppLocalizations.of(context).sellLabel),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 24),
                   _sectionTitle(
-                    'My Holdings',
+                    AppLocalizations.of(context).myHoldingsTitle,
                     query.isEmpty
-                        ? '${_holdings.length} assets'
+                        ? AppLocalizations.of(
+                            context,
+                          ).assetsCountLabel(_holdings.length)
                         : '${filteredHoldings.length} of ${_holdings.length} matching',
                   ),
                   const SizedBox(height: 10),
@@ -1276,9 +1300,9 @@ class _PortfolioSummary extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'TOTAL INVESTED',
-            style: TextStyle(
+          Text(
+            AppLocalizations.of(context).totalInvestedUpper,
+            style: const TextStyle(
               color: Colors.white70,
               fontSize: 12,
               letterSpacing: 1.2,
@@ -1307,7 +1331,7 @@ class _PortfolioSummary extends StatelessWidget {
               ),
               const SizedBox(width: 7),
               Text(
-                '$holdingsCount active ${holdingsCount == 1 ? 'holding' : 'holdings'}',
+                AppLocalizations.of(context).activeHoldingsLabel(holdingsCount),
                 style: const TextStyle(color: Colors.white70),
               ),
             ],
@@ -1315,8 +1339,10 @@ class _PortfolioSummary extends StatelessWidget {
           const SizedBox(height: 14),
           Text(
             hasPricedHoldings
-                ? 'Current market value (priced holdings): ${CurrencyFormatter.format(currentValue, decimals: 2)}'
-                : 'Current market value: Waiting for a supported quote',
+                ? AppLocalizations.of(context).currentMarketValuePriced(
+                    CurrencyFormatter.format(currentValue, decimals: 2),
+                  )
+                : AppLocalizations.of(context).currentMarketValueWaiting,
             style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w600,

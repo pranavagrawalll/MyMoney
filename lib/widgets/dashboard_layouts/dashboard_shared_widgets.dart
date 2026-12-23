@@ -1180,21 +1180,21 @@ class DashboardBudgetCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Budget Planner',
-                      style: TextStyle(
+                      AppLocalizations.of(context).budgetPlannerTitle,
+                      style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 15,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
-                      'Create a monthly limit (excludes emergencies).',
-                      style: TextStyle(fontSize: 12),
+                      AppLocalizations.of(context).budgetCreateMonthlyLimit,
+                      style: const TextStyle(fontSize: 12),
                     ),
                   ],
                 ),
@@ -1847,8 +1847,8 @@ class DashboardAccountsSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DashboardSectionHeading(
-          title: 'My Accounts & Cards',
-          actionLabel: 'Manage',
+          title: AppLocalizations.of(context).myAccountsAndCards,
+          actionLabel: AppLocalizations.of(context).manageLabel,
           accent: palette.accent,
           onAction: data.onManageAccounts,
         ),
@@ -1858,7 +1858,7 @@ class DashboardAccountsSection extends StatelessWidget {
             children: [
               Expanded(
                 child: _AcctTile(
-                  title: 'Cash',
+                  title: AppLocalizations.of(context).cashLabel,
                   amount: data.cashBalance,
                   currency: data.currency,
                   icon: Icons.payments_outlined,
@@ -1870,7 +1870,7 @@ class DashboardAccountsSection extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: _AcctTile(
-                  title: 'Card',
+                  title: AppLocalizations.of(context).cardLabel,
                   amount: data.cardBalance,
                   currency: data.currency,
                   icon: Icons.credit_card_rounded,
@@ -1882,7 +1882,7 @@ class DashboardAccountsSection extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: _AcctTile(
-                  title: 'UPI',
+                  title: AppLocalizations.of(context).upiLabel,
                   amount: data.upiBalance,
                   currency: data.currency,
                   icon: Icons.qr_code_rounded,
