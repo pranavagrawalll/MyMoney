@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/app_animations.dart';
@@ -163,7 +164,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                 children: [
                   if (!widget.embedded)
                     Text(
-                      'Emergency Spending',
+                      AppLocalizations.of(context).emergencySpendingTitle,
                       style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.bold,
@@ -171,7 +172,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                       ),
                     ),
                   Text(
-                    'Urgent expenses requiring a reason — strictly excluded from regular budgets.',
+                    AppLocalizations.of(context).emergencySpendingSubtitle,
                     style: TextStyle(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -181,7 +182,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
               FilledButton.icon(
                 onPressed: widget.onAddEmergency,
                 icon: const Icon(Icons.add),
-                label: const Text('Add Emergency'),
+                label: Text(AppLocalizations.of(context).addEmergencyBtn),
               ),
             ],
           ),
@@ -288,13 +289,13 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                     size: 34,
                   ),
                   const SizedBox(height: 10),
-                  const Text(
-                    'No emergency payments yet.',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                  Text(
+                    AppLocalizations.of(context).noEmergencyPayments,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Use Add Emergency to record an urgent payment with its mandatory reason.',
+                  Text(
+                    AppLocalizations.of(context).noEmergencyPaymentsHint,
                     textAlign: TextAlign.center,
                   ),
                 ],
@@ -344,7 +345,9 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
             _undoPendingDelete,
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Emergency Spending')),
+        appBar: AppBar(
+          title: Text(AppLocalizations.of(context).emergencySpendingTitle),
+        ),
         body: SafeArea(
           child: Stack(
             children: [

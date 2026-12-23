@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/investment_transaction.dart';
 import 'package:mymoney/models/ui_transaction.dart';
@@ -14,6 +15,7 @@ class GlobalSearchHit {
   final int targetTab;
   final String? queryHint;
   final String? subSectionHint;
+  final List<String> searchTerms;
 
   const GlobalSearchHit({
     required this.kind,
@@ -23,11 +25,13 @@ class GlobalSearchHit {
     required this.targetTab,
     this.queryHint,
     this.subSectionHint,
+    this.searchTerms = const [],
   });
 }
 
 List<GlobalSearchHit> queryMyMoneyApp({
   required String query,
+  required AppLocalizations localizations,
   required List<Transaction> transactions,
   required List<FinanceAccount> accounts,
   List<InvestmentHolding> holdings = const [],
@@ -36,148 +40,216 @@ List<GlobalSearchHit> queryMyMoneyApp({
   final q = query.trim().toLowerCase();
 
   final staticDestinations = <GlobalSearchHit>[
-    const GlobalSearchHit(
+    GlobalSearchHit(
       kind: GlobalSearchKind.section,
-      title: 'Home Overview',
-      subtitle: 'Total balance, monthly income/expense, and quick actions',
+      title: localizations.searchHomeTitle,
+      subtitle: localizations.searchHomeSubtitle,
+      searchTerms: const [
+        'Home Overview',
+        'Total balance monthly income expense quick actions',
+      ],
       icon: Icons.home_rounded,
       targetTab: 0,
     ),
-    const GlobalSearchHit(
+    GlobalSearchHit(
       kind: GlobalSearchKind.section,
-      title: 'Transactions & Filters',
-      subtitle: 'Search all entries, filter by amount, card, category or date',
+      title: localizations.searchTransactionsTitle,
+      subtitle: localizations.searchTransactionsSubtitle,
+      searchTerms: const [
+        'Transactions & Filters',
+        'Search all entries filter by amount card category date',
+      ],
       icon: Icons.receipt_long_rounded,
       targetTab: 1,
     ),
-    const GlobalSearchHit(
+    GlobalSearchHit(
       kind: GlobalSearchKind.section,
-      title: 'Analysis & Insights',
-      subtitle: 'Bar, line, pie, histogram charts & card/account breakdown',
+      title: localizations.searchAnalysisTitle,
+      subtitle: localizations.searchAnalysisSubtitle,
+      searchTerms: const [
+        'Analysis & Insights',
+        'Bar line pie histogram charts card account breakdown',
+      ],
       icon: Icons.analytics_rounded,
       targetTab: 2,
       subSectionHint: 'Overview',
     ),
-    const GlobalSearchHit(
+    GlobalSearchHit(
       kind: GlobalSearchKind.section,
-      title: 'Budgets',
-      subtitle: 'Spending limits and monthly budget tracking',
+      title: localizations.searchBudgetsTitle,
+      subtitle: localizations.searchBudgetsSubtitle,
+      searchTerms: const ['Budgets', 'Spending limits monthly budget tracking'],
       icon: Icons.account_balance_wallet_outlined,
       targetTab: 2,
       subSectionHint: 'Budgets',
     ),
-    const GlobalSearchHit(
+    GlobalSearchHit(
       kind: GlobalSearchKind.section,
-      title: 'Emergency Payments',
-      subtitle: 'Urgent expenses excluded from regular budgets',
+      title: localizations.searchEmergencyTitle,
+      subtitle: localizations.searchEmergencySubtitle,
+      searchTerms: const [
+        'Emergency Payments',
+        'Urgent expenses excluded regular budgets',
+      ],
       icon: Icons.emergency_outlined,
       targetTab: 2,
       subSectionHint: 'Emergency',
     ),
-    const GlobalSearchHit(
+    GlobalSearchHit(
       kind: GlobalSearchKind.section,
-      title: 'Refund Tracker',
-      subtitle: 'Blocked refunds, days held, bank interest & shortfall math',
+      title: localizations.searchRefundsTitle,
+      subtitle: localizations.searchRefundsSubtitle,
+      searchTerms: const [
+        'Refund Tracker',
+        'Blocked refunds days held bank interest shortfall math',
+      ],
       icon: Icons.receipt_outlined,
       targetTab: 2,
       subSectionHint: 'Refunds',
     ),
-    const GlobalSearchHit(
+    GlobalSearchHit(
       kind: GlobalSearchKind.section,
-      title: 'Auto-Debit Alerts (Autopay)',
-      subtitle: 'Recurring mandates & minimum balance reminders',
+      title: localizations.searchAutopayTitle,
+      subtitle: localizations.searchAutopaySubtitle,
+      searchTerms: const [
+        'Auto-Debit Alerts Autopay',
+        'Recurring mandates minimum balance reminders',
+      ],
       icon: Icons.notifications_active_outlined,
       targetTab: 2,
       subSectionHint: 'Autopay',
     ),
-    const GlobalSearchHit(
+    GlobalSearchHit(
       kind: GlobalSearchKind.section,
-      title: 'Investment Portfolio',
-      subtitle: 'Holdings, Gold, Silver, Stocks, Mutual Funds & Buy/Sell',
+      title: localizations.searchPortfolioTitle,
+      subtitle: localizations.searchPortfolioSubtitle,
+      searchTerms: const [
+        'Investment Portfolio',
+        'Holdings Gold Silver Stocks Mutual Funds Buy Sell',
+      ],
       icon: Icons.pie_chart_outline_rounded,
       targetTab: 3,
       subSectionHint: 'Portfolio',
     ),
-    const GlobalSearchHit(
+    GlobalSearchHit(
       kind: GlobalSearchKind.section,
-      title: 'Market Watch & Live Charts',
-      subtitle: 'Live Gold, Silver, Copper, Scrap, ETFs & Groww Stock candles',
+      title: localizations.searchMarketsTitle,
+      subtitle: localizations.searchMarketsSubtitle,
+      searchTerms: const [
+        'Market Watch Live Charts',
+        'Live Gold Silver Copper Scrap ETFs Groww Stock candles',
+      ],
       icon: Icons.show_chart_rounded,
       targetTab: 3,
       subSectionHint: 'Market Watch',
     ),
-    const GlobalSearchHit(
+    GlobalSearchHit(
       kind: GlobalSearchKind.section,
-      title: 'Gold & Silver Live Rates',
-      subtitle: 'Market Watch • Indian bullion & historical graphs',
+      title: localizations.searchBullionTitle,
+      subtitle: localizations.searchBullionSubtitle,
+      searchTerms: const [
+        'Gold Silver Live Rates',
+        'Market Watch Indian bullion historical graphs',
+      ],
       icon: Icons.monetization_on_outlined,
       targetTab: 3,
       subSectionHint: 'Market Watch',
       queryHint: 'Gold',
     ),
-    const GlobalSearchHit(
+    GlobalSearchHit(
       kind: GlobalSearchKind.section,
-      title: 'Physical Copper & Scrap',
-      subtitle: 'Market Watch • LME/INR copper & scrap prices',
+      title: localizations.searchCopperTitle,
+      subtitle: localizations.searchCopperSubtitle,
+      searchTerms: const [
+        'Physical Copper Scrap',
+        'Market Watch LME INR copper scrap prices',
+      ],
       icon: Icons.factory_outlined,
       targetTab: 3,
       subSectionHint: 'Market Watch',
       queryHint: 'Copper',
     ),
-    const GlobalSearchHit(
+    GlobalSearchHit(
       kind: GlobalSearchKind.section,
-      title: 'ETFs & Custom Stocks (Groww)',
-      subtitle:
-          'Market Watch • NIFTYBEES, GOLDBEES, TCS, RELIANCE & live lookup',
+      title: localizations.searchEtfsTitle,
+      subtitle: localizations.searchEtfsSubtitle,
+      searchTerms: const [
+        'ETFs Custom Stocks Groww',
+        'Market Watch NIFTYBEES GOLDBEES TCS RELIANCE live lookup',
+      ],
       icon: Icons.candlestick_chart_rounded,
       targetTab: 3,
       subSectionHint: 'Market Watch',
       queryHint: 'Stocks',
     ),
-    const GlobalSearchHit(
+    GlobalSearchHit(
       kind: GlobalSearchKind.section,
-      title: 'Cards & Accounts Manager',
-      subtitle: 'Add & rename named Cash, Card & Bank/UPI accounts',
+      title: localizations.searchAccountsTitle,
+      subtitle: localizations.searchAccountsSubtitle,
+      searchTerms: const [
+        'Cards Accounts Manager',
+        'Add rename named Cash Card Bank UPI accounts',
+      ],
       icon: Icons.credit_card_rounded,
       targetTab: 4,
       subSectionHint: 'manage_accounts',
     ),
-    const GlobalSearchHit(
+    GlobalSearchHit(
       kind: GlobalSearchKind.section,
-      title: 'Bank Statement Import & PDF Analysis',
-      subtitle: 'Smart-sort CSV, Excel (.xlsx) & PDF statements',
+      title: localizations.searchStatementTitle,
+      subtitle: localizations.searchStatementSubtitle,
+      searchTerms: const [
+        'Bank Statement Import PDF Analysis',
+        'Smart sort CSV Excel xlsx PDF statements',
+      ],
       icon: Icons.upload_file_rounded,
       targetTab: 4,
       subSectionHint: 'import_statement',
     ),
-    const GlobalSearchHit(
+    GlobalSearchHit(
       kind: GlobalSearchKind.section,
-      title: 'SMS & Notification Auto-Detect',
-      subtitle: 'Configure Android SMS/UPI app listeners & auto-feed alerts',
+      title: localizations.searchSmsTitle,
+      subtitle: localizations.searchSmsSubtitle,
+      searchTerms: const [
+        'SMS Notification Auto-Detect',
+        'Configure Android SMS UPI app listeners auto-feed alerts',
+      ],
       icon: Icons.sms_outlined,
       targetTab: 4,
       subSectionHint: 'auto_detect',
     ),
-    const GlobalSearchHit(
+    GlobalSearchHit(
       kind: GlobalSearchKind.section,
-      title: 'Card Offers & Points Optimizer',
-      subtitle: 'Discounts, lounge access, fee waivers & reward redemption',
+      title: localizations.searchCardOffersTitle,
+      subtitle: localizations.searchCardOffersSubtitle,
+      searchTerms: const [
+        'Card Offers Points Optimizer',
+        'Discounts lounge access fee waivers reward redemption',
+      ],
       icon: Icons.card_giftcard_rounded,
       targetTab: 4,
       subSectionHint: 'card_offers',
     ),
-    const GlobalSearchHit(
+    GlobalSearchHit(
       kind: GlobalSearchKind.section,
-      title: 'Student Offers & Discounts',
-      subtitle: 'Curated free software, AI tools, cloud & student deals',
+      title: localizations.searchStudentOffersTitle,
+      subtitle: localizations.searchStudentOffersSubtitle,
+      searchTerms: const [
+        'Student Offers Discounts',
+        'Curated free software AI tools cloud student deals',
+      ],
       icon: Icons.school_rounded,
       targetTab: 4,
       subSectionHint: 'student_offers',
     ),
-    const GlobalSearchHit(
+    GlobalSearchHit(
       kind: GlobalSearchKind.section,
-      title: 'Tab Colour Studio & Themes',
-      subtitle: 'Full per-tab colour palette & HSV colour picker',
+      title: localizations.searchThemesTitle,
+      subtitle: localizations.searchThemesSubtitle,
+      searchTerms: const [
+        'Tab Colour Studio Themes',
+        'Full per-tab colour palette HSV colour picker',
+      ],
       icon: Icons.palette_outlined,
       targetTab: 4,
       subSectionHint: 'theme_settings',
@@ -193,6 +265,7 @@ List<GlobalSearchHit> queryMyMoneyApp({
   for (final d in staticDestinations) {
     if (d.title.toLowerCase().contains(q) ||
         d.subtitle.toLowerCase().contains(q) ||
+        d.searchTerms.any((term) => term.toLowerCase().contains(q)) ||
         (d.queryHint?.toLowerCase().contains(q) ?? false)) {
       hits.add(d);
     }
@@ -205,8 +278,10 @@ List<GlobalSearchHit> queryMyMoneyApp({
         GlobalSearchHit(
           kind: GlobalSearchKind.account,
           title: '${acct.name} (${acct.type})',
-          subtitle:
-              'Account balance: $currency${acct.balance.toStringAsFixed(0)}',
+          subtitle: localizations.searchAccountBalance(
+            currency,
+            acct.balance.toStringAsFixed(0),
+          ),
           icon: acct.type == 'Card'
               ? Icons.credit_card
               : acct.type == 'UPI'
@@ -226,8 +301,12 @@ List<GlobalSearchHit> queryMyMoneyApp({
         GlobalSearchHit(
           kind: GlobalSearchKind.investment,
           title: h.assetName,
-          subtitle:
-              'Holding (${h.assetType}) • Qty ${h.quantity.toStringAsFixed(2)} • Invested $currency${h.investedAmount.toStringAsFixed(0)}',
+          subtitle: localizations.searchHoldingDetails(
+            h.assetType,
+            h.quantity.toStringAsFixed(2),
+            currency,
+            h.investedAmount.toStringAsFixed(0),
+          ),
           icon: Icons.trending_up_rounded,
           targetTab: 3,
           subSectionHint: 'Portfolio',
@@ -325,6 +404,7 @@ class _AppGlobalSearchDialogState extends State<_AppGlobalSearchDialog> {
     final theme = Theme.of(context);
     final hits = queryMyMoneyApp(
       query: _controller.text,
+      localizations: AppLocalizations.of(context),
       transactions: widget.transactions,
       accounts: widget.accounts,
       holdings: widget.holdings,
@@ -347,10 +427,11 @@ class _AppGlobalSearchDialogState extends State<_AppGlobalSearchDialog> {
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search_rounded),
-                  hintText: 'Search transactions, stocks, budgets, refunds, themes...',
+                  hintText: AppLocalizations.of(context).globalSearchHint,
                   suffixIcon: _controller.text.isNotEmpty
                       ? IconButton(
-                          tooltip: 'Clear search',
+                          tooltip: AppLocalizations.of(context)
+                              .clearSearchTooltip,
                           onPressed: () {
                             _controller.clear();
                             setState(() {});
@@ -377,7 +458,8 @@ class _AppGlobalSearchDialogState extends State<_AppGlobalSearchDialog> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'No exact matches in MyMoney.',
+                              AppLocalizations.of(context)
+                                  .noExactMatchesMyMoney,
                               style: theme.textTheme.bodyMedium,
                             ),
                           ],

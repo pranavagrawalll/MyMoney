@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/services/widget_sync_service.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/mymoney_logo.dart';
@@ -37,41 +38,49 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
   String _selectedWidgetKey = 'quick_balance';
   WidgetCustomization _customization = const WidgetCustomization();
 
-  static const _themeOptions = <({String id, String label, Color bg, Color fg})>[
-    (id: 'emerald', label: 'Emerald', bg: Color(0xFF064635), fg: Colors.white),
-    (id: 'midnight', label: 'Midnight', bg: Color(0xFF0F172A), fg: Colors.white),
-    (
-      id: 'minimal_white',
-      label: 'Minimal White',
-      bg: Color(0xFFF8FAFC),
-      fg: Color(0xFF064635),
-    ),
-    (id: 'amber', label: 'Amber', bg: Color(0xFF92400E), fg: Colors.white),
-    (id: 'ocean', label: 'Ocean', bg: Color(0xFF0C4A6E), fg: Colors.white),
+  static const _themeOptions = <({String id, Color bg, Color fg})>[
+    (id: 'emerald', bg: Color(0xFF064635), fg: Colors.white),
+    (id: 'midnight', bg: Color(0xFF0F172A), fg: Colors.white),
+    (id: 'minimal_white', bg: Color(0xFFF8FAFC), fg: Color(0xFF064635)),
+    (id: 'amber', bg: Color(0xFF92400E), fg: Colors.white),
+    (id: 'ocean', bg: Color(0xFF0C4A6E), fg: Colors.white),
   ];
 
-  static const _visualPresets = <({String id, String label, List<Color> colors})>[
+  static const _visualPresets = <({String id, List<Color> colors})>[
     (
       id: 'emerald_aurora',
-      label: 'Emerald Aurora',
       colors: [Color(0xFF064635), Color(0xFF0F766E), Color(0xFF159B70)],
     ),
     (
       id: 'sunset_mesh',
-      label: 'Sunset Mesh',
       colors: [Color(0xFF7C2D12), Color(0xFFC2410C), Color(0xFFF59E0B)],
     ),
     (
       id: 'minimal_grid',
-      label: 'Minimal Slate',
       colors: [Color(0xFF1E293B), Color(0xFF334155), Color(0xFF475569)],
     ),
     (
       id: 'night_horizon',
-      label: 'Night Horizon',
       colors: [Color(0xFF0F172A), Color(0xFF1E3A5F), Color(0xFF064635)],
     ),
   ];
+
+  String _themeLabel(AppLocalizations l10n, String id) => switch (id) {
+    'emerald' => l10n.widgetThemeEmerald,
+    'midnight' => l10n.widgetThemeMidnight,
+    'minimal_white' => l10n.widgetThemeMinimalWhite,
+    'amber' => l10n.widgetThemeAmber,
+    'ocean' => l10n.widgetThemeOcean,
+    _ => id,
+  };
+
+  String _visualPresetLabel(AppLocalizations l10n, String id) => switch (id) {
+    'emerald_aurora' => l10n.widgetPresetEmeraldAurora,
+    'sunset_mesh' => l10n.widgetPresetSunsetMesh,
+    'minimal_grid' => l10n.widgetPresetMinimalSlate,
+    'night_horizon' => l10n.widgetPresetNightHorizon,
+    _ => id,
+  };
 
   @override
   void initState() {
@@ -102,9 +111,9 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
     await WidgetSyncService.instance.saveCustomization(next);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           duration: Duration(seconds: 2),
-          content: Text('Widget style saved and synced.'),
+          content: Text(AppLocalizations.of(context).widgetStyleSavedSynced),
         ),
       );
     }
@@ -118,8 +127,8 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
       if (path == null || path.isEmpty) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Gallery image selected. Preview updated for this session.'),
+          SnackBar(
+            content: Text(AppLocalizations.of(context).galleryImageSelected),
           ),
         );
         return;
@@ -133,7 +142,9 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open the photo gallery.')),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).couldNotOpenGallery),
+        ),
       );
     }
   }
@@ -148,8 +159,8 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
     if (next.contains(symbol)) {
       if (next.length <= 1) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Keep at least 1 market symbol selected.'),
+          SnackBar(
+            content: Text(AppLocalizations.of(context).keepOneMarketSymbol),
           ),
         );
         return;
@@ -158,8 +169,8 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
     } else {
       if (next.length >= 4) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Widgets display up to 4 market symbols.'),
+          SnackBar(
+            content: Text(AppLocalizations.of(context).maxFourMarketSymbols),
           ),
         );
         return;
@@ -183,13 +194,20 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
       });
       if (!silent) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Widgets refreshed with latest data.')),
+          SnackBar(
+            content: Text(AppLocalizations.of(context).widgetsRefreshedLatest),
+          ),
         );
       }
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not refresh widgets: $error')),
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context)
+                .couldNotRefreshWidgets(error.toString()),
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => _refreshing = false);
@@ -207,34 +225,37 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
         if (!supported) {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text(
-                'Your launcher does not support direct pinning. Long-press the Home Screen and pick MyMoney under Widgets.',
+                AppLocalizations.of(context).widgetDirectPinUnsupported,
               ),
             ),
           );
           return;
         }
         final ok =
-            await _widgetsChannel.invokeMethod<bool>(
-              'requestPinWidget',
-              {'widget': _selectedWidgetKey},
-            ) ??
+            await _widgetsChannel.invokeMethod<bool>('requestPinWidget', {
+              'widget': _selectedWidgetKey,
+            }) ??
             false;
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               ok
-                  ? 'Confirm the widget prompt on your Android Home Screen.'
-                  : 'Could not open the widget pin prompt. Try adding MyMoney from the launcher widget picker.',
+                  ? AppLocalizations.of(context).confirmWidgetPinPrompt
+                  : AppLocalizations.of(context).couldNotOpenWidgetPinPrompt,
             ),
           ),
         );
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Widget pin failed: $e')),
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context).widgetPinFailed(e.toString()),
+            ),
+          ),
         );
       } finally {
         if (mounted) setState(() => _pinning = false);
@@ -264,7 +285,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Add to iOS Home Screen',
+                  AppLocalizations.of(context).addToIosHomeScreen,
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w800,
                     color: _emerald,
@@ -272,7 +293,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Apple restricts apps from pinning widgets automatically. Follow these 3 quick steps:',
+                  AppLocalizations.of(context).iosPinRestrictionNotice,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -280,17 +301,17 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                 const SizedBox(height: 16),
                 _guideStep(
                   '1',
-                  'Long-press an empty area on your iOS Home Screen until icons jiggle.',
+                  AppLocalizations.of(context).iosWidgetGuideStepOne,
                 ),
                 const SizedBox(height: 10),
                 _guideStep(
                   '2',
-                  'Tap Edit (or the + button in the top-left corner), then choose Add Widget.',
+                  AppLocalizations.of(context).iosWidgetGuideStepTwo,
                 ),
                 const SizedBox(height: 10),
                 _guideStep(
                   '3',
-                  'Search for MyMoney, pick your preferred widget size, and tap Add Widget.',
+                  AppLocalizations.of(context).iosWidgetGuideStepThree,
                 ),
                 const SizedBox(height: 18),
                 SizedBox(
@@ -305,7 +326,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                       _refreshNow();
                     },
                     icon: const Icon(Icons.sync_rounded),
-                    label: const Text('Sync Widget Data Now'),
+                    label: Text(AppLocalizations.of(context).syncWidgetDataNow),
                   ),
                 ),
               ],
@@ -331,7 +352,9 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isMac ? 'macOS Menu-Bar & Widgets' : 'Windows Tray Quick Access',
+                  isMac
+                      ? AppLocalizations.of(context).macWidgetGuideTitle
+                      : AppLocalizations.of(context).windowsWidgetGuideTitle,
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w800,
                     color: _emerald,
@@ -341,15 +364,15 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                 _guideStep(
                   '1',
                   isMac
-                      ? 'Look for the MyMoney M icon in the macOS menu bar for instant balance & quick-add.'
-                      : 'Look for the MyMoney M icon in the Windows System Tray (near the clock).',
+                      ? AppLocalizations.of(context).macWidgetGuideStepOne
+                      : AppLocalizations.of(context).windowsWidgetGuideStepOne,
                 ),
                 const SizedBox(height: 10),
                 _guideStep(
                   '2',
                   isMac
-                      ? 'To pin desktop widgets, right-click the desktop → Edit Widgets → search MyMoney.'
-                      : 'Right-click the tray icon to jump straight to Add Expense, Add Income, Markets, or Calculator.',
+                      ? AppLocalizations.of(context).macWidgetGuideStepTwo
+                      : AppLocalizations.of(context).windowsWidgetGuideStepTwo,
                 ),
                 const SizedBox(height: 18),
                 SizedBox(
@@ -364,7 +387,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                       _refreshNow();
                     },
                     icon: const Icon(Icons.sync_rounded),
-                    label: const Text('Sync Snapshot Now'),
+                    label: Text(AppLocalizations.of(context).syncSnapshotNow),
                   ),
                 ),
               ],
@@ -390,14 +413,18 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
         ),
         const SizedBox(width: 10),
         Expanded(
-          child: Text(text, style: const TextStyle(fontSize: 13.5, height: 1.4)),
+          child: Text(
+            text,
+            style: const TextStyle(fontSize: 13.5, height: 1.4),
+          ),
         ),
       ],
     );
   }
 
   Widget _buildAddToHomeScreenCard(ThemeData theme) {
-    final isAndroid = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    final isAndroid =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
     final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
     return Card(
       color: widget.palette.card,
@@ -413,10 +440,11 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                 Expanded(
                   child: Text(
                     isAndroid
-                        ? 'Pin Widget to Home Screen'
+                        ? AppLocalizations.of(context).pinWidgetToHomeScreen
                         : isIos
-                        ? 'Add to iOS Home Screen'
-                        : 'Quick Access & Desktop Widgets',
+                        ? AppLocalizations.of(context).addToIosHomeScreen
+                        : AppLocalizations.of(context)
+                              .quickAccessDesktopWidgets,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -427,10 +455,10 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
             const SizedBox(height: 6),
             Text(
               isAndroid
-                  ? 'Pick a MyMoney widget and pin it directly to your Android Home Screen.'
+                  ? AppLocalizations.of(context).androidWidgetCardDescription
                   : isIos
-                  ? 'Follow a 3-step guide to place MyMoney widgets on your iOS Home Screen and sync data instantly.'
-                  : 'Keep MyMoney balance and quick-add shortcuts handy from your Menu Bar or System Tray.',
+                  ? AppLocalizations.of(context).iosWidgetCardDescription
+                  : AppLocalizations.of(context).desktopWidgetCardDescription,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -439,27 +467,44 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
                 initialValue: _selectedWidgetKey,
-                decoration: const InputDecoration(
-                  labelText: 'Widget Type',
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context).widgetTypeLabel,
                   isDense: true,
                   border: OutlineInputBorder(),
                 ),
-                items: const [
+                items: [
                   DropdownMenuItem(
                     value: 'quick_balance',
-                    child: Text('Quick Balance (Cash + Card + UPI)'),
+                    child: Text(
+                      AppLocalizations.of(context).quickBalanceWidgetName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   DropdownMenuItem(
                     value: 'monthly_summary',
-                    child: Text('Monthly Summary'),
+                    child: Text(
+                      AppLocalizations.of(context).monthlySummaryWidgetName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   DropdownMenuItem(
                     value: 'market_rates',
-                    child: Text('Live Market Rates'),
+                    child: Text(
+                      AppLocalizations.of(context).liveMarketRatesWidgetName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   DropdownMenuItem(
                     value: 'recent_transactions',
-                    child: Text('Recent Transactions'),
+                    child: Text(
+                      AppLocalizations.of(context).recentTransactions,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
                 onChanged: (v) {
@@ -497,17 +542,17 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                         ),
                   label: Text(
                     isAndroid
-                        ? 'Add to Home Screen'
+                        ? AppLocalizations.of(context).addToHomeScreen
                         : isIos
-                        ? 'Add to iOS Home Screen'
-                        : 'Show Setup Guide',
+                        ? AppLocalizations.of(context).addToIosHomeScreen
+                        : AppLocalizations.of(context).showSetupGuide,
                   ),
                 ),
                 if (isIos)
                   OutlinedButton.icon(
                     onPressed: _refreshing ? null : () => _refreshNow(),
                     icon: const Icon(Icons.sync_rounded, size: 18),
-                    label: const Text('Sync Widget Data Now'),
+                    label: Text(AppLocalizations.of(context).syncWidgetDataNow),
                   ),
               ],
             ),
@@ -518,18 +563,22 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
   }
 
   String _formatTimestamp(DateTime? dt) {
-    if (dt == null) return 'Not synced yet';
+    if (dt == null) return AppLocalizations.of(context).widgetNotSyncedYet;
     final local = dt.toLocal();
     final hh = local.hour.toString().padLeft(2, '0');
     final mm = local.minute.toString().padLeft(2, '0');
-    return '${local.day}/${local.month}/${local.year} at $hh:$mm';
+    return AppLocalizations.of(context)
+        .widgetSyncedAt('${local.day}/${local.month}/${local.year}', '$hh:$mm');
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Widgets & Quick Access')),
+      appBar: AppBar(
+        title: Text(AppLocalizations.of(context).widgetsQuickAccessTitle),
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ValueListenableBuilder<WidgetSnapshot?>(
@@ -547,13 +596,11 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                       child: Column(
                         children: [
                           SwitchListTile(
-                            title: const Text(
-                              'Auto-Sync Widgets',
+                            title: Text(
+                              l10n.autoSyncWidgetsTitle,
                               style: TextStyle(fontWeight: FontWeight.w700),
                             ),
-                            subtitle: const Text(
-                              'Push snapshots automatically whenever transactions, budgets, or cached rates update.',
-                            ),
+                            subtitle: Text(l10n.autoSyncWidgetsSubtitle),
                             value: _autoSync,
                             onChanged: _toggleAutoSync,
                           ),
@@ -563,8 +610,8 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                               Icons.sync_rounded,
                               color: _emerald,
                             ),
-                            title: const Text(
-                              'Last Synced',
+                            title: Text(
+                              l10n.lastSyncedLabel,
                               style: TextStyle(fontWeight: FontWeight.w600),
                             ),
                             subtitle: Text(_formatTimestamp(_lastSyncedAt)),
@@ -586,7 +633,11 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                                       ),
                                     )
                                   : const Icon(Icons.refresh_rounded, size: 18),
-                              label: Text(_refreshing ? 'Syncing…' : 'Refresh'),
+                              label: Text(
+                                _refreshing
+                                    ? l10n.syncingLabel
+                                    : l10n.refreshLabel,
+                              ),
                             ),
                           ),
                         ],
@@ -596,14 +647,14 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                     _buildCustomizationCard(theme),
                     const SizedBox(height: 18),
                     Text(
-                      'Market Watch Widget Symbols',
+                      l10n.marketWatchSymbolsTitle,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Choose up to 4 cached market rates shown on your Live Market Rates widget.',
+                      l10n.marketWatchSymbolsSubtitle,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -629,14 +680,14 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                     ),
                     const SizedBox(height: 20),
                     Text(
-                      'Quick-Action Deep Links',
+                      l10n.quickActionDeepLinksTitle,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Tap any shortcut to preview how home-screen widgets and the Windows tray launch screens.',
+                      l10n.quickActionDeepLinksSubtitle,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -647,32 +698,32 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                       runSpacing: 8,
                       children: [
                         _deepLinkChip(
-                          '+ Expense',
+                          l10n.addExpense,
                           Icons.remove_circle_outline,
                           WidgetDeepLinkTarget.addExpense,
                         ),
                         _deepLinkChip(
-                          '+ Income',
+                          l10n.addIncome,
                           Icons.add_circle_outline,
                           WidgetDeepLinkTarget.addIncome,
                         ),
                         _deepLinkChip(
-                          'Transfer',
+                          l10n.transferLabel,
                           Icons.swap_horiz_rounded,
                           WidgetDeepLinkTarget.addTransfer,
                         ),
                         _deepLinkChip(
-                          'Markets',
+                          l10n.marketsLabel,
                           Icons.show_chart_rounded,
                           WidgetDeepLinkTarget.markets,
                         ),
                         _deepLinkChip(
-                          'Analytics',
+                          l10n.analyticsLabel,
                           Icons.insights_rounded,
                           WidgetDeepLinkTarget.analytics,
                         ),
                         _deepLinkChip(
-                          'Calculator',
+                          l10n.calculatorLabel,
                           Icons.calculate_outlined,
                           WidgetDeepLinkTarget.calculator,
                         ),
@@ -696,21 +747,21 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Customize Appearance',
+              AppLocalizations.of(context).customizeAppearanceTitle,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w800,
               ),
             ),
             const SizedBox(height: 4),
             Text(
-              'Pick colors, background style, and what appears on your home-screen widgets.',
+              AppLocalizations.of(context).customizeAppearanceDesc,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 14),
             Text(
-              'Color Theme',
+              AppLocalizations.of(context).colorThemeLabel,
               style: theme.textTheme.labelLarge?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -731,7 +782,9 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                         ? const Icon(Icons.circle_outlined, size: 12)
                         : null,
                   ),
-                  label: Text(opt.label),
+                  label: Text(
+                    _themeLabel(AppLocalizations.of(context), opt.id),
+                  ),
                   selected: selected,
                   onSelected: (_) => _updateCustomization(
                     _customization.copyWith(
@@ -744,7 +797,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
             ),
             const SizedBox(height: 14),
             Text(
-              'Visual Background',
+              AppLocalizations.of(context).visualBackgroundLabel,
               style: theme.textTheme.labelLarge?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -767,7 +820,12 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                         gradient: LinearGradient(colors: preset.colors),
                       ),
                     ),
-                    label: Text(preset.label),
+                    label: Text(
+                      _visualPresetLabel(
+                        AppLocalizations.of(context),
+                        preset.id,
+                      ),
+                    ),
                     selected: selected,
                     onSelected: (_) => _updateCustomization(
                       _customization.copyWith(
@@ -779,7 +837,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                 }),
                 ActionChip(
                   avatar: const Icon(Icons.photo_library_outlined, size: 16),
-                  label: const Text('Gallery Photo'),
+                  label: Text(AppLocalizations.of(context).galleryPhotoLabel),
                   onPressed: _pickGalleryBackground,
                 ),
               ],
@@ -788,12 +846,12 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
             const Divider(height: 1),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Hide balance by default',
+              title: Text(
+                AppLocalizations.of(context).hideBalanceByDefault,
                 style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
               ),
-              subtitle: const Text(
-                'Tap the eye icon right on the widget to reveal or hide',
+              subtitle: Text(
+                AppLocalizations.of(context).hideBalanceByDefaultHint,
               ),
               value: _customization.hideBalance,
               onChanged: (v) =>
@@ -801,8 +859,8 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
             ),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Show monthly summary',
+              title: Text(
+                AppLocalizations.of(context).showMonthlySummaryLabel,
                 style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
               ),
               value: _customization.showMonthlySummary,
@@ -812,8 +870,8 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
             ),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Show quick action buttons',
+              title: Text(
+                AppLocalizations.of(context).showQuickActionButtons,
                 style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
               ),
               value: _customization.showQuickActions,
@@ -890,7 +948,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'MyMoney Live Widget Preview',
+                  AppLocalizations.of(context).liveWidgetPreviewTitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -902,8 +960,8 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
               ),
               IconButton(
                 tooltip: _customization.hideBalance
-                    ? 'Show balance'
-                    : 'Hide balance',
+                    ? AppLocalizations.of(context).showBalanceLabel
+                    : AppLocalizations.of(context).hideBalanceLabel,
                 onPressed: () => _updateCustomization(
                   _customization.copyWith(
                     hideBalance: !_customization.hideBalance,
@@ -921,7 +979,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            'Total Balance (Cash + Card + UPI)',
+            AppLocalizations.of(context).totalBalanceBreakdownLabel,
             style: TextStyle(color: fgMuted, fontSize: 12),
           ),
           const SizedBox(height: 2),
@@ -938,9 +996,24 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
             const SizedBox(height: 12),
             Row(
               children: [
-                _miniMetric('Income', incomeText, fg: fg, fgMuted: fgMuted),
-                _miniMetric('Expense', expenseText, fg: fg, fgMuted: fgMuted),
-                _miniMetric('Savings', savingsText, fg: fg, fgMuted: fgMuted),
+                _miniMetric(
+                  AppLocalizations.of(context).incomeLabel,
+                  incomeText,
+                  fg: fg,
+                  fgMuted: fgMuted,
+                ),
+                _miniMetric(
+                  AppLocalizations.of(context).expenseLabel,
+                  expenseText,
+                  fg: fg,
+                  fgMuted: fgMuted,
+                ),
+                _miniMetric(
+                  AppLocalizations.of(context).savingsLabel,
+                  savingsText,
+                  fg: fg,
+                  fgMuted: fgMuted,
+                ),
               ],
             ),
           ],
@@ -949,15 +1022,27 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
             Row(
               children: [
                 Expanded(
-                  child: _previewActionPill('- Exp', fg: fg, light: isLightMinimal),
+                  child: _previewActionPill(
+                    AppLocalizations.of(context).expenseAbbreviation,
+                    fg: fg,
+                    light: isLightMinimal,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: _previewActionPill('+ Inc', fg: fg, light: isLightMinimal),
+                  child: _previewActionPill(
+                    AppLocalizations.of(context).incomeAbbreviation,
+                    fg: fg,
+                    light: isLightMinimal,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: _previewActionPill('Calc', fg: fg, light: isLightMinimal),
+                  child: _previewActionPill(
+                    AppLocalizations.of(context).calculatorAbbreviation,
+                    fg: fg,
+                    light: isLightMinimal,
+                  ),
                 ),
               ],
             ),
@@ -995,10 +1080,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: TextStyle(color: fgMuted, fontSize: 11),
-        ),
+        Text(label, style: TextStyle(color: fgMuted, fontSize: 11)),
         Text(
           value,
           maxLines: 1,
@@ -1040,16 +1122,14 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Included Across Platforms',
+              AppLocalizations.of(context).includedAcrossPlatforms,
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w800,
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              '• Android: 4 home-screen widgets (Quick Balance, Monthly Summary, Market Rates, Recent Transactions).\n'
-              '• iOS & macOS: Home Screen and desktop widgets synced automatically with your latest balance and theme.\n'
-              '• Windows: System tray quick-access menu for balance, add income/expense, markets, and calculator.',
+            Text(
+              AppLocalizations.of(context).widgetPlatformAvailability,
               style: TextStyle(fontSize: 12.5, height: 1.5),
             ),
           ],

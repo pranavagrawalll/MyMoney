@@ -103,6 +103,80 @@ struct RefreshWidgetIntent: AppIntent {
         return .result()
     }
 }
+
+/// Instant 1-tap WidgetKit Quick-Log intent (iOS 17+ / macOS 14+).
+/// Queues a preset expense directly into the shared App Group container
+/// WITHOUT opening the app or redirecting to Login.
+/// Note: Apple WidgetKit does not allow arbitrary keyboard text-input popups
+/// outside the host app process, so custom amounts deep-link into MyMoney's
+/// frictionless Quick-Log popup (bypassing Login via cached session/offline queue).
+@available(iOS 17.0, macOS 14.0, *)
+struct QuickLogPresetExpenseIntent: AppIntent {
+    static var title: LocalizedStringResource = "Quick Log Expense"
+    static var description = IntentDescription("Log a preset expense instantly to MyMoney without opening the app.")
+
+    @Parameter(title: "Amount")
+    var amount: Double
+
+    @Parameter(title: "Method")
+    var method: String
+
+    init() {
+        self.amount = 10.0
+        self.method = "UPI"
+    }
+
+    init(amount: Double, method: String = "UPI") {
+        self.amount = amount
+        self.method = method
+    }
+
+    func perform() async throws -> some IntentResult {
+        guard let defaults = UserDefaults(suiteName: MyMoneyWidgetConfig.appGroupId) else {
+            return .result()
+        }
+        let queueKey = "mymoney_widget_quick_log_queue"
+        var list: [[String: Any]] = []
+        if let raw = defaults.string(forKey: queueKey),
+           let data = raw.data(using: .utf8),
+           let decoded = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
+            list = decoded
+        }
+        let formatter = ISO8601DateFormatter()
+        let entry: [String: Any] = [
+            "id": "wql_ios_\(Int(Date().timeIntervalSince1970 * 1000))",
+            "amount": amount,
+            "isIncome": false,
+            "method": method,
+            "category": "General",
+            "title": "Quick Expense",
+            "createdAt": formatter.string(from: Date())
+        ]
+        list.append(entry)
+        if let encoded = try? JSONSerialization.data(withJSONObject: list),
+           let jsonString = String(data: encoded, encoding: .utf8) {
+            defaults.set(jsonString, forKey: queueKey)
+        }
+
+        // Update cached snapshot balance immediately for instant feedback
+        if let snapRaw = defaults.string(forKey: MyMoneyWidgetConfig.snapshotKey),
+           let snapData = snapRaw.data(using: .utf8),
+           var snap = try? JSONSerialization.jsonObject(with: snapData) as? [String: Any] {
+            let total = (snap["totalBalance"] as? Double) ?? 0.0
+            let monthlyExp = (snap["monthlyExpense"] as? Double) ?? 0.0
+            let net = (snap["netSavings"] as? Double) ?? 0.0
+            snap["totalBalance"] = total - amount
+            snap["monthlyExpense"] = monthlyExp + amount
+            snap["netSavings"] = net - amount
+            if let outData = try? JSONSerialization.data(withJSONObject: snap),
+               let outStr = String(data: outData, encoding: .utf8) {
+                defaults.set(outStr, forKey: MyMoneyWidgetConfig.snapshotKey)
+            }
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result()
+    }
+}
 #endif
 
 // MARK: - Snapshot Models
@@ -295,6 +369,20 @@ struct QuickBalanceWidgetView: View {
                             .cornerRadius(8)
                     }
                     if family != .systemSmall {
+                        #if canImport(AppIntents)
+                        if #available(iOS 17.0, macOS 14.0, *) {
+                            Button(intent: QuickLogPresetExpenseIntent(amount: 10, method: "UPI")) {
+                                Text("-₹10")
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundColor(fg)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 6)
+                                    .background(pillBg)
+                                    .cornerRadius(8)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        #endif
                         Link(destination: URL(string: "mymoney://calculator")!) {
                             Text("Calc")
                                 .font(.caption2.weight(.bold))

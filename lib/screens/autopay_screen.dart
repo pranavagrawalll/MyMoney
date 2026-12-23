@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/autopay_mandate.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/repositories/autopay_repository.dart';
@@ -78,7 +79,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'Failed to load auto-debit mandates: $e';
+        _error = AppLocalizations.of(context).autopayLoadError(e.toString());
         _loading = false;
       });
     }
@@ -92,26 +93,20 @@ class _AutopayScreenState extends State<AutopayScreen> {
     return null;
   }
 
-  String _fmtDate(DateTime dt) {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
-  }
+  String _fmtDate(DateTime dt) =>
+      MaterialLocalizations.of(context).formatMediumDate(dt);
 
   String _fmtAmount(double v) =>
       '${widget.currency}${v.abs().toStringAsFixed(2)}';
+
+  String _localizedCycle(AppLocalizations localizations, String cycle) =>
+      switch (cycle.toLowerCase()) {
+        'weekly' => localizations.autopayWeekly,
+        'monthly' => localizations.autopayMonthly,
+        'quarterly' => localizations.autopayQuarterly,
+        'yearly' => localizations.autopayYearly,
+        _ => cycle,
+      };
 
   Future<void> _openMandateForm({AutopayMandate? existing}) async {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
@@ -144,6 +139,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
         final theme = Theme.of(ctx);
         return StatefulBuilder(
           builder: (ctx, setModalState) {
+            final localizations = AppLocalizations.of(ctx);
             return Padding(
               padding: EdgeInsets.only(
                 bottom: MediaQuery.of(ctx).viewInsets.bottom,
@@ -179,8 +175,8 @@ class _AutopayScreenState extends State<AutopayScreen> {
                       const SizedBox(height: 12),
                       Text(
                         existing == null
-                            ? 'Add Auto-Debit Mandate'
-                            : 'Edit Auto-Debit Mandate',
+                            ? localizations.autopayFormAddTitle
+                            : localizations.autopayFormEditTitle,
                         style: const TextStyle(
                           fontSize: 19,
                           fontWeight: FontWeight.bold,
@@ -188,7 +184,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Get reminded ahead of recurring debits so your linked card or account keeps enough balance.',
+                        localizations.autopayFormHint,
                         style: TextStyle(
                           fontSize: 12,
                           color: theme.colorScheme.onSurfaceVariant,
@@ -197,9 +193,9 @@ class _AutopayScreenState extends State<AutopayScreen> {
                       const SizedBox(height: 14),
                       TextField(
                         controller: nameCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Service / Mandate Name',
-                          hintText: 'e.g. Netflix, SIP, Home WiFi, Credit Bill',
+                        decoration: InputDecoration(
+                          labelText: localizations.autopayServiceName,
+                          hintText: localizations.autopayServiceNameHint,
                           border: OutlineInputBorder(),
                         ),
                       ),
@@ -214,7 +210,9 @@ class _AutopayScreenState extends State<AutopayScreen> {
                                     decimal: true,
                                   ),
                               decoration: InputDecoration(
-                                labelText: 'Amount (${widget.currency})',
+                                labelText: localizations.autopayAmountCurrency(
+                                  widget.currency,
+                                ),
                                 border: const OutlineInputBorder(),
                               ),
                             ),
@@ -223,26 +221,26 @@ class _AutopayScreenState extends State<AutopayScreen> {
                           Expanded(
                             child: DropdownButtonFormField<String>(
                               initialValue: cycle,
-                              decoration: const InputDecoration(
-                                labelText: 'Billing Cycle',
+                              decoration: InputDecoration(
+                                labelText: localizations.autopayBillingCycle,
                                 border: OutlineInputBorder(),
                               ),
-                              items: const [
+                              items: [
                                 DropdownMenuItem(
                                   value: 'Weekly',
-                                  child: Text('Weekly'),
+                                  child: Text(localizations.autopayWeekly),
                                 ),
                                 DropdownMenuItem(
                                   value: 'Monthly',
-                                  child: Text('Monthly'),
+                                  child: Text(localizations.autopayMonthly),
                                 ),
                                 DropdownMenuItem(
                                   value: 'Quarterly',
-                                  child: Text('Quarterly'),
+                                  child: Text(localizations.autopayQuarterly),
                                 ),
                                 DropdownMenuItem(
                                   value: 'Yearly',
-                                  child: Text('Yearly'),
+                                  child: Text(localizations.autopayYearly),
                                 ),
                               ],
                               onChanged: (v) {
@@ -266,8 +264,8 @@ class _AutopayScreenState extends State<AutopayScreen> {
                           }
                         },
                         child: InputDecorator(
-                          decoration: const InputDecoration(
-                            labelText: 'Next Auto-Debit Date',
+                          decoration: InputDecoration(
+                            labelText: localizations.autopayNextDebitDate,
                             border: OutlineInputBorder(),
                             suffixIcon: Icon(Icons.calendar_today, size: 18),
                           ),
@@ -284,8 +282,8 @@ class _AutopayScreenState extends State<AutopayScreen> {
                               ? selectedAccountId
                               : widget.accounts.first.id,
                           isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Linked Account / Card',
+                          decoration: InputDecoration(
+                            labelText: localizations.autopayLinkedAccountCard,
                             border: OutlineInputBorder(),
                           ),
                           items: widget.accounts
@@ -315,19 +313,19 @@ class _AutopayScreenState extends State<AutopayScreen> {
                         DropdownButtonFormField<String>(
                           initialValue: paymentMethod,
                           isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Payment Mode',
+                          decoration: InputDecoration(
+                            labelText: localizations.autopayPaymentMode,
                             border: OutlineInputBorder(),
                           ),
-                          items: const [
+                          items: [
                             DropdownMenuItem(value: 'UPI', child: Text('UPI')),
                             DropdownMenuItem(
                               value: 'Card',
-                              child: Text('Card'),
+                              child: Text(localizations.autopayCardMethod),
                             ),
                             DropdownMenuItem(
                               value: 'Cash',
-                              child: Text('Cash'),
+                              child: Text(localizations.autopayCashMethod),
                             ),
                           ],
                           onChanged: (v) {
@@ -337,8 +335,8 @@ class _AutopayScreenState extends State<AutopayScreen> {
                           },
                         ),
                       const SizedBox(height: 12),
-                      const Text(
-                        'Remind me before auto-debit',
+                      Text(
+                        localizations.autopayRemindBefore,
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -350,7 +348,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
                         runSpacing: 8,
                         children: [
                           ChoiceChip(
-                            label: const Text('1 day before'),
+                            label: Text(localizations.autopayOneDayBefore),
                             selected: !isCustomDays && alertPreset == 1,
                             onSelected: (_) => setModalState(() {
                               isCustomDays = false;
@@ -358,7 +356,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
                             }),
                           ),
                           ChoiceChip(
-                            label: const Text('2 days before'),
+                            label: Text(localizations.autopayTwoDaysBefore),
                             selected: !isCustomDays && alertPreset == 2,
                             onSelected: (_) => setModalState(() {
                               isCustomDays = false;
@@ -366,7 +364,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
                             }),
                           ),
                           ChoiceChip(
-                            label: const Text('Custom days'),
+                            label: Text(localizations.autopayCustomDays),
                             selected: isCustomDays,
                             onSelected: (_) => setModalState(() {
                               isCustomDays = true;
@@ -379,9 +377,9 @@ class _AutopayScreenState extends State<AutopayScreen> {
                         TextField(
                           controller: customDaysCtrl,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Custom alert lead time (days)',
-                            hintText: 'e.g. 3, 5, 7',
+                          decoration: InputDecoration(
+                            labelText: localizations.autopayCustomLeadTime,
+                            hintText: localizations.autopayCustomDaysHint,
                             border: OutlineInputBorder(),
                           ),
                         ),
@@ -403,8 +401,8 @@ class _AutopayScreenState extends State<AutopayScreen> {
                           icon: const Icon(Icons.notifications_active_outlined),
                           label: Text(
                             existing == null
-                                ? 'Save Auto-Debit Alert'
-                                : 'Update Mandate',
+                                ? localizations.autopaySaveAlert
+                                : localizations.autopayUpdateMandate,
                           ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: palette.accent,
@@ -420,7 +418,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
                             if (name.isEmpty || amt == null || amt <= 0) {
                               setModalState(
                                 () => validationError =
-                                    'Enter mandate name and a positive amount.',
+                                    localizations.autopayMandateValidation,
                               );
                               return;
                             }
@@ -428,7 +426,8 @@ class _AutopayScreenState extends State<AutopayScreen> {
                                 daysBefore < 0 ||
                                 daysBefore > 60) {
                               setModalState(
-                                () => validationError = 'Alert days before must be between 0 and 60.',
+                                () => validationError =
+                                    localizations.autopayDaysValidation,
                               );
                               return;
                             }
@@ -515,7 +514,11 @@ class _AutopayScreenState extends State<AutopayScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not delete auto-debit: $e')),
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context).autopayDeleteError(e.toString()),
+            ),
+          ),
         );
       }
     }
@@ -542,6 +545,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
   Widget build(BuildContext context) {
     final palette = _effectivePalette(context);
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context);
     final visibleMandates = _pendingDelete == null
         ? _mandates
         : _mandates.where((m) => m.id != _pendingDelete!.id).toList();
@@ -568,7 +572,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
                 const SizedBox(height: 10),
                 ElevatedButton(
                   onPressed: _loadData,
-                  child: const Text('Retry'),
+                  child: Text(localizations.autopayRetry),
                 ),
               ],
             ),
@@ -591,7 +595,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Auto-Debit Alerts',
+                            localizations.autopayScreenTitle,
                             style: TextStyle(
                               fontSize: widget.embedded ? 20 : 24,
                               fontWeight: FontWeight.bold,
@@ -600,7 +604,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Track autopay dates & receive balance maintenance reminders ahead of each debit.',
+                            localizations.autopayScreenSubtitle,
                             style: TextStyle(
                               fontSize: 12.5,
                               color: theme.colorScheme.onSurfaceVariant,
@@ -613,7 +617,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
                     ElevatedButton.icon(
                       onPressed: () => _openMandateForm(),
                       icon: const Icon(Icons.add_alert_rounded, size: 18),
-                      label: const Text('Add Autopay'),
+                      label: Text(localizations.autopayAddButton),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: palette.accent,
                         foregroundColor: Colors.white,
@@ -671,7 +675,8 @@ class _AutopayScreenState extends State<AutopayScreen> {
                 child: UndoDeleteBanner(
                   key: ValueKey('autopay_undo_$_undoToken'),
                   duration: const Duration(seconds: 4),
-                  message: '"${_pendingDelete!.name}" deleted',
+                  message: AppLocalizations.of(context)
+                      .autopayUndoDeleted(_pendingDelete!.name),
                   accentColor: palette.accent,
                   onUndo: _undoPendingDelete,
                   onTimeout: () {
@@ -695,10 +700,10 @@ class _AutopayScreenState extends State<AutopayScreen> {
       appBar: AppBar(
         backgroundColor: palette.background,
         elevation: 0,
-        title: const Text('Auto-Debit Alerts'),
+        title: Text(localizations.autopayScreenTitle),
         actions: [
           IconButton(
-            tooltip: 'Add Autopay',
+            tooltip: localizations.autopayAddTooltip,
             icon: const Icon(Icons.add_circle_outline),
             onPressed: () => _openMandateForm(),
           ),
@@ -716,6 +721,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
     required double totalScheduled,
   }) {
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context);
     return LayoutBuilder(
       builder: (ctx, constraints) {
         final w = (constraints.maxWidth - 16) / 3;
@@ -730,7 +736,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
               theme,
               palette,
               cardW,
-              'Active Mandates',
+              localizations.autopayActiveMandates,
               '$activeCount',
               palette.accent,
             ),
@@ -738,7 +744,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
               theme,
               palette,
               cardW,
-              'Scheduled Total',
+              localizations.autopayScheduledTotal,
               _fmtAmount(totalScheduled),
               palette.chart,
             ),
@@ -746,7 +752,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
               theme,
               palette,
               cardW,
-              'Due in Alert Window',
+              localizations.autopayDueAlertWindow,
               '$upcomingCount',
               upcomingCount > 0
                   ? const Color(0xFFF59E0B)
@@ -824,7 +830,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(
                 Icons.warning_amber_rounded,
@@ -834,7 +840,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
               SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Minimum Balance Maintenance Reminders',
+                  AppLocalizations.of(context).autopayMinimumBalanceReminders,
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 14,
@@ -850,16 +856,28 @@ class _AutopayScreenState extends State<AutopayScreen> {
             final acct = _accountFor(m);
             final acctLabel = acct?.name ?? m.paymentMethod;
             final isShort = acct != null && acct.balance < m.amount;
+            final l10n = AppLocalizations.of(context);
             final when = days == 0
-                ? 'today'
+                ? l10n.autopayToday
                 : days == 1
-                ? 'tomorrow'
-                : 'in $days days';
+                ? l10n.autopayTomorrow
+                : l10n.autopayInDaysLower(days);
             return Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Text(
-                '• ${m.name} (${_fmtAmount(m.amount)}) debits $when — maintain at least ${_fmtAmount(m.amount)} in $acctLabel.'
-                '${isShort ? ' Current balance ${_fmtAmount(acct.balance)} is short by ${_fmtAmount(m.amount - acct.balance)}!' : ''}',
+                l10n.autopayAlertReminder(
+                      m.name,
+                      _fmtAmount(m.amount),
+                      when,
+                      _fmtAmount(m.amount),
+                      acctLabel,
+                    ) +
+                    (isShort
+                        ? l10n.autopayShortBalanceWarning(
+                            _fmtAmount(acct.balance),
+                            _fmtAmount(m.amount - acct.balance),
+                          )
+                        : ''),
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: isShort ? FontWeight.w700 : FontWeight.w500,
@@ -892,13 +910,13 @@ class _AutopayScreenState extends State<AutopayScreen> {
             color: palette.accent.withValues(alpha: 0.7),
           ),
           const SizedBox(height: 10),
-          const Text(
-            'No Auto-Debit Mandates',
+          Text(
+            AppLocalizations.of(context).autopayEmptyTitle,
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 6),
           Text(
-            'Add subscriptions, SIPs, EMIs, or card autopays and choose 1 day, 2 days, or custom days advance alerts.',
+            AppLocalizations.of(context).autopayEmptyHint,
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12.5,
@@ -916,18 +934,21 @@ class _AutopayScreenState extends State<AutopayScreen> {
     AutopayMandate m,
   ) {
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context);
     final acct = _accountFor(m);
     final days = m.daysUntilDebit();
     final isAlert = m.isWithinAlertWindow();
     final isShort = acct != null && acct.balance < m.amount;
 
     final statusLabel = !m.isActive
-        ? 'Paused'
+        ? localizations.autopayPaused
         : days < 0
-        ? '${days.abs()}d overdue'
+        ? localizations.autopayOverdueDays(days.abs())
         : days == 0
-        ? 'Due today'
-        : 'In $days day${days == 1 ? '' : 's'}';
+        ? localizations.autopayDueToday
+        : days == 1
+        ? localizations.autopayDueTomorrow
+        : localizations.autopayInDays(days);
 
     final statusColor = !m.isActive
         ? theme.colorScheme.onSurfaceVariant
@@ -967,7 +988,10 @@ class _AutopayScreenState extends State<AutopayScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${m.billingCycle} • Next debit ${_fmtDate(m.nextDebitDate)}',
+                      localizations.autopayNextDebitSummary(
+                        _localizedCycle(localizations, m.billingCycle),
+                        _fmtDate(m.nextDebitDate),
+                      ),
                       style: TextStyle(
                         fontSize: 12.5,
                         color: theme.colorScheme.onSurfaceVariant,
@@ -993,12 +1017,18 @@ class _AutopayScreenState extends State<AutopayScreen> {
             children: [
               _pill(statusLabel, statusColor),
               _pill(
-                'Alert: ${m.alertDaysBefore} day${m.alertDaysBefore == 1 ? '' : 's'} before',
+                m.alertDaysBefore == 1
+                    ? localizations.autopayAlertDaysBeforeSingular
+                    : localizations.autopayAlertDaysBefore(m.alertDaysBefore),
                 palette.chart,
               ),
               _pill(
                 acct != null
-                    ? '${acct.name} (${acct.type} • Bal ${_fmtAmount(acct.balance)})'
+                    ? localizations.autopayAccountBalance(
+                        acct.name,
+                        acct.type,
+                        _fmtAmount(acct.balance),
+                      )
                     : m.paymentMethod,
                 isShort ? const Color(0xFFEF4444) : palette.accent,
               ),
@@ -1018,7 +1048,9 @@ class _AutopayScreenState extends State<AutopayScreen> {
                     onChanged: (v) => _toggleActive(m, v),
                   ),
                   Text(
-                    m.isActive ? 'Active' : 'Paused',
+                    m.isActive
+                        ? localizations.autopayActive
+                        : localizations.autopayPaused,
                     style: const TextStyle(fontSize: 12.5),
                   ),
                 ],
@@ -1026,12 +1058,12 @@ class _AutopayScreenState extends State<AutopayScreen> {
               FilledButton.tonalIcon(
                 onPressed: () => _advanceCycle(m),
                 icon: const Icon(Icons.fast_forward_rounded, size: 16),
-                label: const Text('Next Cycle'),
+                label: Text(localizations.autopayNextCycle),
               ),
               OutlinedButton.icon(
                 onPressed: () => _openMandateForm(existing: m),
                 icon: const Icon(Icons.edit_outlined, size: 16),
-                label: const Text('Edit'),
+                label: Text(localizations.autopayEdit),
               ),
               TextButton.icon(
                 onPressed: () => _deleteMandate(m),
@@ -1041,7 +1073,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
                   color: theme.colorScheme.error,
                 ),
                 label: Text(
-                  'Delete',
+                  localizations.autopayDelete,
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
               ),

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -14,6 +15,7 @@ import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/features/auth/services/auth_service.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/main.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/repositories/account_repository.dart';
@@ -154,6 +156,11 @@ void main() {
   testWidgets('refreshes dashboard after cloud sync without remounting', (
     WidgetTester tester,
   ) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockStreamHandler(
+          const EventChannel('home_widget/updates'),
+          MockStreamHandler.inline(onListen: (_, _) {}),
+        );
     final user = AuthService.instance.currentAccount!;
     final now = DateTime.now();
     final transactionDate = DateTime(now.year, now.month, 10).toIso8601String();
@@ -222,6 +229,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: MainScreen(
           controller: controller,
           authService: AuthService.instance,

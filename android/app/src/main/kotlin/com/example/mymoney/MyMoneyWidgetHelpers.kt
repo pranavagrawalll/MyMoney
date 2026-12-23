@@ -35,7 +35,11 @@ object MyMoneyWidgetHelpers {
     fun launchIntent(context: Context, uriString: String) =
         HomeWidgetLaunchIntent.getActivity(
             context,
-            MainActivity::class.java,
+            if (uriString.startsWith("mymoney://add")) {
+                QuickAddWidgetActivity::class.java
+            } else {
+                MainActivity::class.java
+            },
             Uri.parse(uriString)
         )
 

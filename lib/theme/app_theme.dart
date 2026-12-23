@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/core/motion/motion_page_transitions.dart';
 import 'package:mymoney/features/auth/services/account_storage_service.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/widgets/color_picker_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -277,21 +278,19 @@ enum DashboardLayoutPreset {
 }
 
 extension DashboardLayoutPresetX on DashboardLayoutPreset {
-  String get label => switch (this) {
-    DashboardLayoutPreset.cleanBento => 'Clean Bento',
-    DashboardLayoutPreset.portalGlass => 'Portal Glass',
-    DashboardLayoutPreset.analyticsSuite => 'Analytics Suite',
-    DashboardLayoutPreset.splitSummary => 'Split Summary Panel',
+  String localizedLabel(AppLocalizations l10n) => switch (this) {
+    DashboardLayoutPreset.cleanBento => l10n.themeLayoutCleanBentoLabel,
+    DashboardLayoutPreset.portalGlass => l10n.themeLayoutPortalGlassLabel,
+    DashboardLayoutPreset.analyticsSuite => l10n.themeLayoutAnalyticsSuiteLabel,
+    DashboardLayoutPreset.splitSummary => l10n.themeLayoutSplitSummaryLabel,
   };
 
-  String get subtitle => switch (this) {
-    DashboardLayoutPreset.cleanBento => 'Airy grid, stat tiles & share donut',
-    DashboardLayoutPreset.portalGlass =>
-      'Hero KPIs, progress ring & rising bars',
+  String localizedSubtitle(AppLocalizations l10n) => switch (this) {
+    DashboardLayoutPreset.cleanBento => l10n.themeLayoutCleanBentoSubtitle,
+    DashboardLayoutPreset.portalGlass => l10n.themeLayoutPortalGlassSubtitle,
     DashboardLayoutPreset.analyticsSuite =>
-      'Multi-series area, gauges & stacked bars',
-    DashboardLayoutPreset.splitSummary =>
-      'Main canvas + pinned right balance & budget panel',
+      l10n.themeLayoutAnalyticsSuiteSubtitle,
+    DashboardLayoutPreset.splitSummary => l10n.themeLayoutSplitSummarySubtitle,
   };
 
   IconData get icon => switch (this) {
@@ -305,16 +304,17 @@ extension DashboardLayoutPresetX on DashboardLayoutPreset {
 enum SidebarStyle { collapsibleFlyOut, floatingPillAccordion }
 
 extension SidebarStyleX on SidebarStyle {
-  String get label => switch (this) {
-    SidebarStyle.collapsibleFlyOut => 'Collapsible Glass Fly-Out',
-    SidebarStyle.floatingPillAccordion => 'Floating Pill Accordion',
+  String localizedLabel(AppLocalizations l10n) => switch (this) {
+    SidebarStyle.collapsibleFlyOut => l10n.themeSidebarCollapsibleFlyOutLabel,
+    SidebarStyle.floatingPillAccordion =>
+      l10n.themeSidebarFloatingPillAccordionLabel,
   };
 
-  String get subtitle => switch (this) {
+  String localizedSubtitle(AppLocalizations l10n) => switch (this) {
     SidebarStyle.collapsibleFlyOut =>
-      'Expanding menu, badges & hover fly-out submenus',
+      l10n.themeSidebarCollapsibleFlyOutSubtitle,
     SidebarStyle.floatingPillAccordion =>
-      'Floating glass rail, sliding highlight & inline dropdowns',
+      l10n.themeSidebarFloatingPillAccordionSubtitle,
   };
 
   IconData get icon => switch (this) {
@@ -674,10 +674,25 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
       ThemeController.builtInPresets[name] ??
       widget.controller.customPresets[name];
 
-  Future<void> _chooseColor(String component, Color currentColor) async {
+  String _localizedPresetName(AppLocalizations l10n, String name) =>
+      switch (name) {
+        'Emerald Green' => l10n.themePresetEmeraldGreen,
+        'Coral Dark Glass' => l10n.themePresetCoralDarkGlass,
+        'Rose Latte' => l10n.themePresetRoseLatte,
+        'Ocean Teal' => l10n.themePresetOceanTeal,
+        'Midnight' => l10n.themePresetMidnight,
+        'Soft Warm Glass' => l10n.themePresetSoftWarmGlass,
+        _ => name,
+      };
+
+  Future<void> _chooseColor(
+    String component,
+    String componentLabel,
+    Color currentColor,
+  ) async {
     final selected = await showColorPickerDialog(
       context: context,
-      componentName: component,
+      componentName: componentLabel,
       initialColor: currentColor,
     );
 
@@ -691,31 +706,32 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
   }
 
   Future<void> _savePreset() async {
+    final l10n = AppLocalizations.of(context);
     final nameController = TextEditingController();
     final name = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Save custom preset'),
+        title: Text(l10n.themePresetSaveDialogTitle),
         content: TextField(
           controller: nameController,
           autofocus: true,
           maxLength: 24,
-          decoration: const InputDecoration(
-            labelText: 'Preset name',
-            hintText: 'e.g. My Emerald',
+          decoration: InputDecoration(
+            labelText: l10n.themePresetNameLabel,
+            hintText: l10n.themePresetNameHint,
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () {
               final value = nameController.text.trim();
               if (value.isNotEmpty) Navigator.pop(dialogContext, value);
             },
-            child: const Text('Save'),
+            child: Text(l10n.save),
           ),
         ],
       ),
@@ -727,11 +743,17 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
     }
   }
 
-  Widget _colorOption(String label, String hint, Color color) {
+  Widget _colorOption(
+    String component,
+    String role,
+    String description,
+    Color color,
+  ) {
+    final l10n = AppLocalizations.of(context);
     final hex =
         '#${(color.toARGB32() & 0x00FFFFFF).toRadixString(16).toUpperCase().padLeft(6, '0')}';
     return InkWell(
-      onTap: () => _chooseColor(label, color),
+      onTap: () => _chooseColor(component, role, color),
       borderRadius: BorderRadius.circular(14),
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
@@ -762,11 +784,11 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '$label Colour',
+                    l10n.themeColorRoleLabel(role),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   Text(
-                    '$hint • $hex',
+                    l10n.themeColorValueDescription(description, hex),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
@@ -784,6 +806,7 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
     return AnimatedBuilder(
       animation: widget.controller,
       builder: (context, _) {
+        final l10n = AppLocalizations.of(context);
         final palette = editingPalette;
         final preview = effectivePalette(palette, Theme.of(context).brightness);
         final tabName = _editingTabIndex < widget.tabNames.length
@@ -805,9 +828,9 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                 children: [
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'Appearance & Tab Colour Studio',
+                          l10n.themeAppearanceStudioTitle,
                           style: TextStyle(
                             fontSize: 21,
                             fontWeight: FontWeight.bold,
@@ -821,26 +844,26 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    'Display Mode',
+                  Text(
+                    l10n.themeDisplayModeLabel,
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
                   SegmentedButton<ThemeMode>(
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                         value: ThemeMode.system,
-                        label: Text('System'),
+                        label: Text(l10n.themeModeSystem),
                         icon: Icon(Icons.settings_suggest),
                       ),
                       ButtonSegment(
                         value: ThemeMode.light,
-                        label: Text('Light'),
+                        label: Text(l10n.themeModeLight),
                         icon: Icon(Icons.light_mode),
                       ),
                       ButtonSegment(
                         value: ThemeMode.dark,
-                        label: Text('Dark'),
+                        label: Text(l10n.themeModeDark),
                         icon: Icon(Icons.dark_mode),
                       ),
                     ],
@@ -851,13 +874,11 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                   const SizedBox(height: 10),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Advanced',
+                    title: Text(
+                      l10n.themeAdvancedTitle,
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    subtitle: const Text(
-                      'Layout, navigation, per-tab colours and custom controls',
-                    ),
+                    subtitle: Text(l10n.themeAdvancedDescription),
                     trailing: Icon(
                       _advancedExpanded
                           ? Icons.expand_less_rounded
@@ -874,8 +895,8 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const SizedBox(height: 8),
-                              const Text(
-                                'Dashboard Layout Preset',
+                              Text(
+                                l10n.themeDashboardLayoutPresetLabel,
                                 style: TextStyle(fontWeight: FontWeight.bold),
                               ),
                               const SizedBox(height: 8),
@@ -930,7 +951,7 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                                                   CrossAxisAlignment.start,
                                               children: [
                                                 Text(
-                                                  preset.label,
+                                                  preset.localizedLabel(l10n),
                                                   maxLines: 1,
                                                   overflow:
                                                       TextOverflow.ellipsis,
@@ -943,7 +964,9 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                                                   ),
                                                 ),
                                                 Text(
-                                                  preset.subtitle,
+                                                  preset.localizedSubtitle(
+                                                    l10n,
+                                                  ),
                                                   maxLines: 2,
                                                   overflow:
                                                       TextOverflow.ellipsis,
@@ -961,8 +984,8 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                                 }).toList(),
                               ),
                               const SizedBox(height: 18),
-                              const Text(
-                                'Sidebar Navigation Style',
+                              Text(
+                                l10n.themeSidebarNavigationStyleLabel,
                                 style: TextStyle(fontWeight: FontWeight.bold),
                               ),
                               const SizedBox(height: 8),
@@ -1014,7 +1037,7 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                                                   CrossAxisAlignment.start,
                                               children: [
                                                 Text(
-                                                  style.label,
+                                                  style.localizedLabel(l10n),
                                                   maxLines: 1,
                                                   overflow:
                                                       TextOverflow.ellipsis,
@@ -1027,7 +1050,7 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                                                   ),
                                                 ),
                                                 Text(
-                                                  style.subtitle,
+                                                  style.localizedSubtitle(l10n),
                                                   maxLines: 2,
                                                   overflow:
                                                       TextOverflow.ellipsis,
@@ -1045,8 +1068,8 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                                 }).toList(),
                               ),
                               const SizedBox(height: 18),
-                              const Text(
-                                'Customize Per Tab or Globally',
+                              Text(
+                                l10n.themeCustomizeTabScopeLabel,
                                 style: TextStyle(fontWeight: FontWeight.bold),
                               ),
                               const SizedBox(height: 8),
@@ -1056,7 +1079,7 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                                 children: [
                                   ChoiceChip(
                                     avatar: const Icon(Icons.public, size: 16),
-                                    label: const Text('All Tabs (Global)'),
+                                    label: Text(l10n.themeAllTabsGlobalLabel),
                                     selected: applyGlobally,
                                     onSelected: (_) =>
                                         setState(() => applyGlobally = true),
@@ -1141,8 +1164,10 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                                           children: [
                                             Text(
                                               applyGlobally
-                                                  ? 'Global Preview'
-                                                  : '$tabName Tab Preview',
+                                                  ? l10n.themeGlobalPreviewLabel
+                                                  : l10n.themeTabPreviewLabel(
+                                                      tabName,
+                                                    ),
                                               style: TextStyle(
                                                 color: preview.accent,
                                                 fontWeight: FontWeight.bold,
@@ -1150,7 +1175,7 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                                               ),
                                             ),
                                             Text(
-                                              'Live surface, card & chart contrast',
+                                              l10n.themePreviewContrastDescription,
                                               style: TextStyle(
                                                 fontSize: 11.5,
                                                 color: bestOnColor(preview.card)
@@ -1194,8 +1219,8 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                         : const SizedBox.shrink(),
                   ),
                   const SizedBox(height: 14),
-                  const Text(
-                    'Colour Palettes',
+                  Text(
+                    l10n.themeColorPalettesLabel,
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
@@ -1258,7 +1283,7 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                                 ),
                               const SizedBox(width: 4),
                               Text(
-                                name,
+                                _localizedPresetName(l10n, name),
                                 style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -1281,43 +1306,45 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                               OutlinedButton.icon(
                                 onPressed: _savePreset,
                                 icon: const Icon(Icons.bookmark_add_outlined),
-                                label: const Text(
-                                  'Save current colours as preset',
-                                ),
+                                label: Text(l10n.themeSaveCurrentPalettePreset),
                               ),
                               const SizedBox(height: 18),
                               Text(
                                 applyGlobally
-                                    ? 'Custom Colour Picker (All Tabs)'
-                                    : 'Custom Colour Picker ($tabName Tab)',
+                                    ? l10n.themeCustomColorPickerAllTabs
+                                    : l10n.themeCustomColorPickerTab(tabName),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                'Tap any role to open the HSV spectrum & hex colour picker.',
+                                l10n.themeColorPickerHelp,
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                               const SizedBox(height: 10),
                               _colorOption(
                                 'Accent',
-                                'Buttons, highlights & active badges',
+                                l10n.themeAccentColorRole,
+                                l10n.themeAccentColorDescription,
                                 palette.accent,
                               ),
                               _colorOption(
                                 'Background',
-                                'Page canvas background',
+                                l10n.themeBackgroundColorRole,
+                                l10n.themeBackgroundColorDescription,
                                 palette.background,
                               ),
                               _colorOption(
                                 'Card',
-                                'Containers, tiles & sidebar',
+                                l10n.themeCardColorRole,
+                                l10n.themeCardColorDescription,
                                 palette.card,
                               ),
                               _colorOption(
                                 'Chart',
-                                'Graphs & secondary accents',
+                                l10n.themeChartColorRole,
+                                l10n.themeChartColorDescription,
                                 palette.chart,
                               ),
                               if (!applyGlobally &&
@@ -1332,7 +1359,9 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                                     ),
                                     icon: const Icon(Icons.restart_alt),
                                     label: Text(
-                                      'Reset $tabName tab to global palette',
+                                      l10n.themeResetTabToGlobalPalette(
+                                        tabName,
+                                      ),
                                     ),
                                   ),
                                 ),

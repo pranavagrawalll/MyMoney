@@ -19,6 +19,7 @@ import 'package:mymoney/features/auth/widgets/welcome_auth_screen.dart';
 import 'package:mymoney/features/auth/widgets/welcome_splash_screen.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/main.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/finance_transaction.dart';
@@ -1124,6 +1125,11 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
             home: WelcomeAuthScreen(
               authService: auth,
               initialMode: AuthInitialMode.register,
@@ -1161,6 +1167,11 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
           home: MediaQuery(
             data: const MediaQueryData(disableAnimations: false),
             child: WelcomeAuthScreen(authService: auth),

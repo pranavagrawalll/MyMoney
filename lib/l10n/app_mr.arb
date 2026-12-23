@@ -1,6 +1,245 @@
 {
   "@@locale": "mr",
   "appTitle": "MyMoney",
+  "mainDisabledFeatureMessage": "{feature} प्रशासकाने बंद केले आहे.",
+  "@mainDisabledFeatureMessage": {
+    "placeholders": {
+      "feature": { "type": "String" }
+    }
+  },
+  "mainDisabledFeatureUnavailable": "हे फीचर तात्पुरते उपलब्ध नाही.",
+  "mainMaintenanceBackSoon": "आम्ही लवकरच परत येऊ",
+  "mainFeatureDisabledByAdmin": "{feature} प्रशासकाने बंद केले आहे.",
+  "@mainFeatureDisabledByAdmin": {
+    "placeholders": {
+      "feature": { "type": "String" }
+    }
+  },
+  "mainFeatureBankImport": "बँक स्टेटमेंट आयात",
+  "mainGenericFeature": "हे फीचर",
+  "mainEmergencyReasonRequired": "आपत्कालीन कारण नमूद करा.",
+  "mainAccountMethodNotFound": "{method} साठी सक्रिय खाते सापडले नाही.",
+  "@mainAccountMethodNotFound": {
+    "placeholders": {
+      "method": { "type": "String" }
+    }
+  },
+  "mainTransferSuccess": "{amount} ट्रान्सफर केले. एकूण शिल्लक बदललेली नाही.",
+  "@mainTransferSuccess": {
+    "placeholders": {
+      "amount": { "type": "String" }
+    }
+  },
+  "mainTransferAccountsRequired": "ट्रान्सफरसाठी किमान दोन सक्रिय खाती तयार करा.",
+  "mainSelectedAccountNotFound": "निवडलेले खाते सापडले नाही.",
+  "mainEditEmergencyFailed": "आपत्कालीन पेमेंट संपादित करता आले नाही: {error}",
+  "@mainEditEmergencyFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "mainDeleteTransactionFailed": "व्यवहार हटवता आला नाही: {error}",
+  "@mainDeleteTransactionFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "mainMoveTransactionsFailed": "निवडलेले व्यवहार हलवता आले नाहीत: {error}",
+  "@mainMoveTransactionsFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "mainStatementImporterFailed": "स्टेटमेंट आयातक उघडता आला नाही: {error}",
+  "@mainStatementImporterFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "mainBudgetExceededTitle": "बजेट मर्यादा ओलांडली",
+  "mainBudgetWarningTitle": "बजेट सूचना — 80% वापरले",
+  "mainAlertSpent": "खर्च: {amount}",
+  "@mainAlertSpent": {
+    "placeholders": {
+      "amount": { "type": "String" }
+    }
+  },
+  "mainAlertLimit": "बजेट मर्यादा: {amount}",
+  "@mainAlertLimit": {
+    "placeholders": {
+      "amount": { "type": "String" }
+    }
+  },
+  "mainAlertRemaining": "शिल्लक: {amount}",
+  "@mainAlertRemaining": {
+    "placeholders": {
+      "amount": { "type": "String" }
+    }
+  },
+  "mainBudgetExceededBody": "तुम्ही या बजेटची मर्यादा ओलांडली आहे. उर्वरित खर्चाचा आढावा घ्या.",
+  "mainBudgetWarningBody": "तुम्ही या बजेटपैकी किमान 80% वापरले आहे. उर्वरित खर्चाकडे लक्ष ठेवा.",
+  "mainGotIt": "समजले",
+  "mainViewBudget": "बजेट पहा",
+  "mainAutopayReminderTitle": "आगामी ऑटो-डेबिट स्मरणपत्र",
+  "mainAutopayReminderIntro": "नियोजित ऑटोपेपूर्वी किमान आवश्यक शिल्लक ठेवा:",
+  "mainAutopayDueItem": "{name} ({amount}) {when} देय आहे. {account} मध्ये किमान शिल्लक ठेवा.",
+  "@mainAutopayDueItem": {
+    "placeholders": {
+      "name": { "type": "String" },
+      "amount": { "type": "String" },
+      "when": { "type": "String" },
+      "account": { "type": "String" }
+    }
+  },
+  "mainAutopayLowBalance": "सध्याची शिल्लक: {balance} — कमी!",
+  "@mainAutopayLowBalance": {
+    "placeholders": {
+      "balance": { "type": "String" }
+    }
+  },
+  "mainViewAutopay": "ऑटो-डेबिट पहा",
+  "mainTransferTitle": "ट्रान्सफर: {from} → {to}",
+  "@mainTransferTitle": {
+    "placeholders": {
+      "from": { "type": "String" },
+      "to": { "type": "String" }
+    }
+  },
+  "mainExitTitle": "MyMoney बंद करायचे?",
+  "mainExitContent": "तुमचे जतन केलेले व्यवहार आणि खात्याचा डेटा सुरक्षित राहील. ॲप बंद करायचे आहे का?",
+  "mainExitButton": "बाहेर पडा",
+  "mainSearchTooltip": "MyMoney मध्ये कुठेही शोधा",
+  "mainQuickAddTitle": "MyMoney मध्ये पटकन जोडा",
+  "mainDisabledInvestmentsName": "गुंतवणूक आणि पोर्टफोलिओ",
+  "mainDisabledSuggestionsName": "स्मार्ट सूचना",
+  "dashboardBalanceIncludedEmpty": "एकूण शिल्लकीत समाविष्ट खाती (रोख, कार्ड, UPI)",
+  "dashboardBalanceIncludedAccounts": "एकूण शिल्लकीत समाविष्ट: {accounts}",
+  "@dashboardBalanceIncludedAccounts": {
+    "placeholders": {
+      "accounts": { "type": "String" }
+    }
+  },
+  "dashboardActiveAccounts": "{count} सक्रिय खाती",
+  "@dashboardActiveAccounts": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "dashboardWeekdayMondayShort": "सोम",
+  "dashboardWeekdayTuesdayShort": "मंगळ",
+  "dashboardWeekdayWednesdayShort": "बुध",
+  "dashboardWeekdayThursdayShort": "गुरु",
+  "dashboardWeekdayFridayShort": "शुक्र",
+  "dashboardWeekdaySaturdayShort": "शनि",
+  "dashboardWeekdaySundayShort": "रवि",
+  "dashboardBalanceSubtitle": "फक्त रोख + कार्ड + UPI • गुंतवणूक स्वतंत्रपणे ट्रॅक केली जाते",
+  "dashboardShortcutFoodMess": "अन्न / मेस",
+  "dashboardShortcutInvestments": "गुंतवणूक",
+  "dashboardShortcutEmergency": "आपत्कालीन खर्च",
+  "dashboardShortcutPocketMoney": "खिशाचे पैसे",
+  "dashboardShortcutImportFile": "फाइल आयात",
+  "dashboardCustomCategory": "कस्टम श्रेणी",
+  "dashboardAddShortcutTitle": "शॉर्टकट जोडा",
+  "dashboardNewShortcutTitle": "नवीन शॉर्टकट",
+  "dashboardEditShortcutTitle": "शॉर्टकट संपादित करा",
+  "dashboardShortcutName": "नाव",
+  "dashboardTransactionCategory": "व्यवहाराची श्रेणी",
+  "dashboardShortcutIcon": "आयकॉन",
+  "dashboardRenameShortcutTooltip": "नाव किंवा आयकॉन बदला",
+  "dashboardDeleteShortcutTooltip": "शॉर्टकट हटवा",
+  "dashboardShortcutRefundInterest": "परतावा व व्याज",
+  "dashboardShortcutStatements": "CSV, Excel व PDF स्टेटमेंट",
+  "dashboardShortcutAppAction": "ॲपमधील कृती",
+  "dashboardSavingsLabel": "बचत",
+  "dashboardSafeToSpendToday": "आज खर्चासाठी सुरक्षित",
+  "dashboardBudgetStartsLater": "बजेट नंतर सुरू होईल",
+  "dashboardBudgetEnded": "बजेट कालावधी संपला",
+  "dashboardSpentOf": "{limit} पैकी {spent} खर्च",
+  "@dashboardSpentOf": {
+    "placeholders": {
+      "spent": { "type": "String" },
+      "limit": { "type": "String" }
+    }
+  },
+  "dashboardOverBudgetLimit": "या मर्यादेपेक्षा जास्त",
+  "dashboardBudgetRemaining": "या बजेटमध्ये शिल्लक",
+  "dashboardSetSavingsGoal": "बचतीचे ध्येय ठरवा",
+  "dashboardEditSavingsGoal": "ध्येय संपादित करा",
+  "dashboardSavingsGoalPurpose": "तुम्ही कशासाठी बचत करत आहात?",
+  "dashboardSavingsGoalExample": "प्रवास, लॅपटॉप, हॉस्टेल ठेव…",
+  "dashboardGoalAmount": "ध्येयाची रक्कम",
+  "dashboardSavedSoFar": "आतापर्यंतची बचत",
+  "dashboardGoalValidation": "ध्येयाचे नाव आणि योग्य रक्कम भरा.",
+  "dashboardSaveGoal": "ध्येय जतन करा",
+  "dashboardStreakTitle": "व्यवहार नोंदणीची सलग मालिका",
+  "dashboardStreakAlreadyLogged": "आजचा व्यवहार आधीच नोंदवला आहे!",
+  "dashboardStreakLogToday": "सातत्य राखण्यासाठी आज व्यवहार नोंदवा.",
+  "dashboardStreakCurrent": "सध्याची",
+  "dashboardStreakDays": "{count} दिवस",
+  "@dashboardStreakDays": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "dashboardStreakBest": "सर्वोत्तम",
+  "dashboardStreakToday": "आज",
+  "dashboardStreakLogged": "नोंदवले",
+  "dashboardStreakPending": "बाकी",
+  "dashboardStartStreak": "सलग नोंद सुरू करा",
+  "dashboardStreakTooltip": "व्यवहार नोंदणीची सलग मालिका पहा",
+  "dashboardStreakPill": "{count} दिवसांची सलग मालिका",
+  "@dashboardStreakPill": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "dashboardTopCategory": "या आठवड्यात सर्वाधिक खर्च {category} वर झाला.",
+  "@dashboardTopCategory": {
+    "placeholders": {
+      "category": { "type": "String" }
+    }
+  },
+  "accountsManagerRecalculated": "लेजरवरून खात्यांची शिल्लक पुन्हा मोजली.",
+  "accountsManagerRecalculateFailed": "खात्यांची शिल्लक पुन्हा मोजता आली नाही: {error}",
+  "@accountsManagerRecalculateFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "accountsManagerAddTitle": "खाते / कार्ड जोडा",
+  "accountsManagerRenameTitle": "खाते / कार्डचे नाव बदला",
+  "accountsManagerSensitiveInfoNotice": "सोपे ओळखण्याजोगे नाव वापरा (उदा. कार्ड 1, कार्ड 2, खाते 1). कार्ड क्रमांक, PIN किंवा CVV यांसारखी संवेदनशील माहिती कधीही भरू नका.",
+  "accountsManagerFriendlyName": "ओळखण्याजोगे नाव",
+  "accountsManagerNameHint": "उदा. कार्ड 2, HDFC बँक, रोख वॉलेट",
+  "accountsManagerAccountType": "खात्याचा प्रकार",
+  "accountsManagerOpeningBalance": "प्रारंभिक शिल्लक (₹)",
+  "accountsManagerInvalidName": "खाते किंवा कार्डचे नाव भरा.",
+  "accountsManagerRemoveFailed": "खाते काढता आले नाही: {error}",
+  "@accountsManagerRemoveFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "accountsManagerKeepOneAccount": "किमान एक सक्रिय मनी खाते ठेवणे आवश्यक आहे.",
+  "accountsManagerAddNew": "नवीन जोडा",
+  "accountsManagerCloseTooltip": "खाते व्यवस्थापन बंद करा",
+  "accountsManagerTotalBalance": "{count} खात्यांमधील एकूण शिल्लक: {amount} ({currency})",
+  "@accountsManagerTotalBalance": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "amount": { "type": "String" },
+      "currency": { "type": "String" }
+    }
+  },
+  "accountsManagerRecalculate": "पुन्हा मोजा",
+  "accountsManagerEmpty": "अद्याप कोणतेही खाते नाही. सुरू करण्यासाठी खाते किंवा कार्ड जोडा.",
+  "accountsManagerRenameTooltip": "नाव बदला",
+  "accountsManagerDeleted": "“{name}” हटवले",
+  "@accountsManagerDeleted": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
   "navHome": "होम",
   "navTransactions": "व्यवहार",
   "navAnalysis": "विश्लेषण",
@@ -179,5 +418,3826 @@
   "casHoldingsTitle": "म्युच्युअल फंड / CAS होल्डिंग्ज",
   "importCasLabel": "CAS आयात करा",
   "casSeparateSubtitle": "रोख + कार्ड + UPI एकूण शिल्लकपासून वेगळे",
-  "casDescriptionText": "फोलिओ, युनिट्स, NAV, गुंतवलेले विरुद्ध सध्याचे मूल्य आणि स्वयंचलित XIRR स्थानिक पातळीवर काढण्यासाठी CAMS / KFintech CAS PDF आयात करा."
+  "casDescriptionText": "फोलिओ, युनिट्स, NAV, गुंतवलेले विरुद्ध सध्याचे मूल्य आणि स्वयंचलित XIRR स्थानिक पातळीवर काढण्यासाठी CAMS / KFintech CAS PDF आयात करा.",
+  "viewAll": "सर्व पहा",
+  "noTransactionsRecordedHint": "अद्याप कोणताही व्यवहार नोंदवला गेलेला नाही. वरील क्विक अॅक्शनवरून जोडा.",
+  "savingsGoalTitle": "बचत ध्येय",
+  "setOneLabel": "ध्येय सेट करा",
+  "savingsGoalEmptyHint": "तुमच्यासाठी महत्त्वाची गोष्ट निवडा आणि तुमच्या गतीने प्रगती ट्रॅक करा.",
+  "weeklySummaryTitle": "तुमचा आठवडा, सोप्या सारांशात",
+  "weeklySummaryEmptyHint": "या आठवड्यात अद्याप कोणताही खर्च नोंदवला गेलेला नाही. उपयुक्त सारांशासाठी नोंदी जोडा.",
+  "scopeMonthly": "मासिक",
+  "scope3M": "3 महिने",
+  "scope6M": "6 महिने",
+  "scopeOverall": "एकूण",
+  "customizeLabel": "कस्टमाइझ",
+  "barGraphIncomeVsExpenses": "बार ग्राफ • {granularity} उत्पन्न विरुद्ध खर्च",
+  "barGraphLegend": "हिरवा = उत्पन्न • कोरल = खर्च",
+  "barGraphLegendAvg": "हिरवा = उत्पन्न • कोरल = खर्च • डॅश्ड = सरासरी खर्च",
+  "emptyBarGraphHint": "बार ग्राफ पाहण्यासाठी व्यवहार जोडा.",
+  "lineGraphSavingsTrend": "लाइन ग्राफ • एकूण बचत कल",
+  "lineGraphCumulativeSubtitle": "काळानुसार संचयी निव्वळ बचत प्रगती",
+  "lineGraphPerPeriodSubtitle": "प्रति {granularity} कालावधी निव्वळ रोख प्रवाह",
+  "cumulativeLabel": "संचयी",
+  "perPeriodLabel": "प्रति कालावधी",
+  "emptyLineGraphHint": "लाइन ग्राफ पाहण्यासाठी व्यवहार जोडा.",
+  "pieChartExpenseDistribution": "पाय चार्ट • खर्च वितरण ({scope})",
+  "pieChartOutflowTypes": "पाय चार्ट • खर्चाचे प्रकार ({scope})",
+  "pieChartIncomeSources": "पाय चार्ट • उत्पन्नाचे स्रोत ({scope})",
+  "pieChartSubtitle": "झूम किंवा वाटा व सरासरी पाहण्यासाठी स्लाइसवर पिंच/स्क्रॉल/टॅप करा",
+  "categoriesTab": "श्रेणी",
+  "channelsTab": "माध्यमे",
+  "noIncomePeriod": "या कालावधीत कोणतेही उत्पन्न नोंदवलेले नाही.",
+  "noExpensesPeriod": "या कालावधीत कोणताही खर्च नोंदवलेला नाही.",
+  "goldPurityComparisonTitle": "सोने शुद्धता तुलना (100 वर अनुक्रमित)",
+  "candlesLabel": "कँडल्स",
+  "lineLabel": "लाइन",
+  "zoomOutTooltip": "झूम आउट",
+  "zoomInTooltip": "झूम इन",
+  "resetZoomTooltip": "झूम रीसेट करण्यासाठी टॅप करा (1.0x)",
+  "defaultZoomTooltip": "डीफॉल्ट झूम (1.0x)",
+  "quickLogTitle": "क्विक लॉग",
+  "quickLogSubtitle": "तात्काळ जतन करा — लॉगिनची गरज नाही",
+  "quickLogAmountHint": "रक्कम टाका",
+  "quickLogInvalidAmount": "कृपया योग्य रक्कम प्रविष्ट करा.",
+  "quickLogNoteHint": "टीप किंवा श्रेणी (पर्यायी)",
+  "quickLogSaved": "स्थानिकरीत्या जतन झाले! आपोआप सिंक होईल.",
+  "investedCapitalTitle": "गुंतवलेले भांडवल (स्वतंत्र पोर्टफोलिओ)",
+  "openPortfolioHint": "पोर्टफोलिओ उघडा →",
+  "splashTagline": "पैसा, स्पष्ट आणि सोपा",
+  "splashHeadline": "प्रत्येक रुपयाचा\nअचूक हिशोब ठेवा.",
+  "splashBody": "प्रत्येक रुपया ट्रॅक करा, चांगले नियोजन करा आणि तुमच्या पैशांवर पूर्ण नियंत्रण ठेवा — एका शांत, स्पष्ट ठिकाणी.",
+  "splashFeature1": "आज तुम्ही किती खर्च केला हे जाणून घ्या",
+  "splashFeature2": "महत्त्वाच्या गोष्टींसाठी जागा तयार करा",
+  "splashGetStarted": "सुरू करा",
+  "splashPreparing": "तुमची जागा तयार होत आहे",
+  "splashSignInPrompt": "आधीच खाते आहे? साइन इन करा",
+  "emergencySpendingTitle": "आपत्कालीन खर्च",
+  "emergencySpendingSubtitle": "कारणासह तातडीचा खर्च — नियमित बजेटपासून पूर्णपणे वेगळा.",
+  "addEmergencyBtn": "आपत्काल जोडा",
+  "noEmergencyPayments": "अद्याप कोणतेही आपत्कालीन पेमेंट नाही.",
+  "noEmergencyPaymentsHint": "अनिवार्य कारणासह तातडीचे पेमेंट नोंदवण्यासाठी आपत्काल जोडा वापरा.",
+  "trashTitle": "ट्रॅश",
+  "automaticDeletionTitle": "स्वयंचलित हटवणे",
+  "automaticDeletionHint": "निवडलेल्या कालावधीनंतर हटवलेले आयटम कायमचे काढले जातात.",
+  "restoreLabel": "पुनर्संचयित करा",
+  "deletePermanentlyLabel": "कायमचे हटवा",
+  "restoreSelectedLabel": "निवडलेले पुनर्संचयित करा",
+  "deleteSelectedPermanentlyLabel": "निवडलेले कायमचे हटवा",
+  "cancelSelectionLabel": "निवड रद्द करा",
+  "selectLabel": "निवडा",
+  "applyLabel": "लागू करा",
+  "resetAllLabel": "सर्व रीसेट करा",
+  "filterTransactionsTitle": "व्यवहार फिल्टर करा",
+  "transactionTypeLabel": "व्यवहार प्रकार",
+  "cardAccountLabel": "कार्ड / खाते",
+  "allAccountsCards": "सर्व खाती आणि कार्ड्स",
+  "paymentModeLabel": "पेमेंट माध्यम",
+  "amountFilterLabel": "रक्कम फिल्टर",
+  "anyLabel": "कोणतेही",
+  "categoryLabel": "श्रेणी",
+  "allCategoriesLabel": "सर्व श्रेणी",
+  "dateRangeLabel": "तारीख श्रेणी",
+  "clearDatesLabel": "तारखा साफ करा",
+  "minExceedsMaxError": "किमान रक्कम कमाल रकमेपेक्षा जास्त असू शकत नाही.",
+  "couldNotLoadTransactions": "व्यवहार लोड करता आले नाहीत.",
+  "planYourSpendingTitle": "तुमच्या खर्चाचे नियोजन करा",
+  "planYourSpendingSubtitle": "एकूण आणि श्रेणी मर्यादा ट्रॅक करा. आपत्कालीन पेमेंट यात समाविष्ट नाहीत.",
+  "addBudgetBtn": "बजेट जोडा",
+  "noBudgetsYet": "अद्याप कोणतेही बजेट तयार केलेले नाही",
+  "noBudgetsYetHint": "तुमची पहिली खर्च मर्यादा सेट करण्यासाठी बजेट जोडा वर टॅप करा.",
+  "budgetLabel": "बजेट",
+  "budgetAnalyticsTitle": "बजेट विश्लेषण",
+  "totalEligibleSpending": "एकूण पात्र खर्च",
+  "categoryWiseSpending": "श्रेणी-निहाय खर्च",
+  "noEligibleSpendingPeriod": "या कालावधीत कोणताही पात्र खर्च नोंदवलेला नाही.",
+  "overallBudgetLabel": "एकूण बजेट",
+  "customizeVisualAnalytics": "व्हिज्युअल विश्लेषण कस्टमाइझ करा",
+  "timeGranularityLabel": "वेळ कालावधी (बार आणि लाइन)",
+  "histogramBracketsLabel": "हिस्टोग्राम गट",
+  "visibleChartsLabel": "दिसणारे चार्ट्स",
+  "chartBarLabel": "बार ग्राफ • उत्पन्न विरुद्ध खर्च",
+  "chartLineLabel": "लाइन ग्राफ • बचत कल",
+  "chartPieLabel": "पाय चार्ट • खर्च वितरण",
+  "chartHistogramLabel": "हिस्टोग्राम • खर्च रक्कम वितरण",
+  "chartWeekdayLabel": "आठवड्यातील दिवसांचा खर्च नमुना",
+  "donutStyleLabel": "डोनट शैली (बंद = भरलेला पाय)",
+  "showDashedAvgLabel": "डॅश्ड सरासरी रेषा दाखवा",
+  "areaShadingLabel": "बचत रेषेखाली शेडिंग",
+  "includeInvBuyLabel": "गुंतवणूक खरेदी खर्च समाविष्ट करा",
+  "includeEmergencyLabel": "आपत्कालीन खर्च समाविष्ट करा",
+  "visualAnalyticsTitle": "व्हिज्युअल विश्लेषण",
+  "accountTitle": "खाते",
+  "noActiveAccountSignedIn": "कोणतेही सक्रिय खाते साइन इन नाही.",
+  "editProfileLabel": "प्रोफाइल संपादित करा",
+  "personalProfileUpper": "वैयक्तिक प्रोफाइल",
+  "authenticatorAppLabel": "ऑथेंटिकेटर अॅप",
+  "appLockPasskeyLabel": "अॅप लॉक / पासकी",
+  "changePasswordLabel": "पासवर्ड बदला",
+  "changePasswordSubtitle": "सध्याचा पासवर्ड सत्यापित करा आणि नवीन निवडा",
+  "switchAccountUpper": "साइन-इन खाते बदला",
+  "activeLabel": "सक्रिय",
+  "cloudSyncTitle": "क्लाउड सिंक",
+  "autoSyncWhenOnline": "ऑनलाइन असताना ऑटो-सिंक",
+  "syncProfileSettingsLabel": "प्रोफाइल सेटिंग्ज सिंक करा",
+  "syncProfileSettingsSubtitle": "साइन-इन डिव्हाइसेसवर प्राधान्ये शेअर करा",
+  "settingsFeaturesUpper": "सेटिंग्ज · वैशिष्ट्ये",
+  "financeNewsFeedLabel": "वित्त बातम्या फीड",
+  "financeNewsFeedSubtitle": "भारतीय वित्त बातम्या आणि सुरक्षा अलर्ट दाखवा",
+  "syncWidgetDataNow": "विजेट डेटा आता सिंक करा",
+  "syncSnapshotNow": "स्नॅपशॉट आता सिंक करा",
+  "autoSyncWidgetsTitle": "विजेट ऑटो-सिंक",
+  "autoSyncWidgetsSubtitle": "व्यवहार, बजेट किंवा दर अपडेट होताच स्नॅपशॉट आपोआप पाठवा.",
+  "lastSyncedLabel": "शेवटचे सिंक",
+  "marketWatchSymbolsTitle": "मार्केट वॉच विजेट चिन्हे",
+  "marketWatchSymbolsSubtitle": "लाइव्ह मार्केट रेट्स विजेटवर दाखवण्यासाठी 4 पर्यंत कॅश्ड दर निवडा.",
+  "quickActionDeepLinksTitle": "क्विक-अॅक्शन डीप लिंक्स",
+  "quickActionDeepLinksSubtitle": "विजेट स्क्रीन कशी उघडतात हे पाहण्यासाठी कोणत्याही शॉर्टकटवर टॅप करा.",
+  "customizeAppearanceTitle": "देखावा कस्टमाइझ करा",
+  "customizeMarketChart": "मार्केट चार्ट कस्टमाइझ करा",
+  "visibleZoomWindowBars": "दृश्य झूम विंडो (बार)",
+  "showVolumeBars": "व्हॉल्यूम हिस्टोग्राम बार दाखवा",
+  "showGridlinesGuides": "ग्रिडलाइन आणि वेळ मार्गदर्शक दाखवा",
+  "hollowBullishCandles": "पोकळ बुलिश कँडल्स",
+  "floatingOhlcvHud": "फ्लोटिंग OHLCV क्रॉसहेअर HUD",
+  "dashedAvgBaseline": "डॅश्ड सरासरी किंमत रेषा (लाइन)",
+  "gradientAreaShading": "ग्रेडिएंट एरिया शेडिंग (लाइन)",
+  "tradingIndicatorsTitle": "ट्रेडिंग निर्देशक",
+  "priceOverlaysLabel": "किंमत ओव्हरले",
+  "momentumOscillatorsLabel": "मोमेंटम ऑसिलेटर",
+  "clearAllLabel": "सर्व साफ करा",
+  "marketChartsLiveCandles": "मार्केट चार्ट आणि लाइव्ह कँडल्स",
+  "visibleGraphsSeries": "दिसणारे ग्राफ आणि मालिका",
+  "addEtfLabel": "ETF जोडा",
+  "selectStockLabel": "स्टॉक निवडा",
+  "addStockLabel": "शेअर जोडा",
+  "range1Day": "1 दिवस",
+  "range30Days": "30 दिवस",
+  "range90Days": "90 दिवस",
+  "range6Months": "6 महिने",
+  "range1Year": "1 वर्ष",
+  "rangeAllHistory": "सर्व इतिहास",
+  "customWatchlistEmpty": "तुमची कस्टम शेअर वॉचलिस्ट रिकामी आहे.",
+  "addFirstStock": "तुमचा पहिला शेअर जोडा",
+  "dailyBenchmarkNotice": "दैनिक बेंचमार्क फीड दैनिक दर प्रकाशित करते (इंट्राडे O/H/L नाही).",
+  "monthlyAverageLabel": "मासिक सरासरी",
+  "noMonthlyAveragesRange": "या कालावधीसाठी कोणतीही मासिक सरासरी उपलब्ध नाही.",
+  "notEnoughPriceRecords": "बदल मोजण्यासाठी पुरेसे किंमत रेकॉर्ड नाहीत.",
+  "weeklyAverageLabel": "साप्ताहिक सरासरी",
+  "noWeeklyAverages": "कोणतीही साप्ताहिक सरासरी उपलब्ध नाही.",
+  "priceDistributionHistogram": "किंमत वितरण (हिस्टोग्राम)",
+  "copperSyncingLabel": "तांबे: सिंक होत आहे…",
+  "notEnoughAlignedHistory": "तुलनेसाठी पुरेसा संरेखित इतिहास नाही.",
+  "notEnoughAlignedGoldPurity": "पुरेसा संरेखित सोने शुद्धता डेटा नाही.",
+  "chooseVisibleGraphsTooltip": "दिसणारे ग्राफ आणि मालिका निवडा",
+  "refreshChartDataTooltip": "चार्ट डेटा रिफ्रेश करा",
+  "removeSelectedStockTooltip": "निवडलेला शेअर काढा",
+  "chooseReportSections": "अहवाल विभाग निवडा",
+  "chooseReportSectionsHint": "स्क्रीनवर दाखवण्यासाठी आणि PDF निर्यातीत समाविष्ट करण्यासाठी चार्ट्स व तक्ते निवडा.",
+  "viewAnalysisLabel": "विश्लेषण पहा",
+  "customizeChartsPdfReport": "चार्ट्स आणि PDF अहवाल कस्टमाइझ करा",
+  "timePeriodGrouping": "वेळ कालावधी गट",
+  "topMerchantsLimit": "शीर्ष मर्चंट्स मर्यादा",
+  "donutRingStyleLabel": "डोनट रिंग शैली (बंद = पूर्ण पाय)",
+  "showAxisGridlinesLabel": "अक्ष ग्रिडलाइन आणि रुपये स्केल दाखवा",
+  "showAvgBenchmarkLine": "सरासरी बेंचमार्क रेषा दाखवा",
+  "includeExecutiveInsights": "कार्यकारी अंतर्दृष्टी बॉक्स समाविष्ट करा",
+  "includeWeekdayChart": "आठवड्यातील दिवसांचा खर्च चार्ट समाविष्ट करा",
+  "includeTop10Largest": "शीर्ष 10 सर्वात मोठे व्यवहार समाविष्ट करा",
+  "exportDetailedPdfReport": "सविस्तर PDF अहवाल निर्यात करा",
+  "openPrintPdf": "PDF उघडा / प्रिंट करा",
+  "savePdfFile": "PDF फाईल जतन करा",
+  "statementAnalysisStandalone": "स्टेटमेंट विश्लेषण (स्वतंत्र)",
+  "exportAsPdf": "PDF म्हणून निर्यात करा",
+  "readOnlyDbUntouched": "केवळ वाचा • DB अबाधित",
+  "noTransactionsToPlot": "प्लॉट करण्यासाठी कोणताही व्यवहार नाही.",
+  "noDataToPlot": "प्लॉट करण्यासाठी कोणताही डेटा नाही.",
+  "noDebitCategories": "कोणतीही डेबिट श्रेणी नाही.",
+  "noDataAvailable": "कोणताही डेटा उपलब्ध नाही.",
+  "noMerchantRows": "कोणतीही मर्चंट ओळ उपलब्ध नाही.",
+  "merchantCol": "मर्चंट",
+  "typeCol": "प्रकार",
+  "txnsCol": "व्यवहार",
+  "totalCol": "एकूण",
+  "dateCol": "तारीख",
+  "titleCol": "शीर्षक",
+  "amountCol": "रक्कम",
+  "customizeChartsBinsTooltip": "चार्ट्स आणि बिन कस्टमाइझ करा",
+  "chooseReportSectionsTooltip": "अहवाल विभाग निवडा",
+  "enterValidPositiveAmount": "कृपया वैध धन रक्कम प्रविष्ट करा.",
+  "chooseDifferentAccounts": "ट्रान्सफरसाठी दोन वेगळी खाती किंवा कार्ड्स निवडा.",
+  "transferHandlerUnavailable": "खाते ट्रान्सफर हँडलर उपलब्ध नाही.",
+  "enterDescriptionError": "कृपया वर्णन प्रविष्ट करा.",
+  "enterEmergencyReasonError": "कृपया अनिवार्य आपत्कालीन कारण प्रविष्ट करा.",
+  "emergencyHandlerUnavailable": "आपत्कालीन हँडलर उपलब्ध नाही.",
+  "createTwoAccountsTransfer": "ट्रान्सफर नोंदवण्यासाठी किमान दोन खाती किंवा कार्ड्स तयार करा.",
+  "removeBillTooltip": "बिल काढा",
+  "savedLabel": "जतन केले",
+  "emergencyRequiredFieldsError": "वर्णन, वैध रक्कम आणि आपत्कालीन कारण प्रविष्ट करा.",
+  "reviewLabel": "पुनरावलोकन",
+  "enterValidTransferAmount": "वैध ट्रान्सफर रक्कम प्रविष्ट करा.",
+  "selectDifferentAccountsError": "ट्रान्सफरसाठी दोन वेगळी खाती निवडा.",
+  "closeAddTransactionTooltip": "व्यवहार जोडणे बंद करा",
+  "fromAccountCard": "खाते / कार्डपासून",
+  "swapAccountsTooltip": "खाती बदला",
+  "toAccountCard": "खाते / कार्डमध्ये",
+  "amountInrLabel": "रक्कम (₹)",
+  "noteOptionalLabel": "टीप (पर्यायी)",
+  "transferNoteHint": "उदा. ATM काढणे, UPI टॉप-अप, कार्ड पेमेंट",
+  "descriptionLabel": "वर्णन",
+  "txDescriptionHint": "उदा. दुपारचे जेवण, पगार, प्रवास",
+  "accountCardLabel": "खाते / कार्ड",
+  "paymentChannelLabel": "पेमेंट माध्यम",
+  "emergencyReasonRequired": "आपत्कालीन कारण (अनिवार्य)",
+  "emergencyReasonHint": "उदा. वैद्यकीय तपासणी (नियमित बजेटपासून वेगळे)",
+  "paymentDescriptionLabel": "पेमेंट वर्णन",
+  "hospitalBillHint": "उदा. रुग्णालयाचे बिल",
+  "paymentMethodLabel": "पेमेंट पद्धत",
+  "whyEmergencyRequired": "हा आपत्काल का आहे? (अनिवार्य)",
+  "enterBriefReasonHint": "थोडक्यात कारण टाका",
+  "fromLabel": "पासून",
+  "toLabel": "पर्यंत",
+  "referenceInterestRateTitle": "संदर्भ व्याज दर (% वार्षिक)",
+  "saveRateLabel": "दर जतन करा",
+  "refundReceivedQuestion": "परतावा मिळाला का?",
+  "refundReceivedHint": "प्रत्यक्ष परतावा तारीख आणि रक्कम टाकण्यासाठी चालू करा",
+  "alsoRecordRefundAccount": "प्रत्यक्ष परतावा खात्यातही नोंदवा",
+  "alsoRecordRefundHint": "पर्यायी: खाते शिल्लक अपडेट करण्यासाठी उत्पन्न नोंद जोडतो",
+  "refundTrackerTitle": "परतावा ट्रॅकर",
+  "refundTrackerSubtitle": "अडकलेले परतावे, ठेवलेले दिवस, संधी व्याज आणि फरक ट्रॅक करा.",
+  "addRefundLabel": "परतावा जोडा",
+  "fetchPublicRateLabel": "सार्वजनिक दर आणा",
+  "editRateLabel": "दर संपादित करा",
+  "noRefundEntriesYet": "अद्याप कोणत्याही परतावा नोंदी नाहीत",
+  "duplicateBadge": "डुप्लिकेट",
+  "overdueBadge": "मुदत संपलेले",
+  "markReceivedLabel": "प्राप्त चिन्हांकित करा",
+  "annualInterestRateLabel": "वार्षिक व्याज दर (%)",
+  "sourceMerchantBankLabel": "स्रोत / मर्चंट / बँक",
+  "refundSourceHint": "उदा. IRCTC, Amazon, HDFC UPI डबल डेबिट",
+  "reasonLabel": "कारण",
+  "refundReasonHint": "उदा. सर्व्हर टाइमआउटवर दुहेरी कपात / ऑर्डर रद्द",
+  "interestRatePaLabel": "व्याज दर (% वार्षिक)",
+  "dateMoneyBlockedLabel": "पैसे कापले / अडकल्याची तारीख",
+  "dateReceivedLabel": "प्राप्तीची तारीख",
+  "creditToAccountCard": "खाते / कार्डमध्ये जमा करा",
+  "notesReferenceIdOptional": "टीपा / संदर्भ आयडी (पर्यायी)",
+  "savedDeviceCloudUnavailable": "या डिव्हाइसवर जतन झाले; क्लाउड सेटिंग्ज सिंक उपलब्ध नाही.",
+  "couldNotUpdateNewsSettings": "वित्त बातम्या सेटिंग्ज अपडेट होऊ शकल्या नाहीत.",
+  "cloudProfileSyncUnavailable": "क्लाउड प्रोफाइल सेटिंग्ज आता सिंक होऊ शकल्या नाहीत.",
+  "couldNotUpdateProfileSync": "प्रोफाइल सिंक सेटिंग्ज अपडेट होऊ शकल्या नाहीत.",
+  "couldNotUpdateAutoSync": "ऑटो-सिंक सेटिंग्ज अपडेट होऊ शकल्या नाहीत.",
+  "helpLegalUpper": "मदत आणि कायदेशीर",
+  "feedbackFeatureRequests": "अभिप्राय आणि वैशिष्ट्य विनंत्या",
+  "feedbackFeatureRequestsSubtitle": "डेव्हलपरला खाजगी संदेश पाठवा",
+  "termsRiskDisclosure": "अटी आणि जोखीम प्रकटीकरण",
+  "termsRiskDisclosureSubtitle": "बीटा सूचना, जोखीम आणि वापराच्या अटी",
+  "addAnotherAccount": "आणखी एक खाते जोडा",
+  "addAnotherAccountSubtitle": "विद्यमान खाते जोडा किंवा नवीन स्वतंत्र प्रोफाइल तयार करा",
+  "logOutLabel": "लॉग आउट",
+  "logOutSubtitle": "डिस्कवर तुमचा डेटा सुरक्षित ठेवून साइन आउट करा",
+  "deleteAccountLabel": "खाते हटवा",
+  "deleteAccountSubtitle": "हे प्रोफाइल, क्रेडेंशियल आणि व्हॉल्ट फोल्डर कायमचे हटवा",
+  "couldNotDeleteAccount": "हे खाते हटवता आले नाही. कृपया पुन्हा प्रयत्न करा.",
+  "fullNameLabel": "पूर्ण नाव",
+  "ageLabel": "वय",
+  "occupationLabel": "व्यवसाय",
+  "emailIdLabel": "ईमेल आयडी",
+  "goalNotesOptional": "ध्येय / टीपा (पर्यायी)",
+  "calcPositiveAmountFirst": "प्रथम धन रक्कम मोजा.",
+  "labelCalculationTitle": "गणनेला लेबल द्या",
+  "smartCalculatorLabel": "स्मार्ट कॅल्क्युलेटर",
+  "useInTransactionLabel": "व्यवहारात वापरा",
+  "liveCurrencyExchanger": "लाइव्ह चलन परिवर्तक",
+  "favoriteCurrenciesLabel": "आवडती चलने",
+  "addGstLabel": "GST जोडा",
+  "removeGstLabel": "GST काढा",
+  "unitConverterLabel": "एकक परिवर्तक",
+  "clearLabel": "साफ करा",
+  "optionalLabelHint": "पर्यायी लेबल (उदा., हॉस्टेल भाडे)",
+  "calculatorModeTooltip": "कॅल्क्युलेटर मोड",
+  "refreshRatesTooltip": "दर रिफ्रेश करा",
+  "swapCurrenciesTooltip": "चलने बदला",
+  "unitLabel": "एकक",
+  "customGstPercent": "कस्टम GST %",
+  "addOrEditLabelTooltip": "लेबल जोडा किंवा संपादित करा",
+  "sidebarExpandTooltip": "साइडबार विस्तृत करा",
+  "sidebarSmartWealthSuite": "स्मार्ट वेल्थ सुइट",
+  "sidebarSearchTooltip": "MyMoney मध्ये कुठेही शोधा",
+  "sidebarSearchHint": "अॅपमध्ये शोधा...",
+  "sidebarClearSearchTooltip": "शोध साफ करा",
+  "sidebarTabColorsTooltip": "टॅबचे रंग आणि निवड",
+  "sidebarTabColorsStudioTooltip": "टॅब रंग स्टुडिओ आणि निवड",
+  "sidebarTabColorsReady": "MyMoney • टॅबचे रंग तयार",
+  "sidebarAddTransactionTooltip": "व्यवहार जोडा",
+  "sidebarTransferFundsTooltip": "रक्कम हस्तांतरित करा",
+  "sidebarRecordEmergencyTooltip": "आपत्कालीन खर्च नोंदवा",
+  "sidebarImportStatementTooltip": "स्टेटमेंट आयात करा (PDF / Excel / CSV)",
+  "sidebarNoLocalMatches": "स्थानिक जुळणी नाही",
+  "sidebarFullSearch": "पूर्ण शोध",
+  "sidebarResultsCount": "निकाल ({count})",
+  "@sidebarResultsCount": { "placeholders": { "count": { "type": "int" } } },
+  "sidebarExpand": "विस्तृत करा",
+  "sidebarMenu": "मेनू",
+  "sidebarWorkspaceTools": "कार्यक्षेत्र साधने",
+  "sidebarBudgetPlanner": "अर्थसंकल्प नियोजक",
+  "sidebarRefundsInterest": "परतावा आणि व्याज",
+  "sidebarAutopayReminders": "ऑटोपे स्मरणपत्रे",
+  "sidebarLiveMarkets": "थेट बाजार",
+  "sidebarTrashRecovery": "कचरा पेटी आणि पुनर्प्राप्ती",
+  "sidebarWorkspaceAccordion": "कार्यक्षेत्र विभाग",
+  "calculatorModeCalculator": "कॅल्क्युलेटर",
+  "calculatorModeCurrency": "चलन",
+  "calculatorModeEmi": "EMI",
+  "calculatorModeSip": "SIP",
+  "calculatorModeGst": "GST",
+  "calculatorModeSplit": "बिल वाटा",
+  "calculatorModeUnits": "एकके",
+  "calculatorModeHistory": "इतिहास",
+  "loanCalculatorLabel": "कर्ज कॅल्क्युलेटर",
+  "calcInvalidExpression": "अवैध अभिव्यक्ती",
+  "calcErrorEmptyExpression": "अभिव्यक्ती रिकामी आहे",
+  "calcErrorUnexpectedSyntax": "अनपेक्षित सिंटॅक्स",
+  "calcErrorMathError": "गणितातील त्रुटी",
+  "calcErrorInvalidNumber": "अवैध संख्या",
+  "calcErrorUnknownToken": "अज्ञात टोकन: {token}",
+  "@calcErrorUnknownToken": { "placeholders": { "token": { "type": "String" } } },
+  "calcErrorUnsupportedSymbol": "असमर्थित चिन्ह: {symbol}",
+  "@calcErrorUnsupportedSymbol": { "placeholders": { "symbol": { "type": "String" } } },
+  "calcErrorDivisionByZero": "शून्याने भागाकार करता येत नाही",
+  "calcErrorIncompleteExpression": "अपूर्ण अभिव्यक्ती",
+  "calcErrorMissingBracket": "बंद कंस नाही",
+  "calcErrorUnexpectedToken": "अनपेक्षित टोकन: {token}",
+  "@calcErrorUnexpectedToken": { "placeholders": { "token": { "type": "String" } } },
+  "calcErrorUndefined": "अपरिभाषित",
+  "calcErrorInvalidDomain": "अवैध डोमेन",
+  "calcErrorUnknownFunction": "अज्ञात फंक्शन: {name}",
+  "@calcErrorUnknownFunction": { "placeholders": { "name": { "type": "String" } } },
+  "calcErrorFactorialWholeNumber": "फॅक्टोरियलसाठी पूर्ण संख्या आवश्यक",
+  "calcErrorOverflow": "मर्यादेपेक्षा जास्त",
+  "calcCopiedToClipboard": "{amount} क्लिपबोर्डवर कॉपी केले.",
+  "@calcCopiedToClipboard": { "placeholders": { "amount": { "type": "String" } } },
+  "calcScientificMode": "वैज्ञानिक",
+  "calcBasicMode": "मूलभूत",
+  "calcAmountCurrency": "रक्कम ({currency})",
+  "@calcAmountCurrency": { "placeholders": { "currency": { "type": "String" } } },
+  "calcRatesUnavailable": "दर उपलब्ध नाहीत (इंटरनेट किंवा कॅश केलेला आधार तपासा).",
+  "calcExchangeRate": "1 {from} = {rate} {to}",
+  "@calcExchangeRate": { "placeholders": { "from": { "type": "String" }, "rate": { "type": "String" }, "to": { "type": "String" } } },
+  "calcCurrencyRateDelta": "{percent}% ({absolute} {currency}) · {days}D",
+  "@calcCurrencyRateDelta": { "placeholders": { "percent": { "type": "String" }, "absolute": { "type": "String" }, "currency": { "type": "String" }, "days": { "type": "int" } } },
+  "calcLastUpdated": "शेवटचे अपडेट: {date} · {source}",
+  "@calcLastUpdated": { "placeholders": { "date": { "type": "String" }, "source": { "type": "String" } } },
+  "calcOfflineCache": "ऑफलाइन कॅश",
+  "calcLiveViaFrankfurter": "Frankfurter द्वारे थेट",
+  "calcConvertedTitle": "{amount} {currency} मध्ये रूपांतरित",
+  "@calcConvertedTitle": { "placeholders": { "amount": { "type": "String" }, "currency": { "type": "String" } } },
+  "calcDailyPayment": "दैनिक भरणा",
+  "calcWeeklyPayment": "साप्ताहिक भरणा",
+  "calcMonthlyEmi": "मासिक EMI",
+  "calcYearlyPayment": "वार्षिक भरणा",
+  "calcEmiLoanCalculator": "EMI / कर्ज कॅल्क्युलेटर",
+  "calcLoanPrincipal": "कर्जाची मूळ रक्कम ({currency})",
+  "@calcLoanPrincipal": { "placeholders": { "currency": { "type": "String" } } },
+  "calcAnnualInterestRate": "वार्षिक व्याजदर (%)",
+  "calcTenure": "कालावधी ({unit})",
+  "@calcTenure": { "placeholders": { "unit": { "type": "String" } } },
+  "calcTotalInterest": "एकूण व्याज",
+  "calcTotalPayment": "एकूण भरणा",
+  "calcUseInTransaction": "व्यवहारात {label} वापरा",
+  "@calcUseInTransaction": { "placeholders": { "label": { "type": "String" } } },
+  "calcLoanTitle": "कर्ज {label}",
+  "@calcLoanTitle": { "placeholders": { "label": { "type": "String" } } },
+  "calcSipCompoundCalculator": "SIP / चक्रवाढ कॅल्क्युलेटर",
+  "calcMonthlyInvestment": "मासिक गुंतवणूक ({currency})",
+  "@calcMonthlyInvestment": { "placeholders": { "currency": { "type": "String" } } },
+  "calcExpectedAnnualReturn": "अपेक्षित वार्षिक परतावा (%)",
+  "calcTimePeriod": "कालावधी ({unit})",
+  "@calcTimePeriod": { "placeholders": { "unit": { "type": "String" } } },
+  "calcTotalInvested": "एकूण गुंतवले",
+  "calcEstimatedReturns": "अंदाजित परतावा",
+  "calcEstimatedValue": "अंदाजित मूल्य",
+  "calcUseMonthlySipInTransaction": "व्यवहारात मासिक SIP वापरा",
+  "calcMonthlySipTitle": "मासिक SIP",
+  "calcGstStackedDiscount": "GST आणि क्रमिक सवलत",
+  "calcGstRateExamples": "उदा., 0.25, 2.5, 3, 7.5",
+  "calcDiscountNumber": "सवलत {count} (%)",
+  "@calcDiscountNumber": { "placeholders": { "count": { "type": "int" } } },
+  "calcTaxableValue": "करपात्र मूल्य",
+  "calcGstAtRate": "GST ({rate}%)",
+  "@calcGstAtRate": { "placeholders": { "rate": { "type": "String" } } },
+  "calcFinalTotal": "अंतिम एकूण",
+  "calcUseTotalInTransaction": "व्यवहारात एकूण रक्कम वापरा",
+  "calcPurchaseIncludingGst": "खरेदी (GST सहित)",
+  "calcSplitBillTip": "बिल आणि टिप वाटा",
+  "calcPeopleLabel": "लोक: ",
+  "calcNoTip": "टिप नाही",
+  "calcTipPercent": "+{percent}% टिप",
+  "@calcTipPercent": { "placeholders": { "percent": { "type": "int" } } },
+  "calcTotalBill": "एकूण बिल ({currency})",
+  "@calcTotalBill": { "placeholders": { "currency": { "type": "String" } } },
+  "calcTipAmount": "टिपची रक्कम",
+  "calcGrandTotal": "एकूण बेरीज",
+  "calcPerPerson": "प्रति व्यक्ती",
+  "calcAddMyShare": "माझा हिस्सा जोडा",
+  "calcSplitBillShareTitle": "बिलातील माझा हिस्सा",
+  "calcValueLabel": "मूल्य",
+  "calcHistoryEmptyState": "तुमची जतन केलेली गणिते येथे दिसतील. नोंद जतन करण्यासाठी कॅल्क्युलेटर टॅबमध्ये = दाबा; हवे असल्यास लेबल जोडा.",
+  "calcHistoryTapeCount": "गणित इतिहास ({count})",
+  "@calcHistoryTapeCount": { "placeholders": { "count": { "type": "int" } } },
+  "calcUnitCategoryLength": "लांबी",
+  "calcUnitCategoryWeight": "वजन",
+  "calcUnitCategoryArea": "क्षेत्रफळ",
+  "calcUnitCategoryData": "डेटा",
+  "calcUnitCategoryTime": "वेळ",
+  "calcUnitCategoryTemperature": "तापमान",
+  "durationDays": "दिवस",
+  "durationWeeks": "आठवडे",
+  "durationMonths": "महिने",
+  "durationYears": "वर्षे",
+  "calcUnitMillimeter": "मिलीमीटर",
+  "calcUnitCentimeter": "सेंटीमीटर",
+  "calcUnitMeter": "मीटर",
+  "calcUnitKilometer": "किलोमीटर",
+  "calcUnitInch": "इंच",
+  "calcUnitFoot": "फूट",
+  "calcUnitYard": "यार्ड",
+  "calcUnitMile": "मैल",
+  "calcUnitMilligram": "मिलीग्रॅम",
+  "calcUnitGram": "ग्रॅम",
+  "calcUnitKilogram": "किलोग्रॅम",
+  "calcUnitMetricTon": "मेट्रिक टन",
+  "calcUnitOunce": "औंस",
+  "calcUnitPound": "पाउंड",
+  "calcUnitSquareMeter": "चौरस मीटर",
+  "calcUnitSquareFoot": "चौरस फूट",
+  "calcUnitSquareKm": "चौरस किमी",
+  "calcUnitAcre": "एकर",
+  "calcUnitHectare": "हेक्टर",
+  "calcUnitByte": "बाइट",
+  "calcUnitKilobyte": "किलोबाइट",
+  "calcUnitMegabyte": "मेगाबाइट",
+  "calcUnitGigabyte": "गीगाबाइट",
+  "calcUnitTerabyte": "टेराबाइट",
+  "calcUnitSecond": "सेकंद",
+  "calcUnitMinute": "मिनिट",
+  "calcUnitHour": "तास",
+  "calcUnitCelsius": "सेल्सिअस",
+  "calcUnitFahrenheit": "फॅरेनहाइट",
+  "calcUnitKelvin": "केल्विन",
+  "accountAddTitle": "आणखी खाते जोडा",
+  "accountAddDescription": "सध्याचे सत्र किंवा डेटा न गमावता तुमच्या वैयक्तिक आर्थिक प्रोफाइलमध्ये स्विच करा.",
+  "accountAddExistingTitle": "विद्यमान खाते जोडा",
+  "accountAddExistingDescription": "दुसऱ्या प्रोफाइलमध्ये साइन इन करा आणि हे सत्र सुरू ठेवा",
+  "accountCreateNewTitle": "नवीन खाते तयार करा",
+  "accountCreateNewDescription": "खाजगी डेटा आणि ईमेल पडताळणीसह नवीन प्रोफाइल तयार करा",
+  "accountLogoutQuestion": "@{username} मधून लॉग आउट करायचे?",
+  "@accountLogoutQuestion": { "placeholders": { "username": { "type": "String" } } },
+  "accountLogoutDescription": "तुमच्या आर्थिक नोंदी, गुंतवणूक, शिल्लक आणि सानुकूल थीम तुमच्या वैयक्तिक खाते फोल्डरमध्ये सुरक्षित राहतील. पुन्हा साइन इन करून जिथे थांबले होते तिथून सुरू करा.",
+  "accountSwitchTo": "@{username} वर स्विच करा",
+  "@accountSwitchTo": { "placeholders": { "username": { "type": "String" } } },
+  "accountUnlockTitle": "@{username} अनलॉक करा",
+  "@accountUnlockTitle": { "placeholders": { "username": { "type": "String" } } },
+  "accountUnlockDescription": "सुरक्षितपणे स्विच करण्यासाठी या खात्याचा पासवर्ड टाका.",
+  "accountPasswordLabel": "पासवर्ड",
+  "accountShowPassword": "पासवर्ड दाखवा",
+  "accountHidePassword": "पासवर्ड लपवा",
+  "accountSwitchFailed": "खाती स्विच करता आली नाहीत: {error}",
+  "@accountSwitchFailed": { "placeholders": { "error": { "type": "String" } } },
+  "accountUnlocking": "अनलॉक होत आहे...",
+  "accountUnlockButton": "खाते अनलॉक करा",
+  "accountDeleteQuestion": "@{username} हटवायचे?",
+  "@accountDeleteQuestion": { "placeholders": { "username": { "type": "String" } } },
+  "accountDeleteDescription": "यामुळे फक्त हे वापरकर्ता प्रोफाइल, जतन केलेली प्राधान्ये आणि खाते व्हॉल्ट फोल्डर कायमचे हटेल. या डिव्हाइसवरील इतर खात्यांवर परिणाम होणार नाही. ही कृती पूर्ववत करता येणार नाही.",
+  "accountDeleteConfirmationHint": "DELETE किंवा {username} टाइप करा",
+  "@accountDeleteConfirmationHint": { "placeholders": { "username": { "type": "String" } } },
+  "accountReenterPassword": "तुमचा पासवर्ड पुन्हा टाका",
+  "accountDeletePermanently": "कायमचे हटवा",
+  "noExactMatchesMyMoney": "MyMoney मध्ये कोणतेही अचूक परिणाम नाहीत.",
+  "globalSearchHint": "व्यवहार, शेअर्स, बजेट, परतावे, थीम शोधा...",
+  "clearSearchTooltip": "शोध साफ करा",
+  "iLentLabel": "मी उसने दिले",
+  "iBorrowedLabel": "मी उसने घेतले",
+  "noInterestLabel": "व्याजाशिवाय",
+  "simpleInterestLabel": "सरळ व्याज",
+  "compoundInterestAnnual": "चक्रवाढ व्याज (वार्षिक)",
+  "remindBeforeDueDate": "देय तारखेपूर्वी आठवण करा:",
+  "recordLabel": "नोंदवा",
+  "newIouLabel": "नवीन उसने नोंद",
+  "noLentBorrowedYet": "अद्याप कोणत्याही उसने नोंदी नाहीत",
+  "repayLabel": "परतफेड करा",
+  "loanAmortizationTitle": "स्थानिक कर्ज परतफेड कॅल्क्युलेटर",
+  "paymentCol": "पेमेंट",
+  "principalCol": "मुद्दल",
+  "interestCol": "व्याज",
+  "balanceCol": "शिल्लक",
+  "personCounterpartyLabel": "व्यक्ती / प्रतिपक्ष",
+  "personNameHint": "उदा. राहुल शर्मा",
+  "principalAmountInr": "मुद्दल रक्कम (₹)",
+  "interestTypeOptional": "व्याज प्रकार (पर्यायी)",
+  "clearDueDateTooltip": "देय तारीख काढा",
+  "customReminderDaysLabel": "देय तारखेपूर्वी किती दिवस आधी आठवण",
+  "notesOptionalLabel": "टीपा (पर्यायी)",
+  "repaymentAmountInr": "परतफेड रक्कम (₹)",
+  "deleteEntryTooltip": "नोंद हटवा",
+  "loanPrincipalInr": "कर्ज मुद्दल (₹)",
+  "annualRatePercent": "वार्षिक दर (%)",
+  "widgetStyleSavedSynced": "विजेट शैली जतन आणि सिंक झाली.",
+  "galleryImageSelected": "गॅलरी प्रतिमा निवडली. या सत्रासाठी पूर्वावलोकन अपडेट झाले.",
+  "couldNotOpenGallery": "फोटो गॅलरी उघडता आली नाही.",
+  "keepOneMarketSymbol": "किमान 1 बाजार चिन्ह निवडलेले ठेवा.",
+  "maxFourMarketSymbols": "विजेट कमाल 4 बाजार चिन्हे दाखवतात.",
+  "widgetsRefreshedLatest": "विजेट नवीनतम डेटासह रिफ्रेश झाले.",
+  "addToIosHomeScreen": "iOS होम स्क्रीनवर जोडा",
+  "iosPinRestrictionNotice": "Apple अॅप्सना विजेट आपोआप पिन करण्यास प्रतिबंध करते. या 3 सोप्या पायऱ्या फॉलो करा:",
+  "quickBalanceWidgetName": "त्वरित शिल्लक (रोख + कार्ड + UPI)",
+  "monthlySummaryWidgetName": "मासिक सारांश",
+  "liveMarketRatesWidgetName": "लाइव्ह बाजार दर",
+  "customizeAppearanceDesc": "रंग, पार्श्वभूमी शैली आणि होम-स्क्रीन विजेटवर काय दिसेल ते निवडा.",
+  "colorThemeLabel": "रंग थीम",
+  "visualBackgroundLabel": "व्हिज्युअल पार्श्वभूमी",
+  "galleryPhotoLabel": "गॅलरी फोटो",
+  "hideBalanceByDefault": "डीफॉल्टनुसार शिल्लक लपवा",
+  "hideBalanceByDefaultHint": "दाखवण्यासाठी किंवा लपवण्यासाठी विजेटवरील डोळा चिन्ह टॅप करा",
+  "showMonthlySummaryLabel": "मासिक सारांश दाखवा",
+  "showQuickActionButtons": "क्विक अॅक्शन बटणे दाखवा",
+  "liveWidgetPreviewTitle": "MyMoney लाइव्ह विजेट पूर्वावलोकन",
+  "totalBalanceBreakdownLabel": "एकूण शिल्लक (रोख + कार्ड + UPI)",
+  "includedAcrossPlatforms": "सर्व प्लॅटफॉर्मवर समाविष्ट",
+  "widgetTypeLabel": "विजेट प्रकार",
+  "chartCacheReadError": "जतन केलेला चार्ट डेटा वाचता आला नाही: {error}",
+  "@chartCacheReadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "marketTickerAlreadyTracked": "{ticker} आधीच तुमच्या यादीत आहे.",
+  "@marketTickerAlreadyTracked": {
+    "placeholders": {
+      "ticker": {
+        "type": "String"
+      }
+    }
+  },
+  "marketAddInstrumentError": "{instrument} जोडता आले नाही: {error}",
+  "@marketAddInstrumentError": {
+    "placeholders": {
+      "instrument": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "marketProviderServerError": "डेटा प्रदात्याने HTTP 500 दिला. जतन केलेला डेटा दाखवत आहोत; नंतर रिफ्रेश करा.",
+  "marketProviderUnavailable": "डेटा प्रदाता तात्पुरता उपलब्ध नाही. जतन केलेला डेटा दाखवत आहोत; पुन्हा प्रयत्न करा.",
+  "marketProviderRefreshError": "प्रदाता रिफ्रेश करता आला नाही. उपलब्ध जतन केलेला डेटा दाखवत आहोत. {error}",
+  "@marketProviderRefreshError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "marketAllInRange": "संपूर्ण कालावधी",
+  "marketLastBars": "शेवटचे {count}",
+  "@marketLastBars": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "refundPreviewDaysBlocked": "संधी खर्चाचे थेट पूर्वावलोकन ({count} दिवस अडकले)",
+  "@refundPreviewDaysBlocked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "refundPreviewInterestAndExpected": "अंदाजे बँक व्याज: {interest} • अपेक्षित एकूण: {expected}",
+  "@refundPreviewInterestAndExpected": {
+    "placeholders": {
+      "interest": {
+        "type": "String"
+      },
+      "expected": {
+        "type": "String"
+      }
+    }
+  },
+  "refundDeleteError": "परतावा नोंद हटवता आली नाही: {error}",
+  "@refundDeleteError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "refundRestoreError": "परतावा नोंद पुनर्संचयित करता आली नाही: {error}",
+  "@refundRestoreError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "refundFilterAllCount": "सर्व ({count})",
+  "@refundFilterAllCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "refundFilterDuplicatesCount": "डुप्लिकेट ({count})",
+  "@refundFilterDuplicatesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "refundFilterPendingCount": "प्रलंबित ({count})",
+  "@refundFilterPendingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "refundFilterReceivedCount": "मिळालेले ({count})",
+  "@refundFilterReceivedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "refundFilterOverdueCount": "मुदत संपलेले ({count})",
+  "@refundFilterOverdueCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "refundUndoDeleted": "\"{source}\" हटवले",
+  "@refundUndoDeleted": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "statementHistogramBins": "{count} गट",
+  "@statementHistogramBins": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementTopMerchants": "शीर्ष {count}",
+  "@statementTopMerchants": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementPdfOpened": "सिस्टम PDF व्ह्यूअरमध्ये {name} उघडले",
+  "@statementPdfOpened": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "statementPdfSaved": "PDF अहवाल जतन केला: {location}",
+  "@statementPdfSaved": {
+    "placeholders": {
+      "location": {
+        "type": "String"
+      }
+    }
+  },
+  "statementPdfExportError": "PDF निर्यात करता आला नाही: {error}",
+  "@statementPdfExportError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionSaveError": "व्यवहार जतन करता आला नाही: {error}",
+  "@transactionSaveError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "transferSaveError": "हस्तांतरण जतन करता आले नाही: {error}",
+  "@transferSaveError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "emergencyPaymentSaveError": "आपत्कालीन पेमेंट जतन करता आले नाही: {error}",
+  "@emergencyPaymentSaveError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "transferCompleteError": "हस्तांतरण पूर्ण करता आले नाही: {error}",
+  "@transferCompleteError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "emergencyConfirmDetails": "आपत्कालीन पेमेंट म्हणून ₹{amount} {action}?\n\nकारण: {reason}",
+  "@emergencyConfirmDetails": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentNoActiveAccount": "कोणतेही सक्रिय पैसे खाते आढळले नाही.",
+  "investmentCouldNotLoad": "गुंतवणूक डेटा लोड करता आला नाही.",
+  "clearInvestmentSearchTooltip": "गुंतवणूक शोध साफ करा",
+  "portfolioCostValueTitle": "पोर्टफोलिओ खर्च विरुद्ध मूल्य",
+  "portfolioCostValueSubtitle": "प्रत्येक मालमत्तेचा गुंतवलेला खर्च आणि नवीनतम मूल्य तुलना करा • झूम करता येते",
+  "moveToTrashTooltip": "ट्रॅशमध्ये हलवा",
+  "assetTypeLabel": "मालमत्तेचा प्रकार",
+  "goldPurityLabel": "सोन्याची शुद्धता",
+  "selectHoldingLabel": "होल्डिंग निवडा",
+  "schemeOrFundNameLabel": "योजना / म्युच्युअल फंडाचे नाव",
+  "assetNameLabel": "मालमत्तेचे नाव",
+  "stockSymbolLabel": "शेअर चिन्ह (Groww थेट व ऐतिहासिक)",
+  "mfSchemeCodeLabel": "AMFI योजना कोड (पर्यायी)",
+  "etfTickerSymbolLabel": "ETF / टिकर चिन्ह (पर्यायी)",
+  "optionalSymbolLabel": "चिन्ह (पर्यायी)",
+  "quantityUnitLabel": "प्रमाणाचे एकक",
+  "gramUnit": "ग्रॅम",
+  "kilogramUnit": "किलोग्रॅम",
+  "shareUnit": "शेअर",
+  "genericUnit": "एकक",
+  "amountInvestedLabel": "गुंतवलेली रक्कम (₹)",
+  "quantityLabel": "प्रमाण",
+  "validRateError": "वैध दर टाका",
+  "moneyAccountLabel": "पैसे खाते",
+  "transactionDateLabel": "व्यवहाराची तारीख",
+  "confirmSaleLabel": "विक्रीची पुष्टी करा",
+  "confirmPurchaseLabel": "खरेदीची पुष्टी करा",
+  "investmentRefreshMarketPrices": "जतन केलेले बाजार दर रिफ्रेश करा",
+  "investmentRefreshSuccess": "बाजार दर यशस्वीरित्या रिफ्रेश झाले.",
+  "investmentRefreshFallback": "आत्ता रिफ्रेश करता आले नाही. मागील जतन केलेले बाजार दर दाखवत आहोत.",
+  "autopayScreenTitle": "ऑटो-डेबिट अलर्ट्स",
+  "autopayScreenSubtitle": "ऑटोपे तारखा ट्रॅक करा आणि प्रत्येक डेबिटपूर्वी शिल्लक राखण्याच्या आठवणी मिळवा.",
+  "autopayAddButton": "ऑटोपे जोडा",
+  "autopayEmptyTitle": "कोणतेही ऑटो-डेबिट आदेश नाहीत",
+  "autopayEmptyHint": "सबस्क्रिप्शन, SIP, EMI किंवा कार्ड ऑटोपे जोडा आणि 1 दिवस, 2 दिवस किंवा कस्टम दिवस आधीचे अलर्ट निवडा.",
+  "autopayRetry": "पुन्हा प्रयत्न करा",
+  "feedbackNoExactMatches": "MyMoney मध्ये अचूक जुळणी नाही.",
+  "refundLoadError": "परतावा नोंदी लोड करता आल्या नाहीत: {error}",
+  "@refundLoadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "marketStocksSubtitle": "Groww लाईव्ह स्टॉक्स (NSE/BSE) • {symbol}",
+  "@marketStocksSubtitle": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
+  "marketEtfsSubtitle": "Groww लाईव्ह ETF • {symbol} • ₹/एकक",
+  "@marketEtfsSubtitle": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
+  "marketCopperSubtitle": "{source} + Frankfurter USD/INR • ₹/kg",
+  "@marketCopperSubtitle": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "marketDefaultSubtitle": "TrackLivePrice + Dharun IBJA दैनंदिन बेंचमार्क • ₹/ग्रॅम",
+  "searchHomeTitle": "होम आढावा",
+  "searchHomeSubtitle": "एकूण शिल्लक, मासिक उत्पन्न/खर्च आणि झटपट कृती",
+  "searchTransactionsTitle": "व्यवहार आणि फिल्टर्स",
+  "searchTransactionsSubtitle": "सर्व नोंदी शोधा; रक्कम, कार्ड, श्रेणी किंवा तारखेनुसार फिल्टर करा",
+  "searchAnalysisTitle": "विश्लेषण आणि अंतर्दृष्टी",
+  "searchAnalysisSubtitle": "बार, रेषा, पाय, हिस्टोग्राम चार्ट आणि कार्ड/खाते तपशील",
+  "searchBudgetsTitle": "बजेट",
+  "searchBudgetsSubtitle": "खर्च मर्यादा आणि मासिक बजेट ट्रॅकिंग",
+  "searchEmergencyTitle": "आपत्कालीन पेमेंट्स",
+  "searchEmergencySubtitle": "नियमित बजेटमधून वगळलेले तातडीचे खर्च",
+  "searchRefundsTitle": "परतावा ट्रॅकर",
+  "searchRefundsSubtitle": "अडकलेले परतावे, ठेवलेले दिवस, बँक व्याज आणि कमतरतेची गणना",
+  "searchAutopayTitle": "ऑटो-डेबिट अलर्ट (ऑटोपे)",
+  "searchAutopaySubtitle": "आवर्ती आदेश आणि किमान शिल्लक स्मरणपत्रे",
+  "searchPortfolioTitle": "गुंतवणूक पोर्टफोलिओ",
+  "searchPortfolioSubtitle": "होल्डिंग्स, सोने, चांदी, शेअर्स, म्युच्युअल फंड आणि खरेदी/विक्री",
+  "searchMarketsTitle": "मार्केट वॉच आणि लाईव्ह चार्ट्स",
+  "searchMarketsSubtitle": "लाईव्ह सोने, चांदी, तांबे, स्क्रॅप, ETF आणि Groww स्टॉक कँडल्स",
+  "searchBullionTitle": "सोने आणि चांदीचे लाईव्ह दर",
+  "searchBullionSubtitle": "मार्केट वॉच • भारतीय बुलियन आणि ऐतिहासिक आलेख",
+  "searchCopperTitle": "भौतिक तांबे आणि स्क्रॅप",
+  "searchCopperSubtitle": "मार्केट वॉच • LME/INR तांबे आणि स्क्रॅपचे दर",
+  "searchEtfsTitle": "ETF आणि कस्टम स्टॉक्स (Groww)",
+  "searchEtfsSubtitle": "मार्केट वॉच • NIFTYBEES, GOLDBEES, TCS, RELIANCE आणि लाईव्ह शोध",
+  "searchAccountsTitle": "कार्ड आणि खाते व्यवस्थापक",
+  "searchAccountsSubtitle": "नाव दिलेली रोख, कार्ड आणि बँक/UPI खाती जोडा किंवा नाव बदला",
+  "searchStatementTitle": "बँक स्टेटमेंट आयात आणि PDF विश्लेषण",
+  "searchStatementSubtitle": "CSV, Excel (.xlsx) आणि PDF स्टेटमेंट स्मार्ट-सॉर्ट करा",
+  "searchSmsTitle": "SMS आणि सूचना ऑटो-डिटेक्ट",
+  "searchSmsSubtitle": "Android SMS/UPI अॅप लिसनर्स आणि ऑटो-फीड अलर्ट कॉन्फिगर करा",
+  "searchCardOffersTitle": "कार्ड ऑफर्स आणि पॉइंट्स ऑप्टिमायझर",
+  "searchCardOffersSubtitle": "सवलती, लाउंज प्रवेश, शुल्क माफी आणि रिवॉर्ड रिडेम्प्शन",
+  "searchStudentOffersTitle": "विद्यार्थी ऑफर्स आणि सवलती",
+  "searchStudentOffersSubtitle": "मोफत सॉफ्टवेअर, AI टूल्स, क्लाउड आणि विद्यार्थ्यांसाठी निवडक डील्स",
+  "searchThemesTitle": "टॅब रंग स्टुडिओ आणि थीम्स",
+  "searchThemesSubtitle": "प्रत्येक टॅबसाठी संपूर्ण रंग पॅलेट आणि HSV कलर पिकर",
+  "statementSelectChartsDescription": "स्क्रीनवर दाखवण्यासाठी आणि PDF मध्ये समाविष्ट करण्यासाठी चार्ट व सारांश तक्ते निवडा.",
+  "statementClearAll": "सर्व साफ करा",
+  "statementSelectAll": "सर्व निवडा",
+  "statementPeriodGrouping": "कालावधीचे गट",
+  "statementHistogramBrackets": "हिस्टोग्राम कंस",
+  "statementTopMerchantsLimit": "शीर्ष मर्चंट मर्यादा",
+  "statementNoPeriodBars": "कालावधीसाठी बार डेटा उपलब्ध नाही.",
+  "statementNoCashflow": "कॅशफ्लो ट्रॅजेक्टरी उपलब्ध नाही.",
+  "statementNoExpenseCategories": "स्टेटमेंटमध्ये खर्चाच्या श्रेणी आढळल्या नाहीत.",
+  "statementNoHistogramBins": "कोणतेही बिन उपलब्ध नाहीत.",
+  "statementExecutiveInsightsTitle": "कार्यकारी आर्थिक अंतर्दृष्टी",
+  "statementExecutiveInsightsSubtitle": "या फाइलमधून आपोआप मोजलेले महत्त्वाचे कॅशफ्लो, मर्चंट आणि खर्चाचे नमुने",
+  "statementWeekdayPatternTitle": "आठवड्याच्या दिवसांतील खर्चाचा नमुना",
+  "statementWeekdayPatternSubtitle": "आठवड्याचे दिवस विरुद्ध सप्ताहांत खर्च वितरण (सोम–रवि) • झूम करता येते",
+  "statementBracketTooltip": "₹{value} गट",
+  "@statementBracketTooltip": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "statementLargestTransactionsTitle": "शीर्ष {count} सर्वात मोठे व्यवहार",
+  "@statementLargestTransactionsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementLargestTransactionsSubtitle": "स्टेटमेंटमधील सर्वात मोठे एकरकमी उत्पन्न आणि खर्च",
+  "statementTopMerchantsTitle": "शीर्ष मर्चंट आणि प्राप्तकर्ते",
+  "statementTopMerchantsSubtitle": "एकूण रकमेप्रमाणे क्रमवारीतील शीर्ष मर्चंट आणि प्राप्तकर्ते ({count} दाखवले)",
+  "@statementTopMerchantsSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementSectionIncomeExpenseTitle": "उत्पन्न विरुद्ध खर्च बार चार्ट",
+  "statementSectionIncomeExpenseSubtitle": "सानुकूल दिवस, आठवडे किंवा महिन्यांमधील क्रेडिट आणि डेबिटची तुलना करा",
+  "statementSectionCashflowTitle": "संचयी निव्वळ कॅशफ्लो / बचत रेषा आलेख",
+  "statementSectionCashflowSubtitle": "चालू निव्वळ कॅशफ्लो, उच्च/नीच आणि बचतीचा कल",
+  "statementSectionCategoryTitle": "श्रेणीनुसार खर्च डोनट / पाय चार्ट",
+  "statementSectionCategorySubtitle": "मर्चंट श्रेणीनुसार गटबद्ध खर्चाचा वाटा",
+  "statementSectionHistogramTitle": "व्यवहार रक्कम वितरण हिस्टोग्राम",
+  "statementSectionHistogramSubtitle": "कॉन्फिगर करण्यायोग्य रुपयांच्या पट्ट्यांमधील वारंवारता वितरण",
+  "statementSectionMerchantsTitle": "शीर्ष मर्चंट / व्यवहार सारांश तक्ता",
+  "statementSectionMerchantsSubtitle": "क्रमवारीतील मर्चंट, मोठे व्यवहार आणि कॅशफ्लो अंतर्दृष्टी",
+  "statementInsightTopCategory": "सर्वाधिक खर्चाची श्रेणी: {category} ({count} व्यवहारांमधील खर्चाचा {percent}%).",
+  "@statementInsightTopCategory": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementInsightHighestPayee": "सर्वाधिक खर्चाचा प्राप्तकर्ता: {merchant} ({count} वेळा, एकूण ₹{amount}).",
+  "@statementInsightHighestPayee": {
+    "placeholders": {
+      "merchant": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "statementInsightPeakOutflow": "सर्वाधिक खर्चाचा कालावधी: {period} (₹{amount} खर्च).",
+  "@statementInsightPeakOutflow": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "statementInsightWeekdayWeekend": "आठवड्यातील दिवस विरुद्ध सप्ताहांत खर्च: कामकाजाच्या दिवशी ₹{weekday}, सप्ताहांत ₹{weekend} ({percent}%).",
+  "@statementInsightWeekdayWeekend": {
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "weekend": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "statementInsightCoverage": "कॅशफ्लो कव्हरेज गुणोत्तर: {days} दिवसांत खर्चाच्या तुलनेत {ratio} पट उत्पन्न.",
+  "@statementInsightCoverage": {
+    "placeholders": {
+      "ratio": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "statementPeriodSummary": "कालावधी: {start} – {end} • {transactions} व्यवहार ({incomeCount} क्रेडिट, {expenseCount} डेबिट) • {fileType}",
+  "@statementPeriodSummary": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      },
+      "transactions": {
+        "type": "int"
+      },
+      "incomeCount": {
+        "type": "int"
+      },
+      "expenseCount": {
+        "type": "int"
+      },
+      "fileType": {
+        "type": "String"
+      }
+    }
+  },
+  "statementTotalIncome": "एकूण उत्पन्न",
+  "statementTotalExpense": "एकूण खर्च",
+  "statementNetCashflow": "निव्वळ कॅशफ्लो",
+  "statementSavingsRate": "बचत दर",
+  "statementAverageDailySpend": "सरासरी दैनिक खर्च",
+  "statementMedianAverageDebit": "मध्यक / सरासरी डेबिट",
+  "statementIncomeExpenseChartHint": "झूम करण्यासाठी पिंच, स्क्रोल व्हील किंवा + / − वापरा; अचूक तपशीलासाठी बारवर टॅप किंवा होव्हर करा",
+  "statementCashflowPeakLow": "उच्चांक {peak} • नीचांक {low}",
+  "@statementCashflowPeakLow": {
+    "placeholders": {
+      "peak": {
+        "type": "String"
+      },
+      "low": {
+        "type": "String"
+      }
+    }
+  },
+  "statementHistogramDistribution": "व्यवहार आकार वितरणाचे {count} गट • झूम करता येते",
+  "@statementHistogramDistribution": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementExportReady": "तुमचा सानुकूल स्वतंत्र कार्यकारी अहवाल (KPI ग्रिड, अंतर्दृष्टी, Y-अक्ष वेक्टर आलेख आणि मर्चंट तक्ते) तयार आहे:",
+  "statementSaveDialogTitle": "स्टेटमेंट विश्लेषण अहवाल जतन करा",
+  "statementIncomeLegend": "उत्पन्न",
+  "statementExpenseLegend": "खर्च",
+  "statementOutflowLegend": "बहिर्वाह",
+  "statementMarginLabel": "मार्जिन",
+  "statementCumulativeLabel": "संचयी",
+  "statementCategoryChartSummary": "स्लाइस झूम/स्क्रोल/टॅप करा • {count} श्रेणींमधील एकूण खर्च {total}",
+  "@statementCategoryChartSummary": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementCategorySelectionSummary": "{category}: {amount} ({percent}% • {count} व्यवहार • सरासरी {average})",
+  "@statementCategorySelectionSummary": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "average": {
+        "type": "String"
+      }
+    }
+  },
+  "statementAllLabel": "सर्व",
+  "autopayLoadError": "ऑटो-डेबिट आदेश लोड करता आले नाहीत: {error}",
+  "@autopayLoadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "autopayFormAddTitle": "ऑटो-डेबिट आदेश जोडा",
+  "autopayFormEditTitle": "ऑटो-डेबिट आदेश संपादित करा",
+  "autopayFormHint": "आवर्ती डेबिटपूर्वी आठवण मिळवा, जेणेकरून लिंक केलेल्या कार्ड किंवा खात्यात पुरेशी शिल्लक राहील.",
+  "autopayServiceName": "सेवा / आदेशाचे नाव",
+  "autopayServiceNameHint": "उदा. Netflix, SIP, Home WiFi, Credit Bill",
+  "autopayAmountCurrency": "रक्कम ({currency})",
+  "@autopayAmountCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "autopayBillingCycle": "बिलिंग चक्र",
+  "autopayWeekly": "साप्ताहिक",
+  "autopayMonthly": "मासिक",
+  "autopayQuarterly": "त्रैमासिक",
+  "autopayYearly": "वार्षिक",
+  "autopayNextDebitDate": "पुढील ऑटो-डेबिट तारीख",
+  "autopayLinkedAccountCard": "लिंक केलेले खाते / कार्ड",
+  "autopayPaymentMode": "पेमेंटचा प्रकार",
+  "autopayCardMethod": "कार्ड",
+  "autopayCashMethod": "रोख",
+  "autopayRemindBefore": "ऑटो-डेबिटपूर्वी आठवण द्या",
+  "autopayOneDayBefore": "1 दिवस आधी",
+  "autopayTwoDaysBefore": "2 दिवस आधी",
+  "autopayCustomDays": "सानुकूल दिवस",
+  "autopayCustomLeadTime": "अलर्ट किती दिवस आधी (दिवस)",
+  "autopayCustomDaysHint": "उदा. 3, 5, 7",
+  "autopayMandateValidation": "आदेशाचे नाव आणि सकारात्मक रक्कम टाका.",
+  "autopayDaysValidation": "अलर्ट 0 ते 60 दिवस आधी असणे आवश्यक आहे.",
+  "autopaySaveAlert": "ऑटो-डेबिट अलर्ट जतन करा",
+  "autopayUpdateMandate": "आदेश अपडेट करा",
+  "autopayDeleteError": "ऑटो-डेबिट हटवता आले नाही: {error}",
+  "@autopayDeleteError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "autopayUndoDeleted": "\"{name}\" हटवले",
+  "@autopayUndoDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "autopayActiveMandates": "सक्रिय आदेश",
+  "autopayScheduledTotal": "नियोजित एकूण",
+  "autopayDueAlertWindow": "अलर्ट कालावधीत देय",
+  "autopayMinimumBalanceReminders": "किमान शिल्लक राखण्याच्या आठवणी",
+  "autopayDueToday": "आज देय",
+  "autopayDueTomorrow": "उद्या देय",
+  "autopayPaused": "थांबवलेले",
+  "autopayInDays": "{days} दिवसांत",
+  "@autopayInDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "autopayOverdueDays": "{days} दिवस उशीर",
+  "@autopayOverdueDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "autopayAlertDaysBefore": "अलर्ट: {days} दिवस आधी",
+  "@autopayAlertDaysBefore": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "autopayAlertDaysBeforeSingular": "अलर्ट: 1 दिवस आधी",
+  "autopayNextDebitSummary": "{cycle} • पुढील डेबिट {date}",
+  "@autopayNextDebitSummary": {
+    "placeholders": {
+      "cycle": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "autopayAccountBalance": "{name} ({type} • शिल्लक {balance})",
+  "@autopayAccountBalance": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
+  "autopayActive": "सक्रिय",
+  "autopayNextCycle": "पुढील चक्र",
+  "autopayEdit": "संपादित करा",
+  "autopayDelete": "हटवा",
+  "autopayToday": "आज",
+  "autopayTomorrow": "उद्या",
+  "autopayInDaysLower": "{days} दिवसांत",
+  "@autopayInDaysLower": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "autopayAlertReminder": "• {name} ({amount}) चे डेबिट {when} होईल — {account} मध्ये किमान {required} ठेवा.",
+  "@autopayAlertReminder": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      },
+      "required": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "autopayShortBalanceWarning": " सध्याची शिल्लक {balance} आहे; {shortfall} कमी!",
+  "@autopayShortBalanceWarning": {
+    "placeholders": {
+      "balance": {
+        "type": "String"
+      },
+      "shortfall": {
+        "type": "String"
+      }
+    }
+  },
+  "autopayAddTooltip": "ऑटोपे जोडा",
+  "statementCreditType": "क्रेडिट",
+  "statementDebitType": "डेबिट",
+  "statementSpendLabel": "खर्च",
+  "statementDebitsLabel": "डेबिट्स",
+  "statementTransactionsLabel": "व्यवहार",
+  "feedbackBugReport": "त्रुटी अहवाल",
+  "feedbackFeatureRequest": "नवीन सुविधेची विनंती",
+  "feedbackUiUxSuggestion": "UI/UX सूचना",
+  "feedbackGeneralFeedback": "सामान्य अभिप्राय",
+  "feedbackSyncCategory": "सिंक",
+  "feedbackBalanceCategory": "शिल्लक",
+  "feedbackTransactionsCategory": "व्यवहार",
+  "feedbackInvestmentsCategory": "गुंतवणूक",
+  "feedbackBillsCategory": "बिले",
+  "feedbackAccountCategory": "खाते",
+  "feedbackOtherCategory": "इतर",
+  "feedbackTitle": "अभिप्राय आणि सुविधा विनंत्या",
+  "feedbackHelpSupport": "मदत आणि सहाय्य",
+  "feedbackTab": "अभिप्राय",
+  "feedbackHeading": "MyMoney अधिक चांगले करण्यात मदत करा",
+  "feedbackPrivacyHint": "तुमचा अभिप्राय फक्त विकास पथकासाठी आहे आणि सुरक्षितपणे जतन केला जातो.",
+  "feedbackTypeLabel": "अभिप्रायाचा प्रकार",
+  "feedbackOptionalRating": "ऐच्छिक रेटिंग",
+  "feedbackOneStar": "1 स्टार",
+  "feedbackStarCount": "{count} स्टार",
+  "@feedbackStarCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "feedbackClear": "पुसून टाका",
+  "feedbackTitleLabel": "शीर्षक",
+  "feedbackShortTitleValidation": "लहान आणि स्पष्ट शीर्षक टाका.",
+  "feedbackDetailsLabel": "तपशील",
+  "feedbackDetailsValidation": "कृपया किमान 10 अक्षरे लिहा.",
+  "feedbackAllowEmail": "ईमेलद्वारे पुढील संपर्कास परवानगी द्या",
+  "feedbackEmailIncludedHint": "तुमचा ईमेल या अभिप्रायासोबत खाजगीरीत्या जोडला जाईल.",
+  "feedbackEmailExcludedHint": "तुमच्या प्रोफाइलचा ईमेल समाविष्ट केला जाणार नाही.",
+  "feedbackContactEmail": "संपर्क ईमेल",
+  "feedbackEmailValidation": "वैध ईमेल पत्ता टाका.",
+  "feedbackEmailPromptValidation": "वैध संपर्क ईमेल टाका किंवा ईमेलद्वारे संपर्क बंद करा.",
+  "feedbackSubmitting": "सबमिट करत आहे…",
+  "feedbackSubmitButton": "अभिप्राय सबमिट करा",
+  "feedbackThankYouSnack": "धन्यवाद—तुमचा अभिप्राय सबमिट झाला.",
+  "feedbackMaxIssuePoints": "प्रत्येक तिकिटात जास्तीत जास्त {count} समस्या मुद्दे जोडता येतात.",
+  "@feedbackMaxIssuePoints": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "feedbackImageTooLarge": "{size} किंवा त्यापेक्षा लहान प्रतिमा निवडा.",
+  "@feedbackImageTooLarge": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackImageReadError": "निवडलेली प्रतिमा वाचता आली नाही.",
+  "feedbackImagePickerError": "प्रतिमा निवडकर्ता उघडता आला नाही.",
+  "feedbackNeedHelpHeading": "MyMoney मध्ये मदत हवी आहे?",
+  "feedbackSupportIntro": "तुमची समस्या थोडक्यात मुद्द्यांमध्ये लिहा. तिकीट सुरक्षितपणे जतन करून {email} कडे पाठवले जाईल.",
+  "@feedbackSupportIntro": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackIssueCategory": "समस्येची श्रेणी",
+  "feedbackShortSubject": "संक्षिप्त विषय",
+  "feedbackSubjectHint": "उदा., UPI हस्तांतरणानंतर शिल्लक जुळत नाही",
+  "feedbackSubjectValidation": "संक्षिप्त विषय टाका (किमान 3 अक्षरे).",
+  "feedbackIssueDetails": "समस्येचा तपशील (मुद्द्यांमध्ये)",
+  "feedbackAddPoint": "आणखी एक मुद्दा जोडा",
+  "feedbackFirstBulletHint": "काय घडले किंवा तुम्हाला काय अपेक्षित होते ते सांगा…",
+  "feedbackNextBulletHint": "आणखी तपशील किंवा समस्या पुन्हा दाखवण्याची पायरी जोडा…",
+  "feedbackIssuePointValidation": "किमान एक समस्या तपशीलाचा मुद्दा जोडा.",
+  "feedbackRemovePoint": "मुद्दा काढा",
+  "feedbackNoSecretDiagnostics": "डायग्नोस्टिक्स आपोआप जोडले (गुपित माहिती नाही)",
+  "feedbackLocalProfile": "स्थानिक प्रोफाइल",
+  "feedbackAccountVersionPlatform": "खाते: {account} • आवृत्ती: {version} • प्लॅटफॉर्म: {platform}",
+  "@feedbackAccountVersionPlatform": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "version": {
+        "type": "String"
+      },
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackSendingTicket": "तिकीट पाठवत आहे…",
+  "feedbackSendSupportQuery": "मदत व सहाय्य विनंती पाठवा",
+  "feedbackAttachScreenshot": "ऐच्छिक स्क्रीनशॉट जोडा (कमाल {size})",
+  "@feedbackAttachScreenshot": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackRemoveImage": "प्रतिमा काढा",
+  "feedbackSupportRequestLogged": "सहाय्य विनंती नोंदवली",
+  "feedbackReferenceId": "संदर्भ: {reference}",
+  "@feedbackReferenceId": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackOpenEmailApp": "ईमेल अॅप उघडा",
+  "feedbackCopyQuery": "विनंती कॉपी करा",
+  "feedbackDone": "पूर्ण",
+  "feedbackConfirmationThankYou": "MyMoney सुधारण्यात मदत केल्याबद्दल धन्यवाद.",
+  "feedbackConfirmationSent": "तुमचा अभिप्राय विकास पथकाकडे सुरक्षितपणे पाठवला आहे.",
+  "feedbackSupportReady": "सहाय्य विनंती {reference} तयार आहे.",
+  "@feedbackSupportReady": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackEmailAppUnavailable": "ईमेल अॅप उघडता आले नाही. विनंती कॉपी करा किंवा {email} वर ईमेल करा.",
+  "@feedbackEmailAppUnavailable": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackEmailDirect": "ईमेल अॅप उघडता आले नाही. थेट {email} वर ईमेल करा.",
+  "@feedbackEmailDirect": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackCopiedToClipboard": "सहाय्य तपशील क्लिपबोर्डवर कॉपी केले.",
+  "feedbackSupportEmailSent": "सहाय्य तिकीट {reference} जतन करून {email} वर ईमेल केले.",
+  "@feedbackSupportEmailSent": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      },
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackSupportSaved": "सहाय्य तिकीट {reference} जतन केले. अधिक मदतीसाठी {email} वर संपर्क करा.",
+  "@feedbackSupportSaved": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      },
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackSupportNeedsEmail": "तिकीट {reference} तुमच्या ईमेल अॅपद्वारे {email} वर पाठवण्यासाठी तयार आहे.",
+  "@feedbackSupportNeedsEmail": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      },
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "statementImportNoRead": "निवडलेली फाइल वाचता आली नाही.",
+  "statementNoTransactions": "कोणतेही व्यवहार आढळले नाहीत",
+  "statementNoValidRows": "{fileName} मध्ये वैध तारीख आणि रक्कम असलेल्या ओळी आढळल्या नाहीत.",
+  "@statementNoValidRows": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "statementImportFileTooLarge": "स्टेटमेंट फाइल 20 MB किंवा त्यापेक्षा लहान असावी.",
+  "statementImportError": "स्टेटमेंट आयात करता आले नाही. फाइल समर्थित PDF, Excel किंवा CSV स्टेटमेंट आहे का ते तपासून पुन्हा प्रयत्न करा.",
+  "statementChooseMode": "स्टेटमेंट मोड निवडा",
+  "statementImportStats": "{count} व्यवहार पार्स केले • जमा +₹{income} • खर्च −₹{expense}",
+  "@statementImportStats": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "income": {
+        "type": "String"
+      },
+      "expense": {
+        "type": "String"
+      }
+    }
+  },
+  "statementAutoFeedMode": "ऑटो फीड",
+  "statementAutoFeedModeDescription": "श्रेणी स्मार्ट-सॉर्ट करा, डुप्लिकेट तपासा, रोख / कार्ड / UPI निवडा आणि थेट MyMoney मध्ये आयात करा.",
+  "statementAnalyseMode": "विश्लेषण",
+  "statementAnalyseModeDescription": "स्मार्ट-सॉर्ट केलेल्या श्रेणी तपासा, चार्ट तयार करा आणि शिल्लक न बदलता PDF निर्यात करा.",
+  "statementDoNothingMode": "काहीही करू नका",
+  "statementDoNothingModeDescription": "व्यवहार आयात किंवा विश्लेषण न करता ही फाइल बंद करा.",
+  "statementReviewSmartCategories": "स्मार्ट श्रेणी तपासा",
+  "statementAutoSortedCount": "{count} ऑटो-सॉर्ट केले",
+  "@statementAutoSortedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementOtherCount": "{count} इतर",
+  "@statementOtherCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementShowOnlyOther": "फक्त 'इतर' दाखवा",
+  "statementAllCategoriesAssigned": "प्रत्येक व्यवहाराला विशिष्ट श्रेणी आहे!",
+  "statementTransactionsReadyForAnalysis": "{count} व्यवहार विश्लेषणासाठी तयार",
+  "@statementTransactionsReadyForAnalysis": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementContinueAnalyse": "विश्लेषण सुरू ठेवा",
+  "statementReviewImport": "स्टेटमेंट आयात तपासा",
+  "statementDefaultAccount": "डीफॉल्ट खाते:",
+  "statementParsedCount": "{count} पार्स केले",
+  "@statementParsedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementReviewOtherCount": "'इतर' तपासा ({count})",
+  "@statementReviewOtherCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementNewCount": "{count} नवीन",
+  "@statementNewCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementFlaggedDuplicatesCount": "{count} डुप्लिकेट चिन्हांकित",
+  "@statementFlaggedDuplicatesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementReplaceCount": "{count} बदला",
+  "@statementReplaceCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementSkippedCount": "{count} वगळले",
+  "@statementSkippedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementSkipAllDuplicates": "सर्व डुप्लिकेट वगळा",
+  "statementReplaceAllDuplicates": "सर्व डुप्लिकेट बदला",
+  "statementPossibleDuplicate": "संभाव्य डुप्लिकेट ({match}): \"{title}\" तारीख {date} रोजी (₹{amount})",
+  "@statementPossibleDuplicate": {
+    "placeholders": {
+      "match": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "statementExactDateMatch": "अचूक तारीख",
+  "statementOneDayMatch": "±1 दिवस जुळणी",
+  "statementSkip": "वगळा",
+  "statementImportAnyway": "तरीही आयात करा",
+  "statementReplaceExisting": "विद्यमान बदला",
+  "statementSelectedToApply": "लागू करण्यासाठी {count} निवडले",
+  "@statementSelectedToApply": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementNetBalanceEffect": "निव्वळ शिल्लक परिणाम: {amount}",
+  "@statementNetBalanceEffect": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "statementImportButton": "आयात ({count})",
+  "@statementImportButton": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementImportedSummary": "{inserted} नवीन व्यवहार आयात केले आणि {replaced} डुप्लिकेट बदलले.",
+  "@statementImportedSummary": {
+    "placeholders": {
+      "inserted": {
+        "type": "int"
+      },
+      "replaced": {
+        "type": "int"
+      }
+    }
+  },
+  "statementImportRolledBack": "आयात अयशस्वी झाले आणि बदल मागे घेतले: {error}",
+  "@statementImportRolledBack": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "statementEditTransactionTitle": "व्यवहाराचे शीर्षक संपादित करा",
+  "statementTitleMerchant": "शीर्षक / मर्चंट",
+  "statementCategoryFood": "खाद्यपदार्थ",
+  "statementCategoryGroceries": "किराणा",
+  "statementCategoryTravel": "प्रवास",
+  "statementCategoryFuel": "इंधन",
+  "statementCategoryShopping": "खरेदी",
+  "statementCategoryBills": "बिले",
+  "statementCategorySubscriptions": "सबस्क्रिप्शन्स",
+  "statementCategoryEntertainment": "मनोरंजन",
+  "statementCategoryHealth": "आरोग्य",
+  "statementCategoryEducation": "शिक्षण",
+  "statementCategoryInvestment": "गुंतवणूक",
+  "statementCategorySalary": "पगार",
+  "statementCategoryRefund": "परतावा",
+  "statementCategoryWork": "काम",
+  "statementCategoryTransfer": "हस्तांतरण",
+  "statementCategoryPersonal": "वैयक्तिक",
+  "statementCategoryOther": "इतर",
+  "statementOk": "ठीक आहे",
+  "marketSelectedOhlcSummary": "{date} • O ₹{open} H ₹{high} L ₹{low} C ₹{close}{volume}",
+  "@marketSelectedOhlcSummary": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "open": {
+        "type": "String"
+      },
+      "high": {
+        "type": "String"
+      },
+      "low": {
+        "type": "String"
+      },
+      "close": {
+        "type": "String"
+      },
+      "volume": {
+        "type": "String"
+      }
+    }
+  },
+  "marketSelectedPriceSummary": "{date} • ₹{price} / {unit}",
+  "@marketSelectedPriceSummary": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "marketVolume": " • व्हॉल्यूम {volume}",
+  "@marketVolume": {
+    "placeholders": {
+      "volume": {
+        "type": "String"
+      }
+    }
+  },
+  "marketUnitGram": "ग्रॅम",
+  "marketUnitKilogram": "कि.ग्रॅ.",
+  "marketUnitShare": "शेअर",
+  "marketUnit": "एकक",
+  "marketNoCopperSource": "तांब्याचा बेंचमार्क स्रोत उपलब्ध नाही",
+  "marketCustomize": "सानुकूलित करा",
+  "marketLastCandles": "शेवटचे {count}",
+  "@marketLastCandles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "marketIndicators": "इंडिकेटर्स",
+  "marketIndicatorsCount": "इंडिकेटर्स ({count})",
+  "@marketIndicatorsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "marketAssetGold": "सोने (IBJA)",
+  "marketAssetSilver": "चांदी (IBJA)",
+  "marketAssetCopper": "भौतिक तांबे (LME)",
+  "marketAssetEtfs": "ETF (Groww लाईव्ह)",
+  "marketAssetStocks": "कस्टम स्टॉक्स (Groww लाईव्ह)",
+  "marketLoadingHistorical": "मोफत डेटा स्रोतांमधून ऐतिहासिक दर लोड होत आहेत…",
+  "marketNoSavedHistory": "या कालावधीसाठी {asset} चा जतन केलेला इतिहास उपलब्ध नाही.",
+  "@marketNoSavedHistory": {
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      }
+    }
+  },
+  "marketFeedUnavailable": "फीड उपलब्ध नाही आणि कोणत्याही जतन केलेल्या नोंदी आढळल्या नाहीत. {error}",
+  "@marketFeedUnavailable": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "marketNotEnoughGoldPurity": "सोन्याच्या शुद्धतेचा पुरेसा संरेखित डेटा उपलब्ध नाही.",
+  "marketPurityIndex": "शुद्धता निर्देशांक ({index})",
+  "@marketPurityIndex": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "marketDatedPriceHistory": "तारखेनुसार दर इतिहास ({count} नोंदी)",
+  "@marketDatedPriceHistory": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "investmentSearchRates": "Market Watch मध्ये \"{query}\" दर आणि आलेख शोधा",
+  "@investmentSearchRates": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentMatchingHoldings": "{total} पैकी {matching} जुळणारे",
+  "@investmentMatchingHoldings": {
+    "placeholders": {
+      "matching": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "investmentPortfolioEmpty": "तुमचा पोर्टफोलिओ रिकामा आहे",
+  "investmentNoMatchingHoldings": "जुळणारी होल्डिंग नाही",
+  "investmentAddFirst": "खरेदी बटण वापरून तुमची पहिली गुंतवणूक जोडा.",
+  "investmentTryAnotherSearch": "दुसरा शोध शब्द वापरा किंवा Market Watch तपासा.",
+  "investmentActivityTitle": "गुंतवणूक क्रियाकलाप",
+  "investmentEntriesCount": "{count} नोंदी",
+  "@investmentEntriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "investmentMatchingCount": "{count} जुळणारे",
+  "@investmentMatchingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "investmentNoActivity": "अद्याप गुंतवणूक क्रियाकलाप नाही",
+  "investmentNoMatchingActivity": "जुळणारा गुंतवणूक क्रियाकलाप नाही",
+  "investmentPurchasesAndSales": "तुमच्या खरेदी आणि विक्री येथे दिसतील.",
+  "investmentClearOrAdjustSearch": "शोध पुसा किंवा शोध शब्द बदला.",
+  "investmentValuationDisclaimer": "समर्थित मालमत्तांचे सध्याचे मूल्य आणि अवास्तविक नफा/तोटा नवीनतम जतन केलेल्या विक्री दरावर आधारित आहे. मूल्ये सूचक आहेत आणि दराच्या ताजेपणावर अवलंबून आहेत; दर स्रोत जोडेपर्यंत असमर्थित मालमत्तांचे मूल्य दिसणार नाही.",
+  "investmentMarketCardTitle": "तुमच्या गुंतवलेल्या मालमत्ता • बाजार दर",
+  "investmentMarketCardDescription": "फक्त सक्रिय होल्डिंगमधील मालमत्तांचे दर दाखवले जातात. भारतातील सूचक दर प्रति ग्रॅम आहेत आणि शहरानुसार बदलत नाहीत.",
+  "investmentFreshQuote": "नवीन दर",
+  "investmentDelayedQuote": "विलंबित दर",
+  "investmentSavedStaleQuote": "जतन केलेला दर • जुना",
+  "investmentPriceUnavailable": "दर उपलब्ध नाही",
+  "investmentBuyUnit": "खरेदी / {unit}",
+  "@investmentBuyUnit": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentSellUnit": "विक्री / {unit}",
+  "@investmentSellUnit": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentSourceUpdated": "स्रोत: {source} • अपडेट: {date}",
+  "@investmentSourceUpdated": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentNoSavedQuote": "अद्याप बाजार दर जतन केलेला नाही. नवीनतम उपलब्ध दर पाहण्यासाठी Market Watch उघडा.",
+  "investmentPortfolioSubtitle": "होल्डिंग्स, म्युच्युअल फंड / CAS आणि XIRR (एकूण शिल्लकीपासून वेगळे).",
+  "investmentMarketWatchSubtitle": "सध्याचे दर आणि 24 तासांतील बदल — साधे कोट्स.",
+  "investmentAnalyticalGraphsSubtitle": "ऐतिहासिक दर आलेख, ट्रेंड ग्राफ आणि तुलनात्मक दृश्ये.",
+  "investmentGoldAssetType": "सोने",
+  "investmentSilverAssetType": "चांदी",
+  "investmentBuyLabel": "खरेदी",
+  "investmentSellLabel": "विक्री",
+  "investmentCurrentLabel": "सध्याचे",
+  "investmentInvestedLabel": "गुंतवलेले",
+  "investmentUnvaluedLabel": "मूल्यांकन नाही",
+  "investmentGainLossLabel": "नफा / तोटा",
+  "investmentUndoDeleted": "\"{asset}\" हटवले",
+  "@investmentUndoDeleted": {
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentStocksAssetType": "स्टॉक्स",
+  "investmentMutualFundsAssetType": "म्युच्युअल फंड",
+  "investmentOtherAssetType": "इतर",
+  "investmentBuyFormTitle": "गुंतवणूक खरेदी करा",
+  "investmentSellFormTitle": "गुंतवणूक विक्री करा",
+  "investmentStockNameHint": "उदा. Reliance Industries, Tata Motors",
+  "investmentFundNameHint": "उदा. Parag Parikh Flexi Cap, SBI Nifty 50",
+  "investmentOtherNameHint": "उदा. NIFTYBEES ETF, Fixed Deposit, PPF",
+  "investmentMetalNameHint": "उदा. 24K सोने, शुद्ध चांदी",
+  "investmentFundCodeHint": "उदा. 122639 किंवा वर फंडचे नाव शोधा",
+  "investmentSymbolHint": "उदा. RELIANCE, NIFTYBEES",
+  "investmentEnterAssetName": "मालमत्तेचे नाव टाका",
+  "investmentFetchRate": "दर मिळवा",
+  "investmentAmfiSchemeCode": "AMFI योजना कोड: {code}",
+  "@investmentAmfiSchemeCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentAvailableQuantity": "उपलब्ध: {quantity} {unit}",
+  "@investmentAvailableQuantity": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentEnterTotalInvested": "एकूण गुंतवलेली ₹ रक्कम थेट टाका",
+  "investmentAmountBasedEntry": "रक्कम-आधारित नोंद: एकूण गुंतवलेली ₹ रक्कम टाका. दर डीफॉल्टने ₹1 आहे.",
+  "investmentValidInvestedAmount": "वैध गुंतवणूक रक्कम टाका",
+  "investmentValidQuantity": "वैध प्रमाण टाका",
+  "investmentSilverBenchmark": "चांदीचा बेंचमार्क: 999 शुद्धता (प्रति ग्रॅम).",
+  "investmentAmountUnit": "रक्कम (₹ गुंतवणूक)",
+  "investmentSavedSideQuote": "जतन केलेला {side} दर • {date} • {source}.",
+  "@investmentSavedSideQuote": {
+    "placeholders": {
+      "side": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentLiveSideQuoteNoDate": "लाईव्ह {side} दर • {source}.",
+  "@investmentLiveSideQuoteNoDate": {
+    "placeholders": {
+      "side": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentLiveSideQuote": "लाईव्ह {side} दर • {date} • {source} • {status}.",
+  "@investmentLiveSideQuote": {
+    "placeholders": {
+      "side": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentMarketClosedRate": "{requested} रोजी बाजार बंद होता; नवीनतम प्रकाशित IBJA {purity} दर ({date} • {source}) वापरत आहोत.",
+  "@investmentMarketClosedRate": {
+    "placeholders": {
+      "requested": {
+        "type": "String"
+      },
+      "purity": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentAutoFetchedBenchmark": "IBJA {purity} दर आपोआप मिळवला • {date} • {source}.",
+  "@investmentAutoFetchedBenchmark": {
+    "placeholders": {
+      "purity": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentNoIbjaNearby": "{date} जवळ IBJA दर प्रकाशित झाला नाही. प्रत्यक्ष व्यवहाराचा दर स्वतः टाका.",
+  "@investmentNoIbjaNearby": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentRateLookupUnavailable": "दर आपोआप मिळवता आला नाही. व्यवहाराचा दर स्वतः टाका. ({error})",
+  "@investmentRateLookupUnavailable": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentFetchingHistoricalRate": "{date} साठी {side} दर मिळवत आहे…",
+  "@investmentFetchingHistoricalRate": {
+    "placeholders": {
+      "side": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentFetchingGrowwRate": "{date} रोजी \"{symbol}\" चा Groww दर मिळवत आहे…",
+  "@investmentFetchingGrowwRate": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentNoStockCloseNearby": "{date} जवळ \"{symbol}\" चा बंद दर सापडला नाही. दर स्वतः टाका.",
+  "@investmentNoStockCloseNearby": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentEnterStockOrName": "तारखेनुसार दर मिळवण्यासाठी स्टॉक चिन्ह किंवा नाव (उदा. RELIANCE, TCS, Tata Motors) टाका.",
+  "investmentMarketClosedStockRate": "{requested} रोजी बाजार बंद होता; नवीनतम ट्रेडिंग बंद दर ({date} • {source}) वापरत आहोत.",
+  "@investmentMarketClosedStockRate": {
+    "placeholders": {
+      "requested": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentAutoFetchedStockRate": "{symbol} चा दर आपोआप मिळवला • {date} • {source}.",
+  "@investmentAutoFetchedStockRate": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentStockFetchError": "\"{symbol}\" चा स्टॉक दर मिळवता आला नाही: {error}",
+  "@investmentStockFetchError": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentFetchingAmfiNav": "{date} रोजी \"{fund}\" चा AMFI NAV मिळवत आहे…",
+  "@investmentFetchingAmfiNav": {
+    "placeholders": {
+      "fund": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentNoNavNearby": "{date} जवळ \"{fund}\" चा NAV सापडला नाही. NAV टाका किंवा एकक Amt. निवडा.",
+  "@investmentNoNavNearby": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "fund": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentSearchMutualFundOrCode": "तारखेनुसार NAV मिळवण्यासाठी म्युच्युअल फंड योजना नाव किंवा AMFI कोड शोधा.",
+  "investmentMarketClosedNav": "{requested} रोजी NAV प्रकाशित झाला नाही; नवीनतम NAV ({date} • {source}) वापरत आहोत.",
+  "@investmentMarketClosedNav": {
+    "placeholders": {
+      "requested": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentAutoFetchedNav": "AMFI NAV आपोआप मिळवला • {date} • {source}.",
+  "@investmentAutoFetchedNav": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "investmentFundNavError": "म्युच्युअल फंड NAV मिळवता आला नाही: {error}",
+  "@investmentFundNavError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "searchAccountBalance": "खात्यातील शिल्लक: {currency}{balance}",
+  "@searchAccountBalance": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
+  "searchHoldingDetails": "होल्डिंग ({assetType}) • प्रमाण {quantity} • गुंतवणूक {currency}{amount}",
+  "@searchHoldingDetails": {
+    "placeholders": {
+      "assetType": {
+        "type": "String"
+      },
+      "quantity": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "marketCopperFetchError": "कॉपर LME: {error}",
+  "@marketCopperFetchError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "marketHistogramFrequencyCount": "{count} बार",
+  "@marketHistogramFrequencyCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "marketRemovedStockWatchlist": "वॉचलिस्टमधून {symbol} काढले",
+  "@marketRemovedStockWatchlist": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionSaveTransaction": "व्यवहार जतन करा",
+  "transactionSaving": "जतन करत आहे…",
+  "transactionAccountChoice": "{name} ({type} • {currency}{balance})",
+  "@transactionAccountChoice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      },
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionAccountBalance": "{name} ({currency}{balance})",
+  "@transactionAccountBalance": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      },
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionBankType": "बँक",
+  "statementNoTransactionsSelected": "आयात करण्यासाठी कोणताही व्यवहार निवडलेला नाही.",
+  "transactionChooseDifferentAccounts": "हस्तांतरणासाठी दोन वेगवेगळी खाती किंवा कार्ड निवडा.",
+  "transactionAddTitle": "व्यवहार जोडा",
+  "transactionScanBill": "बिल स्कॅन करा",
+  "transactionExpenseMode": "खर्च",
+  "transactionIncomeMode": "उत्पन्न",
+  "transactionTransferMode": "हस्तांतरण",
+  "transactionEmergencyMode": "आपत्कालीन",
+  "transactionTransferDisclaimer": "रोख, कार्ड आणि बँक/UPI खात्यांमध्ये पैसे हलवा; एकूण शिल्लक, उत्पन्न किंवा खर्चावर परिणाम होणार नाही.",
+  "transactionTwoAccountsRequired": "हस्तांतरण नोंदवण्यासाठी किमान दोन खाती किंवा कार्ड तयार करा.",
+  "emergencyConfirmPayment": "आपत्कालीन पेमेंटची पुष्टी करा",
+  "emergencyConfirmUpdate": "आपत्कालीन बदलाची पुष्टी करा",
+  "emergencyUpdateAction": "अपडेट करा",
+  "emergencyConfirmAndSave": "पुष्टी करा आणि जतन करा",
+  "emergencyConfirmAndUpdate": "पुष्टी करा आणि अपडेट करा",
+  "emergencySaveAction": "आपत्कालीन पेमेंट जतन करा",
+  "emergencySavingStatus": "जतन करत आहे…",
+  "emergencyUpdatingStatus": "अपडेट करत आहे…",
+  "emergencyAddTitle": "आपत्कालीन पेमेंट जोडा",
+  "emergencyEditTitle": "आपत्कालीन पेमेंट संपादित करा",
+  "emergencyDescription": "निवडलेल्या खात्यातून रक्कम वजा होईल, कारण आवश्यक आहे आणि सामान्य बजेट खर्चात धरली जाणार नाही.",
+  "emergencyValidation": "वर्णन, वैध रक्कम आणि आपत्कालीन कारण टाका.",
+  "transferBetweenAccountsTitle": "खात्यांमध्ये हस्तांतरण",
+  "transferDescription": "रोख, कार्ड आणि बँक/UPI खात्यांमध्ये पैसे हलवा; एकूण शिल्लक बदलणार नाही किंवा खर्च वाढणार नाही.",
+  "transferNoteHintExample": "उदा. ATM मधून पैसे काढणे, UPI टॉप-अप",
+  "transferInProgress": "हस्तांतरण सुरू आहे...",
+  "transferConfirm": "हस्तांतरणाची पुष्टी करा",
+  "refundUpdatedRate": "संदर्भ दर अपडेट झाला: {rate}% वार्षिक ({source})",
+  "@refundUpdatedRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "refundUsingRateFallback": "सार्वजनिक स्रोत उपलब्ध नाहीत; {rate}% वार्षिक ({source}) वापरत आहोत",
+  "@refundUsingRateFallback": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "refundExpectedAmountCurrency": "अपेक्षित परतावा ({currency})",
+  "@refundExpectedAmountCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "refundActualReceivedCurrency": "प्रत्यक्ष मिळालेले ({currency})",
+  "@refundActualReceivedCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "refundAccountOption": "{name} ({type})",
+  "@refundAccountOption": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "refundEtaDate": "अंदाजित तारीख: {date}",
+  "@refundEtaDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "refundDefaultEtaDays": "डीफॉल्ट अंदाज: {days} दिवस",
+  "@refundDefaultEtaDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "refundOverdueCount": "{count} मुदत संपलेले",
+  "@refundOverdueCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "refundNoDuplicatesMonth": "{month} मध्ये कोणतीही डुप्लिकेट कपात नोंदलेली नाही. समान UTR असलेले PhonePe/GPay आणि बँक SMS अलर्ट आपोआप एकत्र होतात; प्रत्यक्ष दुहेरी कपात येथे दिसेल.",
+  "@refundNoDuplicatesMonth": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "refundDuplicateEvents": "डुप्लिकेट घटना",
+  "refundExtraChargeCount": "{count} अतिरिक्त शुल्क",
+  "@refundExtraChargeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "refundExtraDeducted": "अतिरिक्त कपात",
+  "refundThisMonth": "या महिन्यात",
+  "refundRefundReceived": "परतावा मिळाला",
+  "refundSettledCount": "{count} निकाली काढले",
+  "@refundSettledCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "refundPendingRefund": "प्रलंबित परतावा",
+  "refundPendingCountEta": "{count} प्रलंबित • {eta}",
+  "@refundPendingCountEta": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "eta": {
+        "type": "String"
+      }
+    }
+  },
+  "refundReferenceRate": "संदर्भ व्याज दर: {rate}% वार्षिक",
+  "@refundReferenceRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "refundDefaultBenchmarkAsOf": "सूचक डीफॉल्ट दर (6.00% वार्षिक, बदलता येतो) • तारीख {date}",
+  "@refundDefaultBenchmarkAsOf": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "refundSourceAsOf": "{source} • तारीख {date}",
+  "@refundSourceAsOf": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "refundStatusExpectedBy": "{date} पर्यंत अपेक्षित ({days} दिवस उशीर)",
+  "@refundStatusExpectedBy": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "refundExpectedEta": "अपेक्षित वेळ: {date}",
+  "@refundExpectedEta": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "refundUtr": "UTR: {reference}",
+  "@refundUtr": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
+  "refundDaysBlocked": "{days} दिवस",
+  "@refundDaysBlocked": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "refundInterestAtRate": "अंदाजे व्याज ({rate}%)",
+  "@refundInterestAtRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "refundRateExplanation": "पैसे अडवले असताना संधीवरील व्याजाचा अंदाज घेण्यासाठीच वापरले जाते. फक्त माहितीसाठी.",
+  "refundReceivedStatus": "मिळाले",
+  "refundPendingStatus": "प्रलंबित",
+  "refundRecoveredDuplicate": "डुप्लिकेट शुल्क परत मिळाले",
+  "refundNoEntriesTitle": "अद्याप परताव्याच्या नोंदी नाहीत",
+  "refundNoEntriesDescription": "अडकलेले दिवस आणि व्याज परिणाम ट्रॅक करण्यासाठी बँकेची दुहेरी कपात, रद्द ऑनलाइन ऑर्डर किंवा विलंबित सेटलमेंट नोंदवा.",
+  "refundDaysBlockedLabel": "अडकलेले दिवस",
+  "refundBlockedDateLabel": "अडकण्याची तारीख",
+  "refundExpectedRefundLabel": "अपेक्षित परतावा",
+  "refundFinalExpectedLabel": "अंतिम अपेक्षित रक्कम",
+  "refundReceivedDateLabel": "मिळाल्याची तारीख",
+  "refundActualReceivedLabel": "प्रत्यक्ष मिळालेले",
+  "refundDifferenceLabel": "फरक",
+  "refundRateBasis": "दराचा आधार: {source}",
+  "@refundRateBasis": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "refundNote": "टीप: {note}",
+  "@refundNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "marketChartsLiveCandlesTitle": "मार्केट चार्ट आणि लाईव्ह कँडल्स",
+  "marketVisibleGraphSeries": "दिसणारे आलेख आणि मालिका",
+  "marketLiveBadge": "लाईव्ह",
+  "marketDailyBenchmarkHint": "दैनिक बेंचमार्क फीड रोजचा सेटलमेंट दर देतो (इंट्राडे O/H/L नाही).",
+  "marketOpenGoldLiveCandles": "1D लाईव्ह कँडल्स उघडा (GOLDBEES.NS)",
+  "marketOpenSilverLiveCandles": "1D लाईव्ह कँडल्स उघडा (SILVERBEES.NS)",
+  "marketOhlLabel": "O / H",
+  "marketLcLabel": "L / C",
+  "marketPriceLabel": "दर",
+  "refundTotalExpected": "एकूण अपेक्षित परतावा",
+  "refundTotalTimeBlocked": "एकूण अडकलेले दिवस",
+  "refundTotalReceived": "एकूण मिळालेला परतावा",
+  "refundTotalEstimatedInterest": "एकूण अंदाजे व्याज",
+  "refundNetDifference": "निव्वळ फरक",
+  "refundPendingSettled": "{pending} प्रलंबित • {received} निकाली",
+  "@refundPendingSettled": {
+    "placeholders": {
+      "pending": {
+        "type": "int"
+      },
+      "received": {
+        "type": "int"
+      }
+    }
+  },
+  "refundAcrossTrackerEntries": "{count} ट्रॅकर नोंदींमध्ये",
+  "@refundAcrossTrackerEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "refundInformationalUnlessLogged": "नोंदवल्याशिवाय फक्त माहितीसाठी",
+  "refundInstitutionOpportunityCost": "संस्थेचा संधी खर्च",
+  "refundActualVsExpectedInterest": "प्रत्यक्ष विरुद्ध अपेक्षित + व्याज",
+  "authCloseAccountForm": "खाते फॉर्म बंद करा",
+  "authCreateAnotherAccount": "आणखी एक खाते तयार करा",
+  "authAddExistingAccount": "विद्यमान खाते जोडा",
+  "widgetThemeEmerald": "एमराल्ड",
+  "widgetThemeMidnight": "मिडनाइट",
+  "widgetThemeMinimalWhite": "मिनिमल व्हाइट",
+  "widgetThemeAmber": "अंबर",
+  "widgetThemeOcean": "ओशन",
+  "widgetPresetEmeraldAurora": "एमराल्ड ऑरोरा",
+  "widgetPresetSunsetMesh": "सनसेट मेश",
+  "widgetPresetMinimalSlate": "मिनिमल स्लेट",
+  "widgetPresetNightHorizon": "नाइट होरायझन",
+  "couldNotRefreshWidgets": "विजेट रिफ्रेश करता आले नाहीत: {error}",
+  "@couldNotRefreshWidgets": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "widgetDirectPinUnsupported": "तुमचा लाँचर थेट विजेट पिन करण्यास समर्थन देत नाही. होम स्क्रीनवर दीर्घकाळ दाबा आणि विजेट्समध्ये MyMoney निवडा.",
+  "confirmWidgetPinPrompt": "तुमच्या Android होम स्क्रीनवरील विजेट पिन करण्याच्या सूचनेची पुष्टी करा.",
+  "couldNotOpenWidgetPinPrompt": "विजेट पिन करण्याची सूचना उघडता आली नाही. लाँचरच्या विजेट पिकरमधून MyMoney जोडा.",
+  "widgetPinFailed": "विजेट पिन करता आले नाही: {error}",
+  "@widgetPinFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "iosWidgetGuideStepOne": "iOS होम स्क्रीनवरील रिकाम्या जागेवर आयकॉन्स हलवेपर्यंत दीर्घकाळ दाबा.",
+  "iosWidgetGuideStepTwo": "Edit (किंवा वरच्या डावीकडील +) वर टॅप करा, नंतर Add Widget निवडा.",
+  "iosWidgetGuideStepThree": "MyMoney शोधा, हवा तो विजेट आकार निवडा आणि Add Widget वर टॅप करा.",
+  "macWidgetGuideTitle": "macOS मेनू बार आणि विजेट्स",
+  "macWidgetGuideStepOne": "तत्काळ शिल्लक आणि क्विक-अॅक्शनसाठी macOS मेनू बारमधील MyMoney M आयकॉन शोधा.",
+  "macWidgetGuideStepTwo": "डेस्कटॉप विजेट्स पिन करण्यासाठी डेस्कटॉपवर राइट-क्लिक करा, Edit Widgets निवडा आणि MyMoney शोधा.",
+  "windowsWidgetGuideTitle": "Windows ट्रे क्विक अॅक्सेस",
+  "windowsWidgetGuideStepOne": "Windows System Tray मध्ये (घड्याळाजवळ) MyMoney M आयकॉन शोधा.",
+  "windowsWidgetGuideStepTwo": "खर्च, उत्पन्न, मार्केट किंवा कॅल्क्युलेटर उघडण्यासाठी ट्रे आयकॉनवर राइट-क्लिक करा.",
+  "pinWidgetToHomeScreen": "होम स्क्रीनवर विजेट पिन करा",
+  "quickAccessDesktopWidgets": "क्विक अॅक्सेस आणि डेस्कटॉप विजेट्स",
+  "androidWidgetCardDescription": "MyMoney विजेट निवडा आणि ते थेट Android होम स्क्रीनवर पिन करा.",
+  "iosWidgetCardDescription": "iOS होम स्क्रीनवर MyMoney विजेट ठेवण्यासाठी आणि डेटा लगेच सिंक करण्यासाठी 3 पायऱ्या अनुसरा.",
+  "desktopWidgetCardDescription": "मेनू बार किंवा System Tray मधून MyMoney शिल्लक आणि क्विक-अॅक्शन सहज वापरा.",
+  "addToHomeScreen": "होम स्क्रीनवर जोडा",
+  "showSetupGuide": "सेटअप मार्गदर्शक दाखवा",
+  "widgetNotSyncedYet": "अद्याप सिंक झालेले नाही",
+  "showBalanceLabel": "शिल्लक दाखवा",
+  "hideBalanceLabel": "शिल्लक लपवा",
+  "widgetSyncedAt": "{date} रोजी {time} वाजता",
+  "@widgetSyncedAt": {
+    "placeholders": {
+      "date": { "type": "String" },
+      "time": { "type": "String" }
+    }
+  },
+  "syncingLabel": "सिंक होत आहे…",
+  "refreshLabel": "रिफ्रेश",
+  "transferLabel": "ट्रान्सफर",
+  "marketsLabel": "मार्केट्स",
+  "analyticsLabel": "विश्लेषण",
+  "calculatorLabel": "कॅल्क्युलेटर",
+  "savingsLabel": "बचत",
+  "expenseAbbreviation": "− खर्च",
+  "incomeAbbreviation": "+ उत्पन्न",
+  "calculatorAbbreviation": "गणना",
+  "widgetPlatformAvailability": "• Android: 4 होम स्क्रीन विजेट्स (क्विक बॅलन्स, मासिक सारांश, मार्केट दर, अलीकडील व्यवहार).\n• iOS आणि macOS: होम स्क्रीन व डेस्कटॉप विजेट्स नवीनतम शिल्लक आणि थीमसह आपोआप सिंक होतात.\n• Windows: शिल्लक, उत्पन्न/खर्च जोडणे, मार्केट्स आणि कॅल्क्युलेटरसाठी System Tray क्विक-अॅक्सेस मेनू.",
+  "settingsSavedCloudSyncUnavailable": "या डिव्हाइसवर जतन केले; क्लाउड सेटिंग्ज सिंक सध्या उपलब्ध नाही.",
+  "notSetLabel": "सेट केलेले नाही",
+  "phoneVerified": "फोनची पडताळणी झाली",
+  "verifyPhone": "फोनची पडताळणी करा",
+  "linkPhone": "फोन लिंक करा",
+  "emailVerified": "ईमेलची पडताळणी झाली",
+  "verifyEmail": "ईमेलची पडताळणी करा",
+  "dateOfBirthLabel": "जन्मतारीख",
+  "accountAgeYears": "{age, plural, one{{age} वर्ष} other{{age} वर्षे}}",
+  "@accountAgeYears": {
+    "placeholders": {
+      "age": { "type": "int" }
+    }
+  },
+  "phoneNumberOptional": "फोन नंबर (पर्यायी)",
+  "notLinkedLabel": "लिंक केलेले नाही",
+  "checkingSecuritySettings": "सुरक्षा सेटिंग्ज तपासत आहे…",
+  "optionalTwoFactorAuthentication": "पर्यायी द्वि-घटक प्रमाणीकरण",
+  "authenticatorAppEnabledDescription": "सुरू · तुमचे ऑथेंटिकेटर अॅप हे खाते सुरक्षित ठेवते",
+  "appLockEnabledDescription": "अॅप उघडताना आणि पुन्हा सुरू करताना बायोमेट्रिक किंवा डिव्हाइस लॉकने सुरक्षित",
+  "appLockEnableDescription": "फिंगरप्रिंट, Face ID, Touch ID किंवा डिव्हाइस लॉक आवश्यक करा",
+  "appLockSupportedDescription": "स्क्रीन लॉक असलेल्या Android आणि macOS डिव्हाइसवर समर्थित",
+  "cloudSyncDisabledByAdminDescription": "अॅडमिनने Cloud Sync बंद केले आहे. तुमचा डेटा या डिव्हाइसवर जतन राहतो.",
+  "cloudSyncLocalStandby": "या डिव्हाइसवर स्थानिकरीत्या जतन · क्लाउड सिंक सज्ज",
+  "verifyEmailForCloudSync": "macOS, Android आणि Web वर सिंक करण्यासाठी वरील ईमेलची पडताळणी करा",
+  "cloudChangesReadyToSync": "{count, plural, one{{count} बदल डिव्हाइसेसवर सिंकसाठी सज्ज} other{{count} बदल डिव्हाइसेसवर सिंकसाठी सज्ज}}",
+  "@cloudChangesReadyToSync": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "cloudSyncReadyAcrossDevices": "macOS, Android आणि Web वर सिंकसाठी सज्ज",
+  "cloudSyncComplete": "क्लाउड सिंक पूर्ण झाले",
+  "disabledByAdminLabel": "अॅडमिनने बंद केले",
+  "syncNowLabel": "आता सिंक करा",
+  "helpLegalUpper": "मदत आणि कायदेशीर",
+  "logOutSubtitle": "डिस्कवरील खाते व्हॉल्ट सुरक्षित ठेवून साइन आउट करा",
+  "ageAutoCalculatedFromDob": "जन्मतारखेवरून आपोआप मोजले",
+  "setDateOfBirth": "जन्मतारीख सेट करा",
+  "phoneNumberWithCountry": "फोन नंबर (पर्यायी, {countryCode})",
+  "@phoneNumberWithCountry": {
+    "placeholders": {
+      "countryCode": { "type": "String" }
+    }
+  },
+  "couldNotSaveProfile": "प्रोफाइल जतन करता आले नाही: {error}",
+  "@couldNotSaveProfile": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "marketDateAtTime": "{date}, {time} वाजता",
+  "@marketDateAtTime": {
+    "placeholders": {
+      "date": { "type": "String" },
+      "time": { "type": "String" }
+    }
+  },
+  "marketYahooCopperSource": "Yahoo Finance HG=F कॉपर फ्युचर्स",
+  "marketWestmetallCopperSource": "Westmetall LME कॉपर कॅश",
+  "indicatorSmaDescription": "20-कालावधी साधी मूव्हिंग अॅव्हरेज",
+  "indicatorEmaFastDescription": "9-कालावधी एक्स्पोनेन्शियल मूव्हिंग अॅव्हरेज (जलद कल)",
+  "indicatorEmaMediumDescription": "20-कालावधी एक्स्पोनेन्शियल मूव्हिंग अॅव्हरेज (मध्यम कल)",
+  "indicatorBollingerDescription": "बॉलिंजर बँड्स (20 SMA ± 2σ अस्थिरता मर्यादा)",
+  "indicatorVwapDescription": "व्हॉल्यूम-वेटेड सरासरी किंमत",
+  "indicatorRsiDescription": "रिलेटिव्ह स्ट्रेंथ इंडेक्स (14) मोमेंटम ऑसिलेटर",
+  "indicatorMacdDescription": "मूव्हिंग अॅव्हरेज कन्व्हर्जन्स डायव्हर्जन्स (12, 26, 9)",
+  "marketLowLabel": "किमान",
+  "marketHighLabel": "कमाल",
+  "marketAverageLabel": "सरासरी",
+  "marketChangeLabel": "बदल",
+  "marketRecordsLabel": "नोंदी",
+  "marketAverageChartHint": "हिरवा ≥ सरासरी • लाल < सरासरी • झूमसाठी पिंच किंवा व्हील करा",
+  "marketIntradayMovementTitle": "इंट्राडे / टप्प्यांतील टक्केवारी बदल",
+  "marketDailyMovementTitle": "दैनिक टक्केवारी बदल",
+  "marketMovementSummary": "सरासरी {average} • सर्वोत्तम {best} • सर्वात कमी {worst}",
+  "@marketMovementSummary": {
+    "placeholders": {
+      "average": { "type": "String" },
+      "best": { "type": "String" },
+      "worst": { "type": "String" }
+    }
+  },
+  "marketMoveLabel": "बदल",
+  "marketOverallWeeklyAverage": "एकूण साप्ताहिक सरासरी ₹{value}",
+  "@marketOverallWeeklyAverage": {
+    "placeholders": {
+      "value": { "type": "String" }
+    }
+  },
+  "marketHistogramRecordCount": "किंमत पट्ट्यांमधील एकूण {count} नोंदी",
+  "@marketHistogramRecordCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "marketBandLabel": "पट्टा {index}",
+  "@marketBandLabel": {
+    "placeholders": {
+      "index": { "type": "int" }
+    }
+  },
+  "marketFrequencyLabel": "वारंवारता",
+  "marketStockComparisonTitle": "शेअर विरुद्ध सोने/चांदी/तांबे कामगिरी (100 वर निर्देशित)",
+  "marketAssetComparisonTitle": "सोने विरुद्ध चांदी विरुद्ध तांबे कामगिरी (100 वर निर्देशित)",
+  "marketCopperSource": "तांब्याचा स्रोत: {source}",
+  "@marketCopperSource": {
+    "placeholders": {
+      "source": { "type": "String" }
+    }
+  },
+  "marketAlignedPoint": "संरेखित बिंदू {index}",
+  "@marketAlignedPoint": {
+    "placeholders": {
+      "index": { "type": "int" }
+    }
+  },
+  "marketGoldPurityLabel": "सोने {purity}",
+  "@marketGoldPurityLabel": {
+    "placeholders": {
+      "purity": { "type": "String" }
+    }
+  },
+  "marketCopperLmeLabel": "कॉपर LME",
+  "marketStockSymbolLabel": "शेअर {symbol}",
+  "@marketStockSymbolLabel": {
+    "placeholders": {
+      "symbol": { "type": "String" }
+    }
+  },
+  "authWelcomeHeroTitle": "MyMoney मध्ये आपले स्वागत आहे",
+  "authWelcomeHeroDescription": "प्रत्येक रुपयाचा हिशेब ठेवा, चांगले नियोजन करा आणि पैशांवर नियंत्रण ठेवा — सर्व काही एका सोप्या, स्पष्ट ठिकाणी.",
+  "authCashCardUpi": "रोख + कार्ड + UPI",
+  "authKeyLockTwoFactor": "की-लॉक 2FA",
+  "authPerUserVaults": "प्रत्येक वापरकर्त्यासाठी स्वतंत्र व्हॉल्ट",
+  "authGetStarted": "सुरू करा",
+  "authChooseHowToEnter": "पुढे जाण्याचा मार्ग निवडा",
+  "authChooseHowToEnterDescription": "जिथे थांबला होता तिथून पुढे जाण्यासाठी साइन इन करा किंवा स्वतंत्र एन्क्रिप्टेड प्रोफाइल तयार करा.",
+  "authUnlockRememberedAccount": "पासवर्डने @{username} अनलॉक करा",
+  "@authUnlockRememberedAccount": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "authSwitchAccountAnotherUser": "खाते बदला / दुसऱ्या वापरकर्त्याने साइन इन करा",
+  "authLoginExistingAccount": "विद्यमान खात्यात लॉग इन करा",
+  "authCreateNewAccount": "नवीन खाते तयार करा",
+  "authLocalProfilesDevice": "या डिव्हाइसवरील स्थानिक प्रोफाइल",
+  "authLastSignedIn": "शेवटचे साइन इन · {name}",
+  "@authLastSignedIn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "authPasswordRequiredOnLaunch": "@{username} · उघडताना पासवर्ड आवश्यक",
+  "@authPasswordRequiredOnLaunch": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "authMoneyMadeClear": "पैशांचा स्पष्ट हिशेब",
+  "authWelcomeBack": "पुन्हा\nस्वागत आहे!",
+  "authWelcomeBackDescription": "पुन्हा साइन इन करून तुमचे पैसे कसे वापरले जात आहेत ते पाहा.",
+  "authYourMoneyYourWay": "तुमचे पैसे, तुमची पद्धत",
+  "authWelcomeRegister": "स्वागत आहे!",
+  "authWelcomeRegisterDescription": "सध्याच्या खर्चापासून सुरुवात करा. प्रत्येक नोंदीतून पैशांचे स्पष्ट चित्र तयार करा.",
+  "authBackToWelcome": "स्वागत पृष्ठावर परत जा",
+  "authWelcome": "स्वागत",
+  "authMemberAccess": "सदस्य प्रवेश",
+  "authSignIn": "साइन इन",
+  "authUsernameOrEmail": "वापरकर्तानाव किंवा ईमेल",
+  "authPassword": "पासवर्ड",
+  "authSigningIn": "साइन इन होत आहे…",
+  "authTryOtherWays": "इतर मार्ग वापरून पाहा",
+  "authForgotPassword": "पासवर्ड विसरलात?",
+  "authLoginUsingPasskey": "पासकीने लॉग इन करा",
+  "authDontHaveAccount": "खाते नाही?",
+  "authSignUp": "साइन अप",
+  "authNewMembership": "नवीन सदस्यत्व",
+  "authCreateAccount": "खाते तयार करा",
+  "authUsername": "वापरकर्तानाव",
+  "authAgeCalculatedFromDob": "जन्मतारखेवरून वय आपोआप मोजले जाईल",
+  "authDateOfBirth": "जन्मतारीख",
+  "authTapToSelectDateOfBirth": "जन्मतारीख निवडण्यासाठी टॅप करा",
+  "authConfirmPassword": "पासवर्डची पुष्टी करा",
+  "authGoalNotesOptional": "आर्थिक ध्येय / नोंद (ऐच्छिक)",
+  "authTermsAgreementIntro": "मी वाचले आहे आणि सहमत आहे: ",
+  "authTermsAndConditions": "अटी व शर्ती",
+  "authCreatingAccount": "खाते तयार होत आहे…",
+  "authAlreadyHaveAccount": "आधीपासून खाते आहे?",
+  "authShowPassword": "पासवर्ड दाखवा",
+  "authHidePassword": "पासवर्ड लपवा",
+  "authEmailVerificationRequired": "पुढे जाण्यासाठी ईमेलची पडताळणी आवश्यक आहे.",
+  "authAcceptTermsError": "कृपया अटी व शर्ती वाचून स्वीकारा.",
+  "authPasswordsDoNotMatch": "पासवर्ड जुळत नाहीत.",
+  "authValidDateOfBirthError": "कृपया योग्य जन्मतारीख नोंदवा.",
+  "authSignInFailure": "साइन इन अयशस्वी: {error}",
+  "@authSignInFailure": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "authPasskeySignInFailure": "पासकी साइन इन अयशस्वी: {error}",
+  "@authPasskeySignInFailure": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "authAccountCreationFailure": "खाते तयार करता आले नाही: {error}",
+  "@authAccountCreationFailure": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "householdCreateGroupDialogTitle": "कुटुंब / गट तयार करा",
+  "householdCreate": "तयार करा",
+  "householdGroupNameLabel": "गटाचे नाव",
+  "householdGroupNameHint": "उदा. घराचे बजेट, गोवा सहल",
+  "householdMembersLabel": "सदस्य (स्वल्पविरामाने वेगळे करा)",
+  "householdMonthlyBudgetLabel": "मासिक बजेट (₹, ऐच्छिक)",
+  "householdAddExpenseTitle": "खर्च जोडा • {name}",
+  "@householdAddExpenseTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "householdExpenseDescriptionLabel": "तपशील",
+  "householdExpenseDescriptionHint": "उदा. किराणा, वीज",
+  "householdPaidByLabel": "पैसे कोणी दिले",
+  "householdSplitEquallyLabel": "यांच्यात समान वाटा:",
+  "householdNewGroup": "नवीन गट",
+  "householdSyncNotice": "गटातील खर्च अमर्यादित आणि विनामूल्य • साइन इन केल्यावर सुरक्षितपणे सिंक होतात.",
+  "householdEmptyTitle": "अद्याप कोणताही गट नाही",
+  "householdEmptyMessage": "बिले वाटून घेण्यासाठी आणि हिशेब सहज चुकता करण्यासाठी सामायिक कौटुंबिक बजेट किंवा सहलीचा गट तयार करा.",
+  "householdGroupExpenseCount": "{count} खर्च",
+  "@householdGroupExpenseCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "householdSpentOf": "{budget} पैकी {spent} खर्च",
+  "@householdSpentOf": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      }
+    }
+  },
+  "householdSettleUpBalances": "हिशेब चुकता करण्याची शिल्लक",
+  "householdSettlementOwes": "{from} यांना {to} यांचे देणे आहे",
+  "@householdSettlementOwes": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "smartRuleAddDialogTitle": "सानुकूल नियम जोडा",
+  "smartRuleMatchPatternLabel": "जुळणारा पॅटर्न (उदा. SWIGGY* किंवा ^UBER)",
+  "smartRuleMatchTypeLabel": "जुळण्याचा प्रकार",
+  "smartRuleContains": "यात समाविष्ट आहे",
+  "smartRuleStartsWith": "याने सुरू होते (उपसर्ग)",
+  "smartRuleRegularExpression": "रेग्युलर एक्स्प्रेशन (Regex)",
+  "smartRuleTargetCategoryLabel": "लक्ष्य श्रेणी",
+  "smartRuleTagsLabel": "टॅग (स्वल्पविरामाने वेगळे करा, ऐच्छिक)",
+  "smartRuleSave": "नियम जतन करा",
+  "smartRuleNoChanges": "सर्व व्यवहार आधीच स्वच्छ आणि वर्गीकृत आहेत!",
+  "smartRulePreviewUpdates": "{count} स्मार्ट बदलांचे पूर्वावलोकन",
+  "@smartRulePreviewUpdates": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "smartRuleApplyAll": "सर्व लागू करा",
+  "smartRuleUpdatedTransactions": "{count} व्यवहार अद्ययावत केले.",
+  "@smartRuleUpdatedTransactions": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "smartRuleUndo": "पूर्ववत करा",
+  "smartRuleRevertedChanges": "बॅचमधील बदल पूर्ववत केले.",
+  "smartRuleAddButton": "नियम जोडा",
+  "smartRuleLivePayeeTitle": "थेट पैसे घेणाऱ्याची स्वच्छता व AI तपासक",
+  "smartRuleTestRawTextLabel": "कच्चा UPI / बँक मजकूर तपासा",
+  "smartRuleCleanedPayee": "स्वच्छ केलेला पैसे घेणारा: {payee}",
+  "@smartRuleCleanedPayee": {
+    "placeholders": {
+      "payee": {
+        "type": "String"
+      }
+    }
+  },
+  "smartRuleSuggestedCategory": "सुचवलेली श्रेणी: {category}",
+  "@smartRuleSuggestedCategory": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "smartRuleTagsSummary": "टॅग: {tags}",
+  "@smartRuleTagsSummary": {
+    "placeholders": {
+      "tags": {
+        "type": "String"
+      }
+    }
+  },
+  "smartRuleReasonSummary": "कारण: {reason}",
+  "@smartRuleReasonSummary": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "smartRuleAnalyzePastTransactions": "मागील व्यवहारांचे विश्लेषण करा व पुन्हा वर्गीकृत करा",
+  "smartRuleCustomRulesCount": "सानुकूल नियम ({count})",
+  "@smartRuleCustomRulesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "smartRuleEmptyHint": "अद्याप सानुकूल नियम नाहीत. उदाहरण: पॅटर्न \"SWIGGY*\" → श्रेणी \"Food\".",
+  "smartRuleMatchTypeSummary": "जुळण्याचा प्रकार: {type}",
+  "@smartRuleMatchTypeSummary": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestionsScreenTitle": "सूचना",
+  "suggestionsReadTermsAndRiskDisclosure": "अटी व जोखीम प्रकटीकरण वाचा",
+  "suggestionsIntro": "या खात्यात जतन केलेल्या नोंदींवर आधारित कल्पना.",
+  "suggestionsSaveMore": "अधिक बचत करा",
+  "suggestionsGrowMoney": "संपत्ती वाढवा",
+  "suggestionsForYou": "तुमच्यासाठी (तुमच्या डेटावर आधारित)",
+  "suggestionsEducationOnly": "तुमच्या नोंदवलेल्या डेटावर आधारित शैक्षणिक माहिती — परवानाधारक आर्थिक सल्ला नाही.",
+  "suggestionsMonthSoFar": "या महिन्याची आतापर्यंतची स्थिती",
+  "suggestionsMonthSummary": "नोंदवलेले उत्पन्न {income} · नोंदवलेला खर्च {spending}.",
+  "@suggestionsMonthSummary": {
+    "placeholders": {
+      "income": {
+        "type": "String"
+      },
+      "spending": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestionsAddIncomeForRate": "वैयक्तिक बचत दर मोजण्यासाठी उत्पन्नाच्या नोंदी जोडा.",
+  "suggestionsRecordedSavingsRate": "नोंदवलेला बचत दर: {rate}% (उत्पन्नातून नोंदवलेला खर्च वजा करून).",
+  "@suggestionsRecordedSavingsRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestionsSavingsRateUncapped": "प्रमाण 0% ते 100% दाखवले आहे; नोंदवलेल्या दरावर कमाल मर्यादा नाही.",
+  "suggestionsSavingsRateLabel": "नोंदवलेला बचत दर",
+  "suggestionsNoCategoryTitle": "श्रेणीविषयक माहिती येथे दिसेल",
+  "suggestionsNoCategoryBody": "श्रेणीनुसार कल्पना मिळवण्यासाठी या महिन्यात आपत्कालीन नसलेले काही खर्च नोंदवा.",
+  "suggestionsReviewCategoryTitle": "{category} तपासा",
+  "@suggestionsReviewCategoryTitle": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestionsCategoryCut": "या महिन्यात {spent} नोंदवले. तुम्हाला योग्य वाटल्यास, {percent}% कपात सुमारे {cut} होईल—हा साधा अंदाज आहे, बचतीची हमी नाही.",
+  "@suggestionsCategoryCut": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      },
+      "cut": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestionsWhatIf": "असे झाल्यास:",
+  "suggestionsMarkDone": "पूर्ण म्हणून चिन्हांकित करा",
+  "suggestionsDismiss": "काढून टाका",
+  "suggestionsReviewCategoryAction": "श्रेणी तपासा",
+  "suggestionsSetSafeLimitTitle": "खर्चाची सुरक्षित मर्यादा ठरवा",
+  "suggestionsBudgetBufferTitle": "बजेटमधील शिल्लक",
+  "suggestionsCreateBudgetBody": "या महिन्याच्या खर्चाची तुम्ही निवडलेल्या मर्यादेशी तुलना करण्यासाठी बजेट तयार करा.",
+  "suggestionsBudgetRemainingBody": "{name} मध्ये {amount} पैकी {remaining} शिल्लक आहे. ऐच्छिक खर्च करण्यापूर्वी नियोजन तपासा.",
+  "@suggestionsBudgetRemainingBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestionsOpenBudget": "बजेट प्लॅनर उघडा",
+  "suggestionsMindfulHabitTitle": "जाणीवपूर्वक खर्चाची सवय लावा",
+  "suggestionsNoRegularExpenses": "या महिन्यासाठी अद्याप नियमित खर्च नोंदवलेला नाही. खरेदी करताना नोंदवा आणि कमी खर्चाच्या दिवसाचे लक्ष्य ठेवा.",
+  "suggestionsSpendingDays": "या महिन्यात {days} दिवशी नियमित खर्च नोंदवला. कमी खर्चाचा एक दिवस ठरवा आणि खरेदी करताना नोंद करा.",
+  "@suggestionsSpendingDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "suggestionsSpendingDaysFootnote": "यात फक्त नोंदवलेल्या खर्चाच्या दिवसांची गणना आहे; नोंद नसलेला दिवस म्हणजे खर्च झाला नाही याचा पुरावा नाही.",
+  "suggestionsReviewTransactions": "व्यवहार तपासा",
+  "suggestionsUpcomingDebitsTitle": "आगामी आवर्ती डेबिट",
+  "suggestionsNoUpcomingDebits": "पुढील 30 दिवसांसाठी सक्रिय ऑटोपे डेबिट नोंदवलेले नाही. तुमची आवर्ती बिले अद्ययावत असल्याची खात्री करा.",
+  "suggestionsUpcomingDebitCount": "जतन केलेल्या सूचनांनुसार पुढील 30 दिवसांत {count} सक्रिय डेबिट देय आहेत; एकूण {total}.",
+  "@suggestionsUpcomingDebitCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestionsReviewAutopay": "ऑटोपे तपासा",
+  "suggestionsEmergencyBufferTitle": "आपत्कालीन राखीव रकमेचा संदर्भ",
+  "suggestionsEmergencyBufferBody": "या महिन्याचा नोंदवलेला खर्च तिप्पट म्हणजे {reference}. याला नियोजनाचा संदर्भ समजा—वैयक्तिक लक्ष्य नाही—आणि गरजेनुसार बदल करा.",
+  "@suggestionsEmergencyBufferBody": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestionsCurrentLedgerBalance": "खातावहीतील सध्याची शिल्लक: {balance}. ती आधीच बिले किंवा देणी भरण्यासाठी आवश्यक असू शकते.",
+  "@suggestionsCurrentLedgerBalance": {
+    "placeholders": {
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestionsAddBalances": "खातावहीतील सध्याची शिल्लक पाहण्यासाठी खात्याची शिल्लक जोडा किंवा तपासा.",
+  "suggestionsPlanBufferAction": "बजेट प्लॅनरमध्ये राखीव रकमेचे नियोजन करा",
+  "suggestionsSurplusReferenceTitle": "शिल्लकीचा संदर्भ, गुंतवणुकीसाठी उपलब्ध रक्कम नाही",
+  "suggestionsSurplusReferenceBody": "खातावहीतील सध्याची शिल्लक: {balance}. मासिक शिल्लकीचा साधा संदर्भ {surplus} आहे (सकारात्मक मासिक निव्वळ रक्कम आणि खात्यातील शिल्लक यांपैकी कमी). आधी जवळची बिले आणि आपत्कालीन राखीव रक्कम बाजूला ठेवा.",
+  "@suggestionsSurplusReferenceBody": {
+    "placeholders": {
+      "balance": {
+        "type": "String"
+      },
+      "surplus": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestionsSurplusFootnote": "या गणनेत तुमची उद्दिष्टे, कर्जे, अवलंबित व्यक्ती, करस्थिती किंवा जोखीम क्षमता विचारात घेतलेली नाही.",
+  "suggestionsPortfolioTitle": "MyMoney मध्ये नोंदवलेला पोर्टफोलिओ",
+  "suggestionsNoActiveHoldings": "अद्याप सक्रिय होल्डिंग नोंदवलेले नाही.",
+  "suggestionsHoldingsRecorded": "{count} होल्डिंगची नोंदवलेली खरेदी किंमत {cost} आहे. हा खर्चाचा आधार आहे, थेट मूल्यांकन नाही.",
+  "@suggestionsHoldingsRecorded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "cost": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestionsPortfolioFootnote": "या सूचनांमध्ये थेट बाजार मूल्यांकन किंवा परताव्याचा अंदाज वापरलेला नाही.",
+  "suggestionsLearnAssetCategories": "मालमत्तेच्या विविध प्रकारांबद्दल जाणून घ्या",
+  "suggestionsHowItWorks": "हे कसे कार्य करते",
+  "suggestionsTypicalRiskReturn": "सामान्य जोखीम व परतावा स्वरूप",
+  "suggestionsLiquidityLockIn": "रोखता व लॉक-इन",
+  "suggestionsTaxCostIndia": "कर व खर्चाचा आढावा (भारत)",
+  "suggestionsBestSuitedHorizon": "योग्य कालावधी",
+  "suggestionsInvestmentChecklist": "गुंतवणुकीपूर्वीची महत्त्वाची तपासणीसूची",
+  "suggestionsProductDisclaimer": "फक्त शैक्षणिक माहिती. उत्पादनाच्या अटी, कर आणि जोखीम बदलू शकतात; परताव्याची हमी नाही.",
+  "suggestionsRefreshingHistory": "बाजाराचा इतिहास रिफ्रेश होत आहे",
+  "suggestionsStoredHistory": "जतन केलेला बाजार इतिहास",
+  "suggestionsCheckingSavedPrices": "उपलब्ध ऐतिहासिक स्रोत आणि जतन केलेल्या सोने-चांदीच्या नोंदी तपासत आहे…",
+  "suggestionsReadingSavedPrices": "जतन केलेला सोने-चांदीचा किंमत इतिहास वाचत आहे…",
+  "suggestionsHistoryReadErrorTitle": "बाजाराचा इतिहास वाचता आला नाही",
+  "suggestionsHistoryReadErrorBody": "जतन केलेला इतिहास लोड करता आला नाही. रिफ्रेश करा; जतन केलेल्या किमती बदललेल्या नाहीत.",
+  "suggestionsRefreshHistoricalPrices": "ऐतिहासिक किमती रिफ्रेश करा",
+  "suggestionsNoSavedHistoryTitle": "सोने/चांदीचा इतिहास अद्याप जतन केलेला नाही",
+  "suggestionsNoSavedHistoryBody": "दैनिक मालिका उपलब्ध होईपर्यंत ऐतिहासिक निकष दाखवला जाणार नाही. समर्थित स्रोत आणि जतन केलेल्या नोंदी तपासण्यासाठी रिफ्रेश करा.",
+  "suggestionsRefreshing": "रिफ्रेश होत आहे…",
+  "suggestionsStoredPriceChanges": "जतन केलेले ऐतिहासिक किंमत बदल",
+  "suggestionsHistoricalTrend": "{asset}: {start} ते {end} दरम्यान {change}%",
+  "@suggestionsHistoricalTrend": {
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      },
+      "change": {
+        "type": "String"
+      },
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestionsSource": "स्रोत: {source}",
+  "@suggestionsSource": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestionsStoredOnlyDisclaimer": "फक्त जतन केलेल्या ऐतिहासिक निरीक्षणांवरून गणना केली आहे. मागील किंमत बदल हे अंदाज, अपेक्षित परतावा किंवा शिफारस नाहीत.",
+  "suggestionsHistoricalPricesUnavailable": "ऐतिहासिक किमती अद्याप उपलब्ध नाहीत. कनेक्शन तपासा; जतन केलेल्या नोंदी बदलणार नाहीत.",
+  "suggestionsHistoricalPricesChecked": "ऐतिहासिक किमती तपासल्या. {count} जतन केलेल्या मालिका दाखवत आहे.",
+  "@suggestionsHistoricalPricesChecked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "suggestionsRefreshError": "ऐतिहासिक किमती रिफ्रेश करता आल्या नाहीत. कृपया पुन्हा प्रयत्न करा.",
+  "suggestionsSavingsRatePending": "उत्पन्न नोंदवल्यानंतर बचत दर दिसेल.",
+  "suggestionsBudgetProgressUnavailable": "या बजेट रकमेसाठी प्रगतीची तुलना उपलब्ध नाही.",
+  "suggestionsBudgetProgress": "बजेट {amount} पैकी {spent} खर्च नोंदवला",
+  "@suggestionsBudgetProgress": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestionsLedgerBufferDisclaimer": "खातावहीतील शिल्लकीची तुलना फक्त संदर्भाशी केली आहे; बिले आणि देणी वजा केलेली नाहीत.",
+  "suggestionsRiskDisclaimer": "गुंतवणुकीत बाजारातील जोखीम असते. MyMoney मधील सर्व सूचना केवळ माहिती व शिक्षणासाठी आहेत—त्या आर्थिक सल्ला नाहीत किंवा परताव्याची हमी देत नाहीत. गुंतवणुकीपूर्वी स्वतः संशोधन करा किंवा SEBI-नोंदणीकृत / पात्र आर्थिक सल्लागाराचा सल्ला घ्या.",
+  "personalizedMonthlySurplus": "तुमची नोंदवलेली मासिक शिल्लक ₹{surplus} आहे (नोंदवलेल्या उत्पन्नाच्या {rate}%). आधी तिचा योग्य भाग आपत्कालीन निधीत ठेवण्याचा विचार करा; जवळची बिले आणि राखीव रकमेची गरज भागल्यानंतरच छोटा, परवडणारा SIP किंवा RD विचारात घ्या.",
+  "@personalizedMonthlySurplus": {
+    "placeholders": {
+      "surplus": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "personalizedIncomeAtLimit": "तुमचा नोंदवलेला खर्च सध्या मासिक उत्पन्नाइतका किंवा त्याहून अधिक आहे. नियमित गुंतवणूक सुरू करण्यापूर्वी सर्वात मोठ्या बदलता येणाऱ्या खर्चाचा आढावा घ्या.",
+  "personalizedAddIncome": "नोंदवलेल्या डेटावरून मासिक बचत दर आणि शिल्लकीचा अंदाज घेण्यासाठी उत्पन्न नोंदवा.",
+  "personalizedTopCategory": "{category} ही तुमची सर्वाधिक खर्चाची नोंदवलेली श्रेणी आहे—वर्गीकृत खर्चाच्या {share}%. सुमारे ₹{cap} ची मासिक मर्यादा (सध्याच्या नोंदीपेक्षा जवळपास 10% कमी) तपासण्यासाठी उपयुक्त ठरू शकते.",
+  "@personalizedTopCategory": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "share": {
+        "type": "String"
+      },
+      "cap": {
+        "type": "String"
+      }
+    }
+  },
+  "personalizedEmergencyBuffer": "खातावहीतील शिल्लक या महिन्याच्या नोंदवलेल्या खर्चाच्या सुमारे {months} महिन्यांइतकी आहे; 3–6 महिन्यांच्या आपत्कालीन निधीचा संदर्भ ₹{low}–₹{high} आहे. कोणतीही शिल्लक उपलब्ध मानण्यापूर्वी बिले आणि देणी तपासा.",
+  "@personalizedEmergencyBuffer": {
+    "placeholders": {
+      "months": {
+        "type": "String"
+      },
+      "low": {
+        "type": "String"
+      },
+      "high": {
+        "type": "String"
+      }
+    }
+  },
+  "personalizedNoExpenseHistory": "एका महिन्याच्या खर्चाच्या नोंदी झाल्यावर MyMoney खातावहीतील शिल्लकीची तुलना 3–6 महिन्यांच्या आपत्कालीन निधीच्या संदर्भाशी करू शकते.",
+  "personalizedNoInvestedCapital": "अद्याप गुंतवलेली भांडवलरक्कम नोंदवलेली नाही. नवशिक्यांसाठी तपासणीसूची: खाते व उत्पादन शुल्क समजून घ्या, पैशांची गरज कधी भासेल ते ठरवा, जोखीम व रोखता तपासा आणि बजेट परवानगी देईल तेव्हाच सुरुवात करा.",
+  "personalizedConcentratedPortfolio": "नोंदवलेली खरेदी किंमत {asset} मध्ये केंद्रित आहे. विविध मालमत्ता प्रकारांतील वैविध्य जोखीम कशी बदलू शकते ते जाणून घ्या; MyMoney लक्ष्य वाटप ठरवत नाही किंवा परताव्याचा अंदाज देत नाही.",
+  "@personalizedConcentratedPortfolio": {
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      }
+    }
+  },
+  "personalizedPortfolioMix": "तुमची नोंदवलेली खरेदी किंमत {count} मालमत्ता प्रकारांत आहे. हे मिश्रण तुमचा कालावधी, रोखतेची गरज आणि नुकसान सहन करण्याच्या क्षमतेशी जुळते का ते तपासा.",
+  "@personalizedPortfolioMix": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "personalizedAgeContext": "तुमच्या प्रोफाइलमध्ये वय {age} वर्षे नोंदवले आहे. परिस्थिती बदलल्यास कालावधी, जवळच्या गरजा आणि जोखीम सहन करण्याची क्षमता पुन्हा तपासा; फक्त वयावरून योग्य गुंतवणूक ठरत नाही.",
+  "@personalizedAgeContext": {
+    "placeholders": {
+      "age": {
+        "type": "int"
+      }
+    }
+  },
+  "deselectAllLabel": "सर्व निवड रद्द करा",
+  "trashRestoreAllLabel": "सर्व पुनर्संचयित करा",
+  "trashTransactionsTab": "व्यवहार",
+  "trashAccountsTab": "खाती",
+  "trashInvestmentsTab": "गुंतवणूक",
+  "trashTransactionRestored": "व्यवहार पुनर्संचयित केला. तो पाहण्यासाठी व्यवहार विभागात जा.",
+  "trashRestoreTransactionFailed": "व्यवहार पुनर्संचयित करता आला नाही: {error}",
+  "@trashRestoreTransactionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "trashDeleteTransactionConfirmTitle": "व्यवहार कायमचा हटवायचा?",
+  "trashDeleteTransactionConfirmMessage": "\"{title}\" कायमचा हटवला जाईल. ही कृती पूर्ववत करता येणार नाही.",
+  "@trashDeleteTransactionConfirmMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "trashTransactionDeleted": "व्यवहार कायमचा हटवला.",
+  "trashDeleteTransactionFailed": "व्यवहार हटवता आला नाही: {error}",
+  "@trashDeleteTransactionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "trashRestoreTransactionsConfirmTitle": "{count} व्यवहार पुनर्संचयित करायचे?",
+  "@trashRestoreTransactionsConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashRestoreTransactionsConfirmMessage": "निवडलेले सर्व व्यवहार तुमच्या इतिहासात आणि खात्यांच्या शिल्लकेत परत जोडले जातील.",
+  "trashTransactionsRestored": "{count} व्यवहार पुनर्संचयित केले.",
+  "@trashTransactionsRestored": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashRestoreSelectedFailed": "निवडलेले व्यवहार पुनर्संचयित करता आले नाहीत: {error}",
+  "@trashRestoreSelectedFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "trashDeleteTransactionsConfirmTitle": "{count} व्यवहार कायमचे हटवायचे?",
+  "@trashDeleteTransactionsConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashDeleteTransactionsConfirmMessage": "ही कृती पूर्ववत करता येणार नाही. निवडलेले व्यवहार कायमचे मिटवले जातील.",
+  "trashTransactionsDeleted": "{count} व्यवहार कायमचे हटवले.",
+  "@trashTransactionsDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashDeleteSelectedFailed": "निवडलेले व्यवहार कायमचे हटवता आले नाहीत: {error}",
+  "@trashDeleteSelectedFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "trashAccountRestored": "खाते पुनर्संचयित केले.",
+  "trashRestoreAccountFailed": "खाते पुनर्संचयित करता आले नाही: {error}",
+  "@trashRestoreAccountFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "trashDeleteAccountConfirmTitle": "खाते कायमचे हटवायचे?",
+  "trashDeleteAccountConfirmMessage": "\"{name}\" ला व्यवहार किंवा हस्तांतरणाचा इतिहास नसल्यासच ते हटवता येईल.",
+  "@trashDeleteAccountConfirmMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "trashAccountDeleted": "खाते कायमचे हटवले.",
+  "trashAccountProtected": "खाते सुरक्षित आहे: {error}",
+  "@trashAccountProtected": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "trashInvestmentRestored": "गुंतवणुकीची नोंद पुनर्संचयित केली.",
+  "trashRestoreInvestmentFailed": "गुंतवणुकीची नोंद पुनर्संचयित करता आली नाही: {error}",
+  "@trashRestoreInvestmentFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "trashDeleteInvestmentConfirmTitle": "गुंतवणुकीची नोंद कायमची हटवायची?",
+  "trashDeleteInvestmentConfirmMessage": "{type} • {asset} कायमचे हटवले जाईल. ही कृती पूर्ववत करता येणार नाही.",
+  "@trashDeleteInvestmentConfirmMessage": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "asset": {
+        "type": "String"
+      }
+    }
+  },
+  "trashInvestmentDeleted": "गुंतवणुकीची नोंद कायमची हटवली.",
+  "trashDeleteInvestmentFailed": "गुंतवणुकीची नोंद कायमची हटवता आली नाही: {error}",
+  "@trashDeleteInvestmentFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "trashRestoreInvestmentsConfirmTitle": "{count} गुंतवणुका पुनर्संचयित करायच्या?",
+  "@trashRestoreInvestmentsConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashRestoreInvestmentsConfirmMessage": "निवडलेल्या गुंतवणूक नोंदी पुनर्संचयित केल्या जातील.",
+  "trashInvestmentsRestored": "{count} गुंतवणूक नोंदी पुनर्संचयित केल्या.",
+  "@trashInvestmentsRestored": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashInvestmentsRestorePartial": "{restored} पुनर्संचयित; {failed} पुनर्संचयित करता आल्या नाहीत. {error}",
+  "@trashInvestmentsRestorePartial": {
+    "placeholders": {
+      "restored": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "trashDeleteInvestmentsConfirmTitle": "{count} गुंतवणुका कायमच्या हटवायच्या?",
+  "@trashDeleteInvestmentsConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashDeleteInvestmentsConfirmMessage": "ही कृती पूर्ववत करता येणार नाही.",
+  "trashInvestmentsDeleted": "{count} गुंतवणूक नोंदी कायमच्या हटवल्या.",
+  "@trashInvestmentsDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashInvestmentsDeletePartial": "{deleted} हटवल्या; {failed} हटवता आल्या नाहीत. {error}",
+  "@trashInvestmentsDeletePartial": {
+    "placeholders": {
+      "deleted": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "trashExpiresSoon": "लवकरच कालबाह्य",
+  "trashTimeRemainingDaysHours": "{days} दिवस {hours} तास शिल्लक",
+  "@trashTimeRemainingDaysHours": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "trashTimeRemainingHoursMinutes": "{hours} तास {minutes} मिनिटे शिल्लक",
+  "@trashTimeRemainingHoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "trashNoInvestments": "हटवलेल्या गुंतवणूक नोंदी नाहीत",
+  "trashSelectedCount": "{count} निवडले",
+  "@trashSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashDeletedAt": "हटवले: {date}",
+  "@trashDeletedAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "trashCalculatingExpiry": "कालबाह्यता मोजत आहे…",
+  "trashRetentionUpdated": "ट्रॅशमधील ठेवण्याचा कालावधी {days} दिवस केला.",
+  "@trashRetentionUpdated": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "trashRetentionUpdateFailed": "ठेवण्याचा कालावधी अद्ययावत करता आला नाही: {error}",
+  "@trashRetentionUpdateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "trashDaysLabel": "{days} दिवस",
+  "@trashDaysLabel": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "trashNoTransactions": "हटवलेले व्यवहार नाहीत",
+  "trashNoAccounts": "हटवलेली खाती नाहीत",
+  "trashRefreshTooltip": "रिफ्रेश करा",
+  "trashDeletedItemsHint": "निवडलेल्या कालावधीनंतर हटवलेल्या नोंदी कायमच्या काढल्या जातील.",
+  "budgetDeleteFailed": "बजेट हटवता आले नाही: {error}",
+  "@budgetDeleteFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetLoadFailed": "बजेट लोड करता आले नाहीत: {error}",
+  "@budgetLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetDescription": "एकूण आणि श्रेणी मर्यादा ट्रॅक करा. आपत्कालीन पेमेंट वगळले जातात.",
+  "budgetEmptyHint": "तुमची पहिली खर्च मर्यादा ठरवण्यासाठी बजेट जोडा वर टॅप करा.",
+  "budgetDeletedUndoMessage": "\"{name}\" हटवले",
+  "@budgetDeletedUndoMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetRefreshTooltip": "रिफ्रेश करा",
+  "budgetLookbackDescription": "मागील {months} महिन्यांतील फक्त बजेट-पात्र खर्च",
+  "@budgetLookbackDescription": {
+    "placeholders": {
+      "months": {
+        "type": "int"
+      }
+    }
+  },
+  "budgetSixMonthsLabel": "6 महिने",
+  "budgetOneYearLabel": "1 वर्ष",
+  "budgetTotalEligibleSpending": "एकूण पात्र खर्च",
+  "budgetMonthlySpendingTrend": "मासिक खर्चाचा कल",
+  "budgetChartZoomHint": "महिन्यांमध्ये झूम करण्यासाठी पिंच करा, व्हील फिरवा किंवा + / − वापरा",
+  "budgetSpentLabel": "खर्च",
+  "budgetCategoryWiseSpending": "श्रेणीनुसार खर्च",
+  "budgetTopCategories": "या कालावधीतील शीर्ष {count} श्रेणी",
+  "@budgetTopCategories": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "budgetNoEligibleSpending": "या कालावधीत पात्र खर्चाची नोंद नाही.",
+  "budgetAnalyticsExclusionNote": "आपत्कालीन व्यवहार, उत्पन्न आणि हटवलेले व्यवहार वगळले आहेत. या दृश्यामुळे तुमचे विद्यमान बजेट अलर्ट बदलत नाहीत.",
+  "budgetExceededWarning": "बजेट मर्यादा ओलांडली",
+  "budgetUsedWarning": "या बजेटपैकी 80% पेक्षा जास्त वापरले आहे",
+  "budgetEditLabel": "संपादित करा",
+  "budgetDeleteLabel": "हटवा",
+  "budgetSpentAmount": "खर्च  {amount}",
+  "@budgetSpentAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetLimitAmount": "मर्यादा  {amount}",
+  "@budgetLimitAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetRemainingAmount": "{amount} शिल्लक",
+  "@budgetRemainingAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetOverLimitAmount": "मर्यादेपेक्षा {amount} जास्त",
+  "@budgetOverLimitAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetCreateTitle": "बजेट तयार करा",
+  "budgetEditTitle": "बजेट संपादित करा",
+  "budgetNameOptional": "बजेटचे नाव (ऐच्छिक)",
+  "budgetNameExample": "उदा. मासिक खर्च",
+  "budgetAmountLabel": "बजेट रक्कम",
+  "budgetAmountValidation": "शून्यापेक्षा जास्त रक्कम भरा",
+  "budgetTypeLabel": "बजेटचा प्रकार",
+  "budgetOverallType": "एकूण बजेट",
+  "budgetCategoryOption": "{category} श्रेणी",
+  "@budgetCategoryOption": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetCategoryDefaultName": "{category} बजेट",
+  "@budgetCategoryDefaultName": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetPeriodLabel": "बजेट कालावधी",
+  "budgetStartDate": "सुरुवात: {date}",
+  "@budgetStartDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetEndDate": "समाप्ती: {date}",
+  "@budgetEndDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetEmergencyExcludedNote": "बजेटच्या गणनेतून आपत्कालीन व्यवहार आपोआप वगळले जातात.",
+  "budgetSaveLabel": "बजेट जतन करा",
+  "budgetSaveFailed": "बजेट जतन करता आले नाही: {error}",
+  "@budgetSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetPeriodWeekly": "साप्ताहिक",
+  "budgetPeriodMonthly": "मासिक",
+  "budgetPeriodYearly": "वार्षिक",
+  "budgetPeriodCustom": "सानुकूल",
+  "budgetCategoryFood": "अन्न",
+  "budgetCategoryTravel": "प्रवास",
+  "budgetCategoryPersonal": "वैयक्तिक",
+  "budgetCategoryWork": "काम",
+  "budgetCategoryBills": "बिले",
+  "budgetCategoryShopping": "खरेदी",
+  "budgetCategoryHealth": "आरोग्य",
+  "budgetCategoryEducation": "शिक्षण",
+  "budgetCategoryOther": "इतर",
+  "transactionViewRefunds": "पहा",
+  "transactionTrackedDuplicateRefund": "{amount} चा डुप्लिकेट परतावा ट्रॅक करत आहोत (अंदाजे 7 दिवस).",
+  "@transactionTrackedDuplicateRefund": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionMarkedRefunded": "{source} परतावा ({amount}) मिळाला असे चिन्हांकित केले.",
+  "@transactionMarkedRefunded": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionPendingDuplicateRefundArrived": "{amount} चा प्रलंबित डुप्लिकेट परतावा मिळालेला दिसतो. मिळाला असे चिन्हांकित करायचे?",
+  "@transactionPendingDuplicateRefundArrived": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionMarkRefunded": "परतावा मिळाला असे चिन्हांकित करा",
+  "transactionDismiss": "दुर्लक्ष करा",
+  "transactionPossibleDuplicateTwice": "संभाव्य दुहेरी शुल्क: {amount} दोनदा वजा झाले. अतिरिक्त शुल्काचा प्रलंबित परतावा म्हणून मागोवा घ्यायचा?",
+  "@transactionPossibleDuplicateTwice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionPossibleDuplicateMultiple": "संभाव्य दुहेरी शुल्क: {amount} अनेकदा वजा झाले. अतिरिक्त शुल्काचा प्रलंबित परतावा म्हणून मागोवा घ्यायचा?",
+  "@transactionPossibleDuplicateMultiple": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionDuplicateMerchantReason": "{merchant} · {reason}",
+  "@transactionDuplicateMerchantReason": {
+    "placeholders": {
+      "merchant": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionChargedTwiceTrackRefund": "दोनदा शुल्क (परतावा ट्रॅक करा)",
+  "transactionTrackRefund": "परतावा ट्रॅक करा",
+  "transactionSamePaymentMerge": "तेच पेमेंट (एकत्र करा)",
+  "transactionAllAccountsCards": "सर्व खाती आणि कार्ड्स",
+  "transactionAnyAmount": "काहीही",
+  "transactionMinAmount": "किमान रक्कम",
+  "transactionMaxAmount": "कमाल रक्कम",
+  "transactionAllCategories": "सर्व श्रेणी",
+  "transactionFromDate": "या तारखेपासून",
+  "transactionToDate": "या तारखेपर्यंत",
+  "transactionMinExceedsMax": "किमान रक्कम कमाल रकमेपेक्षा जास्त असू शकत नाही.",
+  "transactionSelectedCount": "{count} निवडले",
+  "@transactionSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "transactionMoveSelectedToTrash": "निवडलेले ट्रॅशमध्ये हलवा",
+  "transactionImportStatementTooltip": "बँक स्टेटमेंट आयात करा (PDF, Excel, CSV)",
+  "transactionFilterTooltip": "व्यवहार फिल्टर करा",
+  "transactionFilterActiveTooltip": "व्यवहार फिल्टर करा ({count} सक्रिय)",
+  "@transactionFilterActiveTooltip": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "transactionClearSearchTooltip": "व्यवहार शोध साफ करा",
+  "transactionEntriesCount": "{count} नोंदी",
+  "@transactionEntriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "transactionClearFilters": "फिल्टर साफ करा",
+  "transactionAmountPrefix": "रक्कम: {amount}",
+  "@transactionAmountPrefix": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionAmountRange": "₹{min}–₹{max}",
+  "@transactionAmountRange": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionAmountMinimum": "≥ ₹{amount}",
+  "@transactionAmountMinimum": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionAmountMaximum": "≤ ₹{amount}",
+  "@transactionAmountMaximum": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionUnderAmount": "₹{amount} पेक्षा कमी",
+  "@transactionUnderAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionAboveAmount": "₹{amount} पेक्षा जास्त",
+  "@transactionAboveAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionAmount500To2000": "₹500 – ₹2,000",
+  "transactionFilterEmergency": "आपत्कालीन",
+  "transactionFilterInvestment": "गुंतवणूक",
+  "transactionMonthJan": "जाने.",
+  "transactionMonthFeb": "फेब्रु.",
+  "transactionMonthMar": "मार्च",
+  "transactionMonthApr": "एप्रि.",
+  "transactionMonthMay": "मे",
+  "transactionMonthJun": "जून",
+  "transactionMonthJul": "जुलै",
+  "transactionMonthAug": "ऑग.",
+  "transactionMonthSep": "सप्टें.",
+  "transactionMonthOct": "ऑक्टो.",
+  "transactionMonthNov": "नोव्हें.",
+  "transactionMonthDec": "डिसें.",
+  "trashInvestmentTypeBuy": "खरेदी",
+  "trashInvestmentTypeSell": "विक्री",
+  "themePresetSaveDialogTitle": "कस्टम प्रीसेट जतन करा",
+  "themePresetNameLabel": "प्रीसेटचे नाव",
+  "themePresetNameHint": "उदा., माझा एमराल्ड",
+  "themeAppearanceStudioTitle": "रूप आणि टॅब रंग स्टुडिओ",
+  "themeDisplayModeLabel": "डिस्प्ले मोड",
+  "themeModeSystem": "सिस्टम",
+  "themeModeLight": "फिकट",
+  "themeModeDark": "गडद",
+  "themeAdvancedTitle": "प्रगत",
+  "themeAdvancedDescription": "लेआउट, नेव्हिगेशन, प्रत्येक टॅबसाठी रंग आणि कस्टम नियंत्रणे",
+  "themeDashboardLayoutPresetLabel": "डॅशबोर्ड लेआउट प्रीसेट",
+  "themeSidebarNavigationStyleLabel": "साइडबार नेव्हिगेशन शैली",
+  "themeCustomizeTabScopeLabel": "प्रत्येक टॅब किंवा सर्व टॅब सानुकूलित करा",
+  "themeAllTabsGlobalLabel": "सर्व टॅब (जागतिक)",
+  "themeGlobalPreviewLabel": "जागतिक पूर्वदृश्य",
+  "themeTabPreviewLabel": "{tab} टॅबचे पूर्वदृश्य",
+  "@themeTabPreviewLabel": { "placeholders": { "tab": { "type": "String" } } },
+  "themePreviewContrastDescription": "पृष्ठभाग, कार्ड आणि चार्टचा थेट कॉन्ट्रास्ट",
+  "themeColorPalettesLabel": "रंग पॅलेट",
+  "themeSaveCurrentPalettePreset": "सध्याचे रंग प्रीसेट म्हणून जतन करा",
+  "themeCustomColorPickerAllTabs": "कस्टम रंग निवडकर्ता (सर्व टॅब)",
+  "themeCustomColorPickerTab": "कस्टम रंग निवडकर्ता ({tab} टॅब)",
+  "@themeCustomColorPickerTab": { "placeholders": { "tab": { "type": "String" } } },
+  "themeColorPickerHelp": "HSV स्पेक्ट्रम आणि हेक्स रंग निवडण्यासाठी कोणतीही भूमिका टॅप करा.",
+  "themeColorRoleLabel": "{role} रंग",
+  "@themeColorRoleLabel": { "placeholders": { "role": { "type": "String" } } },
+  "themeColorValueDescription": "{description} • {value}",
+  "@themeColorValueDescription": { "placeholders": { "description": { "type": "String" }, "value": { "type": "String" } } },
+  "themeAccentColorRole": "अॅक्सेंट",
+  "themeAccentColorDescription": "बटणे, हायलाइट आणि सक्रिय बॅज",
+  "themeBackgroundColorRole": "पार्श्वभूमी",
+  "themeBackgroundColorDescription": "पृष्ठाचा कॅनव्हास",
+  "themeCardColorRole": "कार्ड",
+  "themeCardColorDescription": "कंटेनर, टाइल आणि साइडबार",
+  "themeChartColorRole": "चार्ट",
+  "themeChartColorDescription": "आलेख आणि दुय्यम अॅक्सेंट",
+  "themeResetTabToGlobalPalette": "{tab} टॅब जागतिक पॅलेटवर रीसेट करा",
+  "@themeResetTabToGlobalPalette": { "placeholders": { "tab": { "type": "String" } } },
+  "themePresetEmeraldGreen": "पाचू हिरवा",
+  "themePresetCoralDarkGlass": "कोरल डार्क ग्लास",
+  "themePresetRoseLatte": "रोज लॅटे",
+  "themePresetOceanTeal": "ओशन टील",
+  "themePresetMidnight": "मिडनाइट",
+  "themePresetSoftWarmGlass": "सॉफ्ट वॉर्म ग्लास",
+  "themeLayoutCleanBentoLabel": "सुंदर बेंटो",
+  "themeLayoutCleanBentoSubtitle": "मोकळे ग्रिड, आकडेवारी टाइल आणि खर्च डोनट",
+  "themeLayoutPortalGlassLabel": "पोर्टल ग्लास",
+  "themeLayoutPortalGlassSubtitle": "मुख्य KPI, प्रगती रिंग आणि वाढते बार",
+  "themeLayoutAnalyticsSuiteLabel": "विश्लेषण संच",
+  "themeLayoutAnalyticsSuiteSubtitle": "मल्टी-सीरीज क्षेत्र, गेज आणि स्टॅक्ड बार",
+  "themeLayoutSplitSummaryLabel": "विभाजित सारांश पॅनेल",
+  "themeLayoutSplitSummarySubtitle": "मुख्य कॅनव्हास आणि उजवीकडे स्थिर शिल्लक व बजेट पॅनेल",
+  "themeSidebarCollapsibleFlyOutLabel": "आकुंचन होणारा ग्लास फ्लाय-आउट",
+  "themeSidebarCollapsibleFlyOutSubtitle": "विस्तारणारा मेनू, बॅज आणि होव्हर सबमेनू",
+  "themeSidebarFloatingPillAccordionLabel": "फ्लोटिंग पिल अकॉर्डियन",
+  "themeSidebarFloatingPillAccordionSubtitle": "फ्लोटिंग ग्लास रेल, सरकणारा हायलाइट आणि इनलाइन ड्रॉपडाउन",
+  "themeColorPickerTitle": "{component} रंग निवडा",
+  "@themeColorPickerTitle": { "placeholders": { "component": { "type": "String" } } },
+  "themeColorPickerHexLabel": "हेक्स कोड",
+  "themeColorPickerSample": "नमुना Aa",
+  "themeColorPickerQuickPalette": "जलद रंग पॅलेट",
+  "themeColorPickerApply": "रंग लागू करा",
+  "themeSwitchDashboardLayoutTooltip": "डॅशबोर्ड लेआउट आणि रंग बदला",
+  "txDetectorIgnoredMessage": "दुर्लक्षित: हा वैध डेबिट/क्रेडिट संदेश नाही, अॅप चॅनेल बंद आहे किंवा तो डुप्लिकेट आहे.",
+  "txDetectorTitle": "SMS आणि सूचना ऑटो-डिटेक्ट",
+  "txDetectorDesktopNotice": "लाइव्ह SMS BroadcastReceiver आणि NotificationListenerService Android वर नेटिव्ह पद्धतीने चालतात. खाली अॅप नियम कॉन्फिगर करा आणि 3-पर्याय शोध प्रक्रिया तपासा.",
+  "txDetectorEnableTitle": "ऑटो-डिटेक्शन सुरू करा",
+  "txDetectorEnableSubtitle": "पात्र बँक SMS आणि पेमेंट सूचना आपोआप शोधा",
+  "txDetectorSmsPermissionTitle": "Android SMS परवानगी",
+  "txDetectorSmsPermissionGranted": "परवानगी मिळाली — बँक डेबिट/क्रेडिट SMS ऐकत आहे",
+  "txDetectorSmsPermissionPrompt": "RECEIVE_SMS / READ_SMS परवानगी देण्यासाठी टॅप करा",
+  "txDetectorAvailableOnAndroid": "Android बिल्डवर उपलब्ध",
+  "txDetectorGrantButton": "परवानगी द्या",
+  "txDetectorNotificationAccessTitle": "पेमेंट अॅप सूचना प्रवेश",
+  "txDetectorNotificationAccessEnabled": "Android सूचना प्रवेशामध्ये सक्षम",
+  "txDetectorNotificationAccessPrompt": "Android सूचना प्रवेशामध्ये MyMoney सक्षम करा",
+  "txDetectorSettingsButton": "सेटिंग्ज",
+  "txDetectorAppChannelControls": "प्रत्येक अॅप आणि चॅनेल नियंत्रणे",
+  "txDetectorTestPrompt": "शोध पॉपअप तपासा",
+  "txDetectorSourceAppSmsLabel": "सोर्स अॅप / SMS",
+  "txDetectorBankSms": "बँक SMS",
+  "txDetectorSampleBodyLabel": "नमुना SMS / सूचना संदेश",
+  "txDetectorParsePromptButton": "पार्स करा आणि 3-पर्याय पॉपअप दाखवा",
+  "txDetectorRecentHistory": "अलीकडील शोध इतिहास ({count})",
+  "@txDetectorRecentHistory": { "placeholders": { "count": { "type": "int" } } },
+  "txDetectorNoHistory": "अद्याप कोणतेही SMS किंवा सूचना अलर्ट नोंदलेले नाहीत.",
+  "txDetectorHistoryStatus": "स्थिती: {status}",
+  "@txDetectorHistoryStatus": { "placeholders": { "status": { "type": "String" } } },
+  "txDetectorStatusPending": "प्रलंबित",
+  "txDetectorStatusAutoFed": "आपोआप जोडले",
+  "txDetectorStatusEditedSaved": "संपादनानंतर जतन केले",
+  "txDetectorStatusIgnored": "दुर्लक्षित",
+  "txDetectorStatusMerged": "एकत्र केले"
 }

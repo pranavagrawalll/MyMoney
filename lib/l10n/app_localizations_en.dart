@@ -13,6 +13,438 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'MyMoney';
 
   @override
+  String mainDisabledFeatureMessage(String feature) {
+    return '$feature is disabled by an administrator.';
+  }
+
+  @override
+  String get mainDisabledFeatureUnavailable =>
+      'This feature is temporarily unavailable.';
+
+  @override
+  String get mainMaintenanceBackSoon => 'We\'ll be back soon';
+
+  @override
+  String mainFeatureDisabledByAdmin(String feature) {
+    return '$feature is disabled by an administrator.';
+  }
+
+  @override
+  String get mainFeatureBankImport => 'Bank Statement Import';
+
+  @override
+  String get mainGenericFeature => 'This feature';
+
+  @override
+  String get mainEmergencyReasonRequired =>
+      'Please enter the emergency reason.';
+
+  @override
+  String mainAccountMethodNotFound(String method) {
+    return 'Could not find an active account for $method.';
+  }
+
+  @override
+  String mainTransferSuccess(String amount) {
+    return 'Transferred $amount cleanly. Total Balance unchanged.';
+  }
+
+  @override
+  String get mainTransferAccountsRequired =>
+      'Create at least two active accounts to transfer.';
+
+  @override
+  String get mainSelectedAccountNotFound =>
+      'Could not find the selected account.';
+
+  @override
+  String mainEditEmergencyFailed(String error) {
+    return 'Could not edit emergency payment: $error';
+  }
+
+  @override
+  String mainDeleteTransactionFailed(String error) {
+    return 'Could not delete transaction: $error';
+  }
+
+  @override
+  String mainMoveTransactionsFailed(String error) {
+    return 'Could not move selected transactions: $error';
+  }
+
+  @override
+  String mainStatementImporterFailed(String error) {
+    return 'Could not open statement importer: $error';
+  }
+
+  @override
+  String get mainBudgetExceededTitle => 'Budget limit exceeded';
+
+  @override
+  String get mainBudgetWarningTitle => 'Budget warning — 80% used';
+
+  @override
+  String mainAlertSpent(String amount) {
+    return 'Spent: $amount';
+  }
+
+  @override
+  String mainAlertLimit(String amount) {
+    return 'Budget limit: $amount';
+  }
+
+  @override
+  String mainAlertRemaining(String amount) {
+    return 'Remaining: $amount';
+  }
+
+  @override
+  String get mainBudgetExceededBody =>
+      'You have crossed this budget. Review your remaining spending.';
+
+  @override
+  String get mainBudgetWarningBody =>
+      'You have used at least 80% of this budget. Keep an eye on your remaining spending.';
+
+  @override
+  String get mainGotIt => 'Got it';
+
+  @override
+  String get mainViewBudget => 'View Budget';
+
+  @override
+  String get mainAutopayReminderTitle => 'Upcoming Auto-Debit Reminder';
+
+  @override
+  String get mainAutopayReminderIntro =>
+      'Maintain the minimum required balance ahead of scheduled autopays:';
+
+  @override
+  String mainAutopayDueItem(
+    String name,
+    String amount,
+    String when,
+    String account,
+  ) {
+    return '$name ($amount) is due $when. Keep the minimum balance in $account.';
+  }
+
+  @override
+  String mainAutopayLowBalance(String balance) {
+    return 'Current balance: $balance — SHORT!';
+  }
+
+  @override
+  String get mainViewAutopay => 'View Auto-Debits';
+
+  @override
+  String mainTransferTitle(String from, String to) {
+    return 'Transfer: $from → $to';
+  }
+
+  @override
+  String get mainExitTitle => 'Exit MyMoney?';
+
+  @override
+  String get mainExitContent =>
+      'Your saved transactions and account data will remain safe. Are you sure you want to close the app?';
+
+  @override
+  String get mainExitButton => 'Exit';
+
+  @override
+  String get mainSearchTooltip => 'Search anywhere in MyMoney';
+
+  @override
+  String get mainQuickAddTitle => 'MyMoney Quick Add';
+
+  @override
+  String get mainDisabledInvestmentsName => 'Investments & Portfolio';
+
+  @override
+  String get mainDisabledSuggestionsName => 'Smart Suggestions';
+
+  @override
+  String get dashboardBalanceIncludedEmpty =>
+      'Money accounts included in Total Balance (Cash, Card, UPI)';
+
+  @override
+  String dashboardBalanceIncludedAccounts(String accounts) {
+    return 'Included in Total Balance: $accounts';
+  }
+
+  @override
+  String dashboardActiveAccounts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count active accounts',
+      one: '$count active account',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dashboardWeekdayMondayShort => 'Mon';
+
+  @override
+  String get dashboardWeekdayTuesdayShort => 'Tue';
+
+  @override
+  String get dashboardWeekdayWednesdayShort => 'Wed';
+
+  @override
+  String get dashboardWeekdayThursdayShort => 'Thu';
+
+  @override
+  String get dashboardWeekdayFridayShort => 'Fri';
+
+  @override
+  String get dashboardWeekdaySaturdayShort => 'Sat';
+
+  @override
+  String get dashboardWeekdaySundayShort => 'Sun';
+
+  @override
+  String get dashboardBalanceSubtitle =>
+      'Cash + Card + UPI only • Investments tracked separately';
+
+  @override
+  String get dashboardShortcutFoodMess => 'Food / Mess';
+
+  @override
+  String get dashboardShortcutInvestments => 'Investments';
+
+  @override
+  String get dashboardShortcutEmergency => 'Emergency';
+
+  @override
+  String get dashboardShortcutPocketMoney => 'Pocket money';
+
+  @override
+  String get dashboardShortcutImportFile => 'Import a file';
+
+  @override
+  String get dashboardCustomCategory => 'Custom category';
+
+  @override
+  String get dashboardAddShortcutTitle => 'Add a shortcut';
+
+  @override
+  String get dashboardNewShortcutTitle => 'New shortcut';
+
+  @override
+  String get dashboardEditShortcutTitle => 'Edit shortcut';
+
+  @override
+  String get dashboardShortcutName => 'Name';
+
+  @override
+  String get dashboardTransactionCategory => 'Transaction category';
+
+  @override
+  String get dashboardShortcutIcon => 'Icon';
+
+  @override
+  String get dashboardRenameShortcutTooltip => 'Rename or change icon';
+
+  @override
+  String get dashboardDeleteShortcutTooltip => 'Delete shortcut';
+
+  @override
+  String get dashboardShortcutRefundInterest => 'Refunds & Interest';
+
+  @override
+  String get dashboardShortcutStatements => 'CSV, Excel & PDF statements';
+
+  @override
+  String get dashboardShortcutAppAction => 'App action';
+
+  @override
+  String get dashboardSavingsLabel => 'Savings';
+
+  @override
+  String get dashboardSafeToSpendToday => 'Safe to spend today';
+
+  @override
+  String get dashboardBudgetStartsLater => 'Budget starts later';
+
+  @override
+  String get dashboardBudgetEnded => 'Budget period ended';
+
+  @override
+  String dashboardSpentOf(String spent, String limit) {
+    return 'Spent $spent of $limit';
+  }
+
+  @override
+  String get dashboardOverBudgetLimit => 'Over this limit';
+
+  @override
+  String get dashboardBudgetRemaining => 'Left in this budget';
+
+  @override
+  String get dashboardSetSavingsGoal => 'Set a savings goal';
+
+  @override
+  String get dashboardEditSavingsGoal => 'Edit goal';
+
+  @override
+  String get dashboardSavingsGoalPurpose => 'What are you saving for?';
+
+  @override
+  String get dashboardSavingsGoalExample => 'Trip, laptop, hostel deposit…';
+
+  @override
+  String get dashboardGoalAmount => 'Goal amount';
+
+  @override
+  String get dashboardSavedSoFar => 'Saved so far';
+
+  @override
+  String get dashboardGoalValidation => 'Enter a goal name and valid amounts.';
+
+  @override
+  String get dashboardSaveGoal => 'Save goal';
+
+  @override
+  String get dashboardStreakTitle => 'Logging Streak';
+
+  @override
+  String get dashboardStreakAlreadyLogged => 'You have already logged today!';
+
+  @override
+  String get dashboardStreakLogToday =>
+      'Log a transaction today to keep building momentum.';
+
+  @override
+  String get dashboardStreakCurrent => 'Current';
+
+  @override
+  String dashboardStreakDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '# days',
+      one: '# day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dashboardStreakBest => 'Best';
+
+  @override
+  String get dashboardStreakToday => 'Today';
+
+  @override
+  String get dashboardStreakLogged => 'Logged';
+
+  @override
+  String get dashboardStreakPending => 'Pending';
+
+  @override
+  String get dashboardStartStreak => 'Start streak';
+
+  @override
+  String get dashboardStreakTooltip => 'View logging streak summary';
+
+  @override
+  String dashboardStreakPill(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '# day streak',
+      one: '# day streak',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardTopCategory(String category) {
+    return 'Your top category was $category.';
+  }
+
+  @override
+  String get accountsManagerRecalculated =>
+      'Account balances recalculated from ledger.';
+
+  @override
+  String accountsManagerRecalculateFailed(String error) {
+    return 'Could not recalculate balances: $error';
+  }
+
+  @override
+  String get accountsManagerAddTitle => 'Add Account / Card';
+
+  @override
+  String get accountsManagerRenameTitle => 'Rename Account / Card';
+
+  @override
+  String get accountsManagerSensitiveInfoNotice =>
+      'Use simple friendly names (e.g. Card 1, Card 2, Account 1). Never enter sensitive card numbers, PINs, or CVVs.';
+
+  @override
+  String get accountsManagerFriendlyName => 'Friendly Name';
+
+  @override
+  String get accountsManagerNameHint => 'e.g. Card 2, HDFC Bank, Cash Wallet';
+
+  @override
+  String get accountsManagerAccountType => 'Account Type';
+
+  @override
+  String get accountsManagerOpeningBalance => 'Opening Balance (₹)';
+
+  @override
+  String get accountsManagerInvalidName => 'Enter an account or card name.';
+
+  @override
+  String accountsManagerRemoveFailed(String error) {
+    return 'Could not remove account: $error';
+  }
+
+  @override
+  String get accountsManagerKeepOneAccount =>
+      'At least one money account must remain active.';
+
+  @override
+  String get accountsManagerAddNew => 'Add New';
+
+  @override
+  String get accountsManagerCloseTooltip => 'Close accounts';
+
+  @override
+  String accountsManagerTotalBalance(
+    int count,
+    String amount,
+    String currency,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '# accounts',
+      one: '# account',
+    );
+    return 'Total Balance across $_temp0: $amount ($currency)';
+  }
+
+  @override
+  String get accountsManagerRecalculate => 'Recalculate';
+
+  @override
+  String get accountsManagerEmpty =>
+      'No accounts yet. Add an account or card to get started.';
+
+  @override
+  String get accountsManagerRenameTooltip => 'Rename';
+
+  @override
+  String accountsManagerDeleted(String name) {
+    return '“$name” deleted';
+  }
+
+  @override
   String get navHome => 'Home';
 
   @override
@@ -598,4 +1030,5810 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get casDescriptionText =>
       'Import a CAMS / KFintech CAS PDF to extract folios, units, NAV, invested vs current value, and automatic XIRR locally.';
+
+  @override
+  String get viewAll => 'View all';
+
+  @override
+  String get noTransactionsRecordedHint =>
+      'No transactions recorded yet. Add one using Quick Actions above.';
+
+  @override
+  String get savingsGoalTitle => 'Savings goal';
+
+  @override
+  String get setOneLabel => 'Set one';
+
+  @override
+  String get savingsGoalEmptyHint =>
+      'Choose something you care about and track progress at your pace.';
+
+  @override
+  String get weeklySummaryTitle => 'Your week, gently summed up';
+
+  @override
+  String get weeklySummaryEmptyHint =>
+      'No spending logged this week yet. Add entries as they happen to see a helpful summary here.';
+
+  @override
+  String get scopeMonthly => 'Monthly';
+
+  @override
+  String get scope3M => '3M';
+
+  @override
+  String get scope6M => '6M';
+
+  @override
+  String get scopeOverall => 'Overall';
+
+  @override
+  String get customizeLabel => 'Customize';
+
+  @override
+  String barGraphIncomeVsExpenses(String granularity) {
+    return 'Bar Graph • $granularity Income vs Expenses';
+  }
+
+  @override
+  String get barGraphLegend => 'Green = Income • Coral = Expenses';
+
+  @override
+  String get barGraphLegendAvg =>
+      'Green = Income • Coral = Expenses • Dashed = Avg Expense';
+
+  @override
+  String get emptyBarGraphHint => 'Add transactions to render the bar graph.';
+
+  @override
+  String get lineGraphSavingsTrend => 'Line Graph • Overall Savings Trend';
+
+  @override
+  String get lineGraphCumulativeSubtitle =>
+      'Cumulative net savings progression over time';
+
+  @override
+  String lineGraphPerPeriodSubtitle(String granularity) {
+    return 'Net cashflow per $granularity bucket';
+  }
+
+  @override
+  String get cumulativeLabel => 'Cumulative';
+
+  @override
+  String get perPeriodLabel => 'Per Period';
+
+  @override
+  String get emptyLineGraphHint => 'Add transactions to render the line graph.';
+
+  @override
+  String pieChartExpenseDistribution(String scope) {
+    return 'Pie Chart • Expense Distribution ($scope)';
+  }
+
+  @override
+  String pieChartOutflowTypes(String scope) {
+    return 'Pie Chart • Outflow Types ($scope)';
+  }
+
+  @override
+  String pieChartIncomeSources(String scope) {
+    return 'Pie Chart • Income Sources ($scope)';
+  }
+
+  @override
+  String get pieChartSubtitle =>
+      'Pinch/scroll/tap slices to zoom or inspect share & ticket averages';
+
+  @override
+  String get categoriesTab => 'Categories';
+
+  @override
+  String get channelsTab => 'Channels';
+
+  @override
+  String get noIncomePeriod => 'No income recorded in this period.';
+
+  @override
+  String get noExpensesPeriod => 'No expenses recorded in this period.';
+
+  @override
+  String get goldPurityComparisonTitle =>
+      'Gold purity comparison (indexed to 100)';
+
+  @override
+  String get candlesLabel => 'Candles';
+
+  @override
+  String get lineLabel => 'Line';
+
+  @override
+  String get zoomOutTooltip => 'Zoom out';
+
+  @override
+  String get zoomInTooltip => 'Zoom in';
+
+  @override
+  String get resetZoomTooltip => 'Tap to reset zoom (1.0x)';
+
+  @override
+  String get defaultZoomTooltip => 'Default zoom (1.0x)';
+
+  @override
+  String get quickLogTitle => 'Quick Log';
+
+  @override
+  String get quickLogSubtitle => 'Save instantly — no login needed';
+
+  @override
+  String get quickLogAmountHint => 'Enter amount';
+
+  @override
+  String get quickLogInvalidAmount => 'Enter a valid amount.';
+
+  @override
+  String get quickLogNoteHint => 'Note or category (optional)';
+
+  @override
+  String get quickLogSaved => 'Saved locally! Will sync automatically.';
+
+  @override
+  String get investedCapitalTitle => 'Invested Capital (Separate Portfolio)';
+
+  @override
+  String get openPortfolioHint => 'Open Portfolio →';
+
+  @override
+  String get splashTagline => 'MONEY, MADE CLEAR';
+
+  @override
+  String get splashHeadline => 'Feel good about\nwhere it goes.';
+
+  @override
+  String get splashBody =>
+      'Track every rupee, plan smarter, and stay in control of your money — all in one calm, clear place.';
+
+  @override
+  String get splashFeature1 => 'Know what you spent today';
+
+  @override
+  String get splashFeature2 => 'Make room for what matters';
+
+  @override
+  String get splashGetStarted => 'Get started';
+
+  @override
+  String get splashPreparing => 'Preparing your space';
+
+  @override
+  String get splashSignInPrompt => 'Already have an account? Sign in';
+
+  @override
+  String get emergencySpendingTitle => 'Emergency Spending';
+
+  @override
+  String get emergencySpendingSubtitle =>
+      'Urgent expenses requiring a reason — strictly excluded from regular budgets.';
+
+  @override
+  String get addEmergencyBtn => 'Add Emergency';
+
+  @override
+  String get noEmergencyPayments => 'No emergency payments yet.';
+
+  @override
+  String get noEmergencyPaymentsHint =>
+      'Use Add Emergency to record an urgent payment with its mandatory reason.';
+
+  @override
+  String get trashTitle => 'Trash';
+
+  @override
+  String get automaticDeletionTitle => 'Automatic deletion';
+
+  @override
+  String get automaticDeletionHint =>
+      'Deleted items are permanently removed after the selected period.';
+
+  @override
+  String get restoreLabel => 'Restore';
+
+  @override
+  String get deletePermanentlyLabel => 'Delete permanently';
+
+  @override
+  String get restoreSelectedLabel => 'Restore selected';
+
+  @override
+  String get deleteSelectedPermanentlyLabel => 'Delete selected permanently';
+
+  @override
+  String get cancelSelectionLabel => 'Cancel selection';
+
+  @override
+  String get selectLabel => 'Select';
+
+  @override
+  String get applyLabel => 'Apply';
+
+  @override
+  String get resetAllLabel => 'Reset All';
+
+  @override
+  String get filterTransactionsTitle => 'Filter Transactions';
+
+  @override
+  String get transactionTypeLabel => 'Transaction Type';
+
+  @override
+  String get cardAccountLabel => 'Card / Account';
+
+  @override
+  String get allAccountsCards => 'All accounts & cards';
+
+  @override
+  String get paymentModeLabel => 'Payment Mode';
+
+  @override
+  String get amountFilterLabel => 'Amount Filter';
+
+  @override
+  String get anyLabel => 'Any';
+
+  @override
+  String get categoryLabel => 'Category';
+
+  @override
+  String get allCategoriesLabel => 'All categories';
+
+  @override
+  String get dateRangeLabel => 'Date Range';
+
+  @override
+  String get clearDatesLabel => 'Clear dates';
+
+  @override
+  String get minExceedsMaxError =>
+      'Minimum amount cannot exceed maximum amount.';
+
+  @override
+  String get couldNotLoadTransactions => 'Could not load transactions.';
+
+  @override
+  String get planYourSpendingTitle => 'Plan your spending';
+
+  @override
+  String get planYourSpendingSubtitle =>
+      'Track overall and category limits. Emergency payments are excluded.';
+
+  @override
+  String get addBudgetBtn => 'Add Budget';
+
+  @override
+  String get noBudgetsYet => 'No budgets created yet';
+
+  @override
+  String get noBudgetsYetHint =>
+      'Tap Add Budget to set your first spending limit.';
+
+  @override
+  String get budgetLabel => 'Budget';
+
+  @override
+  String get budgetAnalyticsTitle => 'Budget Analytics';
+
+  @override
+  String get totalEligibleSpending => 'Total eligible spending';
+
+  @override
+  String get categoryWiseSpending => 'Category-wise spending';
+
+  @override
+  String get noEligibleSpendingPeriod =>
+      'No eligible spending recorded in this period.';
+
+  @override
+  String get overallBudgetLabel => 'Overall budget';
+
+  @override
+  String get customizeVisualAnalytics => 'Customize Visual Analytics';
+
+  @override
+  String get timeGranularityLabel => 'Time Granularity (Bar & Line)';
+
+  @override
+  String get histogramBracketsLabel => 'Histogram Brackets';
+
+  @override
+  String get visibleChartsLabel => 'Visible Charts';
+
+  @override
+  String get chartBarLabel => 'Bar Graph • Income vs Expenses';
+
+  @override
+  String get chartLineLabel => 'Line Graph • Savings Trajectory';
+
+  @override
+  String get chartPieLabel => 'Pie Chart • Expense Distribution';
+
+  @override
+  String get chartHistogramLabel => 'Histogram • Spend Size Distribution';
+
+  @override
+  String get chartWeekdayLabel => 'Day-of-Week Outflow Pattern';
+
+  @override
+  String get donutStyleLabel => 'Donut style (off = filled Pie)';
+
+  @override
+  String get showDashedAvgLabel => 'Show dashed average line';
+
+  @override
+  String get areaShadingLabel => 'Area shading under Savings line';
+
+  @override
+  String get includeInvBuyLabel => 'Include Investment BUY outflows';
+
+  @override
+  String get includeEmergencyLabel => 'Include Emergency expenses';
+
+  @override
+  String get visualAnalyticsTitle => 'Visual Analytics';
+
+  @override
+  String get accountTitle => 'Account';
+
+  @override
+  String get noActiveAccountSignedIn => 'No active account signed in.';
+
+  @override
+  String get editProfileLabel => 'Edit Profile';
+
+  @override
+  String get personalProfileUpper => 'PERSONAL PROFILE';
+
+  @override
+  String get authenticatorAppLabel => 'Authenticator app';
+
+  @override
+  String get appLockPasskeyLabel => 'App Lock / Passkey';
+
+  @override
+  String get changePasswordLabel => 'Change Password';
+
+  @override
+  String get changePasswordSubtitle =>
+      'Verify your current password and choose a new one';
+
+  @override
+  String get switchAccountUpper => 'SWITCH SIGNED-IN ACCOUNT';
+
+  @override
+  String get activeLabel => 'Active';
+
+  @override
+  String get cloudSyncTitle => 'Cloud Sync';
+
+  @override
+  String get autoSyncWhenOnline => 'Auto-sync when online';
+
+  @override
+  String get syncProfileSettingsLabel => 'Sync profile settings';
+
+  @override
+  String get syncProfileSettingsSubtitle =>
+      'Share feature preferences across signed-in devices';
+
+  @override
+  String get settingsFeaturesUpper => 'SETTINGS · FEATURES';
+
+  @override
+  String get financeNewsFeedLabel => 'Finance News Feed';
+
+  @override
+  String get financeNewsFeedSubtitle =>
+      'Show Indian finance headlines and safety alerts';
+
+  @override
+  String get syncWidgetDataNow => 'Sync Widget Data Now';
+
+  @override
+  String get syncSnapshotNow => 'Sync Snapshot Now';
+
+  @override
+  String get autoSyncWidgetsTitle => 'Auto-Sync Widgets';
+
+  @override
+  String get autoSyncWidgetsSubtitle =>
+      'Push snapshots automatically whenever transactions, budgets, or cached rates update.';
+
+  @override
+  String get lastSyncedLabel => 'Last Synced';
+
+  @override
+  String get marketWatchSymbolsTitle => 'Market Watch Widget Symbols';
+
+  @override
+  String get marketWatchSymbolsSubtitle =>
+      'Choose up to 4 cached market rates shown on your Live Market Rates widget.';
+
+  @override
+  String get quickActionDeepLinksTitle => 'Quick-Action Deep Links';
+
+  @override
+  String get quickActionDeepLinksSubtitle =>
+      'Tap any shortcut to preview how home-screen widgets and the Windows tray launch screens.';
+
+  @override
+  String get customizeAppearanceTitle => 'Customize Appearance';
+
+  @override
+  String get customizeMarketChart => 'Customize Market Chart';
+
+  @override
+  String get visibleZoomWindowBars => 'Visible Zoom Window (Bars)';
+
+  @override
+  String get showVolumeBars => 'Show Volume histogram bars';
+
+  @override
+  String get showGridlinesGuides => 'Show Gridlines & Vertical time guides';
+
+  @override
+  String get hollowBullishCandles => 'Hollow bullish candles';
+
+  @override
+  String get floatingOhlcvHud => 'Floating OHLCV crosshair HUD';
+
+  @override
+  String get dashedAvgBaseline => 'Dashed average price baseline (Line)';
+
+  @override
+  String get gradientAreaShading => 'Gradient area shading (Line)';
+
+  @override
+  String get tradingIndicatorsTitle => 'Trading Indicators';
+
+  @override
+  String get priceOverlaysLabel => 'Price Overlays';
+
+  @override
+  String get momentumOscillatorsLabel => 'Momentum Oscillators';
+
+  @override
+  String get clearAllLabel => 'Clear all';
+
+  @override
+  String get marketChartsLiveCandles => 'Market Charts & Live Candles';
+
+  @override
+  String get visibleGraphsSeries => 'Visible Graphs & Series';
+
+  @override
+  String get addEtfLabel => 'Add ETF';
+
+  @override
+  String get selectStockLabel => 'Select a stock';
+
+  @override
+  String get addStockLabel => 'Add stock';
+
+  @override
+  String get range1Day => '1 day';
+
+  @override
+  String get range30Days => '30 days';
+
+  @override
+  String get range90Days => '90 days';
+
+  @override
+  String get range6Months => '6 months';
+
+  @override
+  String get range1Year => '1 year';
+
+  @override
+  String get rangeAllHistory => 'All history';
+
+  @override
+  String get customWatchlistEmpty => 'Your custom stock watchlist is empty.';
+
+  @override
+  String get addFirstStock => 'Add your first stock';
+
+  @override
+  String get dailyBenchmarkNotice =>
+      'Daily benchmark feed publishes a daily settlement rate (no intraday O/H/L).';
+
+  @override
+  String get monthlyAverageLabel => 'Monthly average';
+
+  @override
+  String get noMonthlyAveragesRange =>
+      'No monthly averages available for this range.';
+
+  @override
+  String get notEnoughPriceRecords =>
+      'Not enough price records to calculate movement.';
+
+  @override
+  String get weeklyAverageLabel => 'Weekly average';
+
+  @override
+  String get noWeeklyAverages => 'No weekly averages available.';
+
+  @override
+  String get priceDistributionHistogram => 'Price distribution (histogram)';
+
+  @override
+  String get copperSyncingLabel => 'Copper: syncing…';
+
+  @override
+  String get notEnoughAlignedHistory =>
+      'Not enough aligned history to compare assets yet.';
+
+  @override
+  String get notEnoughAlignedGoldPurity =>
+      'Not enough aligned Gold purity data.';
+
+  @override
+  String get chooseVisibleGraphsTooltip => 'Choose visible graphs and series';
+
+  @override
+  String get refreshChartDataTooltip => 'Refresh chart data';
+
+  @override
+  String get removeSelectedStockTooltip => 'Remove selected stock';
+
+  @override
+  String get chooseReportSections => 'Choose Report Sections';
+
+  @override
+  String get chooseReportSectionsHint =>
+      'Select the charts and summary tables to render on screen and include in your PDF export.';
+
+  @override
+  String get viewAnalysisLabel => 'View Analysis';
+
+  @override
+  String get customizeChartsPdfReport => 'Customize Charts & PDF Report';
+
+  @override
+  String get timePeriodGrouping => 'Time Period Grouping';
+
+  @override
+  String get topMerchantsLimit => 'Top Merchants Limit';
+
+  @override
+  String get donutRingStyleLabel => 'Donut ring style (off = full Pie)';
+
+  @override
+  String get showAxisGridlinesLabel => 'Show axis gridlines & rupee scales';
+
+  @override
+  String get showAvgBenchmarkLine => 'Show average benchmark line';
+
+  @override
+  String get includeExecutiveInsights => 'Include Executive Insights box';
+
+  @override
+  String get includeWeekdayChart => 'Include Day-of-Week Outflow chart';
+
+  @override
+  String get includeTop10Largest => 'Include Top 10 Largest Transactions';
+
+  @override
+  String get exportDetailedPdfReport => 'Export Detailed PDF Report';
+
+  @override
+  String get openPrintPdf => 'Open / Print PDF';
+
+  @override
+  String get savePdfFile => 'Save PDF File';
+
+  @override
+  String get statementAnalysisStandalone => 'Statement Analysis (Standalone)';
+
+  @override
+  String get exportAsPdf => 'Export as PDF';
+
+  @override
+  String get readOnlyDbUntouched => 'Read-only • DB untouched';
+
+  @override
+  String get noTransactionsToPlot => 'No transactions to plot.';
+
+  @override
+  String get noDataToPlot => 'No data to plot.';
+
+  @override
+  String get noDebitCategories => 'No debit categories present.';
+
+  @override
+  String get noDataAvailable => 'No data available.';
+
+  @override
+  String get noMerchantRows => 'No merchant rows available.';
+
+  @override
+  String get merchantCol => 'Merchant';
+
+  @override
+  String get typeCol => 'Type';
+
+  @override
+  String get txnsCol => 'Txns';
+
+  @override
+  String get totalCol => 'Total';
+
+  @override
+  String get dateCol => 'Date';
+
+  @override
+  String get titleCol => 'Title';
+
+  @override
+  String get amountCol => 'Amount';
+
+  @override
+  String get customizeChartsBinsTooltip => 'Customize charts & bins';
+
+  @override
+  String get chooseReportSectionsTooltip => 'Choose report sections';
+
+  @override
+  String get enterValidPositiveAmount =>
+      'Please enter a valid positive amount.';
+
+  @override
+  String get chooseDifferentAccounts =>
+      'Choose two different accounts or cards for transfer.';
+
+  @override
+  String get transferHandlerUnavailable =>
+      'Account transfer handler unavailable.';
+
+  @override
+  String get enterDescriptionError => 'Please enter a description.';
+
+  @override
+  String get enterEmergencyReasonError =>
+      'Please enter the mandatory emergency reason.';
+
+  @override
+  String get emergencyHandlerUnavailable => 'Emergency handler unavailable.';
+
+  @override
+  String get createTwoAccountsTransfer =>
+      'Create at least two accounts or cards to record a transfer.';
+
+  @override
+  String get removeBillTooltip => 'Remove bill';
+
+  @override
+  String get savedLabel => 'Saved';
+
+  @override
+  String get emergencyRequiredFieldsError =>
+      'Enter a description, valid amount and emergency reason.';
+
+  @override
+  String get reviewLabel => 'Review';
+
+  @override
+  String get enterValidTransferAmount => 'Enter a valid transfer amount.';
+
+  @override
+  String get selectDifferentAccountsError =>
+      'Select two different accounts to transfer between.';
+
+  @override
+  String get closeAddTransactionTooltip => 'Close Add Transaction';
+
+  @override
+  String get fromAccountCard => 'From Account / Card';
+
+  @override
+  String get swapAccountsTooltip => 'Swap accounts';
+
+  @override
+  String get toAccountCard => 'To Account / Card';
+
+  @override
+  String get amountInrLabel => 'Amount (₹)';
+
+  @override
+  String get noteOptionalLabel => 'Note (Optional)';
+
+  @override
+  String get transferNoteHint =>
+      'e.g. ATM withdrawal, UPI top-up, Card payment';
+
+  @override
+  String get descriptionLabel => 'Description';
+
+  @override
+  String get txDescriptionHint => 'e.g. Lunch, Salary, Travel';
+
+  @override
+  String get accountCardLabel => 'Account / Card';
+
+  @override
+  String get paymentChannelLabel => 'Payment Channel';
+
+  @override
+  String get emergencyReasonRequired => 'Emergency Reason (Required)';
+
+  @override
+  String get emergencyReasonHint =>
+      'e.g. Medical checkup (excluded from regular budgets)';
+
+  @override
+  String get paymentDescriptionLabel => 'Payment description';
+
+  @override
+  String get hospitalBillHint => 'e.g. Hospital bill';
+
+  @override
+  String get paymentMethodLabel => 'Payment method';
+
+  @override
+  String get whyEmergencyRequired => 'Why is this an emergency? (Required)';
+
+  @override
+  String get enterBriefReasonHint => 'Enter a brief reason';
+
+  @override
+  String get fromLabel => 'From';
+
+  @override
+  String get toLabel => 'To';
+
+  @override
+  String get referenceInterestRateTitle => 'Reference Interest Rate (% p.a.)';
+
+  @override
+  String get saveRateLabel => 'Save Rate';
+
+  @override
+  String get refundReceivedQuestion => 'Refund Received?';
+
+  @override
+  String get refundReceivedHint =>
+      'Enable to enter actual refund date and amount';
+
+  @override
+  String get alsoRecordRefundAccount =>
+      'Also record actual refund into an account';
+
+  @override
+  String get alsoRecordRefundHint =>
+      'Optional: adds an Income entry to update account balance';
+
+  @override
+  String get refundTrackerTitle => 'Refund Tracker';
+
+  @override
+  String get refundTrackerSubtitle =>
+      'Monitor blocked refunds, days held, opportunity interest & recovery difference.';
+
+  @override
+  String get addRefundLabel => 'Add Refund';
+
+  @override
+  String get fetchPublicRateLabel => 'Fetch Public Rate';
+
+  @override
+  String get editRateLabel => 'Edit Rate';
+
+  @override
+  String get noRefundEntriesYet => 'No Refund Entries Yet';
+
+  @override
+  String get duplicateBadge => 'Duplicate';
+
+  @override
+  String get overdueBadge => 'Overdue';
+
+  @override
+  String get markReceivedLabel => 'Mark Received';
+
+  @override
+  String get annualInterestRateLabel => 'Annual Interest Rate (%)';
+
+  @override
+  String get sourceMerchantBankLabel => 'Source / Merchant / Bank';
+
+  @override
+  String get refundSourceHint => 'e.g. IRCTC, Amazon, HDFC UPI Double Debit';
+
+  @override
+  String get reasonLabel => 'Reason';
+
+  @override
+  String get refundReasonHint =>
+      'e.g. Double deduction on server timeout / order cancelled';
+
+  @override
+  String get interestRatePaLabel => 'Interest Rate (% p.a.)';
+
+  @override
+  String get dateMoneyBlockedLabel => 'Date Money Deducted / Blocked';
+
+  @override
+  String get dateReceivedLabel => 'Date Received';
+
+  @override
+  String get creditToAccountCard => 'Credit To Account / Card';
+
+  @override
+  String get notesReferenceIdOptional => 'Notes / Reference ID (optional)';
+
+  @override
+  String get savedDeviceCloudUnavailable =>
+      'Saved on this device; cloud settings sync is unavailable.';
+
+  @override
+  String get couldNotUpdateNewsSettings =>
+      'Could not update Finance News settings.';
+
+  @override
+  String get cloudProfileSyncUnavailable =>
+      'Cloud profile settings could not sync right now.';
+
+  @override
+  String get couldNotUpdateProfileSync =>
+      'Could not update profile sync settings.';
+
+  @override
+  String get couldNotUpdateAutoSync => 'Could not update auto-sync settings.';
+
+  @override
+  String get helpLegalUpper => 'HELP & LEGAL';
+
+  @override
+  String get feedbackFeatureRequests => 'Feedback & Feature Requests';
+
+  @override
+  String get feedbackFeatureRequestsSubtitle =>
+      'Send a private note to the developer';
+
+  @override
+  String get termsRiskDisclosure => 'Terms & Risk Disclosure';
+
+  @override
+  String get termsRiskDisclosureSubtitle =>
+      'Beta notice, risks, and terms of use';
+
+  @override
+  String get addAnotherAccount => 'Add another account';
+
+  @override
+  String get addAnotherAccountSubtitle =>
+      'Add existing account or create a new isolated profile';
+
+  @override
+  String get logOutLabel => 'Log out';
+
+  @override
+  String get logOutSubtitle =>
+      'Sign out safely while preserving your account vault on disk';
+
+  @override
+  String get deleteAccountLabel => 'Delete Account';
+
+  @override
+  String get deleteAccountSubtitle =>
+      'Permanently delete this profile, credentials & account vault folder';
+
+  @override
+  String get couldNotDeleteAccount =>
+      'Could not delete this account. Please try again.';
+
+  @override
+  String get fullNameLabel => 'Full Name';
+
+  @override
+  String get ageLabel => 'Age';
+
+  @override
+  String get occupationLabel => 'Occupation';
+
+  @override
+  String get emailIdLabel => 'Email ID';
+
+  @override
+  String get goalNotesOptional => 'Goal / Notes (Optional)';
+
+  @override
+  String get calcPositiveAmountFirst => 'Calculate a positive amount first.';
+
+  @override
+  String get labelCalculationTitle => 'Label Calculation';
+
+  @override
+  String get smartCalculatorLabel => 'Smart Calculator';
+
+  @override
+  String get useInTransactionLabel => 'Use in Transaction';
+
+  @override
+  String get liveCurrencyExchanger => 'Live Currency Exchanger';
+
+  @override
+  String get favoriteCurrenciesLabel => 'Favorite Currencies';
+
+  @override
+  String get addGstLabel => 'Add GST';
+
+  @override
+  String get removeGstLabel => 'Remove GST';
+
+  @override
+  String get unitConverterLabel => 'Unit Converter';
+
+  @override
+  String get clearLabel => 'Clear';
+
+  @override
+  String get optionalLabelHint => 'Optional label (e.g., Hostel rent)';
+
+  @override
+  String get calculatorModeTooltip => 'Calculator mode';
+
+  @override
+  String get refreshRatesTooltip => 'Refresh rates';
+
+  @override
+  String get swapCurrenciesTooltip => 'Swap currencies';
+
+  @override
+  String get unitLabel => 'Unit';
+
+  @override
+  String get customGstPercent => 'Custom GST %';
+
+  @override
+  String get addOrEditLabelTooltip => 'Add or edit label';
+
+  @override
+  String get sidebarExpandTooltip => 'Expand sidebar';
+
+  @override
+  String get sidebarSmartWealthSuite => 'SMART WEALTH SUITE';
+
+  @override
+  String get sidebarSearchTooltip => 'Search anywhere in MyMoney';
+
+  @override
+  String get sidebarSearchHint => 'Search app...';
+
+  @override
+  String get sidebarClearSearchTooltip => 'Clear search';
+
+  @override
+  String get sidebarTabColorsTooltip => 'Tab Colours & Picker';
+
+  @override
+  String get sidebarTabColorsStudioTooltip => 'Tab Colour Studio & Picker';
+
+  @override
+  String get sidebarTabColorsReady => 'MyMoney • Tab Colours Ready';
+
+  @override
+  String get sidebarAddTransactionTooltip => 'Add Transaction';
+
+  @override
+  String get sidebarTransferFundsTooltip => 'Transfer Funds';
+
+  @override
+  String get sidebarRecordEmergencyTooltip => 'Record Emergency Spend';
+
+  @override
+  String get sidebarImportStatementTooltip =>
+      'Import Statement (PDF / Excel / CSV)';
+
+  @override
+  String get sidebarNoLocalMatches => 'No local matches';
+
+  @override
+  String get sidebarFullSearch => 'Full Search';
+
+  @override
+  String sidebarResultsCount(int count) {
+    return 'RESULTS ($count)';
+  }
+
+  @override
+  String get sidebarExpand => 'Expand';
+
+  @override
+  String get sidebarMenu => 'MENU';
+
+  @override
+  String get sidebarWorkspaceTools => 'WORKSPACE TOOLS';
+
+  @override
+  String get sidebarBudgetPlanner => 'Budget Planner';
+
+  @override
+  String get sidebarRefundsInterest => 'Refunds & Interest';
+
+  @override
+  String get sidebarAutopayReminders => 'Autopay Reminders';
+
+  @override
+  String get sidebarLiveMarkets => 'Live Markets';
+
+  @override
+  String get sidebarTrashRecovery => 'Trash & Recovery';
+
+  @override
+  String get sidebarWorkspaceAccordion => 'WORKSPACE ACCORDION';
+
+  @override
+  String get calculatorModeCalculator => 'Calculator';
+
+  @override
+  String get calculatorModeCurrency => 'Currency';
+
+  @override
+  String get calculatorModeEmi => 'EMI';
+
+  @override
+  String get calculatorModeSip => 'SIP';
+
+  @override
+  String get calculatorModeGst => 'GST';
+
+  @override
+  String get calculatorModeSplit => 'Split';
+
+  @override
+  String get calculatorModeUnits => 'Units';
+
+  @override
+  String get calculatorModeHistory => 'History';
+
+  @override
+  String get loanCalculatorLabel => 'Loan Calculator';
+
+  @override
+  String get calcInvalidExpression => 'Invalid expression';
+
+  @override
+  String get calcErrorEmptyExpression => 'Empty expression';
+
+  @override
+  String get calcErrorUnexpectedSyntax => 'Unexpected syntax';
+
+  @override
+  String get calcErrorMathError => 'Math error';
+
+  @override
+  String get calcErrorInvalidNumber => 'Invalid number';
+
+  @override
+  String calcErrorUnknownToken(String token) {
+    return 'Unknown token: $token';
+  }
+
+  @override
+  String calcErrorUnsupportedSymbol(String symbol) {
+    return 'Unsupported symbol: $symbol';
+  }
+
+  @override
+  String get calcErrorDivisionByZero => 'Cannot divide by zero';
+
+  @override
+  String get calcErrorIncompleteExpression => 'Incomplete expression';
+
+  @override
+  String get calcErrorMissingBracket => 'Missing closing bracket';
+
+  @override
+  String calcErrorUnexpectedToken(String token) {
+    return 'Unexpected token: $token';
+  }
+
+  @override
+  String get calcErrorUndefined => 'Undefined';
+
+  @override
+  String get calcErrorInvalidDomain => 'Invalid domain';
+
+  @override
+  String calcErrorUnknownFunction(String name) {
+    return 'Unknown function: $name';
+  }
+
+  @override
+  String get calcErrorFactorialWholeNumber => 'Factorial needs a whole number';
+
+  @override
+  String get calcErrorOverflow => 'Overflow';
+
+  @override
+  String calcCopiedToClipboard(String amount) {
+    return 'Copied $amount to clipboard.';
+  }
+
+  @override
+  String get calcScientificMode => 'Scientific';
+
+  @override
+  String get calcBasicMode => 'Basic';
+
+  @override
+  String calcAmountCurrency(String currency) {
+    return 'Amount ($currency)';
+  }
+
+  @override
+  String get calcRatesUnavailable =>
+      'Rates unavailable (check internet or cached base).';
+
+  @override
+  String calcExchangeRate(String from, String rate, String to) {
+    return '1 $from = $rate $to';
+  }
+
+  @override
+  String calcCurrencyRateDelta(
+    String percent,
+    String absolute,
+    String currency,
+    int days,
+  ) {
+    return '$percent% ($absolute $currency) · ${days}D';
+  }
+
+  @override
+  String calcLastUpdated(String date, String source) {
+    return 'Last updated: $date · $source';
+  }
+
+  @override
+  String get calcOfflineCache => 'Offline cache';
+
+  @override
+  String get calcLiveViaFrankfurter => 'Live via Frankfurter';
+
+  @override
+  String calcConvertedTitle(String amount, String currency) {
+    return 'Converted $amount $currency';
+  }
+
+  @override
+  String get calcDailyPayment => 'Daily Payment';
+
+  @override
+  String get calcWeeklyPayment => 'Weekly Payment';
+
+  @override
+  String get calcMonthlyEmi => 'Monthly EMI';
+
+  @override
+  String get calcYearlyPayment => 'Yearly Payment';
+
+  @override
+  String get calcEmiLoanCalculator => 'EMI / Loan Calculator';
+
+  @override
+  String calcLoanPrincipal(String currency) {
+    return 'Loan Principal ($currency)';
+  }
+
+  @override
+  String get calcAnnualInterestRate => 'Annual Interest Rate (%)';
+
+  @override
+  String calcTenure(String unit) {
+    return 'Tenure ($unit)';
+  }
+
+  @override
+  String get calcTotalInterest => 'Total Interest';
+
+  @override
+  String get calcTotalPayment => 'Total Payment';
+
+  @override
+  String calcUseInTransaction(String label) {
+    return 'Use $label in Transaction';
+  }
+
+  @override
+  String calcLoanTitle(String label) {
+    return 'Loan $label';
+  }
+
+  @override
+  String get calcSipCompoundCalculator => 'SIP / Compound Calculator';
+
+  @override
+  String calcMonthlyInvestment(String currency) {
+    return 'Monthly Investment ($currency)';
+  }
+
+  @override
+  String get calcExpectedAnnualReturn => 'Expected Annual Return (%)';
+
+  @override
+  String calcTimePeriod(String unit) {
+    return 'Time Period ($unit)';
+  }
+
+  @override
+  String get calcTotalInvested => 'Total Invested';
+
+  @override
+  String get calcEstimatedReturns => 'Est. Returns';
+
+  @override
+  String get calcEstimatedValue => 'Estimated Value';
+
+  @override
+  String get calcUseMonthlySipInTransaction => 'Use Monthly SIP in Transaction';
+
+  @override
+  String get calcMonthlySipTitle => 'Monthly SIP';
+
+  @override
+  String get calcGstStackedDiscount => 'GST & Stacked Discount';
+
+  @override
+  String get calcGstRateExamples => 'e.g., 0.25, 2.5, 3, 7.5';
+
+  @override
+  String calcDiscountNumber(int count) {
+    return 'Discount $count (%)';
+  }
+
+  @override
+  String get calcTaxableValue => 'Taxable Value';
+
+  @override
+  String calcGstAtRate(String rate) {
+    return 'GST ($rate%)';
+  }
+
+  @override
+  String get calcFinalTotal => 'Final Total';
+
+  @override
+  String get calcUseTotalInTransaction => 'Use Total in Transaction';
+
+  @override
+  String get calcPurchaseIncludingGst => 'Purchase (incl. GST)';
+
+  @override
+  String get calcSplitBillTip => 'Split Bill & Tip';
+
+  @override
+  String get calcPeopleLabel => 'People: ';
+
+  @override
+  String get calcNoTip => 'No tip';
+
+  @override
+  String calcTipPercent(int percent) {
+    return '+$percent% tip';
+  }
+
+  @override
+  String calcTotalBill(String currency) {
+    return 'Total Bill ($currency)';
+  }
+
+  @override
+  String get calcTipAmount => 'Tip Amount';
+
+  @override
+  String get calcGrandTotal => 'Grand Total';
+
+  @override
+  String get calcPerPerson => 'Per Person';
+
+  @override
+  String get calcAddMyShare => 'Add my share';
+
+  @override
+  String get calcSplitBillShareTitle => 'Split bill share';
+
+  @override
+  String get calcValueLabel => 'Value';
+
+  @override
+  String get calcHistoryEmptyState =>
+      'Your saved calculations will appear here. Press = in the Calculator tab to save entries with optional labels.';
+
+  @override
+  String calcHistoryTapeCount(int count) {
+    return 'Smart History Tape ($count)';
+  }
+
+  @override
+  String get calcUnitCategoryLength => 'Length';
+
+  @override
+  String get calcUnitCategoryWeight => 'Weight';
+
+  @override
+  String get calcUnitCategoryArea => 'Area';
+
+  @override
+  String get calcUnitCategoryData => 'Data';
+
+  @override
+  String get calcUnitCategoryTime => 'Time';
+
+  @override
+  String get calcUnitCategoryTemperature => 'Temperature';
+
+  @override
+  String get durationDays => 'Days';
+
+  @override
+  String get durationWeeks => 'Weeks';
+
+  @override
+  String get durationMonths => 'Months';
+
+  @override
+  String get durationYears => 'Years';
+
+  @override
+  String get calcUnitMillimeter => 'Millimeter';
+
+  @override
+  String get calcUnitCentimeter => 'Centimeter';
+
+  @override
+  String get calcUnitMeter => 'Meter';
+
+  @override
+  String get calcUnitKilometer => 'Kilometer';
+
+  @override
+  String get calcUnitInch => 'Inch';
+
+  @override
+  String get calcUnitFoot => 'Foot';
+
+  @override
+  String get calcUnitYard => 'Yard';
+
+  @override
+  String get calcUnitMile => 'Mile';
+
+  @override
+  String get calcUnitMilligram => 'Milligram';
+
+  @override
+  String get calcUnitGram => 'Gram';
+
+  @override
+  String get calcUnitKilogram => 'Kilogram';
+
+  @override
+  String get calcUnitMetricTon => 'Metric Ton';
+
+  @override
+  String get calcUnitOunce => 'Ounce';
+
+  @override
+  String get calcUnitPound => 'Pound';
+
+  @override
+  String get calcUnitSquareMeter => 'Square Meter';
+
+  @override
+  String get calcUnitSquareFoot => 'Square Foot';
+
+  @override
+  String get calcUnitSquareKm => 'Square Km';
+
+  @override
+  String get calcUnitAcre => 'Acre';
+
+  @override
+  String get calcUnitHectare => 'Hectare';
+
+  @override
+  String get calcUnitByte => 'Byte';
+
+  @override
+  String get calcUnitKilobyte => 'Kilobyte';
+
+  @override
+  String get calcUnitMegabyte => 'Megabyte';
+
+  @override
+  String get calcUnitGigabyte => 'Gigabyte';
+
+  @override
+  String get calcUnitTerabyte => 'Terabyte';
+
+  @override
+  String get calcUnitSecond => 'Second';
+
+  @override
+  String get calcUnitMinute => 'Minute';
+
+  @override
+  String get calcUnitHour => 'Hour';
+
+  @override
+  String get calcUnitCelsius => 'Celsius';
+
+  @override
+  String get calcUnitFahrenheit => 'Fahrenheit';
+
+  @override
+  String get calcUnitKelvin => 'Kelvin';
+
+  @override
+  String get accountAddTitle => 'Add another account';
+
+  @override
+  String get accountAddDescription =>
+      'Switch between your personal money profiles without losing your current session or data.';
+
+  @override
+  String get accountAddExistingTitle => 'Add existing account';
+
+  @override
+  String get accountAddExistingDescription =>
+      'Sign in to another profile and keep this session active';
+
+  @override
+  String get accountCreateNewTitle => 'Create a new account';
+
+  @override
+  String get accountCreateNewDescription =>
+      'Set up a fresh profile with private data and email verification';
+
+  @override
+  String accountLogoutQuestion(String username) {
+    return 'Log out of @$username?';
+  }
+
+  @override
+  String get accountLogoutDescription =>
+      'Your financial records, investments, balances, and custom theme will stay safely saved in your personal account folder. You can sign back in anytime to resume right where you left off.';
+
+  @override
+  String accountSwitchTo(String username) {
+    return 'Switch to @$username';
+  }
+
+  @override
+  String accountUnlockTitle(String username) {
+    return 'Unlock @$username';
+  }
+
+  @override
+  String get accountUnlockDescription =>
+      'Enter the password for this account to switch safely.';
+
+  @override
+  String get accountPasswordLabel => 'Password';
+
+  @override
+  String get accountShowPassword => 'Show password';
+
+  @override
+  String get accountHidePassword => 'Hide password';
+
+  @override
+  String accountSwitchFailed(String error) {
+    return 'Could not switch accounts: $error';
+  }
+
+  @override
+  String get accountUnlocking => 'Unlocking...';
+
+  @override
+  String get accountUnlockButton => 'Unlock Account';
+
+  @override
+  String accountDeleteQuestion(String username) {
+    return 'Delete @$username?';
+  }
+
+  @override
+  String get accountDeleteDescription =>
+      'This permanently deletes ONLY this user profile, saved preferences, and dedicated account vault folder. Other accounts on this device will not be affected. This cannot be undone.';
+
+  @override
+  String accountDeleteConfirmationHint(String username) {
+    return 'Type DELETE or $username';
+  }
+
+  @override
+  String get accountReenterPassword => 'Re-enter your Password';
+
+  @override
+  String get accountDeletePermanently => 'Delete Permanently';
+
+  @override
+  String get noExactMatchesMyMoney => 'No exact matches in MyMoney.';
+
+  @override
+  String get globalSearchHint =>
+      'Search transactions, stocks, budgets, refunds, themes...';
+
+  @override
+  String get clearSearchTooltip => 'Clear search';
+
+  @override
+  String get iLentLabel => 'I Lent';
+
+  @override
+  String get iBorrowedLabel => 'I Borrowed';
+
+  @override
+  String get noInterestLabel => 'No Interest';
+
+  @override
+  String get simpleInterestLabel => 'Simple Interest';
+
+  @override
+  String get compoundInterestAnnual => 'Compound Interest (Annual)';
+
+  @override
+  String get remindBeforeDueDate => 'Remind me before due date:';
+
+  @override
+  String get recordLabel => 'Record';
+
+  @override
+  String get newIouLabel => 'New IOU';
+
+  @override
+  String get noLentBorrowedYet => 'No Lent or Borrowed entries yet';
+
+  @override
+  String get repayLabel => 'Repay';
+
+  @override
+  String get loanAmortizationTitle => 'Local Loan Amortization Calculator';
+
+  @override
+  String get paymentCol => 'Payment';
+
+  @override
+  String get principalCol => 'Principal';
+
+  @override
+  String get interestCol => 'Interest';
+
+  @override
+  String get balanceCol => 'Balance';
+
+  @override
+  String get personCounterpartyLabel => 'Person / Counterparty';
+
+  @override
+  String get personNameHint => 'e.g. Rahul Sharma';
+
+  @override
+  String get principalAmountInr => 'Principal Amount (₹)';
+
+  @override
+  String get interestTypeOptional => 'Interest Type (Optional)';
+
+  @override
+  String get clearDueDateTooltip => 'Clear due date';
+
+  @override
+  String get customReminderDaysLabel => 'Custom reminder days before due date';
+
+  @override
+  String get notesOptionalLabel => 'Notes (Optional)';
+
+  @override
+  String get repaymentAmountInr => 'Repayment Amount (₹)';
+
+  @override
+  String get deleteEntryTooltip => 'Delete entry';
+
+  @override
+  String get loanPrincipalInr => 'Loan Principal (₹)';
+
+  @override
+  String get annualRatePercent => 'Annual Rate (%)';
+
+  @override
+  String get widgetStyleSavedSynced => 'Widget style saved and synced.';
+
+  @override
+  String get galleryImageSelected =>
+      'Gallery image selected. Preview updated for this session.';
+
+  @override
+  String get couldNotOpenGallery => 'Could not open the photo gallery.';
+
+  @override
+  String get keepOneMarketSymbol => 'Keep at least 1 market symbol selected.';
+
+  @override
+  String get maxFourMarketSymbols => 'Widgets display up to 4 market symbols.';
+
+  @override
+  String get widgetsRefreshedLatest => 'Widgets refreshed with latest data.';
+
+  @override
+  String get addToIosHomeScreen => 'Add to iOS Home Screen';
+
+  @override
+  String get iosPinRestrictionNotice =>
+      'Apple restricts apps from pinning widgets automatically. Follow these 3 quick steps:';
+
+  @override
+  String get quickBalanceWidgetName => 'Quick Balance (Cash + Card + UPI)';
+
+  @override
+  String get monthlySummaryWidgetName => 'Monthly Summary';
+
+  @override
+  String get liveMarketRatesWidgetName => 'Live Market Rates';
+
+  @override
+  String get customizeAppearanceDesc =>
+      'Pick colors, background style, and what appears on your home-screen widgets.';
+
+  @override
+  String get colorThemeLabel => 'Color Theme';
+
+  @override
+  String get visualBackgroundLabel => 'Visual Background';
+
+  @override
+  String get galleryPhotoLabel => 'Gallery Photo';
+
+  @override
+  String get hideBalanceByDefault => 'Hide balance by default';
+
+  @override
+  String get hideBalanceByDefaultHint =>
+      'Tap the eye icon right on the widget to reveal or hide';
+
+  @override
+  String get showMonthlySummaryLabel => 'Show monthly summary';
+
+  @override
+  String get showQuickActionButtons => 'Show quick action buttons';
+
+  @override
+  String get liveWidgetPreviewTitle => 'MyMoney Live Widget Preview';
+
+  @override
+  String get totalBalanceBreakdownLabel => 'Total Balance (Cash + Card + UPI)';
+
+  @override
+  String get includedAcrossPlatforms => 'Included Across Platforms';
+
+  @override
+  String get widgetTypeLabel => 'Widget Type';
+
+  @override
+  String chartCacheReadError(String error) {
+    return 'Could not read saved chart data: $error';
+  }
+
+  @override
+  String marketTickerAlreadyTracked(String ticker) {
+    return '$ticker is already in your list.';
+  }
+
+  @override
+  String marketAddInstrumentError(String instrument, String error) {
+    return 'Could not add $instrument: $error';
+  }
+
+  @override
+  String get marketProviderServerError =>
+      'Data provider returned HTTP 500. Showing saved data; try refresh later.';
+
+  @override
+  String get marketProviderUnavailable =>
+      'Data provider temporarily unavailable. Showing saved data; try again later.';
+
+  @override
+  String marketProviderRefreshError(String error) {
+    return 'Could not refresh the provider. Showing saved data where available. $error';
+  }
+
+  @override
+  String get marketAllInRange => 'All in range';
+
+  @override
+  String marketLastBars(int count) {
+    return 'Last $count';
+  }
+
+  @override
+  String refundPreviewDaysBlocked(int count) {
+    return 'Live Opportunity Cost Preview ($count days blocked)';
+  }
+
+  @override
+  String refundPreviewInterestAndExpected(String interest, String expected) {
+    return 'Est. bank interest: $interest • Final expected: $expected';
+  }
+
+  @override
+  String refundDeleteError(String error) {
+    return 'Could not delete refund entry: $error';
+  }
+
+  @override
+  String refundRestoreError(String error) {
+    return 'Could not restore refund entry: $error';
+  }
+
+  @override
+  String refundFilterAllCount(int count) {
+    return 'All ($count)';
+  }
+
+  @override
+  String refundFilterDuplicatesCount(int count) {
+    return 'Duplicates ($count)';
+  }
+
+  @override
+  String refundFilterPendingCount(int count) {
+    return 'Pending ($count)';
+  }
+
+  @override
+  String refundFilterReceivedCount(int count) {
+    return 'Received ($count)';
+  }
+
+  @override
+  String refundFilterOverdueCount(int count) {
+    return 'Overdue ($count)';
+  }
+
+  @override
+  String refundUndoDeleted(String source) {
+    return '\"$source\" deleted';
+  }
+
+  @override
+  String statementHistogramBins(int count) {
+    return '$count bins';
+  }
+
+  @override
+  String statementTopMerchants(int count) {
+    return 'Top $count';
+  }
+
+  @override
+  String statementPdfOpened(String name) {
+    return 'Opened $name in system PDF viewer';
+  }
+
+  @override
+  String statementPdfSaved(String location) {
+    return 'PDF report saved: $location';
+  }
+
+  @override
+  String statementPdfExportError(String error) {
+    return 'Could not export PDF: $error';
+  }
+
+  @override
+  String transactionSaveError(String error) {
+    return 'Could not save transaction: $error';
+  }
+
+  @override
+  String transferSaveError(String error) {
+    return 'Could not save transfer: $error';
+  }
+
+  @override
+  String emergencyPaymentSaveError(String error) {
+    return 'Could not save emergency payment: $error';
+  }
+
+  @override
+  String transferCompleteError(String error) {
+    return 'Could not complete transfer: $error';
+  }
+
+  @override
+  String emergencyConfirmDetails(String action, String amount, String reason) {
+    return '$action ₹$amount as an emergency payment?\n\nReason: $reason';
+  }
+
+  @override
+  String get investmentNoActiveAccount => 'No active money account was found.';
+
+  @override
+  String get investmentCouldNotLoad => 'Could not load investment data.';
+
+  @override
+  String get clearInvestmentSearchTooltip => 'Clear investment search';
+
+  @override
+  String get portfolioCostValueTitle => 'Portfolio Cost vs Value';
+
+  @override
+  String get portfolioCostValueSubtitle =>
+      'Compare invested cost and latest value per asset • Zoomable';
+
+  @override
+  String get moveToTrashTooltip => 'Move to Trash';
+
+  @override
+  String get assetTypeLabel => 'Asset type';
+
+  @override
+  String get goldPurityLabel => 'Gold purity';
+
+  @override
+  String get selectHoldingLabel => 'Select holding';
+
+  @override
+  String get schemeOrFundNameLabel => 'Scheme / Mutual Fund name';
+
+  @override
+  String get assetNameLabel => 'Asset name';
+
+  @override
+  String get stockSymbolLabel => 'Stock symbol (Groww live & historical)';
+
+  @override
+  String get mfSchemeCodeLabel => 'AMFI scheme code (optional)';
+
+  @override
+  String get etfTickerSymbolLabel => 'ETF / Ticker symbol (optional)';
+
+  @override
+  String get optionalSymbolLabel => 'Symbol (optional)';
+
+  @override
+  String get quantityUnitLabel => 'Quantity unit';
+
+  @override
+  String get gramUnit => 'Gram';
+
+  @override
+  String get kilogramUnit => 'Kilogram';
+
+  @override
+  String get shareUnit => 'Share';
+
+  @override
+  String get genericUnit => 'Unit';
+
+  @override
+  String get amountInvestedLabel => 'Amount invested (₹)';
+
+  @override
+  String get quantityLabel => 'Quantity';
+
+  @override
+  String get validRateError => 'Enter a valid rate';
+
+  @override
+  String get moneyAccountLabel => 'Money account';
+
+  @override
+  String get transactionDateLabel => 'Transaction date';
+
+  @override
+  String get confirmSaleLabel => 'Confirm Sale';
+
+  @override
+  String get confirmPurchaseLabel => 'Confirm Purchase';
+
+  @override
+  String get investmentRefreshMarketPrices => 'Refresh saved market prices';
+
+  @override
+  String get investmentRefreshSuccess =>
+      'Market prices refreshed successfully.';
+
+  @override
+  String get investmentRefreshFallback =>
+      'Could not refresh now. Showing the last saved market prices.';
+
+  @override
+  String get autopayScreenTitle => 'Auto-Debit Alerts';
+
+  @override
+  String get autopayScreenSubtitle =>
+      'Track autopay dates & receive balance maintenance reminders ahead of each debit.';
+
+  @override
+  String get autopayAddButton => 'Add Autopay';
+
+  @override
+  String get autopayEmptyTitle => 'No Auto-Debit Mandates';
+
+  @override
+  String get autopayEmptyHint =>
+      'Add subscriptions, SIPs, EMIs, or card autopays and choose 1 day, 2 days, or custom days advance alerts.';
+
+  @override
+  String get autopayRetry => 'Retry';
+
+  @override
+  String get feedbackNoExactMatches => 'No exact matches in MyMoney.';
+
+  @override
+  String refundLoadError(String error) {
+    return 'Failed to load refund records: $error';
+  }
+
+  @override
+  String marketStocksSubtitle(String symbol) {
+    return 'Groww Live Stocks (NSE/BSE) • $symbol';
+  }
+
+  @override
+  String marketEtfsSubtitle(String symbol) {
+    return 'Groww Live ETFs • $symbol • ₹/unit';
+  }
+
+  @override
+  String marketCopperSubtitle(String source) {
+    return '$source + Frankfurter USD/INR • ₹/kg';
+  }
+
+  @override
+  String get marketDefaultSubtitle =>
+      'TrackLivePrice + Dharun IBJA daily benchmark • ₹/gram';
+
+  @override
+  String get searchHomeTitle => 'Home Overview';
+
+  @override
+  String get searchHomeSubtitle =>
+      'Total balance, monthly income/expense, and quick actions';
+
+  @override
+  String get searchTransactionsTitle => 'Transactions & Filters';
+
+  @override
+  String get searchTransactionsSubtitle =>
+      'Search all entries, filter by amount, card, category or date';
+
+  @override
+  String get searchAnalysisTitle => 'Analysis & Insights';
+
+  @override
+  String get searchAnalysisSubtitle =>
+      'Bar, line, pie, histogram charts & card/account breakdown';
+
+  @override
+  String get searchBudgetsTitle => 'Budgets';
+
+  @override
+  String get searchBudgetsSubtitle =>
+      'Spending limits and monthly budget tracking';
+
+  @override
+  String get searchEmergencyTitle => 'Emergency Payments';
+
+  @override
+  String get searchEmergencySubtitle =>
+      'Urgent expenses excluded from regular budgets';
+
+  @override
+  String get searchRefundsTitle => 'Refund Tracker';
+
+  @override
+  String get searchRefundsSubtitle =>
+      'Blocked refunds, days held, bank interest & shortfall math';
+
+  @override
+  String get searchAutopayTitle => 'Auto-Debit Alerts (Autopay)';
+
+  @override
+  String get searchAutopaySubtitle =>
+      'Recurring mandates & minimum balance reminders';
+
+  @override
+  String get searchPortfolioTitle => 'Investment Portfolio';
+
+  @override
+  String get searchPortfolioSubtitle =>
+      'Holdings, Gold, Silver, Stocks, Mutual Funds & Buy/Sell';
+
+  @override
+  String get searchMarketsTitle => 'Market Watch & Live Charts';
+
+  @override
+  String get searchMarketsSubtitle =>
+      'Live Gold, Silver, Copper, Scrap, ETFs & Groww Stock candles';
+
+  @override
+  String get searchBullionTitle => 'Gold & Silver Live Rates';
+
+  @override
+  String get searchBullionSubtitle =>
+      'Market Watch • Indian bullion & historical graphs';
+
+  @override
+  String get searchCopperTitle => 'Physical Copper & Scrap';
+
+  @override
+  String get searchCopperSubtitle =>
+      'Market Watch • LME/INR copper & scrap prices';
+
+  @override
+  String get searchEtfsTitle => 'ETFs & Custom Stocks (Groww)';
+
+  @override
+  String get searchEtfsSubtitle =>
+      'Market Watch • NIFTYBEES, GOLDBEES, TCS, RELIANCE & live lookup';
+
+  @override
+  String get searchAccountsTitle => 'Cards & Accounts Manager';
+
+  @override
+  String get searchAccountsSubtitle =>
+      'Add & rename named Cash, Card & Bank/UPI accounts';
+
+  @override
+  String get searchStatementTitle => 'Bank Statement Import & PDF Analysis';
+
+  @override
+  String get searchStatementSubtitle =>
+      'Smart-sort CSV, Excel (.xlsx) & PDF statements';
+
+  @override
+  String get searchSmsTitle => 'SMS & Notification Auto-Detect';
+
+  @override
+  String get searchSmsSubtitle =>
+      'Configure Android SMS/UPI app listeners & auto-feed alerts';
+
+  @override
+  String get searchCardOffersTitle => 'Card Offers & Points Optimizer';
+
+  @override
+  String get searchCardOffersSubtitle =>
+      'Discounts, lounge access, fee waivers & reward redemption';
+
+  @override
+  String get searchStudentOffersTitle => 'Student Offers & Discounts';
+
+  @override
+  String get searchStudentOffersSubtitle =>
+      'Curated free software, AI tools, cloud & student deals';
+
+  @override
+  String get searchThemesTitle => 'Tab Colour Studio & Themes';
+
+  @override
+  String get searchThemesSubtitle =>
+      'Full per-tab colour palette & HSV colour picker';
+
+  @override
+  String get statementSelectChartsDescription =>
+      'Select the charts and summary tables to render on screen and include in your PDF export.';
+
+  @override
+  String get statementClearAll => 'Clear all';
+
+  @override
+  String get statementSelectAll => 'Select all';
+
+  @override
+  String get statementPeriodGrouping => 'Time Period Grouping';
+
+  @override
+  String get statementHistogramBrackets => 'Histogram Brackets';
+
+  @override
+  String get statementTopMerchantsLimit => 'Top Merchants Limit';
+
+  @override
+  String get statementNoPeriodBars => 'No period bars available.';
+
+  @override
+  String get statementNoCashflow => 'No cashflow trajectory available.';
+
+  @override
+  String get statementNoExpenseCategories =>
+      'No expense categories found in statement.';
+
+  @override
+  String get statementNoHistogramBins => 'No bins available.';
+
+  @override
+  String get statementExecutiveInsightsTitle => 'Executive Financial Insights';
+
+  @override
+  String get statementExecutiveInsightsSubtitle =>
+      'Key cashflow, merchant & spending patterns computed automatically from this file';
+
+  @override
+  String get statementWeekdayPatternTitle => 'Day-of-Week Outflow Pattern';
+
+  @override
+  String get statementWeekdayPatternSubtitle =>
+      'Weekday vs weekend spending distribution (Mon – Sun) • Zoomable';
+
+  @override
+  String statementBracketTooltip(String value) {
+    return 'Bracket ₹$value';
+  }
+
+  @override
+  String statementLargestTransactionsTitle(int count) {
+    return 'Top $count Largest Transactions';
+  }
+
+  @override
+  String get statementLargestTransactionsSubtitle =>
+      'Highest single-ticket inflows & outflows in statement';
+
+  @override
+  String get statementTopMerchantsTitle => 'Top merchants & payees';
+
+  @override
+  String statementTopMerchantsSubtitle(int count) {
+    return 'Top merchants & payees ranked by total amount ($count shown)';
+  }
+
+  @override
+  String get statementSectionIncomeExpenseTitle =>
+      'Income vs. Expense Bar Chart';
+
+  @override
+  String get statementSectionIncomeExpenseSubtitle =>
+      'Compare credits vs debits across customizable days, weeks, or months';
+
+  @override
+  String get statementSectionCashflowTitle =>
+      'Cumulative Net Cashflow / Savings Line Graph';
+
+  @override
+  String get statementSectionCashflowSubtitle =>
+      'Running net cashflow, peak/trough & savings trajectory';
+
+  @override
+  String get statementSectionCategoryTitle =>
+      'Category-Wise Spending Donut / Pie Chart';
+
+  @override
+  String get statementSectionCategorySubtitle =>
+      'Share of spending grouped by merchant category';
+
+  @override
+  String get statementSectionHistogramTitle =>
+      'Transaction Amount Distribution Histogram';
+
+  @override
+  String get statementSectionHistogramSubtitle =>
+      'Frequency distribution across configurable rupee brackets';
+
+  @override
+  String get statementSectionMerchantsTitle =>
+      'Top Merchants / Transactions Summary Table';
+
+  @override
+  String get statementSectionMerchantsSubtitle =>
+      'Ranked merchants, largest transactions & cashflow insights';
+
+  @override
+  String statementInsightTopCategory(
+    String category,
+    String percent,
+    int count,
+  ) {
+    return 'Top expense category: $category ($percent% of spending across $count txns).';
+  }
+
+  @override
+  String statementInsightHighestPayee(
+    String merchant,
+    int count,
+    String amount,
+  ) {
+    return 'Highest spend payee: $merchant (${count}x, total Rs. $amount).';
+  }
+
+  @override
+  String statementInsightPeakOutflow(String period, String amount) {
+    return 'Peak outflow period: $period (Rs. $amount spent).';
+  }
+
+  @override
+  String statementInsightWeekdayWeekend(
+    String weekday,
+    String weekend,
+    String percent,
+  ) {
+    return 'Weekday vs Weekend spend: Rs. $weekday weekday vs Rs. $weekend weekend ($percent%).';
+  }
+
+  @override
+  String statementInsightCoverage(String ratio, int days) {
+    return 'Cashflow coverage ratio: ${ratio}x inflows over outflows over $days day(s).';
+  }
+
+  @override
+  String statementPeriodSummary(
+    String start,
+    String end,
+    int transactions,
+    int incomeCount,
+    int expenseCount,
+    String fileType,
+  ) {
+    return 'Period: $start – $end • $transactions transactions ($incomeCount credits, $expenseCount debits) • $fileType';
+  }
+
+  @override
+  String get statementTotalIncome => 'Total Income';
+
+  @override
+  String get statementTotalExpense => 'Total Expense';
+
+  @override
+  String get statementNetCashflow => 'Net Cashflow';
+
+  @override
+  String get statementSavingsRate => 'Savings Rate';
+
+  @override
+  String get statementAverageDailySpend => 'Avg Daily Spend';
+
+  @override
+  String get statementMedianAverageDebit => 'Median / Avg Debit';
+
+  @override
+  String get statementIncomeExpenseChartHint =>
+      'Pinch, scroll wheel or use + / − to zoom; hover or tap any bar for exact breakdown';
+
+  @override
+  String statementCashflowPeakLow(String peak, String low) {
+    return 'Peak $peak • Low $low';
+  }
+
+  @override
+  String statementHistogramDistribution(int count) {
+    return '$count-bracket transaction size distribution • Zoomable';
+  }
+
+  @override
+  String get statementExportReady =>
+      'Your customized standalone executive report (KPI grid, insights, Y-axis vector graphs, and merchant tables) is ready:';
+
+  @override
+  String get statementSaveDialogTitle => 'Save Statement Analysis Report';
+
+  @override
+  String get statementIncomeLegend => 'Income';
+
+  @override
+  String get statementExpenseLegend => 'Expense';
+
+  @override
+  String get statementOutflowLegend => 'Outflow';
+
+  @override
+  String get statementMarginLabel => 'margin';
+
+  @override
+  String get statementCumulativeLabel => 'Cumulative';
+
+  @override
+  String statementCategoryChartSummary(String total, int count) {
+    return 'Pinch/scroll/tap slices • $total total spending across $count categories';
+  }
+
+  @override
+  String statementCategorySelectionSummary(
+    String category,
+    String amount,
+    String percent,
+    int count,
+    String average,
+  ) {
+    return '$category: $amount ($percent% • $count txns • avg $average)';
+  }
+
+  @override
+  String get statementAllLabel => 'All';
+
+  @override
+  String autopayLoadError(String error) {
+    return 'Failed to load auto-debit mandates: $error';
+  }
+
+  @override
+  String get autopayFormAddTitle => 'Add Auto-Debit Mandate';
+
+  @override
+  String get autopayFormEditTitle => 'Edit Auto-Debit Mandate';
+
+  @override
+  String get autopayFormHint =>
+      'Get reminded ahead of recurring debits so your linked card or account keeps enough balance.';
+
+  @override
+  String get autopayServiceName => 'Service / Mandate Name';
+
+  @override
+  String get autopayServiceNameHint =>
+      'e.g. Netflix, SIP, Home WiFi, Credit Bill';
+
+  @override
+  String autopayAmountCurrency(String currency) {
+    return 'Amount ($currency)';
+  }
+
+  @override
+  String get autopayBillingCycle => 'Billing Cycle';
+
+  @override
+  String get autopayWeekly => 'Weekly';
+
+  @override
+  String get autopayMonthly => 'Monthly';
+
+  @override
+  String get autopayQuarterly => 'Quarterly';
+
+  @override
+  String get autopayYearly => 'Yearly';
+
+  @override
+  String get autopayNextDebitDate => 'Next Auto-Debit Date';
+
+  @override
+  String get autopayLinkedAccountCard => 'Linked Account / Card';
+
+  @override
+  String get autopayPaymentMode => 'Payment Mode';
+
+  @override
+  String get autopayCardMethod => 'Card';
+
+  @override
+  String get autopayCashMethod => 'Cash';
+
+  @override
+  String get autopayRemindBefore => 'Remind me before auto-debit';
+
+  @override
+  String get autopayOneDayBefore => '1 day before';
+
+  @override
+  String get autopayTwoDaysBefore => '2 days before';
+
+  @override
+  String get autopayCustomDays => 'Custom days';
+
+  @override
+  String get autopayCustomLeadTime => 'Custom alert lead time (days)';
+
+  @override
+  String get autopayCustomDaysHint => 'e.g. 3, 5, 7';
+
+  @override
+  String get autopayMandateValidation =>
+      'Enter mandate name and a positive amount.';
+
+  @override
+  String get autopayDaysValidation =>
+      'Alert days before must be between 0 and 60.';
+
+  @override
+  String get autopaySaveAlert => 'Save Auto-Debit Alert';
+
+  @override
+  String get autopayUpdateMandate => 'Update Mandate';
+
+  @override
+  String autopayDeleteError(String error) {
+    return 'Could not delete auto-debit: $error';
+  }
+
+  @override
+  String autopayUndoDeleted(String name) {
+    return '\"$name\" deleted';
+  }
+
+  @override
+  String get autopayActiveMandates => 'Active Mandates';
+
+  @override
+  String get autopayScheduledTotal => 'Scheduled Total';
+
+  @override
+  String get autopayDueAlertWindow => 'Due in Alert Window';
+
+  @override
+  String get autopayMinimumBalanceReminders =>
+      'Minimum Balance Maintenance Reminders';
+
+  @override
+  String get autopayDueToday => 'Due today';
+
+  @override
+  String get autopayDueTomorrow => 'Due tomorrow';
+
+  @override
+  String get autopayPaused => 'Paused';
+
+  @override
+  String autopayInDays(int days) {
+    return 'In $days days';
+  }
+
+  @override
+  String autopayOverdueDays(int days) {
+    return '${days}d overdue';
+  }
+
+  @override
+  String autopayAlertDaysBefore(int days) {
+    return 'Alert: $days days before';
+  }
+
+  @override
+  String get autopayAlertDaysBeforeSingular => 'Alert: 1 day before';
+
+  @override
+  String autopayNextDebitSummary(String cycle, String date) {
+    return '$cycle • Next debit $date';
+  }
+
+  @override
+  String autopayAccountBalance(String name, String type, String balance) {
+    return '$name ($type • Bal $balance)';
+  }
+
+  @override
+  String get autopayActive => 'Active';
+
+  @override
+  String get autopayNextCycle => 'Next Cycle';
+
+  @override
+  String get autopayEdit => 'Edit';
+
+  @override
+  String get autopayDelete => 'Delete';
+
+  @override
+  String get autopayToday => 'today';
+
+  @override
+  String get autopayTomorrow => 'tomorrow';
+
+  @override
+  String autopayInDaysLower(int days) {
+    return 'in $days days';
+  }
+
+  @override
+  String autopayAlertReminder(
+    String name,
+    String amount,
+    String when,
+    String required,
+    String account,
+  ) {
+    return '• $name ($amount) debits $when — maintain at least $required in $account.';
+  }
+
+  @override
+  String autopayShortBalanceWarning(String balance, String shortfall) {
+    return ' Current balance $balance is short by $shortfall!';
+  }
+
+  @override
+  String get autopayAddTooltip => 'Add Autopay';
+
+  @override
+  String get statementCreditType => 'Credit';
+
+  @override
+  String get statementDebitType => 'Debit';
+
+  @override
+  String get statementSpendLabel => 'Spend';
+
+  @override
+  String get statementDebitsLabel => 'Debits';
+
+  @override
+  String get statementTransactionsLabel => 'Transactions';
+
+  @override
+  String get feedbackBugReport => 'Bug Report';
+
+  @override
+  String get feedbackFeatureRequest => 'Feature Request';
+
+  @override
+  String get feedbackUiUxSuggestion => 'UI/UX Suggestion';
+
+  @override
+  String get feedbackGeneralFeedback => 'General Feedback';
+
+  @override
+  String get feedbackSyncCategory => 'Sync';
+
+  @override
+  String get feedbackBalanceCategory => 'Balance';
+
+  @override
+  String get feedbackTransactionsCategory => 'Transactions';
+
+  @override
+  String get feedbackInvestmentsCategory => 'Investments';
+
+  @override
+  String get feedbackBillsCategory => 'Bills';
+
+  @override
+  String get feedbackAccountCategory => 'Account';
+
+  @override
+  String get feedbackOtherCategory => 'Other';
+
+  @override
+  String get feedbackTitle => 'Feedback & Feature Requests';
+
+  @override
+  String get feedbackHelpSupport => 'Help & Support';
+
+  @override
+  String get feedbackTab => 'Feedback';
+
+  @override
+  String get feedbackHeading => 'Help us make MyMoney better';
+
+  @override
+  String get feedbackPrivacyHint =>
+      'Submissions are private to the development team and are stored securely.';
+
+  @override
+  String get feedbackTypeLabel => 'Feedback type';
+
+  @override
+  String get feedbackOptionalRating => 'Optional rating';
+
+  @override
+  String get feedbackOneStar => '1 star';
+
+  @override
+  String feedbackStarCount(int count) {
+    return '$count stars';
+  }
+
+  @override
+  String get feedbackClear => 'Clear';
+
+  @override
+  String get feedbackTitleLabel => 'Title';
+
+  @override
+  String get feedbackShortTitleValidation => 'Enter a short descriptive title.';
+
+  @override
+  String get feedbackDetailsLabel => 'Details';
+
+  @override
+  String get feedbackDetailsValidation =>
+      'Please provide at least 10 characters.';
+
+  @override
+  String get feedbackAllowEmail => 'Allow follow-up by email';
+
+  @override
+  String get feedbackEmailIncludedHint =>
+      'Your email is attached privately to this submission.';
+
+  @override
+  String get feedbackEmailExcludedHint => 'Your profile email is not included.';
+
+  @override
+  String get feedbackContactEmail => 'Contact email';
+
+  @override
+  String get feedbackEmailValidation => 'Enter a valid email address.';
+
+  @override
+  String get feedbackEmailPromptValidation =>
+      'Enter a valid contact email or turn off email follow-up.';
+
+  @override
+  String get feedbackSubmitting => 'Submitting…';
+
+  @override
+  String get feedbackSubmitButton => 'Submit feedback';
+
+  @override
+  String get feedbackThankYouSnack => 'Thanks—your feedback was submitted.';
+
+  @override
+  String feedbackMaxIssuePoints(int count) {
+    return 'You can add up to $count issue points per ticket.';
+  }
+
+  @override
+  String feedbackImageTooLarge(String size) {
+    return 'Choose an image that is $size or smaller.';
+  }
+
+  @override
+  String get feedbackImageReadError => 'The selected image could not be read.';
+
+  @override
+  String get feedbackImagePickerError => 'Could not open the image picker.';
+
+  @override
+  String get feedbackNeedHelpHeading => 'Need help with MyMoney?';
+
+  @override
+  String feedbackSupportIntro(String email) {
+    return 'List your issue in quick bullet points. We save your ticket securely and route it to $email.';
+  }
+
+  @override
+  String get feedbackIssueCategory => 'Issue category';
+
+  @override
+  String get feedbackShortSubject => 'Short subject';
+
+  @override
+  String get feedbackSubjectHint => 'e.g., Balance mismatch after UPI transfer';
+
+  @override
+  String get feedbackSubjectValidation =>
+      'Enter a brief subject (at least 3 characters).';
+
+  @override
+  String get feedbackIssueDetails => 'Issue details (bullet points)';
+
+  @override
+  String get feedbackAddPoint => 'Add another point';
+
+  @override
+  String get feedbackFirstBulletHint =>
+      'Describe what happened or what you expected…';
+
+  @override
+  String get feedbackNextBulletHint =>
+      'Add another detail or step to reproduce…';
+
+  @override
+  String get feedbackIssuePointValidation =>
+      'Add at least one issue detail point.';
+
+  @override
+  String get feedbackRemovePoint => 'Remove point';
+
+  @override
+  String get feedbackNoSecretDiagnostics =>
+      'Diagnostics attached automatically (no secrets)';
+
+  @override
+  String get feedbackLocalProfile => 'Local profile';
+
+  @override
+  String feedbackAccountVersionPlatform(
+    String account,
+    String version,
+    String platform,
+  ) {
+    return 'Account: $account • Version: $version • Platform: $platform';
+  }
+
+  @override
+  String get feedbackSendingTicket => 'Sending ticket…';
+
+  @override
+  String get feedbackSendSupportQuery => 'Send Help & Support Query';
+
+  @override
+  String feedbackAttachScreenshot(String size) {
+    return 'Attach optional screenshot (max $size)';
+  }
+
+  @override
+  String get feedbackRemoveImage => 'Remove image';
+
+  @override
+  String get feedbackSupportRequestLogged => 'Support Request Logged';
+
+  @override
+  String feedbackReferenceId(String reference) {
+    return 'Ref: $reference';
+  }
+
+  @override
+  String get feedbackOpenEmailApp => 'Open Email App';
+
+  @override
+  String get feedbackCopyQuery => 'Copy Query';
+
+  @override
+  String get feedbackDone => 'Done';
+
+  @override
+  String get feedbackConfirmationThankYou =>
+      'Thank you for helping MyMoney improve.';
+
+  @override
+  String get feedbackConfirmationSent =>
+      'Your submission was securely sent to the development team.';
+
+  @override
+  String feedbackSupportReady(String reference) {
+    return 'Support request $reference ready.';
+  }
+
+  @override
+  String feedbackEmailAppUnavailable(String email) {
+    return 'Could not open email app. Copy the query or email $email.';
+  }
+
+  @override
+  String feedbackEmailDirect(String email) {
+    return 'Could not open email app. Email $email directly.';
+  }
+
+  @override
+  String get feedbackCopiedToClipboard =>
+      'Support details copied to clipboard.';
+
+  @override
+  String feedbackSupportEmailSent(String reference, String email) {
+    return 'Support ticket $reference was saved and emailed to $email.';
+  }
+
+  @override
+  String feedbackSupportSaved(String reference, String email) {
+    return 'Support ticket $reference was saved. Contact $email if you need more help.';
+  }
+
+  @override
+  String feedbackSupportNeedsEmail(String reference, String email) {
+    return 'Ticket $reference is ready to send to $email using your email app.';
+  }
+
+  @override
+  String get statementImportNoRead => 'Could not read the selected file.';
+
+  @override
+  String get statementNoTransactions => 'No Transactions Found';
+
+  @override
+  String statementNoValidRows(String fileName) {
+    return 'No valid date and amount rows were detected in $fileName.';
+  }
+
+  @override
+  String get statementImportFileTooLarge =>
+      'Statement file must be 20 MB or smaller.';
+
+  @override
+  String get statementImportError =>
+      'Could not import statement. Check that the file is a supported PDF, Excel, or CSV statement and try again.';
+
+  @override
+  String get statementChooseMode => 'Choose Statement Mode';
+
+  @override
+  String statementImportStats(int count, String income, String expense) {
+    return '$count transactions parsed • +₹$income in • −₹$expense out';
+  }
+
+  @override
+  String get statementAutoFeedMode => 'Auto feed';
+
+  @override
+  String get statementAutoFeedModeDescription =>
+      'Smart-sort categories, review duplicates, pick Cash / Card / UPI, and import directly into MyMoney.';
+
+  @override
+  String get statementAnalyseMode => 'Analyse';
+
+  @override
+  String get statementAnalyseModeDescription =>
+      'Review smart-sorted categories, generate visual charts & export PDF without changing any balances.';
+
+  @override
+  String get statementDoNothingMode => 'Do nothing';
+
+  @override
+  String get statementDoNothingModeDescription =>
+      'Close this file without importing transactions or running analysis.';
+
+  @override
+  String get statementReviewSmartCategories => 'Review Smart Categories';
+
+  @override
+  String statementAutoSortedCount(int count) {
+    return '$count Auto-sorted';
+  }
+
+  @override
+  String statementOtherCount(int count) {
+    return '$count Other';
+  }
+
+  @override
+  String get statementShowOnlyOther => 'Show Only \'Other\'';
+
+  @override
+  String get statementAllCategoriesAssigned =>
+      'Every transaction has a specific category!';
+
+  @override
+  String statementTransactionsReadyForAnalysis(int count) {
+    return '$count transactions ready for analysis';
+  }
+
+  @override
+  String get statementContinueAnalyse => 'Continue to Analyse';
+
+  @override
+  String get statementReviewImport => 'Review Statement Import';
+
+  @override
+  String get statementDefaultAccount => 'Default account:';
+
+  @override
+  String statementParsedCount(int count) {
+    return '$count Parsed';
+  }
+
+  @override
+  String statementReviewOtherCount(int count) {
+    return 'Review \'Other\' ($count)';
+  }
+
+  @override
+  String statementNewCount(int count) {
+    return '$count New';
+  }
+
+  @override
+  String statementFlaggedDuplicatesCount(int count) {
+    return '$count Flagged Duplicates';
+  }
+
+  @override
+  String statementReplaceCount(int count) {
+    return '$count Replace';
+  }
+
+  @override
+  String statementSkippedCount(int count) {
+    return '$count Skipped';
+  }
+
+  @override
+  String get statementSkipAllDuplicates => 'Skip all duplicates';
+
+  @override
+  String get statementReplaceAllDuplicates => 'Replace all duplicates';
+
+  @override
+  String statementPossibleDuplicate(
+    String match,
+    String title,
+    String date,
+    String amount,
+  ) {
+    return 'Possible duplicate ($match): \"$title\" on $date (₹$amount)';
+  }
+
+  @override
+  String get statementExactDateMatch => 'exact date';
+
+  @override
+  String get statementOneDayMatch => '±1 day match';
+
+  @override
+  String get statementSkip => 'Skip';
+
+  @override
+  String get statementImportAnyway => 'Import Anyway';
+
+  @override
+  String get statementReplaceExisting => 'Replace Existing';
+
+  @override
+  String statementSelectedToApply(int count) {
+    return '$count selected to apply';
+  }
+
+  @override
+  String statementNetBalanceEffect(String amount) {
+    return 'Net balance effect: $amount';
+  }
+
+  @override
+  String statementImportButton(int count) {
+    return 'Import ($count)';
+  }
+
+  @override
+  String statementImportedSummary(int inserted, int replaced) {
+    return 'Imported $inserted new & replaced $replaced duplicate transaction(s).';
+  }
+
+  @override
+  String statementImportRolledBack(String error) {
+    return 'Import failed and rolled back: $error';
+  }
+
+  @override
+  String get statementEditTransactionTitle => 'Edit Transaction Title';
+
+  @override
+  String get statementTitleMerchant => 'Title / Merchant';
+
+  @override
+  String get statementCategoryFood => 'Food';
+
+  @override
+  String get statementCategoryGroceries => 'Groceries';
+
+  @override
+  String get statementCategoryTravel => 'Travel';
+
+  @override
+  String get statementCategoryFuel => 'Fuel';
+
+  @override
+  String get statementCategoryShopping => 'Shopping';
+
+  @override
+  String get statementCategoryBills => 'Bills';
+
+  @override
+  String get statementCategorySubscriptions => 'Subscriptions';
+
+  @override
+  String get statementCategoryEntertainment => 'Entertainment';
+
+  @override
+  String get statementCategoryHealth => 'Health';
+
+  @override
+  String get statementCategoryEducation => 'Education';
+
+  @override
+  String get statementCategoryInvestment => 'Investment';
+
+  @override
+  String get statementCategorySalary => 'Salary';
+
+  @override
+  String get statementCategoryRefund => 'Refund';
+
+  @override
+  String get statementCategoryWork => 'Work';
+
+  @override
+  String get statementCategoryTransfer => 'Transfer';
+
+  @override
+  String get statementCategoryPersonal => 'Personal';
+
+  @override
+  String get statementCategoryOther => 'Other';
+
+  @override
+  String get statementOk => 'OK';
+
+  @override
+  String marketSelectedOhlcSummary(
+    String date,
+    String open,
+    String high,
+    String low,
+    String close,
+    String volume,
+  ) {
+    return '$date • O ₹$open H ₹$high L ₹$low C ₹$close$volume';
+  }
+
+  @override
+  String marketSelectedPriceSummary(String date, String price, String unit) {
+    return '$date • ₹$price / $unit';
+  }
+
+  @override
+  String marketVolume(String volume) {
+    return ' • Vol $volume';
+  }
+
+  @override
+  String get marketUnitGram => 'gram';
+
+  @override
+  String get marketUnitKilogram => 'kg';
+
+  @override
+  String get marketUnitShare => 'share';
+
+  @override
+  String get marketUnit => 'unit';
+
+  @override
+  String get marketNoCopperSource => 'Copper benchmark source unavailable';
+
+  @override
+  String get marketCustomize => 'Customize';
+
+  @override
+  String marketLastCandles(int count) {
+    return 'Last $count';
+  }
+
+  @override
+  String get marketIndicators => 'Indicators';
+
+  @override
+  String marketIndicatorsCount(int count) {
+    return 'Indicators ($count)';
+  }
+
+  @override
+  String get marketAssetGold => 'Gold (IBJA)';
+
+  @override
+  String get marketAssetSilver => 'Silver (IBJA)';
+
+  @override
+  String get marketAssetCopper => 'Physical Copper (LME)';
+
+  @override
+  String get marketAssetEtfs => 'ETFs (Groww Live)';
+
+  @override
+  String get marketAssetStocks => 'Custom Stocks (Groww Live)';
+
+  @override
+  String get marketLoadingHistorical =>
+      'Loading historical prices from the free data sources…';
+
+  @override
+  String marketNoSavedHistory(String asset) {
+    return 'No saved $asset history is available for this range yet.';
+  }
+
+  @override
+  String marketFeedUnavailable(String error) {
+    return 'Feed unavailable and no saved records were found. $error';
+  }
+
+  @override
+  String get marketNotEnoughGoldPurity =>
+      'Not enough aligned Gold purity data.';
+
+  @override
+  String marketPurityIndex(int index) {
+    return 'Purity Index ($index)';
+  }
+
+  @override
+  String marketDatedPriceHistory(int count) {
+    return 'Dated price history ($count records)';
+  }
+
+  @override
+  String investmentSearchRates(String query) {
+    return 'Search \"$query\" rates & graph in Market Watch';
+  }
+
+  @override
+  String investmentMatchingHoldings(int matching, int total) {
+    return '$matching of $total matching';
+  }
+
+  @override
+  String get investmentPortfolioEmpty => 'Your portfolio is empty';
+
+  @override
+  String get investmentNoMatchingHoldings => 'No matching holdings';
+
+  @override
+  String get investmentAddFirst =>
+      'Add your first investment using the Buy button.';
+
+  @override
+  String get investmentTryAnotherSearch =>
+      'Try another search term or check Market Watch.';
+
+  @override
+  String get investmentActivityTitle => 'Investment Activity';
+
+  @override
+  String investmentEntriesCount(int count) {
+    return '$count entries';
+  }
+
+  @override
+  String investmentMatchingCount(int count) {
+    return '$count matching';
+  }
+
+  @override
+  String get investmentNoActivity => 'No investment activity yet';
+
+  @override
+  String get investmentNoMatchingActivity => 'No matching investment activity';
+
+  @override
+  String get investmentPurchasesAndSales =>
+      'Your purchases and sales will appear here.';
+
+  @override
+  String get investmentClearOrAdjustSearch =>
+      'Clear or adjust your search query.';
+
+  @override
+  String get investmentValuationDisclaimer =>
+      'Current value and unrealized profit/loss use the latest saved SELL quote for supported assets. Values are indicative and depend on quote freshness; unsupported assets remain unvalued until a price source is connected.';
+
+  @override
+  String get investmentMarketCardTitle => 'Your invested assets • Market rates';
+
+  @override
+  String get investmentMarketCardDescription =>
+      'Prices are shown only for asset types in your active holdings. India indicative rates are quoted per gram and are not city-specific.';
+
+  @override
+  String get investmentFreshQuote => 'Fresh quote';
+
+  @override
+  String get investmentDelayedQuote => 'Delayed quote';
+
+  @override
+  String get investmentSavedStaleQuote => 'Saved quote • Stale';
+
+  @override
+  String get investmentPriceUnavailable => 'Price unavailable';
+
+  @override
+  String investmentBuyUnit(String unit) {
+    return 'Buy / $unit';
+  }
+
+  @override
+  String investmentSellUnit(String unit) {
+    return 'Sell / $unit';
+  }
+
+  @override
+  String investmentSourceUpdated(String source, String date) {
+    return 'Source: $source • Updated $date';
+  }
+
+  @override
+  String get investmentNoSavedQuote =>
+      'No saved market quote yet. Open Market Watch to check the latest available rate.';
+
+  @override
+  String get investmentPortfolioSubtitle =>
+      'Holdings, Mutual Funds / CAS & XIRR (separate from Total Balance).';
+
+  @override
+  String get investmentMarketWatchSubtitle =>
+      'Current prices & 24h deltas — crisp minimalist quotes.';
+
+  @override
+  String get investmentAnalyticalGraphsSubtitle =>
+      'Historical price charts, trend graphs & comparative visuals.';
+
+  @override
+  String get investmentGoldAssetType => 'Gold';
+
+  @override
+  String get investmentSilverAssetType => 'Silver';
+
+  @override
+  String get investmentBuyLabel => 'Buy';
+
+  @override
+  String get investmentSellLabel => 'Sell';
+
+  @override
+  String get investmentCurrentLabel => 'Current';
+
+  @override
+  String get investmentInvestedLabel => 'Invested';
+
+  @override
+  String get investmentUnvaluedLabel => 'Unvalued';
+
+  @override
+  String get investmentGainLossLabel => 'Gain / Loss';
+
+  @override
+  String investmentUndoDeleted(String asset) {
+    return '\"$asset\" deleted';
+  }
+
+  @override
+  String get investmentStocksAssetType => 'Stocks';
+
+  @override
+  String get investmentMutualFundsAssetType => 'Mutual Funds';
+
+  @override
+  String get investmentOtherAssetType => 'Others';
+
+  @override
+  String get investmentBuyFormTitle => 'Buy Investment';
+
+  @override
+  String get investmentSellFormTitle => 'Sell Investment';
+
+  @override
+  String get investmentStockNameHint => 'e.g. Reliance Industries, Tata Motors';
+
+  @override
+  String get investmentFundNameHint =>
+      'e.g. Parag Parikh Flexi Cap, SBI Nifty 50';
+
+  @override
+  String get investmentOtherNameHint =>
+      'e.g. NIFTYBEES ETF, Fixed Deposit, PPF';
+
+  @override
+  String get investmentMetalNameHint => 'e.g. 24K Gold, Fine Silver';
+
+  @override
+  String get investmentFundCodeHint => 'e.g. 122639 or search fund name above';
+
+  @override
+  String get investmentSymbolHint => 'e.g. RELIANCE, NIFTYBEES';
+
+  @override
+  String get investmentEnterAssetName => 'Enter asset name';
+
+  @override
+  String get investmentFetchRate => 'Fetch rate';
+
+  @override
+  String investmentAmfiSchemeCode(String code) {
+    return 'AMFI Scheme Code: $code';
+  }
+
+  @override
+  String investmentAvailableQuantity(String quantity, String unit) {
+    return 'Available: $quantity $unit';
+  }
+
+  @override
+  String get investmentEnterTotalInvested => 'Enter total ₹ invested directly';
+
+  @override
+  String get investmentAmountBasedEntry =>
+      'Amount-based entry: enter total ₹ invested. Rate defaults to ₹1.';
+
+  @override
+  String get investmentValidInvestedAmount => 'Enter a valid invested amount';
+
+  @override
+  String get investmentValidQuantity => 'Enter a valid quantity';
+
+  @override
+  String get investmentSilverBenchmark =>
+      'Silver benchmark: 999 purity (per gram).';
+
+  @override
+  String get investmentAmountUnit => 'Amt. (₹ invested)';
+
+  @override
+  String investmentSavedSideQuote(String side, String date, String source) {
+    return 'Saved $side quote • $date • $source.';
+  }
+
+  @override
+  String investmentLiveSideQuoteNoDate(String side, String source) {
+    return 'Live $side quote • $source.';
+  }
+
+  @override
+  String investmentLiveSideQuote(
+    String side,
+    String date,
+    String source,
+    String status,
+  ) {
+    return 'Live $side quote • $date • $source • $status.';
+  }
+
+  @override
+  String investmentMarketClosedRate(
+    String requested,
+    String purity,
+    String date,
+    String source,
+  ) {
+    return 'Market closed on $requested; using latest published IBJA $purity rate ($date • $source).';
+  }
+
+  @override
+  String investmentAutoFetchedBenchmark(
+    String purity,
+    String date,
+    String source,
+  ) {
+    return 'Auto-fetched IBJA $purity rate • $date • $source.';
+  }
+
+  @override
+  String investmentNoIbjaNearby(String date) {
+    return 'No IBJA rate published near $date. Enter the actual transaction rate manually.';
+  }
+
+  @override
+  String investmentRateLookupUnavailable(String error) {
+    return 'Rate auto-fetch unavailable. Enter the transaction rate manually. ($error)';
+  }
+
+  @override
+  String investmentFetchingHistoricalRate(String side, String date) {
+    return 'Fetching $side rate for $date…';
+  }
+
+  @override
+  String investmentFetchingGrowwRate(String symbol, String date) {
+    return 'Fetching Groww rate for \"$symbol\" on $date…';
+  }
+
+  @override
+  String investmentNoStockCloseNearby(String date, String symbol) {
+    return 'No stock close found near $date for \"$symbol\". Enter rate manually.';
+  }
+
+  @override
+  String get investmentEnterStockOrName =>
+      'Enter a stock symbol or name (e.g. RELIANCE, TCS, Tata Motors) to auto-fetch its date-wise rate.';
+
+  @override
+  String investmentMarketClosedStockRate(
+    String requested,
+    String date,
+    String source,
+  ) {
+    return 'Market closed on $requested; using latest trading close ($date • $source).';
+  }
+
+  @override
+  String investmentAutoFetchedStockRate(
+    String symbol,
+    String date,
+    String source,
+  ) {
+    return 'Auto-fetched $symbol • $date • $source.';
+  }
+
+  @override
+  String investmentStockFetchError(String symbol, String error) {
+    return 'Could not fetch stock rate for \"$symbol\": $error';
+  }
+
+  @override
+  String investmentFetchingAmfiNav(String fund, String date) {
+    return 'Fetching AMFI NAV for \"$fund\" on $date…';
+  }
+
+  @override
+  String investmentNoNavNearby(String date, String fund) {
+    return 'No NAV found near $date for \"$fund\". Enter NAV or switch unit to Amt.';
+  }
+
+  @override
+  String get investmentSearchMutualFundOrCode =>
+      'Search a Mutual Fund scheme name or AMFI code to auto-fetch its date-wise NAV.';
+
+  @override
+  String investmentMarketClosedNav(
+    String requested,
+    String date,
+    String source,
+  ) {
+    return 'No NAV published on $requested; using latest NAV ($date • $source).';
+  }
+
+  @override
+  String investmentAutoFetchedNav(String date, String source) {
+    return 'Auto-fetched AMFI NAV • $date • $source.';
+  }
+
+  @override
+  String investmentFundNavError(String error) {
+    return 'Could not fetch mutual fund NAV: $error';
+  }
+
+  @override
+  String searchAccountBalance(String currency, String balance) {
+    return 'Account balance: $currency$balance';
+  }
+
+  @override
+  String searchHoldingDetails(
+    String assetType,
+    String quantity,
+    String currency,
+    String amount,
+  ) {
+    return 'Holding ($assetType) • Qty $quantity • Invested $currency$amount';
+  }
+
+  @override
+  String marketCopperFetchError(String error) {
+    return 'Copper LME: $error';
+  }
+
+  @override
+  String marketHistogramFrequencyCount(int count) {
+    return '$count bar(s)';
+  }
+
+  @override
+  String marketRemovedStockWatchlist(String symbol) {
+    return 'Removed $symbol from watchlist';
+  }
+
+  @override
+  String get transactionSaveTransaction => 'Save Transaction';
+
+  @override
+  String get transactionSaving => 'Saving…';
+
+  @override
+  String transactionAccountChoice(
+    String name,
+    String type,
+    String currency,
+    String balance,
+  ) {
+    return '$name ($type • $currency$balance)';
+  }
+
+  @override
+  String transactionAccountBalance(
+    String name,
+    String currency,
+    String balance,
+  ) {
+    return '$name ($currency$balance)';
+  }
+
+  @override
+  String get transactionBankType => 'Bank';
+
+  @override
+  String get statementNoTransactionsSelected =>
+      'No transactions selected to import.';
+
+  @override
+  String get transactionChooseDifferentAccounts =>
+      'Choose two different accounts or cards for transfer.';
+
+  @override
+  String get transactionAddTitle => 'Add Transaction';
+
+  @override
+  String get transactionScanBill => 'Scan Bill';
+
+  @override
+  String get transactionExpenseMode => 'Expense';
+
+  @override
+  String get transactionIncomeMode => 'Income';
+
+  @override
+  String get transactionTransferMode => 'Transfer';
+
+  @override
+  String get transactionEmergencyMode => 'Emergency';
+
+  @override
+  String get transactionTransferDisclaimer =>
+      'Moves money between Cash, Cards, and Bank/UPI accounts without affecting Total Balance, Total Income, or Total Expense.';
+
+  @override
+  String get transactionTwoAccountsRequired =>
+      'Create at least two accounts or cards to record a transfer.';
+
+  @override
+  String get emergencyConfirmPayment => 'Confirm emergency payment';
+
+  @override
+  String get emergencyConfirmUpdate => 'Confirm emergency update';
+
+  @override
+  String get emergencyUpdateAction => 'Update';
+
+  @override
+  String get emergencyConfirmAndSave => 'Confirm & Save';
+
+  @override
+  String get emergencyConfirmAndUpdate => 'Confirm & Update';
+
+  @override
+  String get emergencySaveAction => 'Save Emergency';
+
+  @override
+  String get emergencySavingStatus => 'Saving…';
+
+  @override
+  String get emergencyUpdatingStatus => 'Updating…';
+
+  @override
+  String get emergencyAddTitle => 'Add Emergency Payment';
+
+  @override
+  String get emergencyEditTitle => 'Edit Emergency Payment';
+
+  @override
+  String get emergencyDescription =>
+      'Deducts from the selected account, requires a reason, and is excluded from normal budget spending.';
+
+  @override
+  String get emergencyValidation =>
+      'Enter a description, valid amount and emergency reason.';
+
+  @override
+  String get transferBetweenAccountsTitle => 'Transfer Between Accounts';
+
+  @override
+  String get transferDescription =>
+      'Moves funds cleanly between Cash, Cards, and Bank/UPI accounts without changing Total Balance or inflating expenses.';
+
+  @override
+  String get transferNoteHintExample => 'e.g. ATM withdrawal, UPI top-up';
+
+  @override
+  String get transferInProgress => 'Transferring...';
+
+  @override
+  String get transferConfirm => 'Confirm Transfer';
+
+  @override
+  String refundUpdatedRate(String rate, String source) {
+    return 'Updated reference rate: $rate% p.a. ($source)';
+  }
+
+  @override
+  String refundUsingRateFallback(String rate, String source) {
+    return 'Public sources unavailable; using $rate% p.a. ($source)';
+  }
+
+  @override
+  String refundExpectedAmountCurrency(String currency) {
+    return 'Expected Refund ($currency)';
+  }
+
+  @override
+  String refundActualReceivedCurrency(String currency) {
+    return 'Actual Received ($currency)';
+  }
+
+  @override
+  String refundAccountOption(String name, String type) {
+    return '$name ($type)';
+  }
+
+  @override
+  String refundEtaDate(String date) {
+    return 'ETA: $date';
+  }
+
+  @override
+  String refundDefaultEtaDays(int days) {
+    return 'Default ETA: $days days';
+  }
+
+  @override
+  String refundOverdueCount(int count) {
+    return '$count Overdue';
+  }
+
+  @override
+  String refundNoDuplicatesMonth(String month) {
+    return 'No duplicate deductions tracked in $month. Same-UTR PhonePe/GPay + Bank SMS alerts auto-merge silently; real double deductions appear here.';
+  }
+
+  @override
+  String get refundDuplicateEvents => 'Duplicate Events';
+
+  @override
+  String refundExtraChargeCount(int count) {
+    return '$count extra charge(s)';
+  }
+
+  @override
+  String get refundExtraDeducted => 'Extra Deducted';
+
+  @override
+  String get refundThisMonth => 'This month';
+
+  @override
+  String get refundRefundReceived => 'Refund Received';
+
+  @override
+  String refundSettledCount(int count) {
+    return '$count settled';
+  }
+
+  @override
+  String get refundPendingRefund => 'Pending Refund';
+
+  @override
+  String refundPendingCountEta(int count, String eta) {
+    return '$count pending • $eta';
+  }
+
+  @override
+  String refundReferenceRate(String rate) {
+    return 'Reference Interest Rate: $rate% p.a.';
+  }
+
+  @override
+  String refundDefaultBenchmarkAsOf(String date) {
+    return 'Indicative default benchmark (6.00% p.a., editable) • As of $date';
+  }
+
+  @override
+  String refundSourceAsOf(String source, String date) {
+    return '$source • As of $date';
+  }
+
+  @override
+  String refundStatusExpectedBy(String date, int days) {
+    return 'Expected by $date (${days}d overdue)';
+  }
+
+  @override
+  String refundExpectedEta(String date) {
+    return 'Expected ETA: $date';
+  }
+
+  @override
+  String refundUtr(String reference) {
+    return 'UTR: $reference';
+  }
+
+  @override
+  String refundDaysBlocked(int days) {
+    return '$days days';
+  }
+
+  @override
+  String refundInterestAtRate(String rate) {
+    return 'Est. Interest ($rate%)';
+  }
+
+  @override
+  String get refundRateExplanation =>
+      'Used only to estimate opportunity interest while funds are blocked. Informational only.';
+
+  @override
+  String get refundReceivedStatus => 'Received';
+
+  @override
+  String get refundPendingStatus => 'Pending';
+
+  @override
+  String get refundRecoveredDuplicate => 'Recovered duplicate charge';
+
+  @override
+  String get refundNoEntriesTitle => 'No Refund Entries Yet';
+
+  @override
+  String get refundNoEntriesDescription =>
+      'Log duplicate bank deductions, cancelled online orders, or delayed settlements to track days held and interest impact.';
+
+  @override
+  String get refundDaysBlockedLabel => 'Days Blocked';
+
+  @override
+  String get refundBlockedDateLabel => 'Blocked Date';
+
+  @override
+  String get refundExpectedRefundLabel => 'Expected Refund';
+
+  @override
+  String get refundFinalExpectedLabel => 'Final Expected';
+
+  @override
+  String get refundReceivedDateLabel => 'Received Date';
+
+  @override
+  String get refundActualReceivedLabel => 'Actual Received';
+
+  @override
+  String get refundDifferenceLabel => 'Difference';
+
+  @override
+  String refundRateBasis(String source) {
+    return 'Rate basis: $source';
+  }
+
+  @override
+  String refundNote(String note) {
+    return 'Note: $note';
+  }
+
+  @override
+  String get marketChartsLiveCandlesTitle => 'Market Charts & Live Candles';
+
+  @override
+  String get marketVisibleGraphSeries => 'Visible Graphs & Series';
+
+  @override
+  String get marketLiveBadge => 'LIVE';
+
+  @override
+  String get marketDailyBenchmarkHint =>
+      'Daily benchmark feed publishes a daily settlement rate (no intraday O/H/L).';
+
+  @override
+  String get marketOpenGoldLiveCandles => 'Open 1D Live Candles (GOLDBEES.NS)';
+
+  @override
+  String get marketOpenSilverLiveCandles =>
+      'Open 1D Live Candles (SILVERBEES.NS)';
+
+  @override
+  String get marketOhlLabel => 'O / H';
+
+  @override
+  String get marketLcLabel => 'L / C';
+
+  @override
+  String get marketPriceLabel => 'Price';
+
+  @override
+  String get refundTotalExpected => 'Total Refund Expected';
+
+  @override
+  String get refundTotalTimeBlocked => 'Total Time Blocked';
+
+  @override
+  String get refundTotalReceived => 'Total Refund Received';
+
+  @override
+  String get refundTotalEstimatedInterest => 'Total Est. Interest';
+
+  @override
+  String get refundNetDifference => 'Net Difference';
+
+  @override
+  String refundPendingSettled(int pending, int received) {
+    return '$pending pending • $received settled';
+  }
+
+  @override
+  String refundAcrossTrackerEntries(int count) {
+    return 'Across $count tracker entries';
+  }
+
+  @override
+  String get refundInformationalUnlessLogged => 'Informational unless logged';
+
+  @override
+  String get refundInstitutionOpportunityCost => 'Institution opportunity cost';
+
+  @override
+  String get refundActualVsExpectedInterest => 'Actual vs expected + interest';
+
+  @override
+  String get authCloseAccountForm => 'Close account form';
+
+  @override
+  String get authCreateAnotherAccount => 'Create Another Account';
+
+  @override
+  String get authAddExistingAccount => 'Add Existing Account';
+
+  @override
+  String get widgetThemeEmerald => 'Emerald';
+
+  @override
+  String get widgetThemeMidnight => 'Midnight';
+
+  @override
+  String get widgetThemeMinimalWhite => 'Minimal White';
+
+  @override
+  String get widgetThemeAmber => 'Amber';
+
+  @override
+  String get widgetThemeOcean => 'Ocean';
+
+  @override
+  String get widgetPresetEmeraldAurora => 'Emerald Aurora';
+
+  @override
+  String get widgetPresetSunsetMesh => 'Sunset Mesh';
+
+  @override
+  String get widgetPresetMinimalSlate => 'Minimal Slate';
+
+  @override
+  String get widgetPresetNightHorizon => 'Night Horizon';
+
+  @override
+  String couldNotRefreshWidgets(String error) {
+    return 'Could not refresh widgets: $error';
+  }
+
+  @override
+  String get widgetDirectPinUnsupported =>
+      'Your launcher does not support direct pinning. Long-press the Home Screen and pick MyMoney under Widgets.';
+
+  @override
+  String get confirmWidgetPinPrompt =>
+      'Confirm the widget prompt on your Android Home Screen.';
+
+  @override
+  String get couldNotOpenWidgetPinPrompt =>
+      'Could not open the widget pin prompt. Try adding MyMoney from the launcher widget picker.';
+
+  @override
+  String widgetPinFailed(String error) {
+    return 'Widget pin failed: $error';
+  }
+
+  @override
+  String get iosWidgetGuideStepOne =>
+      'Long-press an empty area on your iOS Home Screen until icons jiggle.';
+
+  @override
+  String get iosWidgetGuideStepTwo =>
+      'Tap Edit (or the + button in the top-left corner), then choose Add Widget.';
+
+  @override
+  String get iosWidgetGuideStepThree =>
+      'Search for MyMoney, pick your preferred widget size, and tap Add Widget.';
+
+  @override
+  String get macWidgetGuideTitle => 'macOS Menu Bar & Widgets';
+
+  @override
+  String get macWidgetGuideStepOne =>
+      'Look for the MyMoney M icon in the macOS menu bar for instant balance and quick-add.';
+
+  @override
+  String get macWidgetGuideStepTwo =>
+      'To pin desktop widgets, right-click the desktop, choose Edit Widgets, then search MyMoney.';
+
+  @override
+  String get windowsWidgetGuideTitle => 'Windows Tray Quick Access';
+
+  @override
+  String get windowsWidgetGuideStepOne =>
+      'Look for the MyMoney M icon in the Windows System Tray (near the clock).';
+
+  @override
+  String get windowsWidgetGuideStepTwo =>
+      'Right-click the tray icon to jump to Add Expense, Add Income, Markets, or Calculator.';
+
+  @override
+  String get pinWidgetToHomeScreen => 'Pin Widget to Home Screen';
+
+  @override
+  String get quickAccessDesktopWidgets => 'Quick Access & Desktop Widgets';
+
+  @override
+  String get androidWidgetCardDescription =>
+      'Pick a MyMoney widget and pin it directly to your Android Home Screen.';
+
+  @override
+  String get iosWidgetCardDescription =>
+      'Follow a 3-step guide to place MyMoney widgets on your iOS Home Screen and sync data instantly.';
+
+  @override
+  String get desktopWidgetCardDescription =>
+      'Keep MyMoney balance and quick-add shortcuts handy from your Menu Bar or System Tray.';
+
+  @override
+  String get addToHomeScreen => 'Add to Home Screen';
+
+  @override
+  String get showSetupGuide => 'Show Setup Guide';
+
+  @override
+  String get widgetNotSyncedYet => 'Not synced yet';
+
+  @override
+  String get showBalanceLabel => 'Show balance';
+
+  @override
+  String get hideBalanceLabel => 'Hide balance';
+
+  @override
+  String widgetSyncedAt(String date, String time) {
+    return '$date at $time';
+  }
+
+  @override
+  String get syncingLabel => 'Syncing…';
+
+  @override
+  String get refreshLabel => 'Refresh';
+
+  @override
+  String get transferLabel => 'Transfer';
+
+  @override
+  String get marketsLabel => 'Markets';
+
+  @override
+  String get analyticsLabel => 'Analytics';
+
+  @override
+  String get calculatorLabel => 'Calculator';
+
+  @override
+  String get savingsLabel => 'Savings';
+
+  @override
+  String get expenseAbbreviation => '− Exp';
+
+  @override
+  String get incomeAbbreviation => '+ Inc';
+
+  @override
+  String get calculatorAbbreviation => 'Calc';
+
+  @override
+  String get widgetPlatformAvailability =>
+      '• Android: 4 home-screen widgets (Quick Balance, Monthly Summary, Market Rates, Recent Transactions).\n• iOS & macOS: Home Screen and desktop widgets sync automatically with your latest balance and theme.\n• Windows: System tray quick-access menu for balance, adding income or expenses, markets, and calculator.';
+
+  @override
+  String get settingsSavedCloudSyncUnavailable =>
+      'Saved on this device; cloud settings sync is unavailable.';
+
+  @override
+  String get notSetLabel => 'Not set';
+
+  @override
+  String get phoneVerified => 'Phone verified';
+
+  @override
+  String get verifyPhone => 'Verify phone';
+
+  @override
+  String get linkPhone => 'Link phone';
+
+  @override
+  String get emailVerified => 'Email verified';
+
+  @override
+  String get verifyEmail => 'Verify email';
+
+  @override
+  String get dateOfBirthLabel => 'Date of Birth';
+
+  @override
+  String accountAgeYears(int age) {
+    String _temp0 = intl.Intl.pluralLogic(
+      age,
+      locale: localeName,
+      other: '$age years',
+      one: '$age year',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get phoneNumberOptional => 'Phone Number (optional)';
+
+  @override
+  String get notLinkedLabel => 'Not linked';
+
+  @override
+  String get checkingSecuritySettings => 'Checking security settings…';
+
+  @override
+  String get optionalTwoFactorAuthentication =>
+      'Optional two-factor authentication';
+
+  @override
+  String get authenticatorAppEnabledDescription =>
+      'Enabled · your authenticator app protects this account';
+
+  @override
+  String get appLockEnabledDescription =>
+      'Protected with biometric or device lock on launch and resume';
+
+  @override
+  String get appLockEnableDescription =>
+      'Require fingerprint, Face ID, Touch ID, or device lock';
+
+  @override
+  String get appLockSupportedDescription =>
+      'Supported on Android and macOS devices with screen lock';
+
+  @override
+  String get cloudSyncDisabledByAdminDescription =>
+      'Cloud Sync is disabled by admin. Your data remains saved on this device.';
+
+  @override
+  String get cloudSyncLocalStandby =>
+      'Saved locally on this device · Cloud sync standby';
+
+  @override
+  String get verifyEmailForCloudSync =>
+      'Verify your email above to sync across macOS, Android & Web';
+
+  @override
+  String cloudChangesReadyToSync(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count changes ready to sync across devices',
+      one: '$count change ready to sync across devices',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudSyncReadyAcrossDevices =>
+      'Ready to sync across macOS, Android & Web';
+
+  @override
+  String get cloudSyncComplete => 'Cloud sync complete';
+
+  @override
+  String get disabledByAdminLabel => 'Disabled by admin';
+
+  @override
+  String get syncNowLabel => 'Sync Now';
+
+  @override
+  String get ageAutoCalculatedFromDob => 'Auto-calculated from DOB';
+
+  @override
+  String get setDateOfBirth => 'Set DOB';
+
+  @override
+  String phoneNumberWithCountry(String countryCode) {
+    return 'Phone Number (optional, $countryCode)';
+  }
+
+  @override
+  String couldNotSaveProfile(String error) {
+    return 'Could not save profile: $error';
+  }
+
+  @override
+  String marketDateAtTime(String date, String time) {
+    return '$date at $time';
+  }
+
+  @override
+  String get marketYahooCopperSource => 'Yahoo Finance HG=F copper futures';
+
+  @override
+  String get marketWestmetallCopperSource => 'Westmetall LME Copper cash';
+
+  @override
+  String get indicatorSmaDescription => '20-period Simple Moving Average';
+
+  @override
+  String get indicatorEmaFastDescription =>
+      '9-period Exponential Moving Average (fast trend)';
+
+  @override
+  String get indicatorEmaMediumDescription =>
+      '20-period Exponential Moving Average (medium trend)';
+
+  @override
+  String get indicatorBollingerDescription =>
+      'Bollinger Bands (20 SMA ± 2σ volatility envelope)';
+
+  @override
+  String get indicatorVwapDescription => 'Volume-Weighted Average Price';
+
+  @override
+  String get indicatorRsiDescription =>
+      'Relative Strength Index (14) momentum oscillator';
+
+  @override
+  String get indicatorMacdDescription =>
+      'Moving Average Convergence Divergence (12, 26, 9)';
+
+  @override
+  String get marketLowLabel => 'Low';
+
+  @override
+  String get marketHighLabel => 'High';
+
+  @override
+  String get marketAverageLabel => 'Average';
+
+  @override
+  String get marketChangeLabel => 'Change';
+
+  @override
+  String get marketRecordsLabel => 'Records';
+
+  @override
+  String get marketAverageChartHint =>
+      'Green ≥ average • Red < average • Pinch or wheel to zoom';
+
+  @override
+  String get marketIntradayMovementTitle =>
+      'Intraday / step percentage movement';
+
+  @override
+  String get marketDailyMovementTitle => 'Daily percentage movement';
+
+  @override
+  String marketMovementSummary(String average, String best, String worst) {
+    return 'Avg $average • Best $best • Worst $worst';
+  }
+
+  @override
+  String get marketMoveLabel => 'Move';
+
+  @override
+  String marketOverallWeeklyAverage(String value) {
+    return 'Overall weekly avg ₹$value';
+  }
+
+  @override
+  String marketHistogramRecordCount(int count) {
+    return '$count total records across price bands';
+  }
+
+  @override
+  String marketBandLabel(int index) {
+    return 'Band $index';
+  }
+
+  @override
+  String get marketFrequencyLabel => 'Frequency';
+
+  @override
+  String get marketStockComparisonTitle =>
+      'Stock vs Gold/Silver/Copper performance (indexed to 100)';
+
+  @override
+  String get marketAssetComparisonTitle =>
+      'Gold vs Silver vs Copper performance (indexed to 100)';
+
+  @override
+  String marketCopperSource(String source) {
+    return 'Copper source: $source';
+  }
+
+  @override
+  String marketAlignedPoint(int index) {
+    return 'Aligned Point $index';
+  }
+
+  @override
+  String marketGoldPurityLabel(String purity) {
+    return 'Gold $purity';
+  }
+
+  @override
+  String get marketCopperLmeLabel => 'Copper LME';
+
+  @override
+  String marketStockSymbolLabel(String symbol) {
+    return 'Stock $symbol';
+  }
+
+  @override
+  String get authWelcomeHeroTitle => 'Welcome to\nMyMoney';
+
+  @override
+  String get authWelcomeHeroDescription =>
+      'Track every rupee, plan smarter, and stay in control of your money — all in one calm, clear place.';
+
+  @override
+  String get authCashCardUpi => 'Cash + Card + UPI';
+
+  @override
+  String get authKeyLockTwoFactor => 'Key-Lock 2FA';
+
+  @override
+  String get authPerUserVaults => 'Per-User Vaults';
+
+  @override
+  String get authGetStarted => 'GET STARTED';
+
+  @override
+  String get authChooseHowToEnter => 'Choose how to enter';
+
+  @override
+  String get authChooseHowToEnterDescription =>
+      'Sign in to pick up where you left off, or create a separate encrypted profile.';
+
+  @override
+  String authUnlockRememberedAccount(String username) {
+    return 'Unlock @$username with Password';
+  }
+
+  @override
+  String get authSwitchAccountAnotherUser =>
+      'Switch account / Sign in as another user';
+
+  @override
+  String get authLoginExistingAccount => 'Log in to an existing account';
+
+  @override
+  String get authCreateNewAccount => 'Create a new account';
+
+  @override
+  String get authLocalProfilesDevice => 'LOCAL PROFILES ON THIS DEVICE';
+
+  @override
+  String authLastSignedIn(String name) {
+    return 'Last signed in · $name';
+  }
+
+  @override
+  String authPasswordRequiredOnLaunch(String username) {
+    return '@$username · Password required on launch';
+  }
+
+  @override
+  String get authMoneyMadeClear => 'MONEY, MADE CLEAR';
+
+  @override
+  String get authWelcomeBack => 'Welcome\nBack!';
+
+  @override
+  String get authWelcomeBackDescription =>
+      'Sign in to pick up where you left off and see what your money is doing.';
+
+  @override
+  String get authYourMoneyYourWay => 'YOUR MONEY, YOUR WAY';
+
+  @override
+  String get authWelcomeRegister => 'Welcome!';
+
+  @override
+  String get authWelcomeRegisterDescription =>
+      'Start with the spending you have. Build a clearer picture one entry at a time.';
+
+  @override
+  String get authBackToWelcome => 'Back to Welcome';
+
+  @override
+  String get authWelcome => 'Welcome';
+
+  @override
+  String get authMemberAccess => 'MEMBER ACCESS';
+
+  @override
+  String get authSignIn => 'Sign In';
+
+  @override
+  String get authUsernameOrEmail => 'Username or Email';
+
+  @override
+  String get authPassword => 'Password';
+
+  @override
+  String get authSigningIn => 'Signing In...';
+
+  @override
+  String get authTryOtherWays => 'Try other ways';
+
+  @override
+  String get authForgotPassword => 'Forgot password';
+
+  @override
+  String get authLoginUsingPasskey => 'Login using Passkey';
+
+  @override
+  String get authDontHaveAccount => 'Don\'t have an account?';
+
+  @override
+  String get authSignUp => 'Sign Up';
+
+  @override
+  String get authNewMembership => 'NEW MEMBERSHIP';
+
+  @override
+  String get authCreateAccount => 'Create Account';
+
+  @override
+  String get authUsername => 'Username';
+
+  @override
+  String get authAgeCalculatedFromDob => 'Auto-calculated from DOB';
+
+  @override
+  String get authDateOfBirth => 'Date of Birth';
+
+  @override
+  String get authTapToSelectDateOfBirth => 'Tap to select Date of Birth';
+
+  @override
+  String get authConfirmPassword => 'Confirm Password';
+
+  @override
+  String get authGoalNotesOptional =>
+      'Personal Financial Goal / Note (Optional)';
+
+  @override
+  String get authTermsAgreementIntro => 'I have read and agree to the ';
+
+  @override
+  String get authTermsAndConditions => 'Terms & Conditions';
+
+  @override
+  String get authCreatingAccount => 'Creating Account...';
+
+  @override
+  String get authAlreadyHaveAccount => 'Already have an account?';
+
+  @override
+  String get authShowPassword => 'Show password';
+
+  @override
+  String get authHidePassword => 'Hide password';
+
+  @override
+  String get authEmailVerificationRequired =>
+      'Email verification is required to continue.';
+
+  @override
+  String get authAcceptTermsError =>
+      'Please read and accept the Terms & Conditions.';
+
+  @override
+  String get authPasswordsDoNotMatch => 'Passwords do not match.';
+
+  @override
+  String get authValidDateOfBirthError => 'Please enter a valid date of birth.';
+
+  @override
+  String authSignInFailure(String error) {
+    return 'Sign-in failed: $error';
+  }
+
+  @override
+  String authPasskeySignInFailure(String error) {
+    return 'Passkey sign-in failed: $error';
+  }
+
+  @override
+  String authAccountCreationFailure(String error) {
+    return 'Account creation failed: $error';
+  }
+
+  @override
+  String get householdCreateGroupDialogTitle => 'Create Household / Group';
+
+  @override
+  String get householdCreate => 'Create';
+
+  @override
+  String get householdGroupNameLabel => 'Group Name';
+
+  @override
+  String get householdGroupNameHint => 'e.g. Home Budget, Goa Trip';
+
+  @override
+  String get householdMembersLabel => 'Members (comma-separated)';
+
+  @override
+  String get householdMonthlyBudgetLabel => 'Monthly Budget (₹, optional)';
+
+  @override
+  String householdAddExpenseTitle(String name) {
+    return 'Add Expense • $name';
+  }
+
+  @override
+  String get householdExpenseDescriptionLabel => 'Description';
+
+  @override
+  String get householdExpenseDescriptionHint => 'e.g. Groceries, Electricity';
+
+  @override
+  String get householdPaidByLabel => 'Paid By';
+
+  @override
+  String get householdSplitEquallyLabel => 'Split Equally Among:';
+
+  @override
+  String get householdNewGroup => 'New Group';
+
+  @override
+  String get householdSyncNotice =>
+      'Unlimited free group expenses • Syncs securely when signed in.';
+
+  @override
+  String get householdEmptyTitle => 'No groups yet';
+
+  @override
+  String get householdEmptyMessage =>
+      'Create a shared family budget or trip group to split bills and settle up cleanly.';
+
+  @override
+  String householdGroupExpenseCount(int count) {
+    return '$count expenses';
+  }
+
+  @override
+  String householdSpentOf(String spent, String budget) {
+    return '$spent of $budget spent';
+  }
+
+  @override
+  String get householdSettleUpBalances => 'Settle-Up Balances';
+
+  @override
+  String householdSettlementOwes(String from, String to) {
+    return '$from owes $to';
+  }
+
+  @override
+  String get smartRuleAddDialogTitle => 'Add Custom Rule';
+
+  @override
+  String get smartRuleMatchPatternLabel =>
+      'Match Pattern (e.g. SWIGGY* or ^UBER)';
+
+  @override
+  String get smartRuleMatchTypeLabel => 'Match Type';
+
+  @override
+  String get smartRuleContains => 'Contains';
+
+  @override
+  String get smartRuleStartsWith => 'Starts with (Prefix)';
+
+  @override
+  String get smartRuleRegularExpression => 'Regular Expression (Regex)';
+
+  @override
+  String get smartRuleTargetCategoryLabel => 'Target Category';
+
+  @override
+  String get smartRuleTagsLabel => 'Tags (comma-separated, optional)';
+
+  @override
+  String get smartRuleSave => 'Save Rule';
+
+  @override
+  String get smartRuleNoChanges =>
+      'All transactions already look clean and categorized!';
+
+  @override
+  String smartRulePreviewUpdates(int count) {
+    return 'Preview $count Smart Updates';
+  }
+
+  @override
+  String get smartRuleApplyAll => 'Apply All';
+
+  @override
+  String smartRuleUpdatedTransactions(int count) {
+    return 'Updated $count transactions.';
+  }
+
+  @override
+  String get smartRuleUndo => 'Undo';
+
+  @override
+  String get smartRuleRevertedChanges => 'Reverted batch changes.';
+
+  @override
+  String get smartRuleAddButton => 'Add Rule';
+
+  @override
+  String get smartRuleLivePayeeTitle => 'Live Payee Cleanup & AI Tester';
+
+  @override
+  String get smartRuleTestRawTextLabel => 'Test raw UPI / Bank text';
+
+  @override
+  String smartRuleCleanedPayee(String payee) {
+    return 'Cleaned Payee: $payee';
+  }
+
+  @override
+  String smartRuleSuggestedCategory(String category) {
+    return 'Suggested: $category';
+  }
+
+  @override
+  String smartRuleTagsSummary(String tags) {
+    return 'Tags: $tags';
+  }
+
+  @override
+  String smartRuleReasonSummary(String reason) {
+    return 'Reason: $reason';
+  }
+
+  @override
+  String get smartRuleAnalyzePastTransactions =>
+      'Analyze & Re-categorize Past Transactions';
+
+  @override
+  String smartRuleCustomRulesCount(int count) {
+    return 'Custom Rules ($count)';
+  }
+
+  @override
+  String get smartRuleEmptyHint =>
+      'No custom rules yet. Example: Pattern \"SWIGGY*\" → Category \"Food\".';
+
+  @override
+  String smartRuleMatchTypeSummary(String type) {
+    return 'Match type: $type';
+  }
+
+  @override
+  String get suggestionsScreenTitle => 'Suggestions';
+
+  @override
+  String get suggestionsReadTermsAndRiskDisclosure =>
+      'Read Terms & Risk Disclosure';
+
+  @override
+  String get suggestionsIntro =>
+      'Ideas grounded in the records saved in this account.';
+
+  @override
+  String get suggestionsSaveMore => 'Save More';
+
+  @override
+  String get suggestionsGrowMoney => 'Grow Money';
+
+  @override
+  String get suggestionsForYou => 'For You (Based on Your Data)';
+
+  @override
+  String get suggestionsEducationOnly =>
+      'Educational insights based on your logged data — not licensed financial advice.';
+
+  @override
+  String get suggestionsMonthSoFar => 'This month, so far';
+
+  @override
+  String suggestionsMonthSummary(String income, String spending) {
+    return 'Tracked income $income · tracked spending $spending.';
+  }
+
+  @override
+  String get suggestionsAddIncomeForRate =>
+      'Add income records to calculate a personal savings rate.';
+
+  @override
+  String suggestionsRecordedSavingsRate(String rate) {
+    return 'Recorded savings rate: $rate% (income less recorded spending).';
+  }
+
+  @override
+  String get suggestionsSavingsRateUncapped =>
+      'Scale shown from 0% to 100%; recorded rate is not capped.';
+
+  @override
+  String get suggestionsSavingsRateLabel => 'Recorded savings rate';
+
+  @override
+  String get suggestionsNoCategoryTitle => 'Category insights will appear here';
+
+  @override
+  String get suggestionsNoCategoryBody =>
+      'Add a few non-emergency expense records this month to get category-specific ideas.';
+
+  @override
+  String suggestionsReviewCategoryTitle(String category) {
+    return 'Review $category';
+  }
+
+  @override
+  String suggestionsCategoryCut(String spent, int percent, String cut) {
+    return 'Recorded $spent this month. If it suits you, a $percent% cut would be about $cut—a simple estimate, not a promised saving.';
+  }
+
+  @override
+  String get suggestionsWhatIf => 'What-if:';
+
+  @override
+  String get suggestionsMarkDone => 'Mark done';
+
+  @override
+  String get suggestionsDismiss => 'Dismiss';
+
+  @override
+  String get suggestionsReviewCategoryAction => 'Review category';
+
+  @override
+  String get suggestionsSetSafeLimitTitle => 'Set a safe-to-spend limit';
+
+  @override
+  String get suggestionsBudgetBufferTitle => 'Budget buffer';
+
+  @override
+  String get suggestionsCreateBudgetBody =>
+      'Create a budget to compare this month’s spending with a limit you choose.';
+
+  @override
+  String suggestionsBudgetRemainingBody(
+    String name,
+    String remaining,
+    String amount,
+  ) {
+    return '$name has $remaining remaining of $amount. Review the planner before discretionary spending.';
+  }
+
+  @override
+  String get suggestionsOpenBudget => 'Open Budget Planner';
+
+  @override
+  String get suggestionsMindfulHabitTitle => 'Build a mindful-spending habit';
+
+  @override
+  String get suggestionsNoRegularExpenses =>
+      'No regular expenses are recorded for this month yet. Log purchases as they happen, then choose a low-spend day to work toward.';
+
+  @override
+  String suggestionsSpendingDays(int days) {
+    return 'You recorded regular expenses on $days day(s) this month. Try planning one lower-spend day and log purchases as they happen.';
+  }
+
+  @override
+  String get suggestionsSpendingDaysFootnote =>
+      'This counts recorded spending days only; a day without an entry is not proof that no spending occurred.';
+
+  @override
+  String get suggestionsReviewTransactions => 'Review transactions';
+
+  @override
+  String get suggestionsUpcomingDebitsTitle => 'Upcoming recurring debits';
+
+  @override
+  String get suggestionsNoUpcomingDebits =>
+      'No active autopay debit is recorded for the next 30 days. Confirm that your recurring bills are up to date.';
+
+  @override
+  String suggestionsUpcomingDebitCount(int count, String total) {
+    return '$count active debit(s) are due in 30 days, totalling $total based on your saved mandates.';
+  }
+
+  @override
+  String get suggestionsReviewAutopay => 'Review Autopay';
+
+  @override
+  String get suggestionsEmergencyBufferTitle => 'Emergency buffer reference';
+
+  @override
+  String suggestionsEmergencyBufferBody(String reference) {
+    return 'Three times this month’s tracked spending is $reference. Treat this as a planning reference—not a personalized target—and adjust it for your needs.';
+  }
+
+  @override
+  String suggestionsCurrentLedgerBalance(String balance) {
+    return 'Current ledger balance: $balance. It may already be needed for bills or obligations.';
+  }
+
+  @override
+  String get suggestionsAddBalances =>
+      'Add or review account balances to see the current ledger balance.';
+
+  @override
+  String get suggestionsPlanBufferAction => 'Plan a buffer in Budget Planner';
+
+  @override
+  String get suggestionsSurplusReferenceTitle =>
+      'Surplus reference, not an investable amount';
+
+  @override
+  String suggestionsSurplusReferenceBody(String balance, String surplus) {
+    return 'Current ledger balance: $balance. A simple monthly surplus reference is $surplus (the lower of positive monthly net and ledger balance). Keep near-term bills and an emergency buffer aside first.';
+  }
+
+  @override
+  String get suggestionsSurplusFootnote =>
+      'This arithmetic does not consider your goals, debts, dependants, tax position, or risk capacity.';
+
+  @override
+  String get suggestionsPortfolioTitle => 'Portfolio recorded in MyMoney';
+
+  @override
+  String get suggestionsNoActiveHoldings =>
+      'No active holdings are recorded yet.';
+
+  @override
+  String suggestionsHoldingsRecorded(int count, String cost) {
+    return '$count holding(s) with recorded purchase cost of $cost. This is cost-basis data, not a live valuation.';
+  }
+
+  @override
+  String get suggestionsPortfolioFootnote =>
+      'No live market valuation or return estimate is used in these suggestions.';
+
+  @override
+  String get suggestionsLearnAssetCategories =>
+      'Learn about broad asset categories';
+
+  @override
+  String get suggestionsHowItWorks => 'How it works';
+
+  @override
+  String get suggestionsTypicalRiskReturn => 'Typical risk & return profile';
+
+  @override
+  String get suggestionsLiquidityLockIn => 'Liquidity & lock-in';
+
+  @override
+  String get suggestionsTaxCostIndia => 'Tax & cost snapshot (India)';
+
+  @override
+  String get suggestionsBestSuitedHorizon => 'Best suited horizon';
+
+  @override
+  String get suggestionsInvestmentChecklist => 'Key checklist before investing';
+
+  @override
+  String get suggestionsProductDisclaimer =>
+      'Educational overview only. Product terms, taxes, and risks vary; no return is guaranteed.';
+
+  @override
+  String get suggestionsRefreshingHistory => 'Refreshing market history';
+
+  @override
+  String get suggestionsStoredHistory => 'Stored market history';
+
+  @override
+  String get suggestionsCheckingSavedPrices =>
+      'Checking available historical sources and saved Gold and Silver records…';
+
+  @override
+  String get suggestionsReadingSavedPrices =>
+      'Reading saved Gold and Silver price history…';
+
+  @override
+  String get suggestionsHistoryReadErrorTitle =>
+      'Market history could not be read';
+
+  @override
+  String get suggestionsHistoryReadErrorBody =>
+      'Saved history could not be loaded. Try refreshing; no saved prices were changed.';
+
+  @override
+  String get suggestionsRefreshHistoricalPrices => 'Refresh historical prices';
+
+  @override
+  String get suggestionsNoSavedHistoryTitle =>
+      'No saved Gold/Silver history yet';
+
+  @override
+  String get suggestionsNoSavedHistoryBody =>
+      'No historical benchmark is shown until a daily series is available. Refresh to check supported sources and saved records.';
+
+  @override
+  String get suggestionsRefreshing => 'Refreshing…';
+
+  @override
+  String get suggestionsStoredPriceChanges => 'Stored historical price changes';
+
+  @override
+  String suggestionsHistoricalTrend(
+    String asset,
+    String change,
+    String start,
+    String end,
+  ) {
+    return '$asset: $change% from $start to $end';
+  }
+
+  @override
+  String suggestionsSource(String source) {
+    return 'Source: $source';
+  }
+
+  @override
+  String get suggestionsStoredOnlyDisclaimer =>
+      'Calculated from stored historical observations only. Past price changes are not forecasts, expected returns, or a recommendation.';
+
+  @override
+  String get suggestionsHistoricalPricesUnavailable =>
+      'No historical prices are available yet. Check your connection; saved records remain unchanged.';
+
+  @override
+  String suggestionsHistoricalPricesChecked(int count) {
+    return 'Historical prices checked. Showing $count saved series.';
+  }
+
+  @override
+  String get suggestionsRefreshError =>
+      'Could not refresh historical prices. Please try again.';
+
+  @override
+  String get suggestionsSavingsRatePending =>
+      'Savings rate appears after income is recorded.';
+
+  @override
+  String get suggestionsBudgetProgressUnavailable =>
+      'A progress comparison is unavailable for this budget amount.';
+
+  @override
+  String suggestionsBudgetProgress(String spent, String amount) {
+    return '$spent recorded of $amount budgeted';
+  }
+
+  @override
+  String get suggestionsLedgerBufferDisclaimer =>
+      'Ledger balance compared with the reference only; bills and obligations are not deducted.';
+
+  @override
+  String get suggestionsRiskDisclaimer =>
+      'Investments are subject to market risk. All suggestions in MyMoney are for informational and educational purposes only—they do not constitute financial advice or guarantee any returns. Please do your own research or consult a SEBI-registered / qualified financial advisor before investing.';
+
+  @override
+  String personalizedMonthlySurplus(String surplus, String rate) {
+    return 'Your recorded monthly surplus is ₹$surplus ($rate% of logged income). Consider first directing a manageable part of it toward an emergency fund; only consider a small, affordable SIP or RD after near-term bills and buffer needs are covered.';
+  }
+
+  @override
+  String get personalizedIncomeAtLimit =>
+      'Your logged expenses currently meet or exceed monthly income. Review the largest flexible expense first before committing to a recurring investment.';
+
+  @override
+  String get personalizedAddIncome =>
+      'Add income records to estimate a monthly savings rate and surplus from your logged data.';
+
+  @override
+  String personalizedTopCategory(String category, String share, String cap) {
+    return '$category is your largest logged category at $share% of categorized spending. A trial monthly cap near ₹$cap (about 10% below its current logged amount) may be a practical review point.';
+  }
+
+  @override
+  String personalizedEmergencyBuffer(String months, String low, String high) {
+    return 'Your ledger balance is about $months month(s) of this month’s tracked expenses; a 3–6 month emergency fund reference is ₹$low–₹$high. Check bills and obligations before treating any balance as available.';
+  }
+
+  @override
+  String get personalizedNoExpenseHistory =>
+      'Once you have a month of expense records, MyMoney can compare your ledger balance with a 3–6 month emergency fund reference.';
+
+  @override
+  String get personalizedNoInvestedCapital =>
+      'No invested capital is recorded yet. A beginner checklist: learn account and product fees, define when you may need the money, review risk and liquidity, and start only when your budget allows.';
+
+  @override
+  String personalizedConcentratedPortfolio(String asset) {
+    return 'Recorded purchase cost is concentrated in $asset. Learn how diversification across asset types can change risk; MyMoney does not infer a target allocation or predict returns.';
+  }
+
+  @override
+  String personalizedPortfolioMix(int count) {
+    return 'Your recorded purchase costs span $count asset type(s). Review whether that mix matches your time horizon, liquidity needs, and comfort with loss.';
+  }
+
+  @override
+  String personalizedAgeContext(int age) {
+    return 'Your profile age is recorded as $age. Revisit time horizon, near-term needs, and risk comfort as your circumstances change; age alone does not determine a suitable investment.';
+  }
+
+  @override
+  String get deselectAllLabel => 'Deselect all';
+
+  @override
+  String get trashRestoreAllLabel => 'Restore all';
+
+  @override
+  String get trashTransactionsTab => 'Transactions';
+
+  @override
+  String get trashAccountsTab => 'Accounts';
+
+  @override
+  String get trashInvestmentsTab => 'Investments';
+
+  @override
+  String get trashTransactionRestored =>
+      'Transaction restored. Return to Transactions to see it.';
+
+  @override
+  String trashRestoreTransactionFailed(String error) {
+    return 'Could not restore transaction: $error';
+  }
+
+  @override
+  String get trashDeleteTransactionConfirmTitle =>
+      'Permanently delete transaction?';
+
+  @override
+  String trashDeleteTransactionConfirmMessage(String title) {
+    return '\"$title\" will be permanently deleted. This cannot be undone.';
+  }
+
+  @override
+  String get trashTransactionDeleted => 'Transaction permanently deleted.';
+
+  @override
+  String trashDeleteTransactionFailed(String error) {
+    return 'Could not delete transaction: $error';
+  }
+
+  @override
+  String trashRestoreTransactionsConfirmTitle(int count) {
+    return 'Restore $count transactions?';
+  }
+
+  @override
+  String get trashRestoreTransactionsConfirmMessage =>
+      'All selected transactions will be restored to your transaction history and account balances.';
+
+  @override
+  String trashTransactionsRestored(int count) {
+    return '$count transactions restored.';
+  }
+
+  @override
+  String trashRestoreSelectedFailed(String error) {
+    return 'Could not restore selected transactions: $error';
+  }
+
+  @override
+  String trashDeleteTransactionsConfirmTitle(int count) {
+    return 'Permanently delete $count transactions?';
+  }
+
+  @override
+  String get trashDeleteTransactionsConfirmMessage =>
+      'This action cannot be undone. Selected transactions will be erased permanently.';
+
+  @override
+  String trashTransactionsDeleted(int count) {
+    return '$count transactions permanently deleted.';
+  }
+
+  @override
+  String trashDeleteSelectedFailed(String error) {
+    return 'Could not permanently delete selected transactions: $error';
+  }
+
+  @override
+  String get trashAccountRestored => 'Account restored.';
+
+  @override
+  String trashRestoreAccountFailed(String error) {
+    return 'Could not restore account: $error';
+  }
+
+  @override
+  String get trashDeleteAccountConfirmTitle => 'Permanently delete account?';
+
+  @override
+  String trashDeleteAccountConfirmMessage(String name) {
+    return '\"$name\" can only be deleted if it has no transaction or transfer history.';
+  }
+
+  @override
+  String get trashAccountDeleted => 'Account permanently deleted.';
+
+  @override
+  String trashAccountProtected(String error) {
+    return 'Account protected: $error';
+  }
+
+  @override
+  String get trashInvestmentRestored => 'Investment record restored.';
+
+  @override
+  String trashRestoreInvestmentFailed(String error) {
+    return 'Could not restore investment record: $error';
+  }
+
+  @override
+  String get trashDeleteInvestmentConfirmTitle =>
+      'Permanently delete investment record?';
+
+  @override
+  String trashDeleteInvestmentConfirmMessage(String type, String asset) {
+    return '$type • $asset will be permanently deleted. This cannot be undone.';
+  }
+
+  @override
+  String get trashInvestmentDeleted => 'Investment record permanently deleted.';
+
+  @override
+  String trashDeleteInvestmentFailed(String error) {
+    return 'Could not permanently delete investment record: $error';
+  }
+
+  @override
+  String trashRestoreInvestmentsConfirmTitle(int count) {
+    return 'Restore $count investments?';
+  }
+
+  @override
+  String get trashRestoreInvestmentsConfirmMessage =>
+      'Selected investment records will be restored.';
+
+  @override
+  String trashInvestmentsRestored(int count) {
+    return '$count investment records restored.';
+  }
+
+  @override
+  String trashInvestmentsRestorePartial(
+    int restored,
+    int failed,
+    String error,
+  ) {
+    return '$restored restored; $failed could not be restored. $error';
+  }
+
+  @override
+  String trashDeleteInvestmentsConfirmTitle(int count) {
+    return 'Permanently delete $count investments?';
+  }
+
+  @override
+  String get trashDeleteInvestmentsConfirmMessage =>
+      'This action cannot be undone.';
+
+  @override
+  String trashInvestmentsDeleted(int count) {
+    return '$count investment records permanently deleted.';
+  }
+
+  @override
+  String trashInvestmentsDeletePartial(int deleted, int failed, String error) {
+    return '$deleted deleted; $failed could not be deleted. $error';
+  }
+
+  @override
+  String get trashExpiresSoon => 'Expires soon';
+
+  @override
+  String trashTimeRemainingDaysHours(int days, int hours) {
+    return '$days days $hours hours remaining';
+  }
+
+  @override
+  String trashTimeRemainingHoursMinutes(int hours, int minutes) {
+    return '${hours}h ${minutes}m remaining';
+  }
+
+  @override
+  String get trashNoInvestments => 'No deleted investment records';
+
+  @override
+  String trashSelectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String trashDeletedAt(String date) {
+    return 'Deleted: $date';
+  }
+
+  @override
+  String get trashCalculatingExpiry => 'Calculating expiry…';
+
+  @override
+  String trashRetentionUpdated(int days) {
+    return 'Trash retention updated to $days days.';
+  }
+
+  @override
+  String trashRetentionUpdateFailed(String error) {
+    return 'Could not update retention: $error';
+  }
+
+  @override
+  String trashDaysLabel(int days) {
+    return '$days days';
+  }
+
+  @override
+  String get trashNoTransactions => 'No deleted transactions';
+
+  @override
+  String get trashNoAccounts => 'No deleted accounts';
+
+  @override
+  String get trashRefreshTooltip => 'Refresh';
+
+  @override
+  String get trashDeletedItemsHint =>
+      'Deleted items are permanently removed after the selected period.';
+
+  @override
+  String budgetDeleteFailed(String error) {
+    return 'Could not delete budget: $error';
+  }
+
+  @override
+  String budgetLoadFailed(String error) {
+    return 'Could not load budgets: $error';
+  }
+
+  @override
+  String get budgetDescription =>
+      'Track overall and category limits. Emergency payments are excluded.';
+
+  @override
+  String get budgetEmptyHint =>
+      'Tap Add Budget to set your first spending limit.';
+
+  @override
+  String budgetDeletedUndoMessage(String name) {
+    return '\"$name\" deleted';
+  }
+
+  @override
+  String get budgetRefreshTooltip => 'Refresh';
+
+  @override
+  String budgetLookbackDescription(int months) {
+    return 'Last $months months • Budget-eligible spending only';
+  }
+
+  @override
+  String get budgetSixMonthsLabel => '6 months';
+
+  @override
+  String get budgetOneYearLabel => '1 year';
+
+  @override
+  String get budgetTotalEligibleSpending => 'Total eligible spending';
+
+  @override
+  String get budgetMonthlySpendingTrend => 'Monthly spending trend';
+
+  @override
+  String get budgetChartZoomHint =>
+      'Pinch, wheel or use + / − to zoom across months';
+
+  @override
+  String get budgetSpentLabel => 'Spent';
+
+  @override
+  String get budgetCategoryWiseSpending => 'Category-wise spending';
+
+  @override
+  String budgetTopCategories(int count) {
+    return 'Top $count categories in this period';
+  }
+
+  @override
+  String get budgetNoEligibleSpending =>
+      'No eligible spending recorded in this period.';
+
+  @override
+  String get budgetAnalyticsExclusionNote =>
+      'Emergency transactions, income and deleted transactions are excluded. This view does not change your existing budget alerts.';
+
+  @override
+  String get budgetExceededWarning => 'Budget exceeded';
+
+  @override
+  String get budgetUsedWarning => 'You have used 80%+ of this budget';
+
+  @override
+  String get budgetEditLabel => 'Edit';
+
+  @override
+  String get budgetDeleteLabel => 'Delete';
+
+  @override
+  String budgetSpentAmount(String amount) {
+    return 'Spent  $amount';
+  }
+
+  @override
+  String budgetLimitAmount(String amount) {
+    return 'Limit  $amount';
+  }
+
+  @override
+  String budgetRemainingAmount(String amount) {
+    return '$amount remaining';
+  }
+
+  @override
+  String budgetOverLimitAmount(String amount) {
+    return '$amount over limit';
+  }
+
+  @override
+  String get budgetCreateTitle => 'Create Budget';
+
+  @override
+  String get budgetEditTitle => 'Edit Budget';
+
+  @override
+  String get budgetNameOptional => 'Budget name (optional)';
+
+  @override
+  String get budgetNameExample => 'e.g. Monthly spending';
+
+  @override
+  String get budgetAmountLabel => 'Budget amount';
+
+  @override
+  String get budgetAmountValidation => 'Enter an amount greater than zero';
+
+  @override
+  String get budgetTypeLabel => 'Budget type';
+
+  @override
+  String get budgetOverallType => 'Overall budget';
+
+  @override
+  String budgetCategoryOption(String category) {
+    return '$category category';
+  }
+
+  @override
+  String budgetCategoryDefaultName(String category) {
+    return '$category Budget';
+  }
+
+  @override
+  String get budgetPeriodLabel => 'Budget period';
+
+  @override
+  String budgetStartDate(String date) {
+    return 'Start: $date';
+  }
+
+  @override
+  String budgetEndDate(String date) {
+    return 'End: $date';
+  }
+
+  @override
+  String get budgetEmergencyExcludedNote =>
+      'Emergency transactions are automatically excluded from budget calculations.';
+
+  @override
+  String get budgetSaveLabel => 'Save Budget';
+
+  @override
+  String budgetSaveFailed(String error) {
+    return 'Could not save budget: $error';
+  }
+
+  @override
+  String get budgetPeriodWeekly => 'Weekly';
+
+  @override
+  String get budgetPeriodMonthly => 'Monthly';
+
+  @override
+  String get budgetPeriodYearly => 'Yearly';
+
+  @override
+  String get budgetPeriodCustom => 'Custom';
+
+  @override
+  String get budgetCategoryFood => 'Food';
+
+  @override
+  String get budgetCategoryTravel => 'Travel';
+
+  @override
+  String get budgetCategoryPersonal => 'Personal';
+
+  @override
+  String get budgetCategoryWork => 'Work';
+
+  @override
+  String get budgetCategoryBills => 'Bills';
+
+  @override
+  String get budgetCategoryShopping => 'Shopping';
+
+  @override
+  String get budgetCategoryHealth => 'Health';
+
+  @override
+  String get budgetCategoryEducation => 'Education';
+
+  @override
+  String get budgetCategoryOther => 'Other';
+
+  @override
+  String get transactionViewRefunds => 'View';
+
+  @override
+  String transactionTrackedDuplicateRefund(String amount) {
+    return 'Tracking $amount duplicate refund (ETA 7 days).';
+  }
+
+  @override
+  String transactionMarkedRefunded(String source, String amount) {
+    return 'Marked $source refund ($amount) as Refunded.';
+  }
+
+  @override
+  String transactionPendingDuplicateRefundArrived(String amount) {
+    return 'Looks like your pending $amount duplicate refund arrived. Mark as Refunded?';
+  }
+
+  @override
+  String get transactionMarkRefunded => 'Mark Refunded';
+
+  @override
+  String get transactionDismiss => 'Dismiss';
+
+  @override
+  String transactionPossibleDuplicateTwice(String amount) {
+    return 'Possible duplicate charge: $amount deducted twice. Track extra charge as Refund Pending?';
+  }
+
+  @override
+  String transactionPossibleDuplicateMultiple(String amount) {
+    return 'Possible duplicate charge: $amount deducted multiple times. Track extra charge as Refund Pending?';
+  }
+
+  @override
+  String transactionDuplicateMerchantReason(String merchant, String reason) {
+    return '$merchant · $reason';
+  }
+
+  @override
+  String get transactionChargedTwiceTrackRefund =>
+      'Charged twice (Track Refund)';
+
+  @override
+  String get transactionTrackRefund => 'Track Refund';
+
+  @override
+  String get transactionSamePaymentMerge => 'Same payment (Merge)';
+
+  @override
+  String get transactionAllAccountsCards => 'All accounts & cards';
+
+  @override
+  String get transactionAnyAmount => 'Any';
+
+  @override
+  String get transactionMinAmount => 'Min Amount';
+
+  @override
+  String get transactionMaxAmount => 'Max Amount';
+
+  @override
+  String get transactionAllCategories => 'All categories';
+
+  @override
+  String get transactionFromDate => 'From date';
+
+  @override
+  String get transactionToDate => 'To date';
+
+  @override
+  String get transactionMinExceedsMax =>
+      'Minimum amount cannot exceed maximum amount.';
+
+  @override
+  String transactionSelectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get transactionMoveSelectedToTrash => 'Move selected to Trash';
+
+  @override
+  String get transactionImportStatementTooltip =>
+      'Import bank statement (PDF, Excel, CSV)';
+
+  @override
+  String get transactionFilterTooltip => 'Filter transactions';
+
+  @override
+  String transactionFilterActiveTooltip(int count) {
+    return 'Filter transactions ($count active)';
+  }
+
+  @override
+  String get transactionClearSearchTooltip => 'Clear transaction search';
+
+  @override
+  String transactionEntriesCount(int count) {
+    return '$count entries';
+  }
+
+  @override
+  String get transactionClearFilters => 'Clear filters';
+
+  @override
+  String transactionAmountPrefix(String amount) {
+    return 'Amount: $amount';
+  }
+
+  @override
+  String transactionAmountRange(String min, String max) {
+    return '₹$min–₹$max';
+  }
+
+  @override
+  String transactionAmountMinimum(String amount) {
+    return '≥ ₹$amount';
+  }
+
+  @override
+  String transactionAmountMaximum(String amount) {
+    return '≤ ₹$amount';
+  }
+
+  @override
+  String transactionUnderAmount(String amount) {
+    return 'Under ₹$amount';
+  }
+
+  @override
+  String transactionAboveAmount(String amount) {
+    return 'Above ₹$amount';
+  }
+
+  @override
+  String get transactionAmount500To2000 => '₹500 – ₹2,000';
+
+  @override
+  String get transactionFilterEmergency => 'Emergency';
+
+  @override
+  String get transactionFilterInvestment => 'Investment';
+
+  @override
+  String get transactionMonthJan => 'Jan';
+
+  @override
+  String get transactionMonthFeb => 'Feb';
+
+  @override
+  String get transactionMonthMar => 'Mar';
+
+  @override
+  String get transactionMonthApr => 'Apr';
+
+  @override
+  String get transactionMonthMay => 'May';
+
+  @override
+  String get transactionMonthJun => 'Jun';
+
+  @override
+  String get transactionMonthJul => 'Jul';
+
+  @override
+  String get transactionMonthAug => 'Aug';
+
+  @override
+  String get transactionMonthSep => 'Sep';
+
+  @override
+  String get transactionMonthOct => 'Oct';
+
+  @override
+  String get transactionMonthNov => 'Nov';
+
+  @override
+  String get transactionMonthDec => 'Dec';
+
+  @override
+  String get trashInvestmentTypeBuy => 'Buy';
+
+  @override
+  String get trashInvestmentTypeSell => 'Sell';
+
+  @override
+  String get themePresetSaveDialogTitle => 'Save custom preset';
+
+  @override
+  String get themePresetNameLabel => 'Preset name';
+
+  @override
+  String get themePresetNameHint => 'e.g. My Emerald';
+
+  @override
+  String get themeAppearanceStudioTitle => 'Appearance & Tab Colour Studio';
+
+  @override
+  String get themeDisplayModeLabel => 'Display Mode';
+
+  @override
+  String get themeModeSystem => 'System';
+
+  @override
+  String get themeModeLight => 'Light';
+
+  @override
+  String get themeModeDark => 'Dark';
+
+  @override
+  String get themeAdvancedTitle => 'Advanced';
+
+  @override
+  String get themeAdvancedDescription =>
+      'Layout, navigation, per-tab colours and custom controls';
+
+  @override
+  String get themeDashboardLayoutPresetLabel => 'Dashboard Layout Preset';
+
+  @override
+  String get themeSidebarNavigationStyleLabel => 'Sidebar Navigation Style';
+
+  @override
+  String get themeCustomizeTabScopeLabel => 'Customize Per Tab or Globally';
+
+  @override
+  String get themeAllTabsGlobalLabel => 'All Tabs (Global)';
+
+  @override
+  String get themeGlobalPreviewLabel => 'Global Preview';
+
+  @override
+  String themeTabPreviewLabel(String tab) {
+    return '$tab Tab Preview';
+  }
+
+  @override
+  String get themePreviewContrastDescription =>
+      'Live surface, card & chart contrast';
+
+  @override
+  String get themeColorPalettesLabel => 'Colour Palettes';
+
+  @override
+  String get themeSaveCurrentPalettePreset => 'Save current colours as preset';
+
+  @override
+  String get themeCustomColorPickerAllTabs => 'Custom Colour Picker (All Tabs)';
+
+  @override
+  String themeCustomColorPickerTab(String tab) {
+    return 'Custom Colour Picker ($tab Tab)';
+  }
+
+  @override
+  String get themeColorPickerHelp =>
+      'Tap any role to open the HSV spectrum & hex colour picker.';
+
+  @override
+  String themeColorRoleLabel(String role) {
+    return '$role Colour';
+  }
+
+  @override
+  String themeColorValueDescription(String description, String value) {
+    return '$description • $value';
+  }
+
+  @override
+  String get themeAccentColorRole => 'Accent';
+
+  @override
+  String get themeAccentColorDescription =>
+      'Buttons, highlights & active badges';
+
+  @override
+  String get themeBackgroundColorRole => 'Background';
+
+  @override
+  String get themeBackgroundColorDescription => 'Page canvas background';
+
+  @override
+  String get themeCardColorRole => 'Card';
+
+  @override
+  String get themeCardColorDescription => 'Containers, tiles & sidebar';
+
+  @override
+  String get themeChartColorRole => 'Chart';
+
+  @override
+  String get themeChartColorDescription => 'Graphs & secondary accents';
+
+  @override
+  String themeResetTabToGlobalPalette(String tab) {
+    return 'Reset $tab tab to global palette';
+  }
+
+  @override
+  String get themePresetEmeraldGreen => 'Emerald Green';
+
+  @override
+  String get themePresetCoralDarkGlass => 'Coral Dark Glass';
+
+  @override
+  String get themePresetRoseLatte => 'Rose Latte';
+
+  @override
+  String get themePresetOceanTeal => 'Ocean Teal';
+
+  @override
+  String get themePresetMidnight => 'Midnight';
+
+  @override
+  String get themePresetSoftWarmGlass => 'Soft Warm Glass';
+
+  @override
+  String get themeLayoutCleanBentoLabel => 'Clean Bento';
+
+  @override
+  String get themeLayoutCleanBentoSubtitle =>
+      'Airy grid, stat tiles & share donut';
+
+  @override
+  String get themeLayoutPortalGlassLabel => 'Portal Glass';
+
+  @override
+  String get themeLayoutPortalGlassSubtitle =>
+      'Hero KPIs, progress ring & rising bars';
+
+  @override
+  String get themeLayoutAnalyticsSuiteLabel => 'Analytics Suite';
+
+  @override
+  String get themeLayoutAnalyticsSuiteSubtitle =>
+      'Multi-series area, gauges & stacked bars';
+
+  @override
+  String get themeLayoutSplitSummaryLabel => 'Split Summary Panel';
+
+  @override
+  String get themeLayoutSplitSummarySubtitle =>
+      'Main canvas + pinned right balance & budget panel';
+
+  @override
+  String get themeSidebarCollapsibleFlyOutLabel => 'Collapsible Glass Fly-Out';
+
+  @override
+  String get themeSidebarCollapsibleFlyOutSubtitle =>
+      'Expanding menu, badges & hover fly-out submenus';
+
+  @override
+  String get themeSidebarFloatingPillAccordionLabel =>
+      'Floating Pill Accordion';
+
+  @override
+  String get themeSidebarFloatingPillAccordionSubtitle =>
+      'Floating glass rail, sliding highlight & inline dropdowns';
+
+  @override
+  String themeColorPickerTitle(String component) {
+    return 'Pick $component Colour';
+  }
+
+  @override
+  String get themeColorPickerHexLabel => 'Hex Code';
+
+  @override
+  String get themeColorPickerSample => 'Sample Aa';
+
+  @override
+  String get themeColorPickerQuickPalette => 'Quick Colour Palette';
+
+  @override
+  String get themeColorPickerApply => 'Apply Colour';
+
+  @override
+  String get themeSwitchDashboardLayoutTooltip =>
+      'Switch dashboard layout & colours';
+
+  @override
+  String get txDetectorIgnoredMessage =>
+      'Ignored: either not a valid debit/credit message, app channel is disabled, or duplicate.';
+
+  @override
+  String get txDetectorTitle => 'SMS & Notification Auto-Detect';
+
+  @override
+  String get txDetectorDesktopNotice =>
+      'Live SMS BroadcastReceiver & NotificationListenerService run natively on Android. You can configure app rules and test the 3-option detection workflow below.';
+
+  @override
+  String get txDetectorEnableTitle => 'Enable Auto-Detection';
+
+  @override
+  String get txDetectorEnableSubtitle =>
+      'Detect eligible Bank SMS & payment notifications automatically';
+
+  @override
+  String get txDetectorSmsPermissionTitle => 'Android SMS Permission';
+
+  @override
+  String get txDetectorSmsPermissionGranted =>
+      'Granted — listening for bank debit/credit SMS';
+
+  @override
+  String get txDetectorSmsPermissionPrompt =>
+      'Tap to grant RECEIVE_SMS / READ_SMS permission';
+
+  @override
+  String get txDetectorAvailableOnAndroid => 'Available on Android builds';
+
+  @override
+  String get txDetectorGrantButton => 'Grant';
+
+  @override
+  String get txDetectorNotificationAccessTitle =>
+      'Payment App Notification Access';
+
+  @override
+  String get txDetectorNotificationAccessEnabled =>
+      'Enabled in Android Notification Access';
+
+  @override
+  String get txDetectorNotificationAccessPrompt =>
+      'Enable MyMoney inside Android Notification Access';
+
+  @override
+  String get txDetectorSettingsButton => 'Settings';
+
+  @override
+  String get txDetectorAppChannelControls => 'Per-App & Channel Controls';
+
+  @override
+  String get txDetectorTestPrompt => 'Test Detection Prompt';
+
+  @override
+  String get txDetectorSourceAppSmsLabel => 'Source App / SMS';
+
+  @override
+  String get txDetectorBankSms => 'Bank SMS';
+
+  @override
+  String get txDetectorSampleBodyLabel => 'Sample SMS / Notification Body';
+
+  @override
+  String get txDetectorParsePromptButton => 'Parse & Show 3-Option Popup';
+
+  @override
+  String txDetectorRecentHistory(int count) {
+    return 'Recent Detection History ($count)';
+  }
+
+  @override
+  String get txDetectorNoHistory =>
+      'No SMS or notification alerts recorded yet.';
+
+  @override
+  String txDetectorHistoryStatus(String status) {
+    return 'Status: $status';
+  }
+
+  @override
+  String get txDetectorStatusPending => 'Pending';
+
+  @override
+  String get txDetectorStatusAutoFed => 'Automatically added';
+
+  @override
+  String get txDetectorStatusEditedSaved => 'Saved after editing';
+
+  @override
+  String get txDetectorStatusIgnored => 'Ignored';
+
+  @override
+  String get txDetectorStatusMerged => 'Merged';
 }

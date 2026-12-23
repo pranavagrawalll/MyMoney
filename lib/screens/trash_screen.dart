@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/finance_transaction.dart';
 import 'package:mymoney/models/investment_transaction.dart';
@@ -95,7 +96,7 @@ class _TrashScreenState extends State<TrashScreen>
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancel'),
+                child: Text(AppLocalizations.of(dialogContext).cancel),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(dialogContext, true),
@@ -114,31 +115,32 @@ class _TrashScreenState extends State<TrashScreen>
   }
 
   Future<void> _restoreTransaction(FinanceTransaction item) async {
+    final l10n = AppLocalizations.of(context);
     try {
       await _transactions.restoreTransaction(item.id);
       if (!mounted) return;
       await _loadTrash();
       if (!mounted) return;
-      _message('Transaction restored. Return to Transactions to see it.');
+      _message(l10n.trashTransactionRestored);
     } catch (error) {
-      _message('Could not restore transaction: $error');
+      _message(l10n.trashRestoreTransactionFailed('$error'));
     }
   }
 
   Future<void> _deleteTransaction(FinanceTransaction item) async {
+    final l10n = AppLocalizations.of(context);
     final confirmed = await _confirm(
-      title: 'Permanently delete transaction?',
-      message:
-          '"${item.title}" will be permanently deleted. This cannot be undone.',
-      action: 'Delete permanently',
+      title: l10n.trashDeleteTransactionConfirmTitle,
+      message: l10n.trashDeleteTransactionConfirmMessage(item.title),
+      action: l10n.deletePermanentlyLabel,
     );
     if (!confirmed) return;
     try {
       await _transactions.permanentlyDeleteTransaction(item.id);
       await _loadTrash();
-      _message('Transaction permanently deleted.');
+      _message(l10n.trashTransactionDeleted);
     } catch (error) {
-      _message('Could not delete transaction: $error');
+      _message(l10n.trashDeleteTransactionFailed('$error'));
     }
   }
 
@@ -161,93 +163,135 @@ class _TrashScreenState extends State<TrashScreen>
   Future<void> _bulkRestore() async {
     final ids = _selectedTransactionIds.toList();
     if (ids.isEmpty) return;
+    final l10n = AppLocalizations.of(context);
     final confirmed = await _confirm(
-      title: 'Restore ${ids.length} transactions?',
-      message: 'All selected transactions will be restored to your transaction history and account balances.',
-      action: 'Restore all',
+      title: l10n.trashRestoreTransactionsConfirmTitle(ids.length),
+      message: l10n.trashRestoreTransactionsConfirmMessage,
+      action: l10n.trashRestoreAllLabel,
     );
     if (!confirmed) return;
     try {
       await _transactions.restoreTransactions(ids);
       _clearSelection();
       await _loadTrash();
-      _message('${ids.length} transactions restored.');
+      _message(l10n.trashTransactionsRestored(ids.length));
     } catch (error) {
-      _message('Could not restore selected transactions: $error');
+      _message(l10n.trashRestoreSelectedFailed('$error'));
     }
   }
 
   Future<void> _bulkPermanentDelete() async {
     final ids = _selectedTransactionIds.toList();
     if (ids.isEmpty) return;
+    final l10n = AppLocalizations.of(context);
     final confirmed = await _confirm(
-      title: 'Permanently delete ${ids.length} transactions?',
-      message: 'This action cannot be undone. Selected transactions will be erased permanently.',
-      action: 'Delete permanently',
+      title: l10n.trashDeleteTransactionsConfirmTitle(ids.length),
+      message: l10n.trashDeleteTransactionsConfirmMessage,
+      action: l10n.deletePermanentlyLabel,
     );
     if (!confirmed) return;
     try {
       await _transactions.permanentlyDeleteTransactions(ids);
       _clearSelection();
       await _loadTrash();
-      _message('${ids.length} transactions permanently deleted.');
+      _message(l10n.trashTransactionsDeleted(ids.length));
     } catch (error) {
-      _message('Could not permanently delete selected transactions: $error');
+      _message(l10n.trashDeleteSelectedFailed('$error'));
     }
   }
 
   Future<void> _restoreAccount(FinanceAccount item) async {
+    final l10n = AppLocalizations.of(context);
     try {
       await _accounts.restoreAccount(item.id);
       await _loadTrash();
-      _message('Account restored.');
+      _message(l10n.trashAccountRestored);
     } catch (error) {
-      _message('Could not restore account: $error');
+      _message(l10n.trashRestoreAccountFailed('$error'));
     }
   }
 
   Future<void> _deleteAccount(FinanceAccount item) async {
+    final l10n = AppLocalizations.of(context);
     final confirmed = await _confirm(
-      title: 'Permanently delete account?',
-      message:
-          '"${item.name}" can only be deleted if it has no transaction or transfer history.',
-      action: 'Delete permanently',
+      title: l10n.trashDeleteAccountConfirmTitle,
+      message: l10n.trashDeleteAccountConfirmMessage(item.name),
+      action: l10n.deletePermanentlyLabel,
     );
     if (!confirmed) return;
     try {
       await _accounts.permanentlyDeleteAccount(item.id);
       await _loadTrash();
-      _message('Account permanently deleted.');
+      _message(l10n.trashAccountDeleted);
     } catch (error) {
-      _message('Account protected: $error');
+      _message(l10n.trashAccountProtected('$error'));
     }
   }
 
   Future<void> _restoreInvestment(InvestmentTransaction item) async {
+    final l10n = AppLocalizations.of(context);
     try {
       await _investments.restoreActivity(item.id);
       await _loadTrash();
-      _message('Investment record restored.');
+      _message(l10n.trashInvestmentRestored);
     } catch (error) {
-      _message('Could not restore investment record: $error');
+      _message(l10n.trashRestoreInvestmentFailed('$error'));
     }
   }
 
   Future<void> _deleteInvestment(InvestmentTransaction item) async {
+    final l10n = AppLocalizations.of(context);
     final confirmed = await _confirm(
-      title: 'Permanently delete investment record?',
-      message:
-          '${item.transactionType} • ${item.assetName} will be permanently deleted. This cannot be undone.',
-      action: 'Delete permanently',
+      title: l10n.trashDeleteInvestmentConfirmTitle,
+      message: l10n.trashDeleteInvestmentConfirmMessage(
+        _investmentTypeLabel(item.transactionType),
+        item.assetName,
+      ),
+      action: l10n.deletePermanentlyLabel,
     );
     if (!confirmed) return;
     try {
       await _investments.permanentlyDeleteActivity(item.id);
       await _loadTrash();
-      _message('Investment record permanently deleted.');
+      _message(l10n.trashInvestmentDeleted);
     } catch (error) {
-      _message('Could not permanently delete investment record: $error');
+      _message(l10n.trashDeleteInvestmentFailed('$error'));
     }
+  }
+
+  String _investmentTypeLabel(String transactionType) {
+    final l10n = AppLocalizations.of(context);
+    return switch (transactionType.toUpperCase()) {
+      'BUY' => l10n.trashInvestmentTypeBuy,
+      'SELL' => l10n.trashInvestmentTypeSell,
+      _ => transactionType,
+    };
+  }
+
+  String _accountTypeLabel(String type) {
+    final l10n = AppLocalizations.of(context);
+    return switch (type.toLowerCase()) {
+      'cash' => l10n.cashLabel,
+      'card' => l10n.cardLabel,
+      'upi' => l10n.upiLabel,
+      _ => type,
+    };
+  }
+
+  String _categoryLabel(String category) {
+    final l10n = AppLocalizations.of(context);
+    return switch (category) {
+      'Food' => l10n.budgetCategoryFood,
+      'Travel' => l10n.budgetCategoryTravel,
+      'Personal' => l10n.budgetCategoryPersonal,
+      'Work' => l10n.budgetCategoryWork,
+      'Bills' => l10n.budgetCategoryBills,
+      'Shopping' => l10n.budgetCategoryShopping,
+      'Health' => l10n.budgetCategoryHealth,
+      'Education' => l10n.budgetCategoryEducation,
+      'Other' => l10n.budgetCategoryOther,
+      _ => category,
+    };
   }
 
   void _toggleInvestmentSelected(InvestmentTransaction item) {
@@ -269,10 +313,11 @@ class _TrashScreenState extends State<TrashScreen>
   Future<void> _bulkRestoreInvestments() async {
     final ids = _selectedInvestmentIds.toList();
     if (ids.isEmpty) return;
+    final l10n = AppLocalizations.of(context);
     final confirmed = await _confirm(
-      title: 'Restore ${ids.length} investments?',
-      message: 'Selected investment records will be restored.',
-      action: 'Restore all',
+      title: l10n.trashRestoreInvestmentsConfirmTitle(ids.length),
+      message: l10n.trashRestoreInvestmentsConfirmMessage,
+      action: l10n.trashRestoreAllLabel,
     );
     if (!confirmed) return;
 
@@ -289,18 +334,23 @@ class _TrashScreenState extends State<TrashScreen>
     _clearInvestmentSelection();
     await _loadTrash();
     final message = failures.isEmpty
-        ? '$restored investment records restored.'
-        : '$restored restored; ${failures.length} could not be restored. ${failures.first}';
+        ? l10n.trashInvestmentsRestored(restored)
+        : l10n.trashInvestmentsRestorePartial(
+            restored,
+            failures.length,
+            failures.first,
+          );
     _message(message);
   }
 
   Future<void> _bulkDeleteInvestments() async {
     final ids = _selectedInvestmentIds.toList();
     if (ids.isEmpty) return;
+    final l10n = AppLocalizations.of(context);
     final confirmed = await _confirm(
-      title: 'Permanently delete ${ids.length} investments?',
-      message: 'This action cannot be undone.',
-      action: 'Delete permanently',
+      title: l10n.trashDeleteInvestmentsConfirmTitle(ids.length),
+      message: l10n.trashDeleteInvestmentsConfirmMessage,
+      action: l10n.deletePermanentlyLabel,
     );
     if (!confirmed) return;
 
@@ -317,25 +367,30 @@ class _TrashScreenState extends State<TrashScreen>
     _clearInvestmentSelection();
     await _loadTrash();
     final message = failures.isEmpty
-        ? '$deleted investment records permanently deleted.'
-        : '$deleted deleted; ${failures.length} could not be deleted. ${failures.first}';
+        ? l10n.trashInvestmentsDeleted(deleted)
+        : l10n.trashInvestmentsDeletePartial(
+            deleted,
+            failures.length,
+            failures.first,
+          );
     _message(message);
   }
 
   String _remainingLabel(Duration remaining) {
-    if (remaining == Duration.zero) return 'Expires soon';
+    final l10n = AppLocalizations.of(context);
+    if (remaining == Duration.zero) return l10n.trashExpiresSoon;
     final days = remaining.inDays;
     final hours = remaining.inHours.remainder(24);
-    if (days > 0) return '$days days $hours hours remaining';
+    if (days > 0) return l10n.trashTimeRemainingDaysHours(days, hours);
     final minutes = remaining.inMinutes.remainder(60);
-    return '${remaining.inHours}h ${minutes}m remaining';
+    return l10n.trashTimeRemainingHoursMinutes(remaining.inHours, minutes);
   }
 
   Widget _investmentList() {
     if (_deletedInvestments.isEmpty) {
-      return const _EmptyTrash(
+      return _EmptyTrash(
         icon: Icons.trending_up,
-        message: 'No deleted investment records',
+        message: AppLocalizations.of(context).trashNoInvestments,
       );
     }
     final allInvestmentsSelected =
@@ -352,7 +407,8 @@ class _TrashScreenState extends State<TrashScreen>
               children: [
                 Expanded(
                   child: Text(
-                    '${_selectedInvestmentIds.length} selected',
+                    AppLocalizations.of(context)
+                        .trashSelectedCount(_selectedInvestmentIds.length),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -368,25 +424,27 @@ class _TrashScreenState extends State<TrashScreen>
                     _investmentSelectionMode = true;
                   }),
                   child: Text(
-                    allInvestmentsSelected ? 'Deselect all' : 'Select all',
+                    allInvestmentsSelected
+                        ? AppLocalizations.of(context).deselectAllLabel
+                        : AppLocalizations.of(context).statementSelectAll,
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Restore selected',
+                  tooltip: AppLocalizations.of(context).restoreSelectedLabel,
                   onPressed: _selectedInvestmentIds.isEmpty
                       ? null
                       : _bulkRestoreInvestments,
                   icon: const Icon(Icons.restore),
                 ),
                 IconButton(
-                  tooltip: 'Delete selected permanently',
+                  tooltip: AppLocalizations.of(context).deletePermanentlyLabel,
                   onPressed: _selectedInvestmentIds.isEmpty
                       ? null
                       : _bulkDeleteInvestments,
                   icon: const Icon(Icons.delete_forever_outlined),
                 ),
                 IconButton(
-                  tooltip: 'Cancel selection',
+                  tooltip: AppLocalizations.of(context).cancelSelectionLabel,
                   onPressed: _clearInvestmentSelection,
                   icon: const Icon(Icons.close),
                 ),
@@ -398,7 +456,7 @@ class _TrashScreenState extends State<TrashScreen>
             alignment: Alignment.centerRight,
             child: TextButton(
               onPressed: () => setState(() => _investmentSelectionMode = true),
-              child: const Text('Select'),
+              child: Text(AppLocalizations.of(context).selectLabel),
             ),
           ),
         Expanded(
@@ -426,7 +484,9 @@ class _TrashScreenState extends State<TrashScreen>
                             item.isBuy ? Icons.add_chart : Icons.show_chart,
                           ),
                         ),
-                  title: Text('${item.transactionType} • ${item.assetName}'),
+                  title: Text(
+                    '${_investmentTypeLabel(item.transactionType)} • ${item.assetName}',
+                  ),
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
@@ -435,7 +495,10 @@ class _TrashScreenState extends State<TrashScreen>
                         '${item.quantity} ${item.quantityUnit} • ${item.currency} ${item.totalAmount.toStringAsFixed(2)}',
                       ),
                       if (deletedAt != null)
-                        Text('Deleted: ${_date(deletedAt)}'),
+                        Text(
+                          AppLocalizations.of(context)
+                              .trashDeletedAt(_date(deletedAt)),
+                        ),
                       if (deletedAt != null)
                         FutureBuilder<Duration>(
                           future: _trash.getRemainingTime(
@@ -443,7 +506,10 @@ class _TrashScreenState extends State<TrashScreen>
                           ),
                           builder: (context, snapshot) => snapshot.hasData
                               ? Text(_remainingLabel(snapshot.data!))
-                              : const Text('Calculating expiry…'),
+                              : Text(
+                                  AppLocalizations.of(context)
+                                      .trashCalculatingExpiry,
+                                ),
                         ),
                     ],
                   ),
@@ -455,14 +521,19 @@ class _TrashScreenState extends State<TrashScreen>
                             if (value == 'restore') _restoreInvestment(item);
                             if (value == 'delete') _deleteInvestment(item);
                           },
-                          itemBuilder: (_) => const [
+                          itemBuilder: (_) => [
                             PopupMenuItem(
                               value: 'restore',
-                              child: Text('Restore'),
+                              child: Text(
+                                AppLocalizations.of(context).restoreLabel,
+                              ),
                             ),
                             PopupMenuItem(
                               value: 'delete',
-                              child: Text('Delete permanently'),
+                              child: Text(
+                                AppLocalizations.of(context)
+                                    .deletePermanentlyLabel,
+                              ),
                             ),
                           ],
                         ),
@@ -477,14 +548,15 @@ class _TrashScreenState extends State<TrashScreen>
 
   Future<void> _changeRetention(int? days) async {
     if (days == null) return;
+    final l10n = AppLocalizations.of(context);
     try {
       await _trash.setRetentionDays(days);
       if (!mounted) return;
       setState(() => _retentionDays = days);
-      _message('Trash retention updated to $days days.');
+      _message(l10n.trashRetentionUpdated(days));
       await _loadTrash();
     } catch (error) {
-      _message('Could not update retention: $error');
+      _message(l10n.trashRetentionUpdateFailed('$error'));
     }
   }
 
@@ -497,9 +569,9 @@ class _TrashScreenState extends State<TrashScreen>
 
   Widget _transactionList() {
     if (_deletedTransactions.isEmpty) {
-      return const _EmptyTrash(
+      return _EmptyTrash(
         icon: Icons.receipt_long_outlined,
-        message: 'No deleted transactions',
+        message: AppLocalizations.of(context).trashNoTransactions,
       );
     }
     final allTransactionsSelected =
@@ -516,7 +588,8 @@ class _TrashScreenState extends State<TrashScreen>
               children: [
                 Expanded(
                   child: Text(
-                    '${_selectedTransactionIds.length} selected',
+                    AppLocalizations.of(context)
+                        .trashSelectedCount(_selectedTransactionIds.length),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -532,21 +605,23 @@ class _TrashScreenState extends State<TrashScreen>
                     _selectionMode = true;
                   }),
                   child: Text(
-                    allTransactionsSelected ? 'Deselect all' : 'Select all',
+                    allTransactionsSelected
+                        ? AppLocalizations.of(context).deselectAllLabel
+                        : AppLocalizations.of(context).statementSelectAll,
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Restore selected',
+                  tooltip: AppLocalizations.of(context).restoreSelectedLabel,
                   onPressed: _bulkRestore,
                   icon: const Icon(Icons.restore),
                 ),
                 IconButton(
-                  tooltip: 'Delete selected permanently',
+                  tooltip: AppLocalizations.of(context).deletePermanentlyLabel,
                   onPressed: _bulkPermanentDelete,
                   icon: const Icon(Icons.delete_forever_outlined),
                 ),
                 IconButton(
-                  tooltip: 'Cancel selection',
+                  tooltip: AppLocalizations.of(context).cancelSelectionLabel,
                   onPressed: _clearSelection,
                   icon: const Icon(Icons.close),
                 ),
@@ -558,7 +633,7 @@ class _TrashScreenState extends State<TrashScreen>
             alignment: Alignment.centerRight,
             child: TextButton(
               onPressed: () => setState(() => _selectionMode = true),
-              child: const Text('Select'),
+              child: Text(AppLocalizations.of(context).selectLabel),
             ),
           ),
         Expanded(
@@ -584,7 +659,7 @@ class _TrashScreenState extends State<TrashScreen>
                         ),
                   title: Text(item.title),
                   subtitle: Text(
-                    '${item.category} • ${_date(item.date)}\n${item.paymentMethod}',
+                    '${_categoryLabel(item.category)} • ${_date(item.date)}\n${_accountTypeLabel(item.paymentMethod)}',
                   ),
                   isThreeLine: true,
                   trailing: _selectionMode
@@ -594,14 +669,19 @@ class _TrashScreenState extends State<TrashScreen>
                             if (value == 'restore') _restoreTransaction(item);
                             if (value == 'delete') _deleteTransaction(item);
                           },
-                          itemBuilder: (_) => const [
+                          itemBuilder: (_) => [
                             PopupMenuItem(
                               value: 'restore',
-                              child: Text('Restore'),
+                              child: Text(
+                                AppLocalizations.of(context).restoreLabel,
+                              ),
                             ),
                             PopupMenuItem(
                               value: 'delete',
-                              child: Text('Delete permanently'),
+                              child: Text(
+                                AppLocalizations.of(context)
+                                    .deletePermanentlyLabel,
+                              ),
                             ),
                           ],
                         ),
@@ -616,9 +696,9 @@ class _TrashScreenState extends State<TrashScreen>
 
   Widget _accountList() {
     if (_deletedAccounts.isEmpty) {
-      return const _EmptyTrash(
+      return _EmptyTrash(
         icon: Icons.account_balance_wallet_outlined,
-        message: 'No deleted accounts',
+        message: AppLocalizations.of(context).trashNoAccounts,
       );
     }
     return ListView.separated(
@@ -633,17 +713,24 @@ class _TrashScreenState extends State<TrashScreen>
               child: Icon(Icons.account_balance_wallet_outlined),
             ),
             title: Text(item.name),
-            subtitle: Text('${item.type} • ${item.currency}'),
+            subtitle: Text(
+              '${_accountTypeLabel(item.type)} • ${item.currency}',
+            ),
             trailing: PopupMenuButton<String>(
               onSelected: (value) {
                 if (value == 'restore') _restoreAccount(item);
                 if (value == 'delete') _deleteAccount(item);
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'restore', child: Text('Restore')),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'restore',
+                  child: Text(AppLocalizations.of(context).restoreLabel),
+                ),
                 PopupMenuItem(
                   value: 'delete',
-                  child: Text('Delete permanently'),
+                  child: Text(
+                    AppLocalizations.of(context).deletePermanentlyLabel,
+                  ),
                 ),
               ],
             ),
@@ -658,20 +745,20 @@ class _TrashScreenState extends State<TrashScreen>
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Trash'),
+        title: Text(AppLocalizations.of(context).trashTitle),
         actions: [
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: AppLocalizations.of(context).trashRefreshTooltip,
             onPressed: _loadTrash,
             icon: const Icon(Icons.refresh),
           ),
         ],
         bottom: TabBar(
           controller: _tabs,
-          tabs: const [
-            Tab(text: 'Transactions'),
-            Tab(text: 'Accounts'),
-            Tab(text: 'Investments'),
+          tabs: [
+            Tab(text: AppLocalizations.of(context).trashTransactionsTab),
+            Tab(text: AppLocalizations.of(context).trashAccountsTab),
+            Tab(text: AppLocalizations.of(context).trashInvestmentsTab),
           ],
         ),
       ),
@@ -689,9 +776,9 @@ class _TrashScreenState extends State<TrashScreen>
                       children: [
                         Icon(Icons.schedule, color: colors.primary),
                         const SizedBox(width: 8),
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Automatic deletion',
+                            AppLocalizations.of(context).automaticDeletionTitle,
                             style: TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ),
@@ -701,7 +788,10 @@ class _TrashScreenState extends State<TrashScreen>
                               .map(
                                 (days) => DropdownMenuItem(
                                   value: days,
-                                  child: Text('$days days'),
+                                  child: Text(
+                                    AppLocalizations.of(context)
+                                        .trashDaysLabel(days),
+                                  ),
                                 ),
                               )
                               .toList(),
@@ -711,7 +801,7 @@ class _TrashScreenState extends State<TrashScreen>
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Deleted items are permanently removed after the selected period.',
+                      AppLocalizations.of(context).trashDeletedItemsHint,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
@@ -735,7 +825,7 @@ class _TrashScreenState extends State<TrashScreen>
                           const SizedBox(height: 12),
                           FilledButton(
                             onPressed: _loadTrash,
-                            child: const Text('Retry'),
+                            child: Text(AppLocalizations.of(context).retry),
                           ),
                         ],
                       ),

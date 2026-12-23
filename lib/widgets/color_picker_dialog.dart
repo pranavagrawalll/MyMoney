@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 
 /// Complete curated palette swatches + full interactive HSV color picker
 /// with live hex input and readability preview.
@@ -79,7 +80,9 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
   void initState() {
     super.initState();
     _hsv = HSVColor.fromColor(widget.initialColor);
-    _hexController = TextEditingController(text: _formatHex(widget.initialColor));
+    _hexController = TextEditingController(
+      text: _formatHex(widget.initialColor),
+    );
   }
 
   @override
@@ -115,6 +118,7 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final selected = _hsv.toColor();
     final onSelected = selected.computeLuminance() > 0.45
@@ -136,7 +140,7 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Pick ${widget.componentName} Colour',
+              l10n.themeColorPickerTitle(widget.componentName),
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
           ),
@@ -161,9 +165,7 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
                         final sat = (pos.dx / box.maxWidth).clamp(0.0, 1.0);
                         final val =
                             1.0 - (pos.dy / box.maxHeight).clamp(0.0, 1.0);
-                        _updateHsv(
-                          _hsv.withSaturation(sat).withValue(val),
-                        );
+                        _updateHsv(_hsv.withSaturation(sat).withValue(val));
                       }
 
                       return GestureDetector(
@@ -210,8 +212,8 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
                     child: TextField(
                       controller: _hexController,
                       textCapitalization: TextCapitalization.characters,
-                      decoration: const InputDecoration(
-                        labelText: 'Hex Code',
+                      decoration: InputDecoration(
+                        labelText: l10n.themeColorPickerHexLabel,
                         hintText: '#193B66',
                         isDense: true,
                         border: OutlineInputBorder(),
@@ -231,7 +233,7 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
                       border: Border.all(color: theme.colorScheme.outline),
                     ),
                     child: Text(
-                      'Sample Aa',
+                      l10n.themeColorPickerSample,
                       style: TextStyle(
                         color: onSelected,
                         fontWeight: FontWeight.w700,
@@ -242,7 +244,7 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
               ),
               const SizedBox(height: 14),
               Text(
-                'Quick Colour Palette',
+                l10n.themeColorPickerQuickPalette,
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
@@ -254,8 +256,7 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
                 spacing: 8,
                 runSpacing: 8,
                 children: _paletteSwatches.map((swatch) {
-                  final isMatch =
-                      swatch.toARGB32() == selected.toARGB32();
+                  final isMatch = swatch.toARGB32() == selected.toARGB32();
                   return InkWell(
                     onTap: () => _updateHsv(HSVColor.fromColor(swatch)),
                     borderRadius: BorderRadius.circular(20),
@@ -294,11 +295,11 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(l10n.cancel),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, selected),
-          child: const Text('Apply Colour'),
+          child: Text(l10n.themeColorPickerApply),
         ),
       ],
     );
@@ -315,9 +316,8 @@ class _SvSpectrumPainter extends CustomPainter {
     final rect = Offset.zero & size;
     final hueColor = HSVColor.fromAHSV(1, hsv.hue, 1, 1).toColor();
 
-    final satGrad = LinearGradient(
-      colors: [Colors.white, hueColor],
-    ).createShader(rect);
+    final satGrad = LinearGradient(colors: [Colors.white, hueColor])
+        .createShader(rect);
     canvas.drawRect(rect, Paint()..shader = satGrad);
 
     const valGradColors = [Colors.transparent, Colors.black];
@@ -370,16 +370,13 @@ class _HueSliderPainter extends CustomPainter {
       for (var i = 0; i <= 6; i++)
         HSVColor.fromAHSV(1, (i * 60.0) % 360.0, 1, 1).toColor(),
     ];
-    final shader = LinearGradient(colors: colors).createShader(Offset.zero & size);
+    final shader = LinearGradient(colors: colors)
+        .createShader(Offset.zero & size);
     canvas.drawRRect(rrect, Paint()..shader = shader);
 
     final x = (hue / 360.0).clamp(0.0, 1.0) * size.width;
     final thumbCenter = Offset(x, size.height / 2);
-    canvas.drawCircle(
-      thumbCenter,
-      10,
-      Paint()..color = Colors.white,
-    );
+    canvas.drawCircle(thumbCenter, 10, Paint()..color = Colors.white);
     canvas.drawCircle(
       thumbCenter,
       7,

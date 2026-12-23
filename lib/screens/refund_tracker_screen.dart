@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/refund_record.dart';
 import 'package:mymoney/repositories/refund_repository.dart';
@@ -116,7 +117,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'Failed to load refund records: $e';
+        _error = AppLocalizations.of(context).refundLoadError(e.toString());
         _loading = false;
       });
     }
@@ -135,8 +136,14 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
         SnackBar(
           content: Text(
             quote.wasFetchedNow
-                ? 'Updated reference rate: ${quote.annualRatePercent.toStringAsFixed(2)}% p.a. (${quote.sourceLabel})'
-                : 'Public sources unavailable; using ${quote.annualRatePercent.toStringAsFixed(2)}% p.a. (${quote.sourceLabel})',
+                ? AppLocalizations.of(context).refundUpdatedRate(
+                    quote.annualRatePercent.toStringAsFixed(2),
+                    quote.sourceLabel,
+                  )
+                : AppLocalizations.of(context).refundUsingRateFallback(
+                    quote.annualRatePercent.toStringAsFixed(2),
+                    quote.sourceLabel,
+                  ),
           ),
         ),
       );
@@ -153,14 +160,14 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
     final updated = await showDialog<double>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Reference Interest Rate (% p.a.)'),
+        title: Text(AppLocalizations.of(context).referenceInterestRateTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Used purely to estimate bank/institution opportunity interest while funds are blocked. Informational only.',
-              style: TextStyle(fontSize: 12.5),
+            Text(
+              AppLocalizations.of(context).refundRateExplanation,
+              style: const TextStyle(fontSize: 12.5),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -168,8 +175,8 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: const InputDecoration(
-                labelText: 'Annual Interest Rate (%)',
+              decoration: InputDecoration(
+                labelText: AppLocalizations.of(context).annualInterestRateLabel,
                 suffixText: '% p.a.',
                 border: OutlineInputBorder(),
               ),
@@ -179,7 +186,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(AppLocalizations.of(context).cancel),
           ),
           ElevatedButton(
             onPressed: () {
@@ -188,7 +195,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                 Navigator.pop(ctx, val);
               }
             },
-            child: const Text('Save Rate'),
+            child: Text(AppLocalizations.of(context).saveRateLabel),
           ),
         ],
       ),
@@ -203,26 +210,12 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
   }
 
   String _fmtDate(DateTime dt) {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
+    return MaterialLocalizations.of(context).formatMediumDate(dt);
   }
 
   String _fmtDateTime(DateTime dt) {
     final local = dt.toLocal();
-    return '${_fmtDate(local)} ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+    return '${_fmtDate(local)} ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
   }
 
   String _fmtAmount(double v) =>
@@ -252,9 +245,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                 ? existing.expectedAmount.toStringAsFixed(2)
                 : ''),
     );
-    final notesCtrl = TextEditingController(
-      text: existing?.displayNotes ?? '',
-    );
+    final notesCtrl = TextEditingController(text: existing?.displayNotes ?? '');
 
     DateTime blockedDate = existing?.blockedDate ?? DateTime.now();
     bool isReceived =
@@ -352,18 +343,21 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                       const SizedBox(height: 14),
                       TextField(
                         controller: sourceCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Source / Merchant / Bank',
-                          hintText: 'e.g. IRCTC, Amazon, HDFC UPI Double Debit',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.of(context)
+                              .sourceMerchantBankLabel,
+                          hintText: AppLocalizations.of(context)
+                              .refundSourceHint,
                           border: OutlineInputBorder(),
                         ),
                       ),
                       const SizedBox(height: 10),
                       TextField(
                         controller: reasonCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Reason',
-                          hintText: 'e.g. Double deduction on server timeout / order cancelled',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.of(context).reasonLabel,
+                          hintText: AppLocalizations.of(context)
+                              .refundReasonHint,
                           border: OutlineInputBorder(),
                         ),
                       ),
@@ -379,8 +373,9 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                                     decimal: true,
                                   ),
                               decoration: InputDecoration(
-                                labelText:
-                                    'Expected Refund (${widget.currency})',
+                                labelText: AppLocalizations.of(
+                                  context,
+                                ).refundExpectedAmountCurrency(widget.currency),
                                 border: const OutlineInputBorder(),
                               ),
                             ),
@@ -394,8 +389,9 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                                   const TextInputType.numberWithOptions(
                                     decimal: true,
                                   ),
-                              decoration: const InputDecoration(
-                                labelText: 'Interest Rate (% p.a.)',
+                              decoration: InputDecoration(
+                                labelText: AppLocalizations.of(context)
+                                    .interestRatePaLabel,
                                 border: OutlineInputBorder(),
                               ),
                             ),
@@ -416,8 +412,9 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                           }
                         },
                         child: InputDecorator(
-                          decoration: const InputDecoration(
-                            labelText: 'Date Money Deducted / Blocked',
+                          decoration: InputDecoration(
+                            labelText: AppLocalizations.of(context)
+                                .dateMoneyBlockedLabel,
                             border: OutlineInputBorder(),
                             suffixIcon: Icon(Icons.calendar_today, size: 18),
                           ),
@@ -436,7 +433,8 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Live Opportunity Cost Preview ($previewDays days blocked)',
+                              AppLocalizations.of(context)
+                                  .refundPreviewDaysBlocked(previewDays),
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
@@ -445,7 +443,11 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Est. bank interest: ${_fmtAmount(previewInterest)} • Final expected: ${_fmtAmount(previewFinalExpected)}',
+                              AppLocalizations.of(context)
+                                  .refundPreviewInterestAndExpected(
+                                    _fmtAmount(previewInterest),
+                                    _fmtAmount(previewFinalExpected),
+                                  ),
                               style: const TextStyle(fontSize: 12.5),
                             ),
                           ],
@@ -490,8 +492,9 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                                   }
                                 },
                                 child: InputDecorator(
-                                  decoration: const InputDecoration(
-                                    labelText: 'Date Received',
+                                  decoration: InputDecoration(
+                                    labelText: AppLocalizations.of(context)
+                                        .dateReceivedLabel,
                                     border: OutlineInputBorder(),
                                     suffixIcon: Icon(
                                       Icons.event_available,
@@ -511,8 +514,10 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                                       decimal: true,
                                     ),
                                 decoration: InputDecoration(
-                                  labelText:
-                                      'Actual Received (${widget.currency})',
+                                  labelText: AppLocalizations.of(context)
+                                      .refundActualReceivedCurrency(
+                                        widget.currency,
+                                      ),
                                   border: const OutlineInputBorder(),
                                 ),
                               ),
@@ -547,8 +552,9 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                                   ? selectedAccountId
                                   : widget.accounts.first.id,
                               isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Credit To Account / Card',
+                              decoration: InputDecoration(
+                                labelText: AppLocalizations.of(context)
+                                    .creditToAccountCard,
                                 border: OutlineInputBorder(),
                               ),
                               items: widget.accounts
@@ -556,7 +562,9 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                                     (a) => DropdownMenuItem(
                                       value: a.id,
                                       child: Text(
-                                        '${a.name} (${a.type})',
+                                        AppLocalizations.of(
+                                          context,
+                                        ).refundAccountOption(a.name, a.type),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
@@ -570,8 +578,9 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                       const SizedBox(height: 10),
                       TextField(
                         controller: notesCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Notes / Reference ID (optional)',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.of(context)
+                              .notesReferenceIdOptional,
                           border: OutlineInputBorder(),
                         ),
                       ),
@@ -707,7 +716,11 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not delete refund entry: $e')),
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context).refundDeleteError(e.toString()),
+            ),
+          ),
         );
       }
     }
@@ -740,7 +753,11 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not restore refund entry: $e')),
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context).refundRestoreError(e.toString()),
+          ),
+        ),
       );
     }
   }
@@ -781,7 +798,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                 const SizedBox(height: 10),
                 ElevatedButton(
                   onPressed: _loadData,
-                  child: const Text('Retry'),
+                  child: Text(AppLocalizations.of(context).retry),
                 ),
               ],
             ),
@@ -826,7 +843,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                     ElevatedButton.icon(
                       onPressed: () => _openRefundForm(),
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Add Refund'),
+                      label: Text(AppLocalizations.of(context).addRefundLabel),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: palette.accent,
                         foregroundColor: Colors.white,
@@ -847,35 +864,50 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     ChoiceChip(
-                      label: Text('All (${_records.length})'),
+                      label: Text(
+                        AppLocalizations.of(context)
+                            .refundFilterAllCount(_records.length),
+                      ),
                       selected: _statusFilter == 'All',
                       onSelected: (_) => setState(() => _statusFilter = 'All'),
                     ),
                     ChoiceChip(
-                      label: Text('Duplicates ($duplicateCount)'),
+                      label: Text(
+                        AppLocalizations.of(context)
+                            .refundFilterDuplicatesCount(duplicateCount),
+                      ),
                       selected: _statusFilter == 'duplicates',
                       onSelected: (_) =>
                           setState(() => _statusFilter = 'duplicates'),
                     ),
                     ChoiceChip(
-                      label: Text('Pending (${summary.pendingCount})'),
+                      label: Text(
+                        AppLocalizations.of(context)
+                            .refundFilterPendingCount(summary.pendingCount),
+                      ),
                       selected: _statusFilter == 'pending',
                       onSelected: (_) =>
                           setState(() => _statusFilter = 'pending'),
                     ),
                     ChoiceChip(
-                      label: Text('Received (${summary.receivedCount})'),
+                      label: Text(
+                        AppLocalizations.of(context)
+                            .refundFilterReceivedCount(summary.receivedCount),
+                      ),
                       selected: _statusFilter == 'received',
                       onSelected: (_) =>
                           setState(() => _statusFilter = 'received'),
                     ),
                     if (dupSummary.overdueCount > 0)
                       ChoiceChip(
-                        label: Text('Overdue (${dupSummary.overdueCount})'),
+                        label: Text(
+                          AppLocalizations.of(
+                            context,
+                          ).refundFilterOverdueCount(dupSummary.overdueCount),
+                        ),
                         selected: _statusFilter == 'overdue',
-                        selectedColor: const Color(
-                          0xFFDC2626,
-                        ).withValues(alpha: 0.16),
+                        selectedColor: const Color(0xFFDC2626)
+                            .withValues(alpha: 0.16),
                         onSelected: (_) =>
                             setState(() => _statusFilter = 'overdue'),
                       ),
@@ -919,7 +951,8 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                 child: UndoDeleteBanner(
                   key: ValueKey('refund_undo_$_undoToken'),
                   duration: const Duration(seconds: 4),
-                  message: '"${_pendingDelete!.source}" deleted',
+                  message: AppLocalizations.of(context)
+                      .refundUndoDeleted(_pendingDelete!.source),
                   accentColor: palette.accent,
                   onUndo: _undoPendingDelete,
                   onTimeout: () {
@@ -943,10 +976,10 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
       appBar: AppBar(
         backgroundColor: palette.background,
         elevation: 0,
-        title: const Text('Refund Tracker'),
+        title: Text(AppLocalizations.of(context).refundTrackerTitle),
         actions: [
           IconButton(
-            tooltip: 'Add Refund',
+            tooltip: AppLocalizations.of(context).addRefundLabel,
             icon: const Icon(Icons.add_circle_outline),
             onPressed: () => _openRefundForm(),
           ),
@@ -962,25 +995,13 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
     DuplicateRefundMonthlySummary dup,
   ) {
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context);
     final hasAny = dup.totalEntries > 0;
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    final monthLabel = '${months[dup.month - 1]} ${dup.year}';
+    final monthLabel = MaterialLocalizations.of(context)
+        .formatMonthYear(DateTime(dup.year, dup.month));
     final etaText = dup.earliestPendingEta == null
-        ? 'Default ETA: 7 days'
-        : 'ETA: ${_fmtDate(dup.earliestPendingEta!)}';
+        ? localizations.refundDefaultEtaDays(7)
+        : localizations.refundEtaDate(_fmtDate(dup.earliestPendingEta!));
 
     Widget metricTile(String label, String value, String sub, Color color) {
       return Container(
@@ -1038,10 +1059,9 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
         color: palette.card,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: (dup.overdueCount > 0
-                  ? const Color(0xFFDC2626)
-                  : palette.accent)
-              .withValues(alpha: 0.3),
+          color:
+              (dup.overdueCount > 0 ? const Color(0xFFDC2626) : palette.accent)
+                  .withValues(alpha: 0.3),
         ),
       ),
       child: Column(
@@ -1108,7 +1128,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        '${dup.overdueCount} Overdue',
+                        localizations.refundOverdueCount(dup.overdueCount),
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
@@ -1123,7 +1143,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
           const SizedBox(height: 10),
           if (!hasAny)
             Text(
-              'No duplicate deductions tracked in $monthLabel. Same-UTR PhonePe/GPay + Bank SMS alerts auto-merge silently; real double deductions appear here.',
+              localizations.refundNoDuplicatesMonth(monthLabel),
               style: TextStyle(
                 fontSize: 12,
                 color: theme.colorScheme.onSurfaceVariant,
@@ -1143,36 +1163,41 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                     SizedBox(
                       width: width,
                       child: metricTile(
-                        'Duplicate Events',
+                        localizations.refundDuplicateEvents,
                         '${dup.duplicateEventCount}',
-                        '${dup.totalEntries} extra charge(s)',
+                        localizations.refundExtraChargeCount(dup.totalEntries),
                         palette.accent,
                       ),
                     ),
                     SizedBox(
                       width: width,
                       child: metricTile(
-                        'Extra Deducted',
+                        localizations.refundExtraDeducted,
                         _fmtAmount(dup.totalExtraDeducted),
-                        'This month',
+                        localizations.refundThisMonth,
                         const Color(0xFFE16D55),
                       ),
                     ),
                     SizedBox(
                       width: width,
                       child: metricTile(
-                        'Refund Received',
+                        localizations.refundRefundReceived,
                         _fmtAmount(dup.refundReceivedAmount),
-                        '${dup.refundReceivedCount} settled',
+                        localizations.refundSettledCount(
+                          dup.refundReceivedCount,
+                        ),
                         const Color(0xFF10B981),
                       ),
                     ),
                     SizedBox(
                       width: width,
                       child: metricTile(
-                        'Pending Refund',
+                        localizations.refundPendingRefund,
                         _fmtAmount(dup.pendingRefundAmount),
-                        '${dup.pendingRefundCount} pending • $etaText',
+                        localizations.refundPendingCountEta(
+                          dup.pendingRefundCount,
+                          etaText,
+                        ),
                         dup.overdueCount > 0
                             ? const Color(0xFFDC2626)
                             : const Color(0xFFF59E0B),
@@ -1193,42 +1218,44 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
     RefundPortfolioSummary summary,
   ) {
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context);
     final items = [
       (
-        label: 'Total Refund Expected',
+        label: localizations.refundTotalExpected,
         numValue: summary.totalExpected,
         format: (double v) => _fmtAmount(v),
-        sub:
-            '${summary.pendingCount} pending • ${summary.receivedCount} settled',
+        sub: localizations.refundPendingSettled(
+          summary.pendingCount,
+          summary.receivedCount,
+        ),
         color: palette.accent,
       ),
       (
-        label: 'Total Time Blocked',
+        label: localizations.refundTotalTimeBlocked,
         numValue: summary.totalDaysBlocked.toDouble(),
-        format: (double v) => '${v.round()} days',
-        sub:
-            'Across ${summary.totalDaysBlocked > 0 ? _records.length : _records.length} tracker entries',
+        format: (double v) => localizations.refundDaysBlocked(v.round()),
+        sub: localizations.refundAcrossTrackerEntries(_records.length),
         color: const Color(0xFFF59E0B),
       ),
       (
-        label: 'Total Refund Received',
+        label: localizations.refundTotalReceived,
         numValue: summary.totalReceived,
         format: (double v) => _fmtAmount(v),
-        sub: 'Informational unless logged',
+        sub: localizations.refundInformationalUnlessLogged,
         color: const Color(0xFF10B981),
       ),
       (
-        label: 'Total Est. Interest',
+        label: localizations.refundTotalEstimatedInterest,
         numValue: summary.totalEstimatedInterest,
         format: (double v) => _fmtAmount(v),
-        sub: 'Institution opportunity cost',
+        sub: localizations.refundInstitutionOpportunityCost,
         color: palette.chart,
       ),
       (
-        label: 'Net Difference',
+        label: localizations.refundNetDifference,
         numValue: summary.totalDifference,
         format: (double v) => '${v >= 0 ? '+' : ''}${_fmtAmount(v)}',
-        sub: 'Actual vs expected + interest',
+        sub: localizations.refundActualVsExpectedInterest,
         color: summary.totalDifference >= 0
             ? const Color(0xFF10B981)
             : const Color(0xFFEF4444),
@@ -1307,6 +1334,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
 
   Widget _buildRateBanner(BuildContext context, ThemePalette palette) {
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context);
     final quote = _rateQuote;
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1335,7 +1363,9 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Reference Interest Rate: ${(quote?.annualRatePercent ?? 6.0).toStringAsFixed(2)}% p.a.',
+                        localizations.refundReferenceRate(
+                          (quote?.annualRatePercent ?? 6.0).toStringAsFixed(2),
+                        ),
                         style: const TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 13.5,
@@ -1344,8 +1374,13 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                       const SizedBox(height: 2),
                       Text(
                         quote == null
-                            ? 'Indicative default benchmark (6.00% p.a., editable) • As of ${_fmtDateTime(DateTime.now())}'
-                            : '${quote.sourceLabel} • As of ${_fmtDateTime(quote.fetchedAt)}',
+                            ? localizations.refundDefaultBenchmarkAsOf(
+                                _fmtDateTime(DateTime.now()),
+                              )
+                            : localizations.refundSourceAsOf(
+                                quote.sourceLabel,
+                                _fmtDateTime(quote.fetchedAt),
+                              ),
                         style: TextStyle(
                           fontSize: 11.5,
                           color: theme.colorScheme.onSurfaceVariant,
@@ -1370,12 +1405,12 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.public, size: 16),
-                label: const Text('Fetch Public Rate'),
+                label: Text(AppLocalizations.of(context).fetchPublicRateLabel),
               ),
               OutlinedButton.icon(
                 onPressed: _editDefaultRate,
                 icon: const Icon(Icons.edit_outlined, size: 16),
-                label: const Text('Edit Rate'),
+                label: Text(AppLocalizations.of(context).editRateLabel),
               ),
             ],
           ),
@@ -1386,6 +1421,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
 
   Widget _buildEmptyState(BuildContext context, ThemePalette palette) {
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context);
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -1403,13 +1439,13 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
             color: palette.accent.withValues(alpha: 0.7),
           ),
           const SizedBox(height: 10),
-          const Text(
-            'No Refund Entries Yet',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          Text(
+            localizations.refundNoEntriesTitle,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 6),
           Text(
-            'Log double bank deductions, cancelled online orders, or delayed settlements to track days held and interest impact.',
+            localizations.refundNoEntriesDescription,
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12.5,
@@ -1427,6 +1463,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
     RefundRecord r,
   ) {
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context);
     final days = r.daysBlocked();
     final interest = r.estimatedInterest();
     final finalExpected = r.finalExpectedAmount();
@@ -1486,7 +1523,9 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  received ? 'Received' : 'Pending',
+                  received
+                      ? localizations.refundReceivedStatus
+                      : localizations.refundPendingStatus,
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
@@ -1544,10 +1583,15 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                   ),
                 Text(
                   received
-                      ? 'Recovered duplicate charge'
+                      ? localizations.refundRecoveredDuplicate
                       : (r.isOverdue()
-                            ? 'Expected by ${_fmtDate(r.effectiveEtaDate)} (${r.daysOverdue()}d overdue)'
-                            : 'Expected ETA: ${_fmtDate(r.effectiveEtaDate)}'),
+                            ? localizations.refundStatusExpectedBy(
+                                _fmtDate(r.effectiveEtaDate),
+                                r.daysOverdue(),
+                              )
+                            : localizations.refundExpectedEta(
+                                _fmtDate(r.effectiveEtaDate),
+                              )),
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
@@ -1558,7 +1602,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                 ),
                 if (r.utrRef != null && r.utrRef!.isNotEmpty)
                   Text(
-                    'UTR: ${r.utrRef}',
+                    localizations.refundUtr(r.utrRef!),
                     style: TextStyle(
                       fontSize: 11.5,
                       color: theme.colorScheme.onSurfaceVariant,
@@ -1572,24 +1616,41 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
             spacing: 14,
             runSpacing: 8,
             children: [
-              _detailChip('Blocked Date', _fmtDate(r.blockedDate)),
-              _detailChip('Days Blocked', '$days days'),
-              _detailChip('Expected Refund', _fmtAmount(r.expectedAmount)),
               _detailChip(
-                'Est. Interest (${r.annualInterestRate.toStringAsFixed(2)}%)',
+                localizations.refundBlockedDateLabel,
+                _fmtDate(r.blockedDate),
+              ),
+              _detailChip(
+                localizations.refundDaysBlockedLabel,
+                localizations.refundDaysBlocked(days),
+              ),
+              _detailChip(
+                localizations.refundExpectedRefundLabel,
+                _fmtAmount(r.expectedAmount),
+              ),
+              _detailChip(
+                localizations.refundInterestAtRate(
+                  r.annualInterestRate.toStringAsFixed(2),
+                ),
                 _fmtAmount(interest),
               ),
-              _detailChip('Final Expected', _fmtAmount(finalExpected)),
+              _detailChip(
+                localizations.refundFinalExpectedLabel,
+                _fmtAmount(finalExpected),
+              ),
               if (received && r.receivedDate != null)
-                _detailChip('Received Date', _fmtDate(r.receivedDate!)),
+                _detailChip(
+                  localizations.refundReceivedDateLabel,
+                  _fmtDate(r.receivedDate!),
+                ),
               if (received && r.actualReceivedAmount != null)
                 _detailChip(
-                  'Actual Received',
+                  localizations.refundActualReceivedLabel,
                   _fmtAmount(r.actualReceivedAmount!),
                 ),
               if (diff != null)
                 _detailChip(
-                  'Difference',
+                  localizations.refundDifferenceLabel,
                   '${diff >= 0 ? '+' : ''}${_fmtAmount(diff)}',
                   valueColor: diff >= 0
                       ? const Color(0xFF10B981)
@@ -1599,7 +1660,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Rate basis: ${r.interestSource}',
+            localizations.refundRateBasis(r.interestSource),
             style: TextStyle(
               fontSize: 11,
               color: theme.colorScheme.onSurfaceVariant,
@@ -1608,7 +1669,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
           if (r.displayNotes != null && r.displayNotes!.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
-              'Note: ${r.displayNotes!}',
+              localizations.refundNote(r.displayNotes!),
               style: TextStyle(
                 fontSize: 11.5,
                 color: theme.colorScheme.onSurfaceVariant,
@@ -1625,12 +1686,12 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                   onPressed: () =>
                       _openRefundForm(existing: r, forceReceivedMode: true),
                   icon: const Icon(Icons.check_circle_outline, size: 16),
-                  label: const Text('Mark Received'),
+                  label: Text(AppLocalizations.of(context).markReceivedLabel),
                 ),
               OutlinedButton.icon(
                 onPressed: () => _openRefundForm(existing: r),
                 icon: const Icon(Icons.edit_outlined, size: 16),
-                label: const Text('Edit'),
+                label: Text(AppLocalizations.of(context).edit),
               ),
               TextButton.icon(
                 onPressed: () => _deleteEntry(r),
@@ -1640,7 +1701,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                   color: theme.colorScheme.error,
                 ),
                 label: Text(
-                  'Delete',
+                  localizations.delete,
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
               ),

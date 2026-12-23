@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/services.dart' show HardwareKeyboard;
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/widgets/charts/chart_zoom_controller.dart';
 
 typedef ZoomableChartBuilder = Widget Function(
@@ -155,6 +157,7 @@ class _InteractiveChartViewportState extends State<InteractiveChartViewport> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return AnimatedBuilder(
       animation: _zoom,
@@ -168,9 +171,14 @@ class _InteractiveChartViewportState extends State<InteractiveChartViewport> {
                 _hoveredVisibleIndex! < window.visibleCount
             ? _hoveredVisibleIndex
             : null;
-        final canZoomOut = _zoom.isZoomed;
-        final canZoomIn = window.visibleCount > widget.minVisibleItems;
+        final canZoomOut = _zoom.canZoomOut();
+        final canZoomIn = _zoom.canZoomIn(
+          totalCount: widget.itemCount,
+          minVisibleItems: widget.minVisibleItems,
+        );
         final selectedGlobalIndex = _selectedGlobalIndex(window);
+        final zoomLabel =
+            '${_zoom.zoomLevel.toStringAsFixed(_zoom.zoomLevel < 1.0 ? 2 : (_zoom.zoomLevel >= 10 ? 0 : 1))}x';
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -228,7 +236,7 @@ class _InteractiveChartViewportState extends State<InteractiveChartViewport> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             _ZoomIconButton(
-                              tooltip: 'Zoom out',
+                              tooltip: l10n.zoomOutTooltip,
                               icon: Icons.remove_rounded,
                               onPressed: canZoomOut
                                   ? () => _zoom.zoomOut(
@@ -237,22 +245,32 @@ class _InteractiveChartViewportState extends State<InteractiveChartViewport> {
                                     )
                                   : null,
                             ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                              ),
-                              child: Text(
-                                '${_zoom.zoomLevel.toStringAsFixed(_zoom.zoomLevel >= 10 ? 0 : 1)}x',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: _zoom.isZoomed
-                                      ? theme.colorScheme.primary
-                                      : theme.colorScheme.onSurfaceVariant,
+                            Tooltip(
+                              message: _zoom.isZoomed
+                                  ? l10n.resetZoomTooltip
+                                  : l10n.defaultZoomTooltip,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(6),
+                                onTap: _zoom.isZoomed ? _zoom.reset : null,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 4,
+                                  ),
+                                  child: Text(
+                                    zoomLabel,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: _zoom.isZoomed
+                                          ? theme.colorScheme.primary
+                                          : theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
                             _ZoomIconButton(
-                              tooltip: 'Zoom in',
+                              tooltip: l10n.zoomInTooltip,
                               icon: Icons.add_rounded,
                               onPressed: canZoomIn
                                   ? () => _zoom.zoomIn(
@@ -263,7 +281,7 @@ class _InteractiveChartViewportState extends State<InteractiveChartViewport> {
                             ),
                             if (_zoom.isZoomed)
                               _ZoomIconButton(
-                                tooltip: 'Reset zoom',
+                                tooltip: l10n.resetZoomTooltip,
                                 icon: Icons.fit_screen_rounded,
                                 onPressed: _zoom.reset,
                               ),
@@ -306,29 +324,56 @@ class _InteractiveChartViewportState extends State<InteractiveChartViewport> {
                         : const {},
                     child: Listener(
                       onPointerSignal: (event) {
-                        if (widget.itemCount <= 1 ||
-                            event is! PointerScaleEvent) {
+                        if (widget.itemCount <= 1) return;
+                        if (event is PointerScaleEvent) {
+                          GestureBinding.instance.pointerSignalResolver
+                              .register(event, (resolved) {
+                                final scaleEvent =
+                                    resolved as PointerScaleEvent;
+                                if (scaleEvent.scale.isFinite &&
+                                    scaleEvent.scale > 0) {
+                                  final focal = _fractionForX(
+                                    scaleEvent.localPosition.dx,
+                                    width,
+                                  );
+                                  _zoom.zoomBy(
+                                    scaleEvent.scale,
+                                    focalFraction: focal,
+                                    totalCount: widget.itemCount,
+                                    minVisibleItems: widget.minVisibleItems,
+                                  );
+                                }
+                              });
                           return;
                         }
-                        GestureBinding.instance.pointerSignalResolver.register(
-                          event,
-                          (resolved) {
-                            final scaleEvent = resolved as PointerScaleEvent;
-                            if (scaleEvent.scale.isFinite &&
-                                scaleEvent.scale > 0) {
-                              final focal = _fractionForX(
-                                scaleEvent.localPosition.dx,
-                                width,
-                              );
-                              _zoom.zoomBy(
-                                scaleEvent.scale,
-                                focalFraction: focal,
-                                totalCount: widget.itemCount,
-                                minVisibleItems: widget.minVisibleItems,
-                              );
-                            }
-                          },
-                        );
+                        if (event is PointerScrollEvent) {
+                          final hk = HardwareKeyboard.instance;
+                          final modifierHeld =
+                              hk.isControlPressed ||
+                              hk.isMetaPressed ||
+                              hk.isAltPressed;
+                          if (!modifierHeld) return;
+                          final dy = event.scrollDelta.dy;
+                          if (dy.abs() < 0.1) return;
+                          GestureBinding.instance.pointerSignalResolver
+                              .register(event, (resolved) {
+                                final scrollEvent =
+                                    resolved as PointerScrollEvent;
+                                final factor = scrollEvent.scrollDelta.dy < 0
+                                    ? 1.15
+                                    : 1.0 / 1.15;
+                                final focal = _fractionForX(
+                                  scrollEvent.localPosition.dx,
+                                  width,
+                                );
+                                _zoom.zoomBy(
+                                  factor,
+                                  focalFraction: focal,
+                                  totalCount: widget.itemCount,
+                                  minVisibleItems: widget.minVisibleItems,
+                                );
+                              });
+                        }
                       },
                       child: MouseRegion(
                         cursor: _zoom.isZoomed
@@ -427,11 +472,27 @@ class _InteractiveChartViewportState extends State<InteractiveChartViewport> {
                             fit: StackFit.expand,
                             children: [
                               RepaintBoundary(
-                                child: widget.builder(
-                                  context,
-                                  window,
-                                  activeVisibleIdx,
-                                ),
+                                child: _zoom.isZoomedOut
+                                    ? ClipRect(
+                                        child: Align(
+                                          alignment: Alignment.center,
+                                          child: FractionallySizedBox(
+                                            widthFactor: _zoom.zoomOutScale
+                                                .clamp(0.25, 1.0),
+                                            heightFactor: 1.0,
+                                            child: widget.builder(
+                                              context,
+                                              window,
+                                              activeVisibleIdx,
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    : widget.builder(
+                                        context,
+                                        window,
+                                        activeVisibleIdx,
+                                      ),
                               ),
                               if (activeVisibleIdx != null &&
                                   widget.tooltipBuilder != null &&

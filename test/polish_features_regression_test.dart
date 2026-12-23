@@ -10,6 +10,7 @@ import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/auth/services/secure_session_storage.dart';
 import 'package:mymoney/features/feedback/services/feedback_submission_service.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/models/finance_account.dart';
@@ -97,7 +98,10 @@ void main() {
       expect(result.emailDelivered, isTrue);
       expect(result.mailtoUri.scheme, 'mailto');
       expect(result.mailtoUri.path, FeedbackSubmissionService.supportEmail);
-      expect(result.formattedBody, contains('• Added a transaction on Android'));
+      expect(
+        result.formattedBody,
+        contains('• Added a transaction on Android'),
+      );
       expect(result.formattedBody, contains('App Version: v1.0.0'));
       expect(result.formattedBody, contains('Platform: Android'));
       expect(result.formattedBody, contains('Account Email: user@example.com'));
@@ -133,42 +137,47 @@ void main() {
       );
     });
 
-    testWidgets('FeedbackScreen switches cleanly to Help & Support on mobile and desktop', (tester) async {
-      final palette = ThemeController().paletteFor(0);
-      for (final size in const [Size(360, 800), Size(1200, 820)]) {
-        tester.view.physicalSize = size;
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets(
+      'FeedbackScreen switches cleanly to Help & Support on mobile and desktop',
+      (tester) async {
+        final palette = ThemeController().paletteFor(0);
+        for (final size in const [Size(360, 800), Size(1200, 820)]) {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
 
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: buildAppTheme(palette, Brightness.light),
-            home: FeedbackScreen(
-              account: testAccount,
-              palette: palette,
-              submissionService: FeedbackSubmissionService(
-                sessionStorage: _TestSessionStorage(),
+          await tester.pumpWidget(
+            MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              theme: buildAppTheme(palette, Brightness.light),
+              home: FeedbackScreen(
+                account: testAccount,
+                palette: palette,
+                submissionService: FeedbackSubmissionService(
+                  sessionStorage: _TestSessionStorage(),
+                ),
               ),
             ),
-          ),
-        );
-        await tester.pumpAndSettle();
+          );
+          await tester.pumpAndSettle();
 
-        expect(find.text('Help & Support'), findsWidgets);
-        await tester.tap(find.text('Help & Support').last);
-        await tester.pumpAndSettle();
+          expect(find.text('Help & Support'), findsWidgets);
+          await tester.tap(find.text('Help & Support').last);
+          await tester.pumpAndSettle();
 
-        expect(find.text('Add another point'), findsOneWidget);
-        await tester.scrollUntilVisible(
-          find.text('Send Help & Support Query'),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        expect(find.text('Send Help & Support Query'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      }
-    });
+          expect(find.text('Add another point'), findsOneWidget);
+          await tester.scrollUntilVisible(
+            find.text('Send Help & Support Query'),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          expect(find.text('Send Help & Support Query'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        }
+      },
+    );
   });
 
   group('Anti-Cheat Bill Scan & MyMoney Coins', () {
@@ -202,21 +211,26 @@ void main() {
       }
     });
 
-    test('heuristics extract merchant, amount, date, and category from bill bytes', () {
-      final bytes = Uint8List.fromList(
-        utf8.encode('Swiggy Tax Invoice\nDate: 22/12/2026\nGrand Total: Rs. 459.50'),
-      );
-      final parsed = BillScanService.parseBillHeuristics(
-        fileName: 'swiggy_lunch.png',
-        bytes: bytes,
-      );
-      expect(parsed.merchant, 'Swiggy');
-      expect(parsed.amount, 459.50);
-      expect(parsed.category, 'Food');
-      expect(parsed.date.year, 2026);
-      expect(parsed.date.month, 12);
-      expect(parsed.date.day, 22);
-    });
+    test(
+      'heuristics extract merchant, amount, date, and category from bill bytes',
+      () {
+        final bytes = Uint8List.fromList(
+          utf8.encode(
+            'Swiggy Tax Invoice\nDate: 22/12/2026\nGrand Total: Rs. 459.50',
+          ),
+        );
+        final parsed = BillScanService.parseBillHeuristics(
+          fileName: 'swiggy_lunch.png',
+          bytes: bytes,
+        );
+        expect(parsed.merchant, 'Swiggy');
+        expect(parsed.amount, 459.50);
+        expect(parsed.category, 'Food');
+        expect(parsed.date.year, 2026);
+        expect(parsed.date.month, 12);
+        expect(parsed.date.day, 22);
+      },
+    );
 
     test('manual add awards 0 coins; bill scan awards +10 once; duplicate blocks; delete deducts; restore restores once', () async {
       // 1. Manual transaction gives 0 coins.
@@ -254,7 +268,8 @@ void main() {
           amount: 500,
           isIncome: false,
           date: now,
-          billAttachmentPath: 'data:image/png;base64,${base64Encode(billBytes)}',
+          billAttachmentPath:
+              'data:image/png;base64,${base64Encode(billBytes)}',
           billAttachmentName: 'zomato.png',
           billFingerprint: fp,
           isBillScanned: true,

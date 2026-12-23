@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/household_group.dart';
 import 'package:mymoney/services/household_sync_service.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
@@ -7,7 +8,10 @@ import 'package:mymoney/utils/currency_formatter.dart';
 /// Unlimited free group expenses — no daily caps or paywalls.
 class HouseholdScreen extends StatefulWidget {
   final Color accentColor;
-  const HouseholdScreen({super.key, this.accentColor = const Color(0xFF064635)});
+  const HouseholdScreen({
+    super.key,
+    this.accentColor = const Color(0xFF064635),
+  });
 
   @override
   State<HouseholdScreen> createState() => _HouseholdScreenState();
@@ -34,6 +38,7 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
   }
 
   Future<void> _createGroup() async {
+    final l10n = AppLocalizations.of(context);
     final nameCtrl = TextEditingController();
     final membersCtrl = TextEditingController(text: 'Me, Spouse');
     final budgetCtrl = TextEditingController(text: '30000');
@@ -41,23 +46,23 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Create Household / Group'),
+        title: Text(l10n.householdCreateGroupDialogTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: nameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Group Name',
-                hintText: 'e.g. Home Budget, Goa Trip',
+              decoration: InputDecoration(
+                labelText: l10n.householdGroupNameLabel,
+                hintText: l10n.householdGroupNameHint,
                 border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: membersCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Members (comma-separated)',
+              decoration: InputDecoration(
+                labelText: l10n.householdMembersLabel,
                 border: OutlineInputBorder(),
               ),
             ),
@@ -65,8 +70,8 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
             TextField(
               controller: budgetCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Monthly Budget (₹, optional)',
+              decoration: InputDecoration(
+                labelText: l10n.householdMonthlyBudgetLabel,
                 border: OutlineInputBorder(),
               ),
             ),
@@ -75,7 +80,7 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: widget.accentColor),
@@ -83,7 +88,7 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
               if (nameCtrl.text.trim().isEmpty) return;
               Navigator.of(ctx).pop(true);
             },
-            child: const Text('Create'),
+            child: Text(l10n.householdCreate),
           ),
         ],
       ),
@@ -111,6 +116,7 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
   }
 
   Future<void> _addExpense(HouseholdGroup group) async {
+    final l10n = AppLocalizations.of(context);
     final descCtrl = TextEditingController();
     final amtCtrl = TextEditingController();
     var paidBy = group.members.first;
@@ -120,7 +126,7 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => AlertDialog(
-          title: Text('Add Expense • ${group.name}'),
+          title: Text(l10n.householdAddExpenseTitle(group.name)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -128,27 +134,28 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
               children: [
                 TextField(
                   controller: descCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Description',
-                    hintText: 'e.g. Groceries, Electricity',
+                  decoration: InputDecoration(
+                    labelText: l10n.householdExpenseDescriptionLabel,
+                    hintText: l10n.householdExpenseDescriptionHint,
                     border: OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: amtCtrl,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'Amount (₹)',
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: l10n.amountInrLabel,
                     border: OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
                   initialValue: paidBy,
-                  decoration: const InputDecoration(
-                    labelText: 'Paid By',
+                  decoration: InputDecoration(
+                    labelText: l10n.householdPaidByLabel,
                     border: OutlineInputBorder(),
                   ),
                   items: group.members
@@ -159,7 +166,7 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
                   },
                 ),
                 const SizedBox(height: 10),
-                const Text('Split Equally Among:'),
+                Text(l10n.householdSplitEquallyLabel),
                 Wrap(
                   spacing: 6,
                   children: group.members.map((m) {
@@ -185,10 +192,12 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancel),
             ),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: widget.accentColor),
+              style: FilledButton.styleFrom(
+                backgroundColor: widget.accentColor,
+              ),
               onPressed: () {
                 if (descCtrl.text.trim().isEmpty ||
                     (double.tryParse(amtCtrl.text.trim()) ?? 0) <= 0) {
@@ -196,7 +205,7 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
                 }
                 Navigator.of(ctx).pop(true);
               },
-              child: const Text('Add'),
+              child: Text(l10n.add),
             ),
           ],
         ),
@@ -230,14 +239,15 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Household & Group Splitting')),
+      appBar: AppBar(title: Text(l10n.householdTitle)),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: widget.accentColor,
         foregroundColor: Colors.white,
         onPressed: _createGroup,
         icon: const Icon(Icons.group_add_outlined),
-        label: const Text('New Group'),
+        label: Text(l10n.householdNewGroup),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -252,12 +262,15 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.verified_user_outlined,
-                          size: 16, color: widget.accentColor),
+                      Icon(
+                        Icons.verified_user_outlined,
+                        size: 16,
+                        color: widget.accentColor,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Unlimited free group expenses • Syncs securely when signed in.',
+                          l10n.householdSyncNotice,
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: widget.accentColor,
                             fontWeight: FontWeight.w600,
@@ -274,16 +287,19 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
                       padding: const EdgeInsets.all(24),
                       child: Column(
                         children: [
-                          Icon(Icons.groups_outlined,
-                              size: 42, color: widget.accentColor),
+                          Icon(
+                            Icons.groups_outlined,
+                            size: 42,
+                            color: widget.accentColor,
+                          ),
                           const SizedBox(height: 8),
-                          const Text(
-                            'No groups yet',
+                          Text(
+                            l10n.householdEmptyTitle,
                             style: TextStyle(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Create a shared family budget or trip group to split bills and settle up cleanly.',
+                            l10n.householdEmptyMessage,
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodySmall,
                           ),
@@ -299,6 +315,7 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
   }
 
   Widget _buildGroupCard(ThemeData theme, HouseholdGroup group) {
+    final l10n = AppLocalizations.of(context);
     final settlements = group.computeSettlements();
     final progress = group.monthlyBudget > 0
         ? (group.totalSpent / group.monthlyBudget).clamp(0.0, 1.0)
@@ -326,7 +343,7 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
                         ),
                       ),
                       Text(
-                        '${group.members.join(', ')} • ${group.expenses.length} expenses',
+                        '${group.members.join(', ')} • ${l10n.householdGroupExpenseCount(group.expenses.length)}',
                         style: theme.textTheme.bodySmall,
                       ),
                     ],
@@ -335,7 +352,7 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
                 FilledButton.tonalIcon(
                   onPressed: () => _addExpense(group),
                   icon: const Icon(Icons.add_rounded, size: 16),
-                  label: const Text('Expense'),
+                  label: Text(l10n.expenseLabel),
                 ),
               ],
             ),
@@ -350,14 +367,17 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                '${CurrencyFormatter.format(group.totalSpent)} of ${CurrencyFormatter.format(group.monthlyBudget)} spent',
+                l10n.householdSpentOf(
+                  CurrencyFormatter.format(group.totalSpent),
+                  CurrencyFormatter.format(group.monthlyBudget),
+                ),
                 style: theme.textTheme.labelSmall,
               ),
             ],
             if (settlements.isNotEmpty) ...[
               const Divider(height: 18),
               Text(
-                'Settle-Up Balances',
+                l10n.householdSettleUpBalances,
                 style: theme.textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -368,11 +388,19 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Row(
                     children: [
-                      Icon(Icons.arrow_forward_rounded,
-                          size: 14, color: widget.accentColor),
+                      Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 14,
+                        color: widget.accentColor,
+                      ),
                       const SizedBox(width: 6),
                       Expanded(
-                        child: Text('${s.fromMember} owes ${s.toMember}'),
+                        child: Text(
+                          l10n.householdSettlementOwes(
+                            s.fromMember,
+                            s.toMember,
+                          ),
+                        ),
                       ),
                       Text(
                         CurrencyFormatter.format(s.amount, decimals: 0),

@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/finance_transaction.dart';
 import 'package:mymoney/repositories/transaction_repository.dart';
@@ -15,6 +16,30 @@ import 'package:mymoney/widgets/statement_analysis_screen.dart';
 import 'package:mymoney/widgets/statement_drop_zone_dialog.dart';
 
 enum StatementImportMode { autoFeed, analyse, doNothing }
+
+String _localizedStatementCategory(
+  AppLocalizations localizations,
+  String category,
+) => switch (category) {
+  'Food' => localizations.statementCategoryFood,
+  'Groceries' => localizations.statementCategoryGroceries,
+  'Travel' => localizations.statementCategoryTravel,
+  'Fuel' => localizations.statementCategoryFuel,
+  'Shopping' => localizations.statementCategoryShopping,
+  'Bills' => localizations.statementCategoryBills,
+  'Subscriptions' => localizations.statementCategorySubscriptions,
+  'Entertainment' => localizations.statementCategoryEntertainment,
+  'Health' => localizations.statementCategoryHealth,
+  'Education' => localizations.statementCategoryEducation,
+  'Investment' => localizations.statementCategoryInvestment,
+  'Salary' => localizations.statementCategorySalary,
+  'Refund' => localizations.statementCategoryRefund,
+  'Work' => localizations.statementCategoryWork,
+  'Transfer' => localizations.statementCategoryTransfer,
+  'Personal' => localizations.statementCategoryPersonal,
+  'Other' => localizations.statementCategoryOther,
+  _ => category,
+};
 
 const MethodChannel _nativeFileDialogChannel = MethodChannel(
   'mymoney/native_file_dialog',
@@ -74,13 +99,15 @@ Future<void> startBankStatementImportFlow({
       onPickFile: _pickStatementFile,
       accentColor: accentColor,
     );
+    if (!context.mounted) return;
     if (pickedFile == null) return;
 
     final fileName = pickedFile.name;
     final bytes = pickedFile.bytes;
     if (bytes.isEmpty) {
+      final localizations = AppLocalizations.of(context);
       messenger.showSnackBar(
-        const SnackBar(content: Text('Could not read the selected file.')),
+        SnackBar(content: Text(localizations.statementImportNoRead)),
       );
       return;
     }
@@ -92,18 +119,19 @@ Future<void> startBankStatementImportFlow({
     if (!context.mounted) return;
 
     if (parsed.transactions.isEmpty) {
+      final localizations = AppLocalizations.of(context);
       final hint = parsed.warnings.isNotEmpty
           ? parsed.warnings.first
-          : 'No valid date and amount rows were detected in ${parsed.fileName}.';
+          : localizations.statementNoValidRows(parsed.fileName);
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('No Transactions Found'),
+          title: Text(localizations.statementNoTransactions),
           content: Text(hint),
           actions: [
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('OK'),
+              child: Text(localizations.statementOk),
             ),
           ],
         ),
@@ -132,7 +160,10 @@ Future<void> startBankStatementImportFlow({
 
       final sections = await showStatementReportSectionPicker(context);
       if (!context.mounted || sections == null || sections.isEmpty) return;
-      final report = StatementAnalysisReport.fromParsed(reviewedParsed);
+      final report = StatementAnalysisReport.fromParsed(
+        reviewedParsed,
+        localizations: AppLocalizations.of(context),
+      );
       await navigator.push(
         AnimatedScreenRoute(
           builder: (_) => StatementAnalysisScreen(
@@ -172,11 +203,12 @@ Future<void> startBankStatementImportFlow({
       stackTrace: stackTrace,
     );
     if (!context.mounted) return;
+    final localizations = AppLocalizations.of(context);
     final message =
         error is ArgumentError &&
             error.message == 'Statement file must be 20 MB or smaller.'
-        ? error.message as String
-        : 'Could not import statement. Check that the file is a supported PDF, Excel, or CSV statement and try again.';
+        ? localizations.statementImportFileTooLarge
+        : localizations.statementImportError;
     messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 }
@@ -186,10 +218,11 @@ Future<StatementImportMode?> showStatementImportModeDialog(
   ParsedStatementResult parsed,
 ) {
   final theme = Theme.of(context);
+  final localizations = AppLocalizations.of(context);
   return showDialog<StatementImportMode>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Choose Statement Mode'),
+      title: Text(localizations.statementChooseMode),
       content: SizedBox(
         width: 440,
         child: Column(
@@ -214,9 +247,11 @@ Future<StatementImportMode?> showStatementImportModeDialog(
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${parsed.transactions.length} transactions parsed  •  '
-                    '+₹${parsed.totalIncome.toStringAsFixed(0)} in  •  '
-                    '-₹${parsed.totalExpense.toStringAsFixed(0)} out',
+                    localizations.statementImportStats(
+                      parsed.transactions.length,
+                      parsed.totalIncome.toStringAsFixed(0),
+                      parsed.totalExpense.toStringAsFixed(0),
+                    ),
                     style: theme.textTheme.bodySmall,
                   ),
                 ],
@@ -226,8 +261,8 @@ Future<StatementImportMode?> showStatementImportModeDialog(
             _ModeOptionCard(
               icon: Icons.playlist_add_check_rounded,
               color: const Color(0xFF159B70),
-              title: 'Auto feed',
-              subtitle: 'Smart-sort categories, review duplicates, pick Cash / Card / UPI, and import directly into MyMoney.',
+              title: localizations.statementAutoFeedMode,
+              subtitle: localizations.statementAutoFeedModeDescription,
               onTap: () =>
                   Navigator.of(dialogContext).pop(StatementImportMode.autoFeed),
             ),
@@ -235,8 +270,8 @@ Future<StatementImportMode?> showStatementImportModeDialog(
             _ModeOptionCard(
               icon: Icons.analytics_outlined,
               color: const Color(0xFF2878B5),
-              title: 'Analyse',
-              subtitle: 'Review smart-sorted categories, generate visual charts & export PDF without changing any balances.',
+              title: localizations.statementAnalyseMode,
+              subtitle: localizations.statementAnalyseModeDescription,
               onTap: () =>
                   Navigator.of(dialogContext).pop(StatementImportMode.analyse),
             ),
@@ -244,8 +279,8 @@ Future<StatementImportMode?> showStatementImportModeDialog(
             _ModeOptionCard(
               icon: Icons.close_rounded,
               color: const Color(0xFF6B7280),
-              title: 'Do nothing',
-              subtitle: 'Close this file without importing transactions or running analysis.',
+              title: localizations.statementDoNothingMode,
+              subtitle: localizations.statementDoNothingModeDescription,
               onTap: () =>
                   Navigator.of(dialogContext)
                       .pop(StatementImportMode.doNothing),
@@ -286,11 +321,12 @@ class _StatementCategoryReviewScreenState
   }
 
   String _fmtDate(DateTime dt) =>
-      '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
+      MaterialLocalizations.of(context).formatMediumDate(dt);
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context);
     final autoSortedCount = _rows.where((r) => r.category != 'Other').length;
     final otherCount = _rows.length - autoSortedCount;
     final visibleIndices = <int>[
@@ -299,7 +335,7 @@ class _StatementCategoryReviewScreenState
     ];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Review Smart Categories')),
+      appBar: AppBar(title: Text(localizations.statementReviewSmartCategories)),
       body: Column(
         children: [
           Container(
@@ -318,10 +354,17 @@ class _StatementCategoryReviewScreenState
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Chip(label: Text('$autoSortedCount Auto-sorted')),
-                if (otherCount > 0) Chip(label: Text('$otherCount Other')),
+                Chip(
+                  label: Text(
+                    localizations.statementAutoSortedCount(autoSortedCount),
+                  ),
+                ),
+                if (otherCount > 0)
+                  Chip(
+                    label: Text(localizations.statementOtherCount(otherCount)),
+                  ),
                 FilterChip(
-                  label: const Text("Show Only 'Other'"),
+                  label: Text(localizations.statementShowOnlyOther),
                   selected: _onlyUncategorized,
                   onSelected: otherCount == 0
                       ? null
@@ -332,8 +375,8 @@ class _StatementCategoryReviewScreenState
           ),
           Expanded(
             child: visibleIndices.isEmpty
-                ? const Center(
-                    child: Text('Every transaction has a specific category!'),
+                ? Center(
+                    child: Text(localizations.statementAllCategoriesAssigned),
                   )
                 : ListView.builder(
                     padding: const EdgeInsets.all(14),
@@ -383,7 +426,12 @@ class _StatementCategoryReviewScreenState
                                       .map(
                                         (c) => DropdownMenuItem(
                                           value: c,
-                                          child: Text(c),
+                                          child: Text(
+                                            _localizedStatementCategory(
+                                              localizations,
+                                              c,
+                                            ),
+                                          ),
                                         ),
                                       )
                                       .toList(),
@@ -419,7 +467,9 @@ class _StatementCategoryReviewScreenState
                 children: [
                   Expanded(
                     child: Text(
-                      '${_rows.length} transactions ready for analysis',
+                      localizations.statementTransactionsReadyForAnalysis(
+                        _rows.length,
+                      ),
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -435,7 +485,7 @@ class _StatementCategoryReviewScreenState
                       );
                     },
                     icon: const Icon(Icons.analytics_outlined),
-                    label: const Text('Continue to Analyse'),
+                    label: Text(localizations.statementContinueAnalyse),
                   ),
                 ],
               ),
@@ -612,6 +662,16 @@ class _StatementAutoFeedReviewScreenState
         _ => account.name,
       };
 
+  String _localizedMethodLabel(
+    AppLocalizations localizations,
+    FinanceAccount account,
+  ) => switch (account.type.toLowerCase()) {
+    'cash' => localizations.autopayCashMethod,
+    'card' => localizations.autopayCardMethod,
+    'upi' => 'UPI',
+    _ => account.name,
+  };
+
   FinanceAccount _accountFor(_ReviewRowItem item) {
     final targetId = item.accountOverrideId ?? _defaultAccountId;
     return widget.accounts.firstWhere(
@@ -621,7 +681,7 @@ class _StatementAutoFeedReviewScreenState
   }
 
   String _fmtDate(DateTime d) =>
-      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+      MaterialLocalizations.of(context).formatMediumDate(d);
 
   Future<void> _editTitle(_ReviewRowItem item) async {
     final updated = await showDialog<String>(
@@ -699,7 +759,11 @@ class _StatementAutoFeedReviewScreenState
 
     if (toInsert.isEmpty && toReplace.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No transactions selected to import.')),
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context).statementNoTransactionsSelected,
+          ),
+        ),
       );
       return;
     }
@@ -711,10 +775,14 @@ class _StatementAutoFeedReviewScreenState
         toReplace: toReplace,
       );
       if (!mounted) return;
+      final localizations = AppLocalizations.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Imported ${result.inserted} new & replaced ${result.replaced} duplicate transaction(s).',
+            localizations.statementImportedSummary(
+              result.inserted,
+              result.replaced,
+            ),
           ),
         ),
       );
@@ -722,7 +790,12 @@ class _StatementAutoFeedReviewScreenState
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Import failed and rolled back: $error')),
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context)
+                .statementImportRolledBack(error.toString()),
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -735,6 +808,7 @@ class _StatementAutoFeedReviewScreenState
         ? _selectableAccounts
         : widget.accounts;
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context);
     var netDelta = 0.0;
     for (final item in _items) {
       if (item.resolution == DuplicateResolution.skip) continue;
@@ -758,7 +832,7 @@ class _StatementAutoFeedReviewScreenState
     final otherCategoryCount = _items.length - autoSortedCount;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Review Statement Import')),
+      appBar: AppBar(title: Text(localizations.statementReviewImport)),
       body: Column(
         children: [
           Container(
@@ -783,9 +857,9 @@ class _StatementAutoFeedReviewScreenState
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text(
-                          'Default account:',
-                          style: TextStyle(fontWeight: FontWeight.w600),
+                        Text(
+                          localizations.statementDefaultAccount,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(width: 8),
                         DropdownButton<String>(
@@ -795,7 +869,7 @@ class _StatementAutoFeedReviewScreenState
                                 (a) => DropdownMenuItem(
                                   value: a.id,
                                   child: Text(
-                                    '${_methodLabel(a)} (₹${a.balance.toStringAsFixed(0)})',
+                                    '${_localizedMethodLabel(localizations, a)} (₹${a.balance.toStringAsFixed(0)})',
                                   ),
                                 ),
                               )
@@ -807,34 +881,58 @@ class _StatementAutoFeedReviewScreenState
                         ),
                       ],
                     ),
-                    Chip(label: Text('${_items.length} Parsed')),
                     Chip(
-                      label: Text('$autoSortedCount Auto-sorted'),
+                      label: Text(
+                        localizations.statementParsedCount(_items.length),
+                      ),
+                    ),
+                    Chip(
+                      label: Text(
+                        localizations.statementAutoSortedCount(autoSortedCount),
+                      ),
                       backgroundColor: widget.accentColor.withValues(
                         alpha: 0.12,
                       ),
                     ),
                     if (otherCategoryCount > 0)
                       FilterChip(
-                        label: Text("Review 'Other' ($otherCategoryCount)"),
+                        label: Text(
+                          localizations.statementReviewOtherCount(
+                            otherCategoryCount,
+                          ),
+                        ),
                         selected: _onlyOtherCategories,
                         onSelected: (v) =>
                             setState(() => _onlyOtherCategories = v),
                       ),
                     Chip(
-                      label: Text('$_readyInsertCount New'),
+                      label: Text(
+                        localizations.statementNewCount(_readyInsertCount),
+                      ),
                       backgroundColor: const Color(0xFF159B70)
                           .withValues(alpha: 0.14),
                     ),
                     if (_duplicateCount > 0)
                       Chip(
-                        label: Text('$_duplicateCount Flagged Duplicates'),
+                        label: Text(
+                          localizations.statementFlaggedDuplicatesCount(
+                            _duplicateCount,
+                          ),
+                        ),
                         backgroundColor: Colors.amber.withValues(alpha: 0.2),
                       ),
                     if (_replaceCount > 0)
-                      Chip(label: Text('$_replaceCount Replace')),
+                      Chip(
+                        label: Text(
+                          localizations.statementReplaceCount(_replaceCount),
+                        ),
+                      ),
                     if (_skippedCount > 0)
-                      Chip(label: Text('$_skippedCount Skipped')),
+                      Chip(
+                        label: Text(
+                          localizations.statementSkippedCount(_skippedCount),
+                        ),
+                      ),
                   ],
                 ),
                 if (_duplicateCount > 0)
@@ -851,7 +949,7 @@ class _StatementAutoFeedReviewScreenState
                               }
                             }
                           }),
-                          child: const Text('Skip all duplicates'),
+                          child: Text(localizations.statementSkipAllDuplicates),
                         ),
                         TextButton(
                           onPressed: () => setState(() {
@@ -862,7 +960,9 @@ class _StatementAutoFeedReviewScreenState
                               }
                             }
                           }),
-                          child: const Text('Replace all duplicates'),
+                          child: Text(
+                            localizations.statementReplaceAllDuplicates,
+                          ),
                         ),
                       ],
                     ),
@@ -991,7 +1091,12 @@ class _StatementAutoFeedReviewScreenState
                                     .map(
                                       (c) => DropdownMenuItem(
                                         value: c,
-                                        child: Text(c),
+                                        child: Text(
+                                          _localizedStatementCategory(
+                                            localizations,
+                                            c,
+                                          ),
+                                        ),
                                       ),
                                     )
                                     .toList(),
@@ -1013,7 +1118,12 @@ class _StatementAutoFeedReviewScreenState
                                     .map(
                                       (a) => DropdownMenuItem(
                                         value: a.id,
-                                        child: Text(_methodLabel(a)),
+                                        child: Text(
+                                          _localizedMethodLabel(
+                                            localizations,
+                                            a,
+                                          ),
+                                        ),
                                       ),
                                     )
                                     .toList(),
@@ -1038,9 +1148,18 @@ class _StatementAutoFeedReviewScreenState
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Possible duplicate (${item.matches.first.isExactDate ? 'exact date' : '±1 day match'}): '
-                                    '"${item.matches.first.existing.title}" on ${_fmtDate(item.matches.first.existing.date)} '
-                                    '(₹${item.matches.first.existing.amount.toStringAsFixed(2)})',
+                                    localizations.statementPossibleDuplicate(
+                                      item.matches.first.isExactDate
+                                          ? localizations
+                                                .statementExactDateMatch
+                                          : localizations.statementOneDayMatch,
+                                      item.matches.first.existing.title,
+                                      _fmtDate(
+                                        item.matches.first.existing.date,
+                                      ),
+                                      item.matches.first.existing.amount
+                                          .toStringAsFixed(2),
+                                    ),
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
@@ -1048,19 +1167,26 @@ class _StatementAutoFeedReviewScreenState
                                   ),
                                   const SizedBox(height: 8),
                                   SegmentedButton<DuplicateResolution>(
-                                    segments: const [
+                                    segments: [
                                       ButtonSegment(
                                         value: DuplicateResolution.skip,
-                                        label: Text('Skip'),
+                                        label: Text(
+                                          localizations.statementSkip,
+                                        ),
                                       ),
                                       ButtonSegment(
                                         value: DuplicateResolution.importAnyway,
-                                        label: Text('Import Anyway'),
+                                        label: Text(
+                                          localizations.statementImportAnyway,
+                                        ),
                                       ),
                                       ButtonSegment(
                                         value:
                                             DuplicateResolution.replaceExisting,
-                                        label: Text('Replace Existing'),
+                                        label: Text(
+                                          localizations
+                                              .statementReplaceExisting,
+                                        ),
                                       ),
                                     ],
                                     selected: {item.resolution},
@@ -1100,11 +1226,15 @@ class _StatementAutoFeedReviewScreenState
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          '${_readyInsertCount + _replaceCount} selected to apply',
+                          localizations.statementSelectedToApply(
+                            _readyInsertCount + _replaceCount,
+                          ),
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         Text(
-                          'Net balance effect: ${netDelta >= 0 ? '+' : '-'}₹${netDelta.abs().toStringAsFixed(2)}',
+                          localizations.statementNetBalanceEffect(
+                            '${netDelta >= 0 ? '+' : '-'}₹${netDelta.abs().toStringAsFixed(2)}',
+                          ),
                           style: theme.textTheme.bodySmall,
                         ),
                       ],
@@ -1123,7 +1253,9 @@ class _StatementAutoFeedReviewScreenState
                           )
                         : const Icon(Icons.check_circle_outline),
                     label: Text(
-                      'Import (${_readyInsertCount + _replaceCount})',
+                      localizations.statementImportButton(
+                        _readyInsertCount + _replaceCount,
+                      ),
                     ),
                   ),
                 ],
@@ -1162,22 +1294,25 @@ class _EditTitleDialogState extends State<_EditTitleDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final localizations = AppLocalizations.of(context);
     return AlertDialog(
-      title: const Text('Edit Transaction Title'),
+      title: Text(localizations.statementEditTransactionTitle),
       content: TextField(
         controller: _controller,
         autofocus: true,
-        decoration: const InputDecoration(labelText: 'Title / Merchant'),
+        decoration: InputDecoration(
+          labelText: localizations.statementTitleMerchant,
+        ),
         onSubmitted: (v) => Navigator.of(context).pop(v),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(localizations.cancel),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(_controller.text),
-          child: const Text('Save'),
+          child: Text(localizations.save),
         ),
       ],
     );

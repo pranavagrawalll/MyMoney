@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/services/currency_exchange_service.dart';
 import 'package:mymoney/services/smart_calculator_engine.dart';
 import 'package:mymoney/theme/app_theme.dart';
@@ -232,7 +233,9 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
   // Currency exchanger state
   String _fxFrom = 'USD';
   String _fxTo = 'INR';
-  final TextEditingController _fxAmountCtrl = TextEditingController(text: '100');
+  final TextEditingController _fxAmountCtrl = TextEditingController(
+    text: '100',
+  );
   CurrencyRateSnapshot? _fxSnapshot;
   final Map<int, CurrencyDeltaComparison?> _fxDeltas = {};
   int _fxSelectedDays = 7;
@@ -244,14 +247,18 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
     text: '500000',
   );
   final TextEditingController _emiRateCtrl = TextEditingController(text: '9.5');
-  final TextEditingController _emiTenureCtrl = TextEditingController(text: '36');
+  final TextEditingController _emiTenureCtrl = TextEditingController(
+    text: '36',
+  );
   TimeUnit _emiTenureUnit = TimeUnit.months;
 
   // SIP state
   final TextEditingController _sipMonthlyCtrl = TextEditingController(
     text: '5000',
   );
-  final TextEditingController _sipReturnCtrl = TextEditingController(text: '12');
+  final TextEditingController _sipReturnCtrl = TextEditingController(
+    text: '12',
+  );
   final TextEditingController _sipYearsCtrl = TextEditingController(text: '10');
   TimeUnit _sipDurationUnit = TimeUnit.years;
 
@@ -279,25 +286,29 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
   String _unitFrom = 'km';
   String _unitTo = 'm';
 
-  static const List<({String label, IconData icon})> _modeOptions = [
-    (label: 'Calculator', icon: Icons.calculate_outlined),
-    (label: 'Currency', icon: Icons.currency_exchange_rounded),
-    (label: 'EMI', icon: Icons.payments_outlined),
-    (label: 'SIP', icon: Icons.trending_up_rounded),
-    (label: 'GST', icon: Icons.receipt_long_outlined),
-    (label: 'Split', icon: Icons.groups_outlined),
-    (label: 'Units', icon: Icons.straighten_rounded),
-    (label: 'History', icon: Icons.history_rounded),
-    (label: 'Loan Calculator', icon: Icons.account_balance_outlined),
+  static const int _modeCount = 9;
+
+  List<({String label, IconData icon})> _localizedModeOptions(
+    AppLocalizations l10n,
+  ) => [
+    (label: l10n.calculatorModeCalculator, icon: Icons.calculate_outlined),
+    (label: l10n.calculatorModeCurrency, icon: Icons.currency_exchange_rounded),
+    (label: l10n.calculatorModeEmi, icon: Icons.payments_outlined),
+    (label: l10n.calculatorModeSip, icon: Icons.trending_up_rounded),
+    (label: l10n.calculatorModeGst, icon: Icons.receipt_long_outlined),
+    (label: l10n.calculatorModeSplit, icon: Icons.groups_outlined),
+    (label: l10n.calculatorModeUnits, icon: Icons.straighten_rounded),
+    (label: l10n.calculatorModeHistory, icon: Icons.history_rounded),
+    (label: l10n.loanCalculatorLabel, icon: Icons.account_balance_outlined),
   ];
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: _modeOptions.length,
+      length: _modeCount,
       vsync: this,
-      initialIndex: widget.initialTabIndex.clamp(0, _modeOptions.length - 1),
+      initialIndex: widget.initialTabIndex.clamp(0, _modeCount - 1),
     );
     _tabController.addListener(_onModeTabChanged);
     if (widget.exchangeService != null) {
@@ -444,9 +455,49 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
         _calcError = null;
       } else {
         _livePreview = '';
-        _calcError = res.error;
+        _calcError = res.error == null
+            ? null
+            : _localizedCalcError(AppLocalizations.of(context), res.error!);
       }
     });
+  }
+
+  String _localizedCalcError(AppLocalizations l10n, String error) {
+    if (error.startsWith('Unknown token: ')) {
+      return l10n.calcErrorUnknownToken(
+        error.substring('Unknown token: '.length),
+      );
+    }
+    if (error.startsWith('Unsupported symbol: ')) {
+      return l10n.calcErrorUnsupportedSymbol(
+        error.substring('Unsupported symbol: '.length),
+      );
+    }
+    if (error.startsWith('Unexpected token: ')) {
+      return l10n.calcErrorUnexpectedToken(
+        error.substring('Unexpected token: '.length),
+      );
+    }
+    if (error.startsWith('Unknown function: ')) {
+      return l10n.calcErrorUnknownFunction(
+        error.substring('Unknown function: '.length),
+      );
+    }
+    return switch (error) {
+      'Empty expression' => l10n.calcErrorEmptyExpression,
+      'Unexpected syntax' => l10n.calcErrorUnexpectedSyntax,
+      'Math error' => l10n.calcErrorMathError,
+      'Invalid expression' => l10n.calcInvalidExpression,
+      'Invalid number' => l10n.calcErrorInvalidNumber,
+      'Cannot divide by zero' => l10n.calcErrorDivisionByZero,
+      'Incomplete expression' => l10n.calcErrorIncompleteExpression,
+      'Missing closing bracket' => l10n.calcErrorMissingBracket,
+      'Undefined' => l10n.calcErrorUndefined,
+      'Invalid domain' => l10n.calcErrorInvalidDomain,
+      'Factorial needs a whole number' => l10n.calcErrorFactorialWholeNumber,
+      'Overflow' => l10n.calcErrorOverflow,
+      _ => error,
+    };
   }
 
   void _appendCalcToken(String token) {
@@ -478,7 +529,12 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
       degreeMode: _degreeMode,
     );
     if (!res.isValid) {
-      setState(() => _calcError = res.error ?? 'Invalid expression');
+      setState(
+        () => _calcError = _localizedCalcError(
+          AppLocalizations.of(context),
+          res.error ?? 'Invalid expression',
+        ),
+      );
       return;
     }
     final formatted = SmartCalculatorEngine.formatNumber(res.value!);
@@ -512,7 +568,10 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
       label: label,
       createdAt: DateTime.now(),
     );
-    final next = [entry, ..._history].take(SmartCalculatorEngine.maxHistoryEntries).toList();
+    final next = [
+      entry,
+      ..._history,
+    ].take(SmartCalculatorEngine.maxHistoryEntries).toList();
     setState(() => _history = next);
     await SmartCalculatorEngine.saveHistory(next);
   }
@@ -520,7 +579,9 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
   void _sendToTransaction(double amount, {String? title}) {
     if (!amount.isFinite || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Calculate a positive amount first.')),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).calcPositiveAmountFirst),
+        ),
       );
       return;
     }
@@ -532,7 +593,9 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Copied ${CurrencyFormatter.format(amount, currency: widget.currency)} to clipboard.',
+            AppLocalizations.of(context).calcCopiedToClipboard(
+              CurrencyFormatter.format(amount, currency: widget.currency),
+            ),
           ),
         ),
       );
@@ -544,23 +607,23 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
     final updated = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Label Calculation'),
+        title: Text(AppLocalizations.of(context).labelCalculationTitle),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Optional label (e.g., Hostel rent)',
+          decoration: InputDecoration(
+            labelText: AppLocalizations.of(context).optionalLabelHint,
             border: OutlineInputBorder(),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(AppLocalizations.of(context).cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-            child: const Text('Save'),
+            child: Text(AppLocalizations.of(context).save),
           ),
         ],
       ),
@@ -578,13 +641,15 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
   Widget build(BuildContext context) {
     final palette = _palette(context);
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final modeOptions = _localizedModeOptions(l10n);
 
     return Scaffold(
       backgroundColor: palette.background,
       appBar: AppBar(
         backgroundColor: palette.background,
         elevation: 0,
-        title: const Text('Smart Calculator'),
+        title: Text(AppLocalizations.of(context).smartCalculatorLabel),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(62),
           child: Padding(
@@ -596,7 +661,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                 initialValue: _tabController.index,
                 isExpanded: true,
                 decoration: InputDecoration(
-                  labelText: 'Calculator mode',
+                  labelText: AppLocalizations.of(context).calculatorModeTooltip,
                   isDense: true,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
@@ -612,20 +677,20 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                   ),
                 ),
                 items: [
-                  for (var i = 0; i < _modeOptions.length; i++)
+                  for (var i = 0; i < modeOptions.length; i++)
                     DropdownMenuItem<int>(
                       value: i,
                       child: Row(
                         children: [
                           Icon(
-                            _modeOptions[i].icon,
+                            modeOptions[i].icon,
                             size: 18,
                             color: palette.accent,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              _modeOptions[i].label,
+                              modeOptions[i].label,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -660,7 +725,11 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
               _buildSplitTab(context, palette),
               _buildUnitsTab(context, palette),
               _buildHistoryTab(context, palette),
-              _buildEmiTab(context, palette, titleOverride: 'Loan Calculator'),
+              _buildEmiTab(
+                context,
+                palette,
+                titleOverride: l10n.loanCalculatorLabel,
+              ),
             ],
           ),
         ),
@@ -704,7 +773,10 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                       children: [
                         ChoiceChip(
                           label: Text(
-                            _scientificMode ? 'Scientific' : 'Basic',
+                            _scientificMode
+                                ? AppLocalizations.of(context)
+                                      .calcScientificMode
+                                : AppLocalizations.of(context).calcBasicMode,
                           ),
                           selected: _scientificMode,
                           onSelected: (v) =>
@@ -766,7 +838,9 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                         ? () => _sendToTransaction(activeResult.value!)
                         : null,
                     icon: const Icon(Icons.add_circle_outline, size: 18),
-                    label: const Text('Use in Transaction'),
+                    label: Text(
+                      AppLocalizations.of(context).useInTransactionLabel,
+                    ),
                     style: FilledButton.styleFrom(
                       backgroundColor: palette.accent,
                       foregroundColor: Colors.white,
@@ -823,7 +897,11 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
           ),
           if (_scientificMode) ...[
             const SizedBox(height: 8),
-            _buildKeyRow(['sin(', 'cos(', 'tan(', 'log(', 'ln('], palette, isSci: true),
+            _buildKeyRow(
+              ['sin(', 'cos(', 'tan(', 'log(', 'ln('],
+              palette,
+              isSci: true,
+            ),
             const SizedBox(height: 8),
             _buildKeyRow(['√(', '^', 'π', 'e', '!'], palette, isSci: true),
             const SizedBox(height: 8),
@@ -984,7 +1062,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                   children: [
                     Expanded(
                       child: Text(
-                        'Live Currency Exchanger',
+                        AppLocalizations.of(context).liveCurrencyExchanger,
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -993,7 +1071,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Refresh rates',
+                      tooltip: AppLocalizations.of(context).refreshRatesTooltip,
                       onPressed: _fxLoading ? null : _refreshFxRates,
                       icon: _fxLoading
                           ? const SizedBox(
@@ -1012,7 +1090,8 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                     decimal: true,
                   ),
                   decoration: InputDecoration(
-                    labelText: 'Amount ($_fxFrom)',
+                    labelText: AppLocalizations.of(context)
+                        .calcAmountCurrency(_fxFrom),
                     border: const OutlineInputBorder(),
                   ),
                   onChanged: (_) => setState(() {}),
@@ -1026,8 +1105,8 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                       initialValue: availableCodes.contains(_fxFrom)
                           ? _fxFrom
                           : availableCodes.first,
-                      decoration: const InputDecoration(
-                        labelText: 'From',
+                      decoration: InputDecoration(
+                        labelText: AppLocalizations.of(context).fromLabel,
                         border: OutlineInputBorder(),
                         contentPadding: EdgeInsets.symmetric(
                           horizontal: 12,
@@ -1068,7 +1147,8 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                       },
                     );
                     final swapBtn = IconButton.filledTonal(
-                      tooltip: 'Swap currencies',
+                      tooltip: AppLocalizations.of(context)
+                          .swapCurrenciesTooltip,
                       constraints: const BoxConstraints(
                         minWidth: 42,
                         minHeight: 42,
@@ -1094,8 +1174,8 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                       initialValue: availableCodes.contains(_fxTo)
                           ? _fxTo
                           : availableCodes.first,
-                      decoration: const InputDecoration(
-                        labelText: 'To',
+                      decoration: InputDecoration(
+                        labelText: AppLocalizations.of(context).toLabel,
                         border: OutlineInputBorder(),
                         contentPadding: EdgeInsets.symmetric(
                           horizontal: 12,
@@ -1161,7 +1241,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                 const SizedBox(height: 16),
                 Text(
                   converted == null
-                      ? 'Rates unavailable (check internet or cached base).'
+                      ? AppLocalizations.of(context).calcRatesUnavailable
                       : '${converted.toStringAsFixed(2)} $_fxTo',
                   style: TextStyle(
                     fontSize: 28,
@@ -1177,7 +1257,11 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
-                        '1 $_fxFrom = ${rate.toStringAsFixed(4)} $_fxTo',
+                        AppLocalizations.of(context).calcExchangeRate(
+                          _fxFrom,
+                          rate.toStringAsFixed(4),
+                          _fxTo,
+                        ),
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -1191,15 +1275,20 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: (delta.isUp
-                                    ? const Color(0xFF10B981)
-                                    : const Color(0xFFDC2626))
-                                .withValues(alpha: 0.14),
+                            color:
+                                (delta.isUp
+                                        ? const Color(0xFF10B981)
+                                        : const Color(0xFFDC2626))
+                                    .withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
-                            '${delta.isUp ? '+' : ''}${delta.percentChange.toStringAsFixed(2)}% '
-                            '(${delta.isUp ? '+' : ''}${delta.absoluteChange.toStringAsFixed(2)} ${_fxTo == 'INR' ? '₹' : _fxTo}) · ${_fxSelectedDays}D',
+                            AppLocalizations.of(context).calcCurrencyRateDelta(
+                              '${delta.isUp ? '+' : ''}${delta.percentChange.toStringAsFixed(2)}',
+                              '${delta.isUp ? '+' : ''}${delta.absoluteChange.toStringAsFixed(2)}',
+                              _fxTo == 'INR' ? '₹' : _fxTo,
+                              _fxSelectedDays,
+                            ),
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
@@ -1231,8 +1320,12 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                 const SizedBox(height: 10),
                 if (_fxSnapshot != null)
                   Text(
-                    'Last updated: ${_fxSnapshot!.rateDate} · '
-                    '${_fxSnapshot!.isFromCache ? 'Offline cache' : 'Live via Frankfurter'}',
+                    AppLocalizations.of(context).calcLastUpdated(
+                      _fxSnapshot!.rateDate,
+                      _fxSnapshot!.isFromCache
+                          ? AppLocalizations.of(context).calcOfflineCache
+                          : AppLocalizations.of(context).calcLiveViaFrankfurter,
+                    ),
                     style: TextStyle(
                       fontSize: 11.5,
                       color: theme.colorScheme.onSurfaceVariant,
@@ -1243,11 +1336,14 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                   onPressed: converted != null && converted > 0
                       ? () => _sendToTransaction(
                           converted,
-                          title: 'Converted $amount $_fxFrom',
+                          title: AppLocalizations.of(context)
+                              .calcConvertedTitle('$amount', _fxFrom),
                         )
                       : null,
                   icon: const Icon(Icons.add_circle_outline, size: 18),
-                  label: const Text('Use in Transaction'),
+                  label: Text(
+                    AppLocalizations.of(context).useInTransactionLabel,
+                  ),
                   style: FilledButton.styleFrom(
                     backgroundColor: palette.accent,
                     foregroundColor: Colors.white,
@@ -1259,7 +1355,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
           ),
           const SizedBox(height: 12),
           Text(
-            'Favorite Currencies',
+            AppLocalizations.of(context).favoriteCurrenciesLabel,
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
@@ -1293,8 +1389,9 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
   Widget _buildEmiTab(
     BuildContext context,
     ThemePalette palette, {
-    String titleOverride = 'EMI / Loan Calculator',
+    String? titleOverride,
   }) {
+    final l10n = AppLocalizations.of(context);
     final principal = double.tryParse(_emiPrincipalCtrl.text.trim()) ?? 0;
     final rate = double.tryParse(_emiRateCtrl.text.trim()) ?? 0;
     final tenure = int.tryParse(_emiTenureCtrl.text.trim()) ?? 0;
@@ -1305,25 +1402,25 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
       unit: _emiTenureUnit,
     );
     final installmentLabel = switch (_emiTenureUnit) {
-      TimeUnit.days => 'Daily Payment',
-      TimeUnit.weeks => 'Weekly Payment',
-      TimeUnit.months => 'Monthly EMI',
-      TimeUnit.years => 'Yearly Payment',
+      TimeUnit.days => l10n.calcDailyPayment,
+      TimeUnit.weeks => l10n.calcWeeklyPayment,
+      TimeUnit.months => l10n.calcMonthlyEmi,
+      TimeUnit.years => l10n.calcYearlyPayment,
     };
 
     return _financeCard(
       palette: palette,
-      title: titleOverride,
+      title: titleOverride ?? l10n.calcEmiLoanCalculator,
       inputs: [
-        _numField(_emiPrincipalCtrl, 'Loan Principal (${widget.currency})'),
-        _numField(_emiRateCtrl, 'Annual Interest Rate (%)'),
+        _numField(_emiPrincipalCtrl, l10n.calcLoanPrincipal(widget.currency)),
+        _numField(_emiRateCtrl, l10n.calcAnnualInterestRate),
         Row(
           children: [
             Expanded(
               flex: 3,
               child: _numField(
                 _emiTenureCtrl,
-                'Tenure (${_emiTenureUnit.label})',
+                l10n.calcTenure(_localizedTimeUnitLabel(l10n, _emiTenureUnit)),
                 decimal: false,
               ),
             ),
@@ -1332,7 +1429,8 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
               flex: 2,
               child: TimeUnitDropdown(
                 value: _emiTenureUnit,
-                labelText: 'Unit',
+                labelText: l10n.unitLabel,
+                unitLabelBuilder: (unit) => _localizedTimeUnitLabel(l10n, unit),
                 onChanged: (next) {
                   if (next == _emiTenureUnit) return;
                   final current =
@@ -1354,18 +1452,34 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
         ),
       ],
       metrics: [
-        (installmentLabel, CurrencyFormatter.format(res.monthlyEmi, currency: widget.currency)),
-        ('Total Interest', CurrencyFormatter.format(res.totalInterest, currency: widget.currency)),
-        ('Total Payment', CurrencyFormatter.format(res.totalPayment, currency: widget.currency)),
+        (
+          installmentLabel,
+          CurrencyFormatter.format(res.monthlyEmi, currency: widget.currency),
+        ),
+        (
+          l10n.calcTotalInterest,
+          CurrencyFormatter.format(
+            res.totalInterest,
+            currency: widget.currency,
+          ),
+        ),
+        (
+          l10n.calcTotalPayment,
+          CurrencyFormatter.format(res.totalPayment, currency: widget.currency),
+        ),
       ],
-      actionLabel: 'Use $installmentLabel in Transaction',
+      actionLabel: l10n.calcUseInTransaction(installmentLabel),
       onAction: res.monthlyEmi > 0
-          ? () => _sendToTransaction(res.monthlyEmi, title: 'Loan $installmentLabel')
+          ? () => _sendToTransaction(
+              res.monthlyEmi,
+              title: l10n.calcLoanTitle(installmentLabel),
+            )
           : null,
     );
   }
 
   Widget _buildSipTab(BuildContext context, ThemePalette palette) {
+    final l10n = AppLocalizations.of(context);
     final monthly = double.tryParse(_sipMonthlyCtrl.text.trim()) ?? 0;
     final ret = double.tryParse(_sipReturnCtrl.text.trim()) ?? 0;
     final duration = int.tryParse(_sipYearsCtrl.text.trim()) ?? 0;
@@ -1378,17 +1492,19 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
 
     return _financeCard(
       palette: palette,
-      title: 'SIP / Compound Calculator',
+      title: l10n.calcSipCompoundCalculator,
       inputs: [
-        _numField(_sipMonthlyCtrl, 'Monthly Investment (${widget.currency})'),
-        _numField(_sipReturnCtrl, 'Expected Annual Return (%)'),
+        _numField(_sipMonthlyCtrl, l10n.calcMonthlyInvestment(widget.currency)),
+        _numField(_sipReturnCtrl, l10n.calcExpectedAnnualReturn),
         Row(
           children: [
             Expanded(
               flex: 3,
               child: _numField(
                 _sipYearsCtrl,
-                'Time Period (${_sipDurationUnit.label})',
+                l10n.calcTimePeriod(
+                  _localizedTimeUnitLabel(l10n, _sipDurationUnit),
+                ),
                 decimal: false,
               ),
             ),
@@ -1397,7 +1513,8 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
               flex: 2,
               child: TimeUnitDropdown(
                 value: _sipDurationUnit,
-                labelText: 'Unit',
+                labelText: l10n.unitLabel,
+                unitLabelBuilder: (unit) => _localizedTimeUnitLabel(l10n, unit),
                 onChanged: (next) {
                   if (next == _sipDurationUnit) return;
                   final current =
@@ -1419,18 +1536,37 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
         ),
       ],
       metrics: [
-        ('Total Invested', CurrencyFormatter.format(res.totalInvested, currency: widget.currency)),
-        ('Est. Returns', CurrencyFormatter.format(res.estimatedReturns, currency: widget.currency)),
-        ('Estimated Value', CurrencyFormatter.format(res.estimatedValue, currency: widget.currency)),
+        (
+          l10n.calcTotalInvested,
+          CurrencyFormatter.format(
+            res.totalInvested,
+            currency: widget.currency,
+          ),
+        ),
+        (
+          l10n.calcEstimatedReturns,
+          CurrencyFormatter.format(
+            res.estimatedReturns,
+            currency: widget.currency,
+          ),
+        ),
+        (
+          l10n.calcEstimatedValue,
+          CurrencyFormatter.format(
+            res.estimatedValue,
+            currency: widget.currency,
+          ),
+        ),
       ],
-      actionLabel: 'Use Monthly SIP in Transaction',
+      actionLabel: l10n.calcUseMonthlySipInTransaction,
       onAction: monthly > 0
-          ? () => _sendToTransaction(monthly, title: 'Monthly SIP')
+          ? () => _sendToTransaction(monthly, title: l10n.calcMonthlySipTitle)
           : null,
     );
   }
 
   Widget _buildGstTab(BuildContext context, ThemePalette palette) {
+    final l10n = AppLocalizations.of(context);
     final amount = double.tryParse(_gstAmountCtrl.text.trim()) ?? 0;
     final d1 = double.tryParse(_gstDisc1Ctrl.text.trim()) ?? 0;
     final d2 = double.tryParse(_gstDisc2Ctrl.text.trim()) ?? 0;
@@ -1445,7 +1581,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
 
     return _financeCard(
       palette: palette,
-      title: 'GST & Stacked Discount',
+      title: l10n.calcGstStackedDiscount,
       extraTop: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1454,12 +1590,12 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
             runSpacing: 6,
             children: [
               ChoiceChip(
-                label: const Text('Add GST'),
+                label: Text(AppLocalizations.of(context).addGstLabel),
                 selected: _gstExclusive,
                 onSelected: (_) => setState(() => _gstExclusive = true),
               ),
               ChoiceChip(
-                label: const Text('Remove GST'),
+                label: Text(AppLocalizations.of(context).removeGstLabel),
                 selected: !_gstExclusive,
                 onSelected: (_) => setState(() => _gstExclusive = false),
               ),
@@ -1488,9 +1624,9 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
             key: const ValueKey('gst_custom_rate_field'),
             controller: _gstCustomRateCtrl,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-              labelText: 'Custom GST %',
-              hintText: 'e.g., 0.25, 2.5, 3, 7.5',
+            decoration: InputDecoration(
+              labelText: AppLocalizations.of(context).customGstPercent,
+              hintText: l10n.calcGstRateExamples,
               suffixText: '%',
               border: OutlineInputBorder(),
             ),
@@ -1506,23 +1642,48 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
         ],
       ),
       inputs: [
-        _numField(_gstAmountCtrl, 'Amount (${widget.currency})'),
-        _numField(_gstDisc1Ctrl, 'Discount 1 (%)'),
-        _numField(_gstDisc2Ctrl, 'Discount 2 (%)'),
+        _numField(_gstAmountCtrl, l10n.calcAmountCurrency(widget.currency)),
+        _numField(_gstDisc1Ctrl, l10n.calcDiscountNumber(1)),
+        _numField(_gstDisc2Ctrl, l10n.calcDiscountNumber(2)),
       ],
       metrics: [
-        ('Taxable Value', CurrencyFormatter.format(res.taxableAmount, currency: widget.currency, decimals: 2)),
-        ('GST ($gstRateLabel%)', CurrencyFormatter.format(res.gstAmount, currency: widget.currency, decimals: 2)),
-        ('Final Total', CurrencyFormatter.format(res.totalAmount, currency: widget.currency, decimals: 2)),
+        (
+          l10n.calcTaxableValue,
+          CurrencyFormatter.format(
+            res.taxableAmount,
+            currency: widget.currency,
+            decimals: 2,
+          ),
+        ),
+        (
+          l10n.calcGstAtRate(gstRateLabel),
+          CurrencyFormatter.format(
+            res.gstAmount,
+            currency: widget.currency,
+            decimals: 2,
+          ),
+        ),
+        (
+          l10n.calcFinalTotal,
+          CurrencyFormatter.format(
+            res.totalAmount,
+            currency: widget.currency,
+            decimals: 2,
+          ),
+        ),
       ],
-      actionLabel: 'Use Total in Transaction',
+      actionLabel: l10n.calcUseTotalInTransaction,
       onAction: res.totalAmount > 0
-          ? () => _sendToTransaction(res.totalAmount, title: 'Purchase (incl. GST)')
+          ? () => _sendToTransaction(
+              res.totalAmount,
+              title: l10n.calcPurchaseIncludingGst,
+            )
           : null,
     );
   }
 
   Widget _buildSplitTab(BuildContext context, ThemePalette palette) {
+    final l10n = AppLocalizations.of(context);
     final total = double.tryParse(_splitTotalCtrl.text.trim()) ?? 0;
     final res = SmartCalculatorEngine.calculateSplitBill(
       totalAmount: total,
@@ -1532,13 +1693,16 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
 
     return _financeCard(
       palette: palette,
-      title: 'Split Bill & Tip',
+      title: l10n.calcSplitBillTip,
       extraTop: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Text('People: ', style: TextStyle(fontWeight: FontWeight.w700)),
+              Text(
+                l10n.calcPeopleLabel,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
               IconButton(
                 onPressed: _splitPeople > 1
                     ? () => setState(() => _splitPeople--)
@@ -1547,7 +1711,10 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
               ),
               Text(
                 '$_splitPeople',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               IconButton(
                 onPressed: () => setState(() => _splitPeople++),
@@ -1561,7 +1728,11 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
             children: [
               for (final tip in const [0.0, 5.0, 10.0, 15.0])
                 ChoiceChip(
-                  label: Text(tip == 0 ? 'No tip' : '+${tip.toInt()}% tip'),
+                  label: Text(
+                    tip == 0
+                        ? l10n.calcNoTip
+                        : l10n.calcTipPercent(tip.toInt()),
+                  ),
                   selected: _splitTipPercent == tip,
                   onSelected: (_) => setState(() => _splitTipPercent = tip),
                 ),
@@ -1569,20 +1740,33 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
           ),
         ],
       ),
-      inputs: [_numField(_splitTotalCtrl, 'Total Bill (${widget.currency})')],
+      inputs: [_numField(_splitTotalCtrl, l10n.calcTotalBill(widget.currency))],
       metrics: [
-        ('Tip Amount', CurrencyFormatter.format(res.tipAmount, currency: widget.currency)),
-        ('Grand Total', CurrencyFormatter.format(res.grandTotal, currency: widget.currency)),
-        ('Per Person', CurrencyFormatter.format(res.perPerson, currency: widget.currency)),
+        (
+          l10n.calcTipAmount,
+          CurrencyFormatter.format(res.tipAmount, currency: widget.currency),
+        ),
+        (
+          l10n.calcGrandTotal,
+          CurrencyFormatter.format(res.grandTotal, currency: widget.currency),
+        ),
+        (
+          l10n.calcPerPerson,
+          CurrencyFormatter.format(res.perPerson, currency: widget.currency),
+        ),
       ],
-      actionLabel: 'Add my share',
+      actionLabel: l10n.calcAddMyShare,
       onAction: res.perPerson > 0
-          ? () => _sendToTransaction(res.perPerson, title: 'Split bill share')
+          ? () => _sendToTransaction(
+              res.perPerson,
+              title: l10n.calcSplitBillShareTitle,
+            )
           : null,
     );
   }
 
   Widget _buildUnitsTab(BuildContext context, ThemePalette palette) {
+    final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final units = SmartCalculatorEngine.unitsByCategory[_unitCategory]!;
     final val = double.tryParse(_unitValueCtrl.text.trim()) ?? 0;
@@ -1608,7 +1792,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Unit Converter',
+              l10n.unitConverterLabel,
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
@@ -1620,7 +1804,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
               spacing: 6,
               runSpacing: 6,
               children: UnitCategory.values.map((cat) {
-                final label = cat.name[0].toUpperCase() + cat.name.substring(1);
+                final label = _localizedUnitCategoryLabel(l10n, cat);
                 return ChoiceChip(
                   label: Text(label),
                   selected: _unitCategory == cat,
@@ -1639,7 +1823,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
               }).toList(),
             ),
             const SizedBox(height: 12),
-            _numField(_unitValueCtrl, 'Value'),
+            _numField(_unitValueCtrl, l10n.calcValueLabel),
             const SizedBox(height: 12),
             Row(
               children: [
@@ -1647,8 +1831,8 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                   child: DropdownButtonFormField<String>(
                     isExpanded: true,
                     initialValue: _unitFrom,
-                    decoration: const InputDecoration(
-                      labelText: 'From',
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context).fromLabel,
                       border: OutlineInputBorder(),
                     ),
                     items: units
@@ -1656,7 +1840,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                           (u) => DropdownMenuItem(
                             value: u.symbol,
                             child: Text(
-                              '${u.symbol} (${u.name})',
+                              '${u.symbol} (${_localizedUnitName(l10n, u.symbol)})',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -1673,8 +1857,8 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                   child: DropdownButtonFormField<String>(
                     isExpanded: true,
                     initialValue: _unitTo,
-                    decoration: const InputDecoration(
-                      labelText: 'To',
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context).toLabel,
                       border: OutlineInputBorder(),
                     ),
                     items: units
@@ -1682,7 +1866,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                           (u) => DropdownMenuItem(
                             value: u.symbol,
                             child: Text(
-                              '${u.symbol} (${u.name})',
+                              '${u.symbol} (${_localizedUnitName(l10n, u.symbol)})',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -1711,14 +1895,72 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
     );
   }
 
+  String _localizedTimeUnitLabel(AppLocalizations l10n, TimeUnit unit) =>
+      switch (unit) {
+        TimeUnit.days => l10n.durationDays,
+        TimeUnit.weeks => l10n.durationWeeks,
+        TimeUnit.months => l10n.durationMonths,
+        TimeUnit.years => l10n.durationYears,
+      };
+
+  String _localizedUnitCategoryLabel(
+    AppLocalizations l10n,
+    UnitCategory category,
+  ) => switch (category) {
+    UnitCategory.length => l10n.calcUnitCategoryLength,
+    UnitCategory.weight => l10n.calcUnitCategoryWeight,
+    UnitCategory.area => l10n.calcUnitCategoryArea,
+    UnitCategory.data => l10n.calcUnitCategoryData,
+    UnitCategory.time => l10n.calcUnitCategoryTime,
+    UnitCategory.temperature => l10n.calcUnitCategoryTemperature,
+  };
+
+  String _localizedUnitName(AppLocalizations l10n, String symbol) =>
+      switch (symbol) {
+        'mm' => l10n.calcUnitMillimeter,
+        'cm' => l10n.calcUnitCentimeter,
+        'm' => l10n.calcUnitMeter,
+        'km' => l10n.calcUnitKilometer,
+        'in' => l10n.calcUnitInch,
+        'ft' => l10n.calcUnitFoot,
+        'yd' => l10n.calcUnitYard,
+        'mi' => l10n.calcUnitMile,
+        'mg' => l10n.calcUnitMilligram,
+        'g' => l10n.calcUnitGram,
+        'kg' => l10n.calcUnitKilogram,
+        't' => l10n.calcUnitMetricTon,
+        'oz' => l10n.calcUnitOunce,
+        'lb' => l10n.calcUnitPound,
+        'sq m' => l10n.calcUnitSquareMeter,
+        'sq ft' => l10n.calcUnitSquareFoot,
+        'sq km' => l10n.calcUnitSquareKm,
+        'acre' => l10n.calcUnitAcre,
+        'ha' => l10n.calcUnitHectare,
+        'B' => l10n.calcUnitByte,
+        'KB' => l10n.calcUnitKilobyte,
+        'MB' => l10n.calcUnitMegabyte,
+        'GB' => l10n.calcUnitGigabyte,
+        'TB' => l10n.calcUnitTerabyte,
+        's' => l10n.calcUnitSecond,
+        'min' => l10n.calcUnitMinute,
+        'hr' => l10n.calcUnitHour,
+        'day' => l10n.durationDays,
+        'wk' => l10n.durationWeeks,
+        '°C' => l10n.calcUnitCelsius,
+        '°F' => l10n.calcUnitFahrenheit,
+        'K' => l10n.calcUnitKelvin,
+        _ => symbol,
+      };
+
   Widget _buildHistoryTab(BuildContext context, ThemePalette palette) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
     if (_history.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            'Your saved calculations will appear here. Press = in the Calculator tab to save entries with optional labels.',
+            l10n.calcHistoryEmptyState,
             textAlign: TextAlign.center,
             style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
           ),
@@ -1733,7 +1975,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
           child: Row(
             children: [
               Text(
-                'Smart History Tape (${_history.length})',
+                l10n.calcHistoryTapeCount(_history.length),
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               const Spacer(),
@@ -1743,7 +1985,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                   await SmartCalculatorEngine.saveHistory([]);
                 },
                 icon: const Icon(Icons.delete_sweep_outlined, size: 18),
-                label: const Text('Clear'),
+                label: Text(AppLocalizations.of(context).clearLabel),
               ),
             ],
           ),
@@ -1787,7 +2029,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                     ),
                   ),
                   trailing: IconButton(
-                    tooltip: 'Add or edit label',
+                    tooltip: AppLocalizations.of(context).addOrEditLabelTooltip,
                     icon: const Icon(Icons.label_outline, size: 20),
                     onPressed: () => _editHistoryLabel(item),
                   ),
@@ -1851,10 +2093,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                 color: palette.accent,
               ),
             ),
-            if (extraTop != null) ...[
-              const SizedBox(height: 10),
-              extraTop,
-            ],
+            if (extraTop != null) ...[const SizedBox(height: 10), extraTop],
             const SizedBox(height: 12),
             ...inputs,
             const SizedBox(height: 6),

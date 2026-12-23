@@ -3,6 +3,7 @@ import 'package:mymoney/features/suggestions/models/asset_education_profile.dart
 import 'package:mymoney/features/suggestions/models/finance_personalized_suggestion.dart';
 import 'package:mymoney/features/suggestions/models/finance_suggestion_snapshot.dart';
 import 'package:mymoney/features/suggestions/widgets/smart_allocation_planner_card.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/app_animations.dart';
@@ -56,6 +57,8 @@ class SuggestionsScreen extends StatefulWidget {
 }
 
 class _SuggestionsScreenState extends State<SuggestionsScreen> {
+  AppLocalizations get _l10n => AppLocalizations.of(context);
+
   _SuggestionSection _section = _SuggestionSection.save;
   InvestmentHistoricalPriceService? _historicalPriceService;
   late Future<List<HistoricalMarketTrend>> _historicalTrends;
@@ -155,28 +158,25 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       if (mounted) setState(() {});
       final trends = await refreshedTrends;
       if (!mounted) return;
+      final l10n = _l10n;
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(
           content: Text(
             trends.isEmpty
-                ? 'No historical prices are available yet. Check your connection; saved records remain unchanged.'
-                : 'Historical prices checked. Showing ${trends.length} saved series.',
+                ? l10n.suggestionsHistoricalPricesUnavailable
+                : l10n.suggestionsHistoricalPricesChecked(trends.length),
           ),
         ),
       );
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _historicalLoadMessage = 'Could not refresh market history. Check your connection; saved records remain unchanged.';
+        _historicalLoadMessage = _l10n.suggestionsHistoryReadErrorBody;
         _historicalTrends = Future.value(const []);
       });
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Could not refresh historical prices. Please try again.',
-          ),
-        ),
-      );
+      ScaffoldMessenger.maybeOf(
+        context,
+      )?.showSnackBar(SnackBar(content: Text(_l10n.suggestionsRefreshError)));
     } finally {
       if (mounted) setState(() => _refreshingHistoricalTrends = false);
     }
@@ -220,7 +220,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Suggestions',
+                _l10n.suggestionsScreenTitle,
                 style: theme.textTheme.headlineSmall?.copyWith(
                   color: widget.palette.accent,
                   fontWeight: FontWeight.w800,
@@ -228,7 +228,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Ideas grounded in the records saved in this account.',
+                _l10n.suggestionsIntro,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -236,16 +236,16 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
               const SizedBox(height: 18),
               SegmentedButton<_SuggestionSection>(
                 showSelectedIcon: false,
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: _SuggestionSection.save,
                     icon: Icon(Icons.savings_outlined),
-                    label: Text('Save More'),
+                    label: Text(_l10n.suggestionsSaveMore),
                   ),
                   ButtonSegment(
                     value: _SuggestionSection.grow,
                     icon: Icon(Icons.trending_up_rounded),
-                    label: Text('Grow Money'),
+                    label: Text(_l10n.suggestionsGrowMoney),
                   ),
                 ],
                 selected: {_section},
@@ -289,7 +289,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
               TextButton.icon(
                 onPressed: widget.onOpenTerms,
                 icon: const Icon(Icons.policy_outlined),
-                label: const Text('Read Terms & Risk Disclosure'),
+                label: Text(_l10n.suggestionsReadTermsAndRiskDisclosure),
               ),
             ],
           ),
@@ -300,9 +300,11 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
 
   Widget _buildPersonalizedSuggestions() {
     final theme = Theme.of(context);
+    final l10n = _l10n;
     final suggestions = FinancePersonalizedSuggestion.generate(
       widget.snapshot,
       ageYears: widget.ageYears,
+      l10n: l10n,
     );
     return Card(
       color: widget.palette.accent.withValues(alpha: 0.08),
@@ -322,7 +324,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'For You (Based on Your Data)',
+                    l10n.suggestionsForYou,
                     style: theme.textTheme.titleMedium?.copyWith(
                       color: widget.palette.accent,
                       fontWeight: FontWeight.w800,
@@ -357,7 +359,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
             ],
             const SizedBox(height: 12),
             Text(
-              'Educational insights based on your logged data — not licensed financial advice.',
+              l10n.suggestionsEducationOnly,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
                 fontStyle: FontStyle.italic,
@@ -370,6 +372,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
   }
 
   Widget _saveSection({required Key key}) {
+    final l10n = _l10n;
     final snapshot = widget.snapshot;
     final savingsRate = snapshot.savingsRatePercent;
     final topCategories = snapshot.topCategories;
@@ -387,20 +390,24 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       children: [
         _metricCard(
           icon: Icons.insights_rounded,
-          title: 'This month, so far',
-          body:
-              'Tracked income ${money(snapshot.monthlyIncome)} · tracked spending ${money(snapshot.monthlyExpense)}.',
+          title: l10n.suggestionsMonthSoFar,
+          body: l10n.suggestionsMonthSummary(
+            money(snapshot.monthlyIncome),
+            money(snapshot.monthlyExpense),
+          ),
           supportingContent: _savingsRateIndicator(savingsRate),
           footnote: savingsRate == null
-              ? 'Add income records to calculate a personal savings rate.'
-              : 'Recorded savings rate: ${savingsRate.toStringAsFixed(1)}% (income less recorded spending).',
+              ? l10n.suggestionsAddIncomeForRate
+              : l10n.suggestionsRecordedSavingsRate(
+                  savingsRate.toStringAsFixed(1),
+                ),
         ),
         const SizedBox(height: 10),
         if (topCategories.isEmpty)
           _metricCard(
             icon: Icons.category_outlined,
-            title: 'Category insights will appear here',
-            body: 'Add a few non-emergency expense records this month to get category-specific ideas.',
+            title: l10n.suggestionsNoCategoryTitle,
+            body: l10n.suggestionsNoCategoryBody,
           )
         else
           ...topCategories.asMap().entries.map((entry) {
@@ -412,16 +419,19 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
               padding: const EdgeInsets.only(bottom: 10),
               child: _metricCard(
                 icon: Icons.tune_rounded,
-                title: 'Review ${item.key}',
-                body:
-                    'Recorded ${money(item.value)} this month. If it suits you, a $_cutbackPercent% cut would be about ${money(illustrativeCut)}—a simple estimate, not a promised saving.',
+                title: l10n.suggestionsReviewCategoryTitle(item.key),
+                body: l10n.suggestionsCategoryCut(
+                  money(item.value),
+                  _cutbackPercent,
+                  money(illustrativeCut),
+                ),
                 categoryBadge: true,
                 supportingContent: Wrap(
                   spacing: 7,
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const Text('What-if:'),
+                    Text(l10n.suggestionsWhatIf),
                     for (final percent in [5, 10, 15, 20])
                       ChoiceChip(
                         label: Text('$percent%'),
@@ -443,17 +453,19 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                             : Icons.check_circle_outline_rounded,
                       ),
                       label: Text(
-                        _completedTips.contains(tipId) ? 'Done' : 'Mark done',
+                        _completedTips.contains(tipId)
+                            ? l10n.done
+                            : l10n.suggestionsMarkDone,
                       ),
                     ),
                     TextButton.icon(
                       onPressed: () => _dismissTip(tipId),
                       icon: const Icon(Icons.close_rounded),
-                      label: const Text('Dismiss'),
+                      label: Text(l10n.suggestionsDismiss),
                     ),
                   ],
                 ),
-                actionLabel: 'Review category',
+                actionLabel: l10n.suggestionsReviewCategoryAction,
                 onAction: () => widget.onOpenCategory(item.key),
               ),
             );
@@ -462,57 +474,67 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
         _metricCard(
           icon: Icons.account_balance_wallet_outlined,
           title: snapshot.budget == null
-              ? 'Set a safe-to-spend limit'
-              : 'Budget buffer',
+              ? l10n.suggestionsSetSafeLimitTitle
+              : l10n.suggestionsBudgetBufferTitle,
           body: snapshot.budget == null
-              ? 'Create a budget to compare this month’s spending with a limit you choose.'
-              : '${snapshot.budget!.name} has ${money(snapshot.budget!.remaining)} remaining of ${money(snapshot.budget!.amount)}. Review the planner before discretionary spending.',
+              ? l10n.suggestionsCreateBudgetBody
+              : l10n.suggestionsBudgetRemainingBody(
+                  snapshot.budget!.name,
+                  money(snapshot.budget!.remaining),
+                  money(snapshot.budget!.amount),
+                ),
           supportingContent: snapshot.budget == null
               ? null
               : _budgetProgress(
                   spent: snapshot.budget!.spent,
                   amount: snapshot.budget!.amount,
                 ),
-          actionLabel: 'Open Budget Planner',
+          actionLabel: l10n.suggestionsOpenBudget,
           onAction: widget.onOpenBudget,
         ),
         const SizedBox(height: 10),
         _metricCard(
           icon: Icons.local_fire_department_outlined,
-          title: 'Build a mindful-spending habit',
+          title: l10n.suggestionsMindfulHabitTitle,
           body: snapshot.loggedSpendingDays == 0
-              ? 'No regular expenses are recorded for this month yet. Log purchases as they happen, then choose a low-spend day to work toward.'
-              : 'You recorded regular expenses on ${snapshot.loggedSpendingDays} day(s) this month. Try planning one lower-spend day and log purchases as they happen.',
-          footnote: 'This counts recorded spending days only; a day without an entry is not proof that no spending occurred.',
-          actionLabel: 'Review transactions',
+              ? l10n.suggestionsNoRegularExpenses
+              : l10n.suggestionsSpendingDays(snapshot.loggedSpendingDays),
+          footnote: l10n.suggestionsSpendingDaysFootnote,
+          actionLabel: l10n.suggestionsReviewTransactions,
           onAction: widget.onOpenTransactions,
         ),
         const SizedBox(height: 10),
         _metricCard(
           icon: Icons.event_repeat_rounded,
-          title: 'Upcoming recurring debits',
+          title: l10n.suggestionsUpcomingDebitsTitle,
           body: upcoming.isEmpty
-              ? 'No active autopay debit is recorded for the next 30 days. Confirm that your recurring bills are up to date.'
-              : '${upcoming.length} active debit(s) are due in 30 days, totalling ${money(upcomingTotal)} based on your saved mandates.',
-          actionLabel: 'Review Autopay',
+              ? l10n.suggestionsNoUpcomingDebits
+              : l10n.suggestionsUpcomingDebitCount(
+                  upcoming.length,
+                  money(upcomingTotal),
+                ),
+          actionLabel: l10n.suggestionsReviewAutopay,
           onAction: widget.onOpenAutopay,
         ),
         const SizedBox(height: 10),
         _metricCard(
           icon: Icons.shield_outlined,
-          title: 'Emergency buffer reference',
-          body:
-              'Three times this month’s tracked spending is ${money(snapshot.emergencyBufferReference)}. Treat this as a planning reference—not a personalized target—and adjust it for your needs.',
+          title: l10n.suggestionsEmergencyBufferTitle,
+          body: l10n.suggestionsEmergencyBufferBody(
+            money(snapshot.emergencyBufferReference),
+          ),
           footnote: snapshot.remainingBalance > 0
-              ? 'Current ledger balance: ${money(snapshot.remainingBalance)}. It may already be needed for bills or obligations.'
-              : 'Add or review account balances to see the current ledger balance.',
+              ? l10n.suggestionsCurrentLedgerBalance(
+                  money(snapshot.remainingBalance),
+                )
+              : l10n.suggestionsAddBalances,
           supportingContent: snapshot.emergencyBufferReference > 0
               ? _bufferProgress(
                   balance: snapshot.remainingBalance,
                   reference: snapshot.emergencyBufferReference,
                 )
               : null,
-          actionLabel: 'Plan a buffer in Budget Planner',
+          actionLabel: l10n.suggestionsPlanBufferAction,
           onAction: widget.onOpenBudget,
         ),
       ],
@@ -520,6 +542,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
   }
 
   Widget _growSection({required Key key}) {
+    final l10n = _l10n;
     final snapshot = widget.snapshot;
     final invested = snapshot.holdings.fold<double>(
       0,
@@ -545,25 +568,30 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
         const SizedBox(height: 12),
         _metricCard(
           icon: Icons.account_balance_wallet_rounded,
-          title: 'Surplus reference, not an investable amount',
-          body:
-              'Current ledger balance: ${money(snapshot.remainingBalance)}. A simple monthly surplus reference is ${money(snapshot.potentialSurplusReference)} (the lower of positive monthly net and ledger balance). Keep near-term bills and an emergency buffer aside first.',
-          footnote: 'This arithmetic does not consider your goals, debts, dependants, tax position, or risk capacity.',
+          title: l10n.suggestionsSurplusReferenceTitle,
+          body: l10n.suggestionsSurplusReferenceBody(
+            money(snapshot.remainingBalance),
+            money(snapshot.potentialSurplusReference),
+          ),
+          footnote: l10n.suggestionsSurplusFootnote,
         ),
         const SizedBox(height: 10),
         _metricCard(
           icon: Icons.pie_chart_outline_rounded,
-          title: 'Portfolio recorded in MyMoney',
+          title: l10n.suggestionsPortfolioTitle,
           body: snapshot.holdings.isEmpty
-              ? 'No active holdings are recorded yet.'
-              : '${snapshot.holdings.length} holding(s) with recorded purchase cost of ${money(invested)}. This is cost-basis data, not a live valuation.',
-          footnote: 'No live market valuation or return estimate is used in these suggestions.',
+              ? l10n.suggestionsNoActiveHoldings
+              : l10n.suggestionsHoldingsRecorded(
+                  snapshot.holdings.length,
+                  money(invested),
+                ),
+          footnote: l10n.suggestionsPortfolioFootnote,
         ),
         const SizedBox(height: 10),
         _historicalMarketSummary(),
         const SizedBox(height: 12),
         Text(
-          'Learn about broad asset categories',
+          l10n.suggestionsLearnAssetCategories,
           style: Theme.of(context).textTheme.titleMedium
               ?.copyWith(fontWeight: FontWeight.w800),
         ),
@@ -586,9 +614,8 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                   side: BorderSide(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.outline.withValues(alpha: 0.22),
+                    color: Theme.of(context).colorScheme.outline
+                        .withValues(alpha: 0.22),
                   ),
                 ),
                 child: ExpansionTile(
@@ -611,30 +638,33 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                   children: [
                     _userSnapshotCallout(userSnapshot),
                     const SizedBox(height: 12),
-                    _educationDetail('How it works', item.howItWorks),
                     _educationDetail(
-                      'Typical risk & return profile',
+                      l10n.suggestionsHowItWorks,
+                      item.howItWorks,
+                    ),
+                    _educationDetail(
+                      l10n.suggestionsTypicalRiskReturn,
                       item.riskReturnProfile,
                     ),
                     _educationDetail(
-                      'Liquidity & lock-in',
+                      l10n.suggestionsLiquidityLockIn,
                       item.liquidityAndLockIn,
                     ),
                     _educationDetail(
-                      'Tax & cost snapshot (India)',
+                      l10n.suggestionsTaxCostIndia,
                       item.taxCostSnapshotIndia,
                     ),
                     _educationDetail(
-                      'Best suited horizon',
+                      l10n.suggestionsBestSuitedHorizon,
                       item.bestSuitedHorizon,
                     ),
                     _checklistSection(
-                      'Key checklist before investing',
+                      l10n.suggestionsInvestmentChecklist,
                       item.checklist,
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Educational overview only. Product terms, taxes, and risks vary; no return is guaranteed.',
+                      l10n.suggestionsProductDisclaimer,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                         fontStyle: FontStyle.italic,
@@ -752,24 +782,25 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
   _historicalMarketSummary() => FutureBuilder<List<HistoricalMarketTrend>>(
     future: _historicalTrends,
     builder: (context, result) {
+      final l10n = _l10n;
       if (result.connectionState == ConnectionState.waiting) {
         return _metricCard(
           icon: Icons.history_rounded,
           title: _refreshingHistoricalTrends
-              ? 'Refreshing market history'
-              : 'Stored market history',
+              ? l10n.suggestionsRefreshingHistory
+              : l10n.suggestionsStoredHistory,
           body: _refreshingHistoricalTrends
-              ? 'Checking available historical sources and saved Gold and Silver records…'
-              : 'Reading saved Gold and Silver price history…',
+              ? l10n.suggestionsCheckingSavedPrices
+              : l10n.suggestionsReadingSavedPrices,
           supportingContent: const LinearProgressIndicator(minHeight: 2),
         );
       }
       if (result.hasError) {
         return _metricCard(
           icon: Icons.error_outline_rounded,
-          title: 'Market history could not be read',
-          body: 'Saved history could not be loaded. Try refreshing; no saved prices were changed.',
-          actionLabel: 'Refresh historical prices',
+          title: l10n.suggestionsHistoryReadErrorTitle,
+          body: l10n.suggestionsHistoryReadErrorBody,
+          actionLabel: l10n.suggestionsRefreshHistoricalPrices,
           onAction: _refreshHistoricalTrends,
         );
       }
@@ -777,14 +808,14 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       if (trends.isEmpty) {
         return _metricCard(
           icon: Icons.history_rounded,
-          title: 'No saved Gold/Silver history yet',
-          body: _historicalLoadMessage ?? 'No historical benchmark is shown until a daily series is available. Refresh to check supported sources and saved records.',
+          title: l10n.suggestionsNoSavedHistoryTitle,
+          body: _historicalLoadMessage ?? l10n.suggestionsNoSavedHistoryBody,
           supportingContent: _refreshingHistoricalTrends
               ? const LinearProgressIndicator(minHeight: 2)
               : null,
           actionLabel: _refreshingHistoricalTrends
-              ? 'Refreshing…'
-              : 'Refresh historical prices',
+              ? l10n.suggestionsRefreshing
+              : l10n.suggestionsRefreshHistoricalPrices,
           onAction: _refreshingHistoricalTrends
               ? null
               : _refreshHistoricalTrends,
@@ -799,17 +830,22 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Stored historical price changes',
+                l10n.suggestionsStoredPriceChanges,
                 style: Theme.of(context).textTheme.titleSmall
                     ?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 8),
               for (final trend in trends) ...[
                 Text(
-                  '${trend.assetType}: ${trend.changePercent >= 0 ? '+' : ''}${trend.changePercent.toStringAsFixed(1)}% from ${_shortDate(trend.startDate)} to ${_shortDate(trend.endDate)}',
+                  l10n.suggestionsHistoricalTrend(
+                    trend.assetType,
+                    '${trend.changePercent >= 0 ? '+' : ''}${trend.changePercent.toStringAsFixed(1)}',
+                    _shortDate(trend.startDate),
+                    _shortDate(trend.endDate),
+                  ),
                 ),
                 Text(
-                  'Source: ${trend.source}',
+                  l10n.suggestionsSource(trend.source),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -817,7 +853,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                 const SizedBox(height: 5),
               ],
               Text(
-                'Calculated from stored historical observations only. Past price changes are not forecasts, expected returns, or a recommendation.',
+                l10n.suggestionsStoredOnlyDisclaimer,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                   height: 1.35,
@@ -837,7 +873,9 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                         )
                       : const Icon(Icons.refresh_rounded, size: 17),
                   label: Text(
-                    _refreshingHistoricalTrends ? 'Refreshing…' : 'Refresh',
+                    _refreshingHistoricalTrends
+                        ? l10n.suggestionsRefreshing
+                        : l10n.refresh,
                   ),
                 ),
               ),
@@ -853,9 +891,10 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
 
   Widget _savingsRateIndicator(double? savingsRate) {
     final theme = Theme.of(context);
+    final l10n = _l10n;
     if (savingsRate == null) {
       return Text(
-        'Savings rate appears after income is recorded.',
+        l10n.suggestionsSavingsRatePending,
         style: theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),
@@ -872,8 +911,8 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
         const SizedBox(height: 4),
         Text(
           savingsRate < 0 || savingsRate > 100
-              ? 'Scale shown from 0% to 100%; recorded rate is not capped.'
-              : 'Recorded savings rate',
+              ? l10n.suggestionsSavingsRateUncapped
+              : l10n.suggestionsSavingsRateLabel,
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -884,9 +923,10 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
 
   Widget _budgetProgress({required double spent, required double amount}) {
     final theme = Theme.of(context);
+    final l10n = _l10n;
     if (!amount.isFinite || amount <= 0 || !spent.isFinite) {
       return Text(
-        'A progress comparison is unavailable for this budget amount.',
+        l10n.suggestionsBudgetProgressUnavailable,
         style: theme.textTheme.bodySmall,
       );
     }
@@ -900,7 +940,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          '${money(spent)} recorded of ${money(amount)} budgeted',
+          l10n.suggestionsBudgetProgress(money(spent), money(amount)),
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -911,6 +951,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
 
   Widget _bufferProgress({required double balance, required double reference}) {
     final theme = Theme.of(context);
+    final l10n = _l10n;
     if (!reference.isFinite || reference <= 0 || !balance.isFinite) {
       return const SizedBox.shrink();
     }
@@ -924,7 +965,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Ledger balance compared with the reference only; bills and obligations are not deducted.',
+          l10n.suggestionsLedgerBufferDisclaimer,
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -979,11 +1020,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
         children: [
           Icon(Icons.warning_amber_rounded, color: theme.colorScheme.error),
           const SizedBox(width: 10),
-          const Expanded(
-            child: Text(
-              'Investments are subject to market risk. All suggestions in MyMoney are for informational and educational purposes only—they do not constitute financial advice or guarantee any returns. Please do your own research or consult a SEBI-registered / qualified financial advisor before investing.',
-            ),
-          ),
+          Expanded(child: Text(_l10n.suggestionsRiskDisclaimer)),
         ],
       ),
     );

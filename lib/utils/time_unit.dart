@@ -47,8 +47,7 @@ enum TimeUnit {
   }
 
   /// Formats a human-readable duration like `"36 Months"` or `"1 Year"`.
-  String format(num value) =>
-      '$value ${value == 1 ? singularLabel : label}';
+  String format(num value) => '$value ${value == 1 ? singularLabel : label}';
 }
 
 /// Compact reusable dropdown for selecting `Days`, `Weeks`, `Months`, or `Years`.
@@ -56,12 +55,14 @@ class TimeUnitDropdown extends StatelessWidget {
   final TimeUnit value;
   final ValueChanged<TimeUnit> onChanged;
   final String labelText;
+  final String Function(TimeUnit unit)? unitLabelBuilder;
 
   const TimeUnitDropdown({
     super.key,
     required this.value,
     required this.onChanged,
     this.labelText = 'Unit',
+    this.unitLabelBuilder,
   });
 
   @override
@@ -81,7 +82,10 @@ class TimeUnitDropdown extends StatelessWidget {
           .map(
             (unit) => DropdownMenuItem<TimeUnit>(
               value: unit,
-              child: Text(unit.label, overflow: TextOverflow.ellipsis),
+              child: Text(
+                unitLabelBuilder?.call(unit) ?? unit.label,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           )
           .toList(),

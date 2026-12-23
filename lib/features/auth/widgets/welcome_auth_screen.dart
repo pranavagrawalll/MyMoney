@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/core/motion/motion_tokens.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/features/auth/models/age_calculator.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/auth/services/auth_service.dart';
@@ -188,6 +189,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
   }
 
   Future<void> _handleSignIn() async {
+    final localizations = AppLocalizations.of(context);
     if (_submitting) return;
     setState(() {
       _submitting = true;
@@ -240,7 +242,11 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _errorMessage = 'Sign-in failed: $e');
+      if (mounted) {
+        setState(
+          () => _errorMessage = localizations.authSignInFailure(e.toString()),
+        );
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -263,6 +269,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
   }
 
   Future<void> _handlePasskeySignIn() async {
+    final localizations = AppLocalizations.of(context);
     if (_submitting) return;
     setState(() {
       _submitting = true;
@@ -300,7 +307,13 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
     } on AuthException catch (e) {
       if (mounted) setState(() => _errorMessage = e.message);
     } catch (e) {
-      if (mounted) setState(() => _errorMessage = 'Passkey sign-in failed: $e');
+      if (mounted) {
+        setState(
+          () => _errorMessage = localizations.authPasskeySignInFailure(
+            e.toString(),
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -322,7 +335,9 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
       );
       if (mounted) {
         setState(
-          () => _errorMessage = 'Email verification is required to continue.',
+          () =>
+              _errorMessage = AppLocalizations.of(context)
+                  .authEmailVerificationRequired,
         );
       }
       return false;
@@ -339,23 +354,22 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
   }
 
   Future<void> _handleRegister() async {
+    final localizations = AppLocalizations.of(context);
     if (_submitting) return;
     if (!_termsAccepted) {
-      setState(
-        () => _errorMessage = 'Please read and accept the Terms & Conditions.',
-      );
+      setState(() => _errorMessage = localizations.authAcceptTermsError);
       return;
     }
     final pw = _regPasswordCtrl.text;
     final confirm = _regConfirmPasswordCtrl.text;
     if (pw != confirm) {
-      setState(() => _errorMessage = 'Passwords do not match.');
+      setState(() => _errorMessage = localizations.authPasswordsDoNotMatch);
       return;
     }
 
     final age = calculateAge(_regDob);
     if (_regDob != null && (age == null || age < 10 || age > 120)) {
-      setState(() => _errorMessage = 'Please enter a valid date of birth.');
+      setState(() => _errorMessage = localizations.authValidDateOfBirthError);
       return;
     }
 
@@ -411,7 +425,11 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
       if (mounted) setState(() => _errorMessage = e.message);
     } catch (e) {
       if (mounted) {
-        setState(() => _errorMessage = 'Account creation failed: $e');
+        setState(
+          () => _errorMessage = localizations.authAccountCreationFailure(
+            e.toString(),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -438,14 +456,14 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                 backgroundColor: Colors.transparent,
                 elevation: 0,
                 leading: IconButton(
-                  tooltip: 'Close account form',
+                  tooltip: AppLocalizations.of(context).authCloseAccountForm,
                   icon: const Icon(Icons.close_rounded),
                   onPressed: () => Navigator.of(context).pop(false),
                 ),
                 title: Text(
                   _isRegister
-                      ? 'Create Another Account'
-                      : 'Add Existing Account',
+                      ? AppLocalizations.of(context).authCreateAnotherAccount
+                      : AppLocalizations.of(context).authAddExistingAccount,
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
@@ -575,6 +593,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
         clipBehavior: Clip.antiAlias,
         child: LayoutBuilder(
           builder: (context, constraints) {
+            final localizations = AppLocalizations.of(context);
             final theme = Theme.of(context);
             final accent = theme.colorScheme.primary;
             final onAccent = theme.colorScheme.onPrimary;
@@ -620,7 +639,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                   ),
                   const SizedBox(height: 18),
                   Text(
-                    'Welcome to\nMyMoney',
+                    localizations.authWelcomeHeroTitle,
                     style: TextStyle(
                       fontSize: 34,
                       fontWeight: FontWeight.w800,
@@ -631,7 +650,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    'Track every rupee, plan smarter, and stay in control of your money — all in one calm, clear place.',
+                    localizations.authWelcomeHeroDescription,
                     style: TextStyle(
                       fontSize: 13.5,
                       height: 1.6,
@@ -646,13 +665,17 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                       _heroChip(
                         context,
                         Icons.account_balance_wallet_outlined,
-                        'Cash + Card + UPI',
+                        localizations.authCashCardUpi,
                       ),
-                      _heroChip(context, Icons.key_rounded, 'Key-Lock 2FA'),
+                      _heroChip(
+                        context,
+                        Icons.key_rounded,
+                        localizations.authKeyLockTwoFactor,
+                      ),
                       _heroChip(
                         context,
                         Icons.folder_special_outlined,
-                        'Per-User Vaults',
+                        localizations.authPerUserVaults,
                       ),
                     ],
                   ),
@@ -667,7 +690,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'GET STARTED',
+                    localizations.authGetStarted,
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -677,7 +700,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Choose how to enter',
+                    localizations.authChooseHowToEnter,
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.w800,
@@ -686,7 +709,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Sign in to pick up where you left off, or create a separate encrypted profile.',
+                    localizations.authChooseHowToEnterDescription,
                     style: TextStyle(fontSize: 13.5, color: mutedColor),
                   ),
                   const SizedBox(height: 24),
@@ -701,8 +724,9 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                     const SizedBox(height: 14),
                     _emeraldGradientButton(
                       key: const ValueKey('welcome_login_btn'),
-                      label:
-                          'Unlock @${widget.authService.rememberedAccount!.username} with Password',
+                      label: localizations.authUnlockRememberedAccount(
+                        widget.authService.rememberedAccount!.username,
+                      ),
                       icon: Icons.lock_open_rounded,
                       onPressed: () {
                         _loginUsernameCtrl.text =
@@ -727,8 +751,8 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                         ),
                       ),
                       icon: const Icon(Icons.swap_horiz_rounded, size: 19),
-                      label: const Text(
-                        'Switch account / Sign in as another user',
+                      label: Text(
+                        localizations.authSwitchAccountAnotherUser,
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 13.5,
@@ -738,7 +762,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                   ] else
                     _emeraldGradientButton(
                       key: const ValueKey('welcome_login_btn'),
-                      label: 'Log in to an existing account',
+                      label: localizations.authLoginExistingAccount,
                       icon: Icons.login_rounded,
                       onPressed: () => _openAuthMode(false),
                     ),
@@ -758,8 +782,8 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                       ),
                     ),
                     icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
-                    label: const Text(
-                      'Create a new account',
+                    label: Text(
+                      localizations.authCreateNewAccount,
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 14.5,
@@ -769,7 +793,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                   if (existingAccounts.isNotEmpty) ...[
                     const SizedBox(height: 22),
                     Text(
-                      'LOCAL PROFILES ON THIS DEVICE',
+                      localizations.authLocalProfilesDevice,
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
@@ -834,6 +858,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
     required Color inkColor,
     required Color mutedColor,
   }) {
+    final localizations = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final accent = theme.colorScheme.primary;
     return Container(
@@ -865,7 +890,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Last signed in · ${remembered.fullName}',
+                  localizations.authLastSignedIn(remembered.fullName),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -875,7 +900,9 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                   ),
                 ),
                 Text(
-                  '@${remembered.username} · Password required on launch',
+                  localizations.authPasswordRequiredOnLaunch(
+                    remembered.username,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 11.5, color: mutedColor),
@@ -924,6 +951,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
   }) {
     return LayoutBuilder(
       builder: (context, constraints) {
+        final localizations = AppLocalizations.of(context);
         final accent = Theme.of(context).colorScheme.primary;
         final isDesktopCard = constraints.maxWidth >= 720;
         final maxAvailableHeight = math.max(
@@ -1004,9 +1032,10 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                                   offset: Offset(80 * t, 0),
                                   child: _buildEmeraldCopyPanel(
                                     alignRight: true,
-                                    badge: 'MONEY, MADE CLEAR',
-                                    title: 'Welcome\nBack!',
-                                    copy: 'Sign in to pick up where you left off and see what your money is doing.',
+                                    badge: localizations.authMoneyMadeClear,
+                                    title: localizations.authWelcomeBack,
+                                    copy: localizations
+                                        .authWelcomeBackDescription,
                                   ),
                                 ),
                               ),
@@ -1025,9 +1054,10 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                                   offset: Offset(-80 * (1.0 - t), 0),
                                   child: _buildEmeraldCopyPanel(
                                     alignRight: false,
-                                    badge: 'YOUR MONEY, YOUR WAY',
-                                    title: 'Welcome!',
-                                    copy: 'Start with the spending you have. Build a clearer picture one entry at a time.',
+                                    badge: localizations.authYourMoneyYourWay,
+                                    title: localizations.authWelcomeRegister,
+                                    copy: localizations
+                                        .authWelcomeRegisterDescription,
                                   ),
                                 ),
                               ),
@@ -1062,7 +1092,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                               left: _isRegister ? null : 12,
                               right: _isRegister ? 12 : null,
                               child: IconButton(
-                                tooltip: 'Back to Welcome',
+                                tooltip: localizations.authBackToWelcome,
                                 onPressed: _handleAuthBack,
                                 icon: Icon(
                                   Icons.arrow_back_rounded,
@@ -1100,7 +1130,9 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                               Icons.arrow_back_rounded,
                               size: 17,
                             ),
-                            label: const Text('Welcome'),
+                            label: Text(
+                              AppLocalizations.of(context).authWelcome,
+                            ),
                           ),
                         ),
                       AnimatedCrossFade(
@@ -1203,6 +1235,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
     required Color mutedColor,
     required bool isDark,
   }) {
+    final localizations = AppLocalizations.of(context);
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 34, vertical: 26),
@@ -1211,7 +1244,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'MEMBER ACCESS',
+              localizations.authMemberAccess,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
@@ -1221,7 +1254,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
             ),
             const SizedBox(height: 6),
             Text(
-              'Sign In',
+              localizations.authSignIn,
               style: TextStyle(
                 fontSize: 30,
                 fontWeight: FontWeight.w800,
@@ -1233,7 +1266,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
             _underlinedField(
               fieldKey: const ValueKey('login_username_field'),
               controller: _loginUsernameCtrl,
-              label: 'Username or Email',
+              label: localizations.authUsernameOrEmail,
               icon: Icons.person_outline_rounded,
               inkColor: inkColor,
               mutedColor: mutedColor,
@@ -1244,7 +1277,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
               fieldKey: const ValueKey('login_password_field'),
               controller: _loginPasswordCtrl,
               focusNode: _loginPasswordFocus,
-              label: 'Password',
+              label: localizations.authPassword,
               icon: Icons.lock_outline_rounded,
               obscure: _hideLoginPw,
               onToggleObscure: () =>
@@ -1261,7 +1294,9 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
             const SizedBox(height: 22),
             _emeraldGradientButton(
               key: const ValueKey('login_submit_btn'),
-              label: _submitting ? 'Signing In...' : 'Sign In',
+              label: _submitting
+                  ? localizations.authSigningIn
+                  : localizations.authSignIn,
               onPressed: _submitting ? null : _handleSignIn,
             ),
             if (_showTryOtherWays) ...[
@@ -1274,7 +1309,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'Try other ways',
+                        localizations.authTryOtherWays,
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           color: Theme.of(context).colorScheme.primary,
@@ -1296,15 +1331,13 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                 const SizedBox(height: 4),
                 Material(
                   key: const ValueKey('try_other_ways_panel'),
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.primary.withValues(alpha: isDark ? 0.10 : 0.05),
+                  color: Theme.of(context).colorScheme.primary
+                      .withValues(alpha: isDark ? 0.10 : 0.05),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                     side: BorderSide(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.primary.withValues(alpha: 0.22),
+                      color: Theme.of(context).colorScheme.primary
+                          .withValues(alpha: 0.22),
                     ),
                   ),
                   clipBehavior: Clip.antiAlias,
@@ -1319,14 +1352,17 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                           color: Theme.of(context).colorScheme.primary,
                           size: 20,
                         ),
-                        title: const Text(
-                          'Forgot password',
+                        title: Text(
+                          localizations.authForgotPassword,
                           style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+                        trailing: const Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                        ),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) => ResetPasswordScreen(
@@ -1341,9 +1377,8 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                           height: 1,
                           indent: 16,
                           endIndent: 16,
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.primary.withValues(alpha: 0.14),
+                          color: Theme.of(context).colorScheme.primary
+                              .withValues(alpha: 0.14),
                         ),
                         ListTile(
                           key: const ValueKey('passkey_login_btn'),
@@ -1353,8 +1388,8 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                             color: Theme.of(context).colorScheme.primary,
                             size: 20,
                           ),
-                          title: const Text(
-                            'Login using Passkey',
+                          title: Text(
+                            localizations.authLoginUsingPasskey,
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w700,
@@ -1379,14 +1414,14 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  "Don't have an account?",
+                  localizations.authDontHaveAccount,
                   style: TextStyle(fontSize: 13, color: mutedColor),
                 ),
                 TextButton(
                   key: const ValueKey('switch_to_register_btn'),
                   onPressed: () => _openAuthMode(true),
                   child: Text(
-                    'Sign Up',
+                    localizations.authSignUp,
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
                       color: Theme.of(context).colorScheme.primary,
@@ -1407,8 +1442,9 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
     required Color mutedColor,
     required bool isDark,
   }) {
+    final localizations = AppLocalizations.of(context);
     final dobLabel = _regDob == null
-        ? 'Tap to select Date of Birth'
+        ? localizations.authTapToSelectDateOfBirth
         : '${_regDob!.day.toString().padLeft(2, '0')}/${_regDob!.month.toString().padLeft(2, '0')}/${_regDob!.year}';
 
     return SingleChildScrollView(
@@ -1418,7 +1454,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'NEW MEMBERSHIP',
+            localizations.authNewMembership,
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
@@ -1428,7 +1464,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
           ),
           const SizedBox(height: 4),
           Text(
-            'Create Account',
+            localizations.authCreateAccount,
             style: TextStyle(
               fontSize: 27,
               fontWeight: FontWeight.w800,
@@ -1440,7 +1476,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
           _underlinedField(
             fieldKey: const ValueKey('reg_username_field'),
             controller: _regUsernameCtrl,
-            label: 'Username',
+            label: localizations.authUsername,
             icon: Icons.alternate_email_rounded,
             inkColor: inkColor,
             mutedColor: mutedColor,
@@ -1450,7 +1486,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
           _underlinedField(
             fieldKey: const ValueKey('reg_fullname_field'),
             controller: _regFullNameCtrl,
-            label: 'Full Name',
+            label: localizations.fullNameLabel,
             icon: Icons.badge_outlined,
             inkColor: inkColor,
             mutedColor: mutedColor,
@@ -1460,7 +1496,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
           _underlinedField(
             fieldKey: const ValueKey('reg_email_field'),
             controller: _regEmailCtrl,
-            label: 'Email ID',
+            label: localizations.emailIdLabel,
             icon: Icons.mail_outline_rounded,
             keyboardType: TextInputType.emailAddress,
             inkColor: inkColor,
@@ -1475,11 +1511,11 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                 child: _underlinedField(
                   fieldKey: const ValueKey('reg_age_field'),
                   controller: _regAgeCtrl,
-                  label: 'Age',
+                  label: localizations.ageLabel,
                   icon: Icons.cake_outlined,
                   readOnly: true,
                   hintText: '—',
-                  helperText: 'Auto-calculated from DOB',
+                  helperText: localizations.authAgeCalculatedFromDob,
                   inkColor: inkColor,
                   mutedColor: mutedColor,
                   isDark: isDark,
@@ -1494,7 +1530,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                     decoration: InputDecoration(
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(vertical: 6),
-                      labelText: 'Date of Birth',
+                      labelText: localizations.authDateOfBirth,
                       labelStyle: TextStyle(fontSize: 12.5, color: mutedColor),
                       enabledBorder: UnderlineInputBorder(
                         borderSide: BorderSide(
@@ -1527,7 +1563,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
           _underlinedField(
             fieldKey: const ValueKey('reg_occupation_field'),
             controller: _regOccupationCtrl,
-            label: 'Occupation',
+            label: localizations.occupationLabel,
             icon: Icons.work_outline_rounded,
             inkColor: inkColor,
             mutedColor: mutedColor,
@@ -1537,7 +1573,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
           _underlinedField(
             fieldKey: const ValueKey('reg_password_field'),
             controller: _regPasswordCtrl,
-            label: 'Password',
+            label: localizations.authPassword,
             icon: Icons.lock_outline_rounded,
             obscure: _hideRegPw,
             onToggleObscure: () => setState(() => _hideRegPw = !_hideRegPw),
@@ -1549,7 +1585,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
           _underlinedField(
             fieldKey: const ValueKey('reg_confirm_password_field'),
             controller: _regConfirmPasswordCtrl,
-            label: 'Confirm Password',
+            label: localizations.authConfirmPassword,
             icon: Icons.verified_user_outlined,
             obscure: _hideRegConfirmPw,
             onToggleObscure: () =>
@@ -1562,7 +1598,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
           _underlinedField(
             fieldKey: const ValueKey('reg_bio_field'),
             controller: _regBioCtrl,
-            label: 'Personal Financial Goal / Note (Optional)',
+            label: localizations.authGoalNotesOptional,
             icon: Icons.edit_note_rounded,
             inkColor: inkColor,
             mutedColor: mutedColor,
@@ -1584,7 +1620,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                 child: Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const Text('I have read and agree to the '),
+                    Text(localizations.authTermsAgreementIntro),
                     TextButton(
                       key: const ValueKey('reg_terms_link'),
                       onPressed: () => Navigator.of(context).push(
@@ -1592,7 +1628,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                           builder: (_) => const TermsAndConditionsScreen(),
                         ),
                       ),
-                      child: const Text('Terms & Conditions'),
+                      child: Text(localizations.authTermsAndConditions),
                     ),
                   ],
                 ),
@@ -1606,7 +1642,9 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
           const SizedBox(height: 14),
           _emeraldGradientButton(
             key: const ValueKey('reg_submit_btn'),
-            label: _submitting ? 'Creating Account...' : 'Create Account',
+            label: _submitting
+                ? localizations.authCreatingAccount
+                : localizations.authCreateAccount,
             onPressed: _submitting ? null : _handleRegister,
           ),
           const SizedBox(height: 10),
@@ -1615,14 +1653,14 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                'Already have an account?',
+                localizations.authAlreadyHaveAccount,
                 style: TextStyle(fontSize: 13, color: mutedColor),
               ),
               TextButton(
                 key: const ValueKey('switch_to_login_btn'),
                 onPressed: () => _openAuthMode(false),
                 child: Text(
-                  'Sign In',
+                  localizations.authSignIn,
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     color: Theme.of(context).colorScheme.primary,
@@ -1653,6 +1691,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
     TextInputType? keyboardType,
     ValueChanged<String>? onSubmitted,
   }) {
+    final localizations = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final accent = theme.colorScheme.primary;
     return TextField(
@@ -1695,7 +1734,9 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
         ),
         suffixIcon: onToggleObscure != null
             ? IconButton(
-                tooltip: obscure ? 'Show password' : 'Hide password',
+                tooltip: obscure
+                    ? localizations.authShowPassword
+                    : localizations.authHidePassword,
                 onPressed: onToggleObscure,
                 icon: Icon(
                   obscure

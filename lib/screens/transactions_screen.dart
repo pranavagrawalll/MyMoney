@@ -124,14 +124,20 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     await _refundRepo.addRefund(record);
     await _loadDuplicateContext();
     if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Tracking ${CurrencyFormatter.format(record.expectedAmount, currency: widget.currency)} duplicate refund (ETA 7 days).',
+          l10n.transactionTrackedDuplicateRefund(
+            CurrencyFormatter.format(
+              record.expectedAmount,
+              currency: widget.currency,
+            ),
+          ),
         ),
         action: widget.onOpenRefunds != null
             ? SnackBarAction(
-                label: 'View',
+                label: l10n.transactionViewRefunds,
                 onPressed: widget.onOpenRefunds!,
               )
             : null,
@@ -151,7 +157,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Marked ${match.pendingRefund.source} refund (${CurrencyFormatter.format(match.creditTransaction.amount, currency: widget.currency)}) as Refunded.',
+          AppLocalizations.of(context).transactionMarkedRefunded(
+            match.pendingRefund.source,
+            CurrencyFormatter.format(
+              match.creditTransaction.amount,
+              currency: widget.currency,
+            ),
+          ),
         ),
       ),
     );
@@ -228,7 +240,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Looks like your pending ${CurrencyFormatter.format(match.pendingRefund.expectedAmount, currency: widget.currency)} duplicate refund arrived. Mark as Refunded?',
+                      AppLocalizations.of(context)
+                          .transactionPendingDuplicateRefundArrived(
+                            CurrencyFormatter.format(
+                              match.pendingRefund.expectedAmount,
+                              currency: widget.currency,
+                            ),
+                          ),
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
@@ -250,14 +268,16 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       foregroundColor: Colors.white,
                       minimumSize: const Size(0, 40),
                     ),
-                    child: const Text('Mark Refunded'),
+                    child: Text(
+                      AppLocalizations.of(context).transactionMarkRefunded,
+                    ),
                   ),
                   TextButton(
                     onPressed: () => _dismissCreditMatch(match),
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, 40),
+                    style: TextButton.styleFrom(minimumSize: const Size(0, 40)),
+                    child: Text(
+                      AppLocalizations.of(context).transactionDismiss,
                     ),
-                    child: const Text('Dismiss'),
                   ),
                 ],
               ),
@@ -292,7 +312,21 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Possible duplicate charge: ${CurrencyFormatter.format(alert.singleAmount, currency: widget.currency)} deducted ${alert.occurrenceCount == 2 ? 'twice' : 'multiple times'}. Track extra charge as Refund Pending?',
+                      alert.occurrenceCount == 2
+                          ? AppLocalizations.of(context)
+                                .transactionPossibleDuplicateTwice(
+                                  CurrencyFormatter.format(
+                                    alert.singleAmount,
+                                    currency: widget.currency,
+                                  ),
+                                )
+                          : AppLocalizations.of(context)
+                                .transactionPossibleDuplicateMultiple(
+                                  CurrencyFormatter.format(
+                                    alert.singleAmount,
+                                    currency: widget.currency,
+                                  ),
+                                ),
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
@@ -304,7 +338,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                '${alert.merchant} · ${alert.reason}',
+                AppLocalizations.of(context).transactionDuplicateMerchantReason(
+                  alert.merchant,
+                  alert.reason,
+                ),
                 style: TextStyle(
                   fontSize: 11.5,
                   color: theme.colorScheme.onSurfaceVariant,
@@ -328,8 +365,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     ),
                     child: Text(
                       alert.isAmbiguous
-                          ? 'Charged twice (Track Refund)'
-                          : 'Track Refund',
+                          ? AppLocalizations.of(context)
+                                .transactionChargedTwiceTrackRefund
+                          : AppLocalizations.of(context).transactionTrackRefund,
                     ),
                   ),
                   OutlinedButton(
@@ -338,7 +376,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       minimumSize: const Size(0, 40),
                     ),
                     child: Text(
-                      alert.isAmbiguous ? 'Same payment (Merge)' : 'Dismiss',
+                      alert.isAmbiguous
+                          ? AppLocalizations.of(context)
+                                .transactionSamePaymentMerge
+                          : AppLocalizations.of(context).transactionDismiss,
                     ),
                   ),
                 ],
@@ -394,21 +435,72 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       ];
 
   String _formatFilterDate(DateTime date) {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
+    final l10n = AppLocalizations.of(context);
+    final months = [
+      l10n.transactionMonthJan,
+      l10n.transactionMonthFeb,
+      l10n.transactionMonthMar,
+      l10n.transactionMonthApr,
+      l10n.transactionMonthMay,
+      l10n.transactionMonthJun,
+      l10n.transactionMonthJul,
+      l10n.transactionMonthAug,
+      l10n.transactionMonthSep,
+      l10n.transactionMonthOct,
+      l10n.transactionMonthNov,
+      l10n.transactionMonthDec,
     ];
     return '${date.day} ${months[date.month - 1]} ${date.year}';
+  }
+
+  String _localizedFilterType(String value) {
+    final l10n = AppLocalizations.of(context);
+    return switch (value) {
+      'All' => l10n.filterAll,
+      'Income' => l10n.filterIncome,
+      'Expense' => l10n.filterExpense,
+      'Transfer' => l10n.filterTransfer,
+      'Emergency' => l10n.transactionFilterEmergency,
+      'Investment' => l10n.transactionFilterInvestment,
+      _ => value,
+    };
+  }
+
+  String _localizedPaymentMode(String value) {
+    final l10n = AppLocalizations.of(context);
+    return switch (value) {
+      'All' => l10n.filterAll,
+      'Cash' => l10n.cashLabel,
+      'UPI' => l10n.upiLabel,
+      'Card' => l10n.cardLabel,
+      _ => value,
+    };
+  }
+
+  String _localizedCategory(String category) => switch (category) {
+    'Food' => AppLocalizations.of(context).budgetCategoryFood,
+    'Travel' => AppLocalizations.of(context).budgetCategoryTravel,
+    'Personal' => AppLocalizations.of(context).budgetCategoryPersonal,
+    'Work' => AppLocalizations.of(context).budgetCategoryWork,
+    'Bills' => AppLocalizations.of(context).budgetCategoryBills,
+    'Shopping' => AppLocalizations.of(context).budgetCategoryShopping,
+    'Health' => AppLocalizations.of(context).budgetCategoryHealth,
+    'Education' => AppLocalizations.of(context).budgetCategoryEducation,
+    'Other' => AppLocalizations.of(context).budgetCategoryOther,
+    _ => category,
+  };
+
+  String _localizedAmountPreset(String label) {
+    final l10n = AppLocalizations.of(context);
+    return switch (label) {
+      'Under ₹100' => l10n.transactionUnderAmount('100'),
+      'Under ₹500' => l10n.transactionUnderAmount('500'),
+      'Above ₹100' => l10n.transactionAboveAmount('100'),
+      'Above ₹500' => l10n.transactionAboveAmount('500'),
+      '₹500 – ₹2,000' => l10n.transactionAmount500To2000,
+      'Above ₹5,000' => l10n.transactionAboveAmount('5,000'),
+      _ => label,
+    };
   }
 
   List<String> _availableCategories() {
@@ -424,7 +516,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     for (final a in widget.accounts) {
       if (a.id == id) return a.name;
     }
-    return 'Account';
+    return AppLocalizations.of(context).cardAccountLabel;
   }
 
   bool _matchesPaymentFilter(Transaction transaction) {
@@ -462,15 +554,29 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 
   String get _activeAmountChipLabel {
-    if (_amountPresetLabel != null) return 'Amount: $_amountPresetLabel';
+    final l10n = AppLocalizations.of(context);
+    if (_amountPresetLabel != null) {
+      return l10n.transactionAmountPrefix(
+        _localizedAmountPreset(_amountPresetLabel!),
+      );
+    }
     if (_minAmountFilter != null && _maxAmountFilter != null) {
-      return 'Amount: ₹${_minAmountFilter!.toStringAsFixed(0)}–₹${_maxAmountFilter!.toStringAsFixed(0)}';
+      return l10n.transactionAmountPrefix(
+        l10n.transactionAmountRange(
+          _minAmountFilter!.toStringAsFixed(0),
+          _maxAmountFilter!.toStringAsFixed(0),
+        ),
+      );
     }
     if (_minAmountFilter != null) {
-      return 'Amount: ≥ ₹${_minAmountFilter!.toStringAsFixed(0)}';
+      return l10n.transactionAmountPrefix(
+        l10n.transactionAmountMinimum(_minAmountFilter!.toStringAsFixed(0)),
+      );
     }
     if (_maxAmountFilter != null) {
-      return 'Amount: ≤ ₹${_maxAmountFilter!.toStringAsFixed(0)}';
+      return l10n.transactionAmountPrefix(
+        l10n.transactionAmountMaximum(_maxAmountFilter!.toStringAsFixed(0)),
+      );
     }
     return '';
   }
@@ -582,7 +688,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setModalState) {
           return AlertDialog(
-            title: const Text('Filter Transactions'),
+            title: Text(AppLocalizations.of(context).filterTransactionsTitle),
             content: SizedBox(
               width: 420,
               child: SingleChildScrollView(
@@ -590,8 +696,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text(
-                      'Transaction Type',
+                    Text(
+                      AppLocalizations.of(context).transactionTypeLabel,
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 8),
@@ -608,7 +714,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           'Investment',
                         ])
                           ChoiceChip(
-                            label: Text(type),
+                            label: Text(_localizedFilterType(type)),
                             selected: tempType == type,
                             onSelected: (_) =>
                                 setModalState(() => tempType = type),
@@ -617,8 +723,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     ),
                     if (widget.accounts.isNotEmpty) ...[
                       const SizedBox(height: 16),
-                      const Text(
-                        'Card / Account',
+                      Text(
+                        AppLocalizations.of(context).cardAccountLabel,
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 8),
@@ -628,14 +734,18 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                             ? tempAcctId
                             : null,
                         isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'All Accounts & Cards',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.of(context)
+                              .cardAccountLabel,
                           border: OutlineInputBorder(),
                         ),
                         items: [
-                          const DropdownMenuItem<String?>(
+                          DropdownMenuItem<String?>(
                             value: null,
-                            child: Text('All accounts & cards'),
+                            child: Text(
+                              AppLocalizations.of(context)
+                                  .transactionAllAccountsCards,
+                            ),
                           ),
                           ...widget.accounts.map(
                             (a) => DropdownMenuItem<String?>(
@@ -652,8 +762,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       ),
                     ],
                     const SizedBox(height: 16),
-                    const Text(
-                      'Payment Mode',
+                    Text(
+                      AppLocalizations.of(context).paymentModeLabel,
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 8),
@@ -662,7 +772,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       children: [
                         for (final mode in const ['All', 'Cash', 'UPI', 'Card'])
                           ChoiceChip(
-                            label: Text(mode),
+                            label: Text(_localizedPaymentMode(mode)),
                             selected: tempPayment == mode,
                             onSelected: (_) =>
                                 setModalState(() => tempPayment = mode),
@@ -670,8 +780,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'Amount Filter',
+                    Text(
+                      AppLocalizations.of(context).amountFilterLabel,
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 8),
@@ -680,7 +790,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       runSpacing: 8,
                       children: [
                         ChoiceChip(
-                          label: const Text('Any'),
+                          label: Text(
+                            AppLocalizations.of(context).transactionAnyAmount,
+                          ),
                           selected: tempMin == null && tempMax == null,
                           onSelected: (_) => setModalState(() {
                             tempMin = null;
@@ -691,7 +803,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         ),
                         for (final p in _amountPresets)
                           ChoiceChip(
-                            label: Text(p.label),
+                            label: Text(_localizedAmountPreset(p.label)),
                             selected: tempPreset == p.label,
                             onSelected: (_) => setModalState(() {
                               tempPreset = p.label;
@@ -712,8 +824,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
-                            decoration: const InputDecoration(
-                              labelText: 'Min Amount',
+                            decoration: InputDecoration(
+                              labelText: AppLocalizations.of(context)
+                                  .transactionMinAmount,
                               prefixText: '₹ ',
                               border: OutlineInputBorder(),
                             ),
@@ -731,8 +844,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
-                            decoration: const InputDecoration(
-                              labelText: 'Max Amount',
+                            decoration: InputDecoration(
+                              labelText: AppLocalizations.of(context)
+                                  .transactionMaxAmount,
                               prefixText: '₹ ',
                               border: OutlineInputBorder(),
                             ),
@@ -745,8 +859,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'Category',
+                    Text(
+                      AppLocalizations.of(context).categoryLabel,
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 8),
@@ -755,19 +869,23 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           ? tempCat
                           : null,
                       isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'All Categories',
+                      decoration: InputDecoration(
+                        labelText: AppLocalizations.of(context)
+                            .allCategoriesLabel,
                         border: OutlineInputBorder(),
                       ),
                       items: [
-                        const DropdownMenuItem<String?>(
+                        DropdownMenuItem<String?>(
                           value: null,
-                          child: Text('All categories'),
+                          child: Text(
+                            AppLocalizations.of(context)
+                                .transactionAllCategories,
+                          ),
                         ),
                         ...categories.map(
                           (c) => DropdownMenuItem<String?>(
                             value: c,
-                            child: Text(c),
+                            child: Text(_localizedCategory(c)),
                           ),
                         ),
                       ],
@@ -775,8 +893,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           setModalState(() => tempCat = value),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'Date Range',
+                    Text(
+                      AppLocalizations.of(context).dateRangeLabel,
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 8),
@@ -790,7 +908,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                             ),
                             label: Text(
                               tempRange == null
-                                  ? 'From date'
+                                  ? AppLocalizations.of(context)
+                                        .transactionFromDate
                                   : _formatFilterDate(tempRange!.start),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -823,7 +942,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                             icon: const Icon(Icons.event_outlined, size: 16),
                             label: Text(
                               tempRange == null
-                                  ? 'To date'
+                                  ? AppLocalizations.of(context)
+                                        .transactionToDate
                                   : _formatFilterDate(tempRange!.end),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -859,7 +979,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         child: TextButton(
                           onPressed: () =>
                               setModalState(() => tempRange = null),
-                          child: const Text('Clear dates'),
+                          child: Text(
+                            AppLocalizations.of(context).clearDatesLabel,
+                          ),
                         ),
                       ),
                   ],
@@ -881,11 +1003,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     amountInputRevision++;
                   });
                 },
-                child: const Text('Reset All'),
+                child: Text(AppLocalizations.of(context).resetAllLabel),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancel'),
+                child: Text(AppLocalizations.of(context).cancel),
               ),
               FilledButton(
                 onPressed: () {
@@ -893,9 +1015,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       tempMax != null &&
                       tempMin! > tempMax!) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
+                      SnackBar(
                         content: Text(
-                          'Minimum amount cannot exceed maximum amount.',
+                          AppLocalizations.of(context).transactionMinExceedsMax,
                         ),
                       ),
                     );
@@ -903,7 +1025,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   }
                   Navigator.pop(dialogContext, true);
                 },
-                child: const Text('Apply'),
+                child: Text(AppLocalizations.of(context).applyLabel),
               ),
             ],
           );
@@ -972,7 +1094,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               children: [
                 Text(
                   _selectionMode
-                      ? '${_selectedIds.length} selected'
+                      ? AppLocalizations.of(context)
+                            .transactionSelectedCount(_selectedIds.length)
                       : AppLocalizations.of(context).navTransactions,
                   style: TextStyle(
                     fontSize: 27,
@@ -994,16 +1117,20 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                               : Icons.select_all_rounded,
                         ),
                         label: Text(
-                          allVisibleSelected ? 'Deselect all' : 'Select all',
+                          allVisibleSelected
+                              ? AppLocalizations.of(context).deselectAllLabel
+                              : AppLocalizations.of(context).statementSelectAll,
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Cancel selection',
+                        tooltip: AppLocalizations.of(context)
+                            .cancelSelectionLabel,
                         onPressed: _clearSelection,
                         icon: const Icon(Icons.close),
                       ),
                       IconButton(
-                        tooltip: 'Move selected to Trash',
+                        tooltip: AppLocalizations.of(context)
+                            .transactionMoveSelectedToTrash,
                         onPressed: () async {
                           final ids = _selectedIds.toList();
                           await widget.onDeleteManyTransactions(ids);
@@ -1035,7 +1162,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         ),
                       IconButton(
                         visualDensity: VisualDensity.compact,
-                        tooltip: AppLocalizations.of(context).transferBetweenAccountsTooltip,
+                        tooltip: AppLocalizations.of(context)
+                            .transferBetweenAccountsTooltip,
                         onPressed: widget.onTransfer,
                         icon: Icon(
                           Icons.sync_alt_rounded,
@@ -1044,7 +1172,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       ),
                       IconButton(
                         visualDensity: VisualDensity.compact,
-                        tooltip: 'Import bank statement (PDF, Excel, CSV)',
+                        tooltip: AppLocalizations.of(context)
+                            .transactionImportStatementTooltip,
                         onPressed: widget.onImportStatement,
                         icon: Icon(
                           Icons.upload_file_rounded,
@@ -1055,8 +1184,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         IconButton(
                           visualDensity: VisualDensity.compact,
                           tooltip: activeFilterCount == 0
-                              ? 'Filter transactions'
-                              : 'Filter transactions ($activeFilterCount active)',
+                              ? AppLocalizations.of(context)
+                                    .transactionFilterTooltip
+                              : AppLocalizations.of(context)
+                                    .transactionFilterActiveTooltip(
+                                      activeFilterCount,
+                                    ),
                           onPressed: _openFilterModal,
                           icon: Stack(
                             clipBehavior: Clip.none,
@@ -1105,7 +1238,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           onPressed: visible.isEmpty
                               ? null
                               : () => _selectAllVisible(visible),
-                          child: const Text('Select'),
+                          child: Text(AppLocalizations.of(context).selectLabel),
                         ),
                       ],
                     ],
@@ -1122,10 +1255,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 filled: true,
                 fillColor: widget.palette.card,
                 prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                hintText: AppLocalizations.of(context).searchTransactionsLongHint,
+                hintText: AppLocalizations.of(context)
+                    .searchTransactionsLongHint,
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
-                        tooltip: 'Clear transaction search',
+                        tooltip: AppLocalizations.of(context)
+                            .transactionClearSearchTooltip,
                         onPressed: () {
                           _searchController.clear();
                           setState(() => _searchQuery = '');
@@ -1147,16 +1282,18 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               children: [
                 SegmentedButton<String>(
                   showSelectedIcon: false,
-                  segments: const [
+                  segments: [
                     ButtonSegment(
                       value: 'List',
                       icon: Icon(Icons.view_list_rounded, size: 17),
-                      label: Text('List'),
+                      label: Text(AppLocalizations.of(context).listViewLabel),
                     ),
                     ButtonSegment(
                       value: 'Calendar',
                       icon: Icon(Icons.calendar_month_rounded, size: 17),
-                      label: Text('Calendar'),
+                      label: Text(
+                        AppLocalizations.of(context).calendarViewLabel,
+                      ),
                     ),
                   ],
                   selected: {_viewMode},
@@ -1167,7 +1304,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 ),
                 if (_viewMode == 'List')
                   Text(
-                    '${visible.length} entries',
+                    AppLocalizations.of(context)
+                        .transactionEntriesCount(visible.length),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.w600,
@@ -1195,14 +1333,18 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                             children: [
                               if (_typeFilter != 'All')
                                 InputChip(
-                                  label: Text(_typeFilter),
+                                  label: Text(
+                                    _localizedFilterType(_typeFilter),
+                                  ),
                                   onDeleted: () =>
                                       setState(() => _typeFilter = 'All'),
                                   deleteIcon: const Icon(Icons.close, size: 16),
                                 ),
                               if (_paymentFilter != 'All')
                                 InputChip(
-                                  label: Text(_paymentFilter),
+                                  label: Text(
+                                    _localizedPaymentMode(_paymentFilter),
+                                  ),
                                   onDeleted: () =>
                                       setState(() => _paymentFilter = 'All'),
                                   deleteIcon: const Icon(Icons.close, size: 16),
@@ -1234,7 +1376,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                 ),
                               if (_categoryFilter != null)
                                 InputChip(
-                                  label: Text(_categoryFilter!),
+                                  label: Text(
+                                    _localizedCategory(_categoryFilter!),
+                                  ),
                                   onDeleted: () =>
                                       setState(() => _categoryFilter = null),
                                   deleteIcon: const Icon(Icons.close, size: 16),
@@ -1266,11 +1410,16 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           Center(
                             child: Column(
                               children: [
-                                const Text('Could not load transactions.'),
+                                Text(
+                                  AppLocalizations.of(context)
+                                      .couldNotLoadTransactions,
+                                ),
                                 const SizedBox(height: 8),
                                 FilledButton(
                                   onPressed: widget.onRetry,
-                                  child: const Text('Retry'),
+                                  child: Text(
+                                    AppLocalizations.of(context).retry,
+                                  ),
                                 ),
                               ],
                             ),
@@ -1302,8 +1451,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                   const SizedBox(height: 10),
                                   Text(
                                     widget.allTransactions.isEmpty
-                                        ? AppLocalizations.of(context).noTransactionsYet
-                                        : AppLocalizations.of(context).noTransactionsFilterEmpty,
+                                        ? AppLocalizations.of(context)
+                                              .noTransactionsYet
+                                        : AppLocalizations.of(context)
+                                              .noTransactionsFilterEmpty,
                                     textAlign: TextAlign.center,
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w600,
@@ -1322,13 +1473,19 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                         _maxAmountFilter = null;
                                         _amountPresetLabel = null;
                                       }),
-                                      child: const Text('Clear filters'),
+                                      child: Text(
+                                        AppLocalizations.of(context)
+                                            .transactionClearFilters,
+                                      ),
                                     )
                                   else
                                     FilledButton.icon(
                                       onPressed: widget.onAddTransaction,
                                       icon: const Icon(Icons.add),
-                                      label: const Text('Add Transaction'),
+                                      label: Text(
+                                        AppLocalizations.of(context)
+                                            .addTransaction,
+                                      ),
                                     ),
                                 ],
                               ),

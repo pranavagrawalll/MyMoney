@@ -54,7 +54,8 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _portfolioQuery = '';
   bool _refreshingPrices = false;
-  late String _sectionMode; // 'Portfolio' | 'Market Watch' | 'Analytical Graphs'
+  late String
+  _sectionMode; // 'Portfolio' | 'Market Watch' | 'Analytical Graphs'
   InvestmentTransaction? _pendingDeleteEntry;
   int _undoToken = 0;
 
@@ -127,10 +128,11 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
     await _load();
     if (!mounted) return;
     setState(() => _refreshingPrices = false);
+    final localizations = AppLocalizations.of(context);
     final message = updated
-        ? 'Market prices refreshed successfully.'
+        ? localizations.investmentRefreshSuccess
         : (_priceManager.errorMessage ??
-              'Could not refresh now. Showing the last saved market prices.');
+              localizations.investmentRefreshFallback);
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
   }
@@ -309,7 +311,9 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
   Future<void> _openEntryForm({required bool isBuy}) async {
     if (_accounts.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No active money account was found.')),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).investmentNoActiveAccount),
+        ),
       );
       return;
     }
@@ -371,6 +375,7 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context);
     final accent = theme.colorScheme.primary;
 
     final header = Padding(
@@ -443,10 +448,10 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
           const SizedBox(height: 4),
           Text(
             _sectionMode == 'Portfolio'
-                ? 'Holdings, Mutual Funds / CAS & XIRR (separate from Total Balance).'
+                ? localizations.investmentPortfolioSubtitle
                 : _sectionMode == 'Market Watch'
-                ? 'Current prices & 24h deltas — crisp minimalist quotes.'
-                : 'Historical price charts, trend graphs & comparative visuals.',
+                ? localizations.investmentMarketWatchSubtitle
+                : localizations.investmentAnalyticalGraphsSubtitle,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -513,14 +518,14 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                   children: [
                     const Icon(Icons.error_outline_rounded, size: 42),
                     const SizedBox(height: 12),
-                    const Text('Could not load investment data.'),
+                    Text(localizations.investmentCouldNotLoad),
                     const SizedBox(height: 8),
                     Text(_error!, textAlign: TextAlign.center),
                     const SizedBox(height: 16),
                     FilledButton.icon(
                       onPressed: _load,
                       icon: const Icon(Icons.refresh),
-                      label: const Text('Retry'),
+                      label: Text(localizations.autopayRetry),
                     ),
                   ],
                 ),
@@ -537,12 +542,12 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                     decoration: InputDecoration(
                       isDense: true,
                       prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                      hintText: AppLocalizations.of(
-                        context,
-                      ).searchInvestmentsHint,
+                      hintText: AppLocalizations.of(context)
+                          .searchInvestmentsHint,
                       suffixIcon: _portfolioQuery.isNotEmpty
                           ? IconButton(
-                              tooltip: 'Clear investment search',
+                              tooltip:
+                                  localizations.clearInvestmentSearchTooltip,
                               onPressed: () {
                                 _searchController.clear();
                                 setState(() => _portfolioQuery = '');
@@ -562,7 +567,9 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                       child: ActionChip(
                         avatar: const Icon(Icons.show_chart_rounded, size: 16),
                         label: Text(
-                          'Search "${_portfolioQuery.trim()}" rates & graph in Market Watch',
+                          localizations.investmentSearchRates(
+                            _portfolioQuery.trim(),
+                          ),
                         ),
                         onPressed: () =>
                             setState(() => _sectionMode = 'Market Watch'),
@@ -634,23 +641,25 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                   _sectionTitle(
                     AppLocalizations.of(context).myHoldingsTitle,
                     query.isEmpty
-                        ? AppLocalizations.of(
-                            context,
-                          ).assetsCountLabel(_holdings.length)
-                        : '${filteredHoldings.length} of ${_holdings.length} matching',
+                        ? AppLocalizations.of(context)
+                              .assetsCountLabel(_holdings.length)
+                        : localizations.investmentMatchingHoldings(
+                            filteredHoldings.length,
+                            _holdings.length,
+                          ),
                   ),
                   const SizedBox(height: 10),
                   const CasPortfolioSection(),
-              const SizedBox(height: 8),
-              if (filteredHoldings.isEmpty)
+                  const SizedBox(height: 8),
+                  if (filteredHoldings.isEmpty)
                     _EmptyInvestmentCard(
                       icon: Icons.account_balance_wallet_outlined,
                       title: query.isEmpty
-                          ? 'Your portfolio is empty'
-                          : 'No matching holdings',
+                          ? localizations.investmentPortfolioEmpty
+                          : localizations.investmentNoMatchingHoldings,
                       message: query.isEmpty
-                          ? 'Add your first investment using the Buy button.'
-                          : 'Try another search term or check Market Watch.',
+                          ? localizations.investmentAddFirst
+                          : localizations.investmentTryAnotherSearch,
                     )
                   else
                     ...filteredHoldings.asMap().entries.map(
@@ -665,21 +674,23 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                     ),
                   const SizedBox(height: 24),
                   _sectionTitle(
-                    'Investment Activity',
+                    localizations.investmentActivityTitle,
                     query.isEmpty
-                        ? '${_activity.length} entries'
-                        : '${filteredActivity.length} matching',
+                        ? localizations.investmentEntriesCount(_activity.length)
+                        : localizations.investmentMatchingCount(
+                            filteredActivity.length,
+                          ),
                   ),
                   const SizedBox(height: 10),
                   if (filteredActivity.isEmpty)
                     _EmptyInvestmentCard(
                       icon: Icons.receipt_long_outlined,
                       title: query.isEmpty
-                          ? 'No investment activity yet'
-                          : 'No matching investment activity',
+                          ? localizations.investmentNoActivity
+                          : localizations.investmentNoMatchingActivity,
                       message: query.isEmpty
-                          ? 'Your purchases and sales will appear here.'
-                          : 'Clear or adjust your search query.',
+                          ? localizations.investmentPurchasesAndSales
+                          : localizations.investmentClearOrAdjustSearch,
                     )
                   else
                     ...filteredActivity.asMap().entries.map(
@@ -698,7 +709,7 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                     color: theme.colorScheme.surfaceContainerHighest.withValues(
                       alpha: 0.55,
                     ),
-                    child: const Padding(
+                    child: Padding(
                       padding: EdgeInsets.all(14),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -707,7 +718,7 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                           SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'Current value and unrealized profit/loss use the latest saved SELL quote for supported assets. Values are indicative and depend on quote freshness; unsupported assets remain unvalued until a price source is connected.',
+                              localizations.investmentValuationDisclaimer,
                             ),
                           ),
                         ],
@@ -743,7 +754,9 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                 child: UndoDeleteBanner(
                   key: ValueKey('inv_undo_$_undoToken'),
                   duration: const Duration(seconds: 4),
-                  message: '"${_pendingDeleteEntry!.assetName}" deleted',
+                  message: localizations.investmentUndoDeleted(
+                    _pendingDeleteEntry!.assetName,
+                  ),
                   accentColor: accent,
                   onUndo: _undoPendingEntry,
                   onTimeout: () {
@@ -793,6 +806,13 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
   }
 }
 
+String _localizedQuoteUnit(AppLocalizations localizations, String? unit) =>
+    switch (unit?.toLowerCase()) {
+      'gram' || 'g' => localizations.marketUnitGram,
+      'kg' || 'kilogram' => localizations.marketUnitKilogram,
+      _ => unit ?? localizations.marketUnitGram,
+    };
+
 class _HeldAssetMarketCard extends StatelessWidget {
   final List<InvestmentHolding> holdings;
   final InvestmentMarketPrice? Function(String assetType, String side) priceFor;
@@ -809,6 +829,7 @@ class _HeldAssetMarketCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context);
     final heldTypes = <String>{
       for (final holding in holdings)
         if (holding.quantity > 0 &&
@@ -832,14 +853,14 @@ class _HeldAssetMarketCard extends StatelessWidget {
                   color: theme.colorScheme.primary,
                 ),
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Your invested assets • Market rates',
+                    localizations.investmentMarketCardTitle,
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Refresh saved market prices',
+                  tooltip: localizations.investmentRefreshMarketPrices,
                   visualDensity: VisualDensity.compact,
                   onPressed: refreshing ? null : onRefresh,
                   icon: refreshing
@@ -854,7 +875,7 @@ class _HeldAssetMarketCard extends StatelessWidget {
             ),
             const SizedBox(height: 5),
             Text(
-              'Prices are shown only for asset types in your active holdings. India indicative rates are quoted per gram and are not city-specific.',
+              localizations.investmentMarketCardDescription,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -889,13 +910,14 @@ class _HeldAssetPriceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context);
     final reference = buy ?? sell;
     final status = reference?.status ?? 'unavailable';
     final statusLabel = switch (status) {
-      'fresh' => 'Fresh quote',
-      'delayed' => 'Delayed quote',
-      'stale' => 'Saved quote • Stale',
-      _ => 'Price unavailable',
+      'fresh' => localizations.investmentFreshQuote,
+      'delayed' => localizations.investmentDelayedQuote,
+      'stale' => localizations.investmentSavedStaleQuote,
+      _ => localizations.investmentPriceUnavailable,
     };
     final statusColor = status == 'fresh'
         ? Colors.green.shade700
@@ -910,7 +932,9 @@ class _HeldAssetPriceRow extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                assetType,
+                assetType.toLowerCase() == 'gold'
+                    ? localizations.investmentGoldAssetType
+                    : localizations.investmentSilverAssetType,
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
@@ -930,14 +954,18 @@ class _HeldAssetPriceRow extends StatelessWidget {
             Expanded(
               child: _priceCell(
                 context,
-                'Buy / ${reference?.unit ?? 'gram'}',
+                localizations.investmentBuyUnit(
+                  _localizedQuoteUnit(localizations, reference?.unit),
+                ),
                 buy,
               ),
             ),
             Expanded(
               child: _priceCell(
                 context,
-                'Sell / ${reference?.unit ?? 'gram'}',
+                localizations.investmentSellUnit(
+                  _localizedQuoteUnit(localizations, reference?.unit),
+                ),
                 sell,
               ),
             ),
@@ -946,7 +974,10 @@ class _HeldAssetPriceRow extends StatelessWidget {
         if (reference != null) ...[
           const SizedBox(height: 7),
           Text(
-            'Source: ${reference.source} • Updated ${_formatDateTime(reference.fetchedAt)}',
+            localizations.investmentSourceUpdated(
+              reference.source,
+              _formatDateTime(reference.fetchedAt),
+            ),
             style: theme.textTheme.labelSmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -954,7 +985,7 @@ class _HeldAssetPriceRow extends StatelessWidget {
         ] else ...[
           const SizedBox(height: 7),
           Text(
-            'No saved market quote yet. Open Market Watch to check the latest available rate.',
+            localizations.investmentNoSavedQuote,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -1031,16 +1062,21 @@ class _PortfolioAllocationChart extends StatelessWidget {
             height: 205,
             leftPlotInset: 48,
             rightPlotInset: 10,
-            title: 'Portfolio Cost vs Value',
-            subtitle:
-                'Compare invested cost and latest value per asset • Zoomable',
+            title: AppLocalizations.of(context).portfolioCostValueTitle,
+            subtitle: AppLocalizations.of(context).portfolioCostValueSubtitle,
             headerTrailing: [
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _legendDot('Cost', costColor),
+                  _legendDot(
+                    AppLocalizations.of(context).investmentInvestedLabel,
+                    costColor,
+                  ),
                   const SizedBox(width: 10),
-                  _legendDot('Current', valColor),
+                  _legendDot(
+                    AppLocalizations.of(context).investmentCurrentLabel,
+                    valColor,
+                  ),
                 ],
               ),
             ],
@@ -1061,14 +1097,14 @@ class _PortfolioAllocationChart extends StatelessWidget {
                 deltaPercent: pct,
                 rows: [
                   (
-                    label: 'Invested',
+                    label: AppLocalizations.of(context).investmentInvestedLabel,
                     value: '₹${h.investedAmount.toStringAsFixed(0)}',
                     color: costColor,
                   ),
                   (
-                    label: 'Current',
+                    label: AppLocalizations.of(context).investmentCurrentLabel,
                     value: current == null
-                        ? 'Unvalued'
+                        ? AppLocalizations.of(context).investmentUnvaluedLabel
                         : '₹${current.toStringAsFixed(0)}',
                     color: valColor,
                   ),
@@ -1686,8 +1722,29 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
     return 'unit';
   }
 
+  String _localizedAssetType(AppLocalizations localizations, String type) =>
+      switch (type) {
+        'Gold' => localizations.investmentGoldAssetType,
+        'Silver' => localizations.investmentSilverAssetType,
+        'Stocks' => localizations.investmentStocksAssetType,
+        'Mutual Funds' => localizations.investmentMutualFundsAssetType,
+        'Others' => localizations.investmentOtherAssetType,
+        _ => type,
+      };
+
+  String _localizedQuantityUnit(AppLocalizations localizations, String unit) =>
+      switch (unit) {
+        'gram' => localizations.gramUnit,
+        'kg' => localizations.kilogramUnit,
+        'share' => localizations.shareUnit,
+        'unit' => localizations.genericUnit,
+        'Amt.' => localizations.investmentAmountUnit,
+        _ => unit,
+      };
+
   Future<void> _lookupHistoricalRate() async {
     final generation = ++_lookupGeneration;
+    final localizations = AppLocalizations.of(context);
     if (_quantityUnit == 'Amt.') {
       if (_priceController.text.trim().isEmpty) {
         _priceController.text = '1';
@@ -1695,7 +1752,7 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
       if (mounted) {
         setState(() {
           _lookingUpRate = false;
-          _historicalRateMessage = 'Amount-based entry: enter total ₹ invested in Amount invested (rate defaults to ₹1).';
+          _historicalRateMessage = localizations.investmentAmountBasedEntry;
         });
       }
       return;
@@ -1716,6 +1773,9 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
 
     final requested = DateTime(_date.year, _date.month, _date.day);
     final side = widget.isBuy ? 'BUY' : 'SELL';
+    final sideLabel = widget.isBuy
+        ? localizations.investmentBuyLabel
+        : localizations.investmentSellLabel;
     final purity = _assetType == 'Silver' ? '999' : _purity;
     final now = DateTime.now();
     final isToday =
@@ -1726,8 +1786,10 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
     if (mounted) {
       setState(() {
         _lookingUpRate = true;
-        _historicalRateMessage =
-            'Fetching ${side.toLowerCase()} rate for ${_formatRateDate(requested)}…';
+        _historicalRateMessage = localizations.investmentFetchingHistoricalRate(
+          sideLabel,
+          _formatRateDate(requested),
+        );
       });
     }
 
@@ -1760,8 +1822,13 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
           _priceController.text = rate.toStringAsFixed(2);
           final quoteDate = DateTime.parse(row['as_of'] as String);
           setState(() {
-            _historicalRateMessage =
-                'Saved $side quote • ${_formatRateDate(quoteDate)} • ${InvestmentHistoricalPriceService.stripOhlcMetadata(row['source'] as String? ?? '')}.';
+            _historicalRateMessage = localizations.investmentSavedSideQuote(
+              sideLabel,
+              _formatRateDate(quoteDate),
+              InvestmentHistoricalPriceService.stripOhlcMetadata(
+                row['source'] as String? ?? '',
+              ),
+            );
           });
           return;
         }
@@ -1835,10 +1902,24 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
           if (rate > 0 && mounted && generation == _lookupGeneration) {
             _priceController.text = rate.toStringAsFixed(2);
             final quoteDate = DateTime.tryParse(row['as_of'] as String? ?? '');
+            final quoteStatus = switch (row['price_status'] as String?) {
+              'fresh' => localizations.investmentFreshQuote,
+              'delayed' => localizations.investmentDelayedQuote,
+              'stale' => localizations.investmentSavedStaleQuote,
+              _ => localizations.investmentPriceUnavailable,
+            };
             setState(() {
               _historicalRateMessage = quoteDate == null
-                  ? 'Live $side quote • ${row['source']}.'
-                  : 'Live $side quote • ${_formatRateDate(quoteDate)} • ${row['source']} • ${row['price_status']}.';
+                  ? localizations.investmentLiveSideQuoteNoDate(
+                      sideLabel,
+                      row['source'] as String? ?? '',
+                    )
+                  : localizations.investmentLiveSideQuote(
+                      sideLabel,
+                      _formatRateDate(quoteDate),
+                      row['source'] as String? ?? '',
+                      quoteStatus,
+                    );
             });
             return;
           }
@@ -1859,20 +1940,31 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
         _priceController.text = benchmark.price.toStringAsFixed(2);
         setState(() {
           _historicalRateMessage = lookup.carriedForward
-              ? 'Market closed on ${_formatRateDate(requested)}; using latest published IBJA $purity rate (${_formatRateDate(benchmark.date)} • ${benchmark.source}).'
-              : 'Auto-fetched IBJA $purity rate • ${_formatRateDate(benchmark.date)} • ${benchmark.source}.';
+              ? localizations.investmentMarketClosedRate(
+                  _formatRateDate(requested),
+                  purity,
+                  _formatRateDate(benchmark.date),
+                  benchmark.source,
+                )
+              : localizations.investmentAutoFetchedBenchmark(
+                  purity,
+                  _formatRateDate(benchmark.date),
+                  benchmark.source,
+                );
         });
       } else {
         setState(() {
-          _historicalRateMessage =
-              'No IBJA rate published near ${_formatRateDate(requested)}. Enter the actual transaction rate manually.';
+          _historicalRateMessage = localizations.investmentNoIbjaNearby(
+            _formatRateDate(requested),
+          );
         });
       }
     } catch (error) {
       if (!mounted || generation != _lookupGeneration) return;
       setState(() {
-        _historicalRateMessage =
-            'Rate auto-fetch unavailable. Enter the transaction rate manually. ($error)';
+        _historicalRateMessage = localizations.investmentRateLookupUnavailable(
+          error.toString(),
+        );
       });
     } finally {
       if (mounted && generation == _lookupGeneration) {
@@ -1882,6 +1974,7 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
   }
 
   Future<void> _lookupStockRate(int generation) async {
+    final localizations = AppLocalizations.of(context);
     final symbolInput = _symbolController.text.trim();
     final nameInput = _nameController.text.trim();
     final query = symbolInput.isNotEmpty ? symbolInput : nameInput;
@@ -1889,7 +1982,7 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
       if (mounted && generation == _lookupGeneration) {
         setState(() {
           _lookingUpRate = false;
-          _historicalRateMessage = 'Enter a stock symbol or name (e.g. RELIANCE, TCS, Tata Motors) to auto-fetch its date-wise rate.';
+          _historicalRateMessage = localizations.investmentEnterStockOrName;
         });
       }
       return;
@@ -1899,8 +1992,10 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
     if (mounted && generation == _lookupGeneration) {
       setState(() {
         _lookingUpRate = true;
-        _historicalRateMessage =
-            'Fetching Groww rate for "$query" on ${_formatRateDate(requested)}…';
+        _historicalRateMessage = localizations.investmentFetchingGrowwRate(
+          query,
+          _formatRateDate(requested),
+        );
       });
     }
 
@@ -1921,20 +2016,32 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
         _priceController.text = point.price.toStringAsFixed(2);
         setState(() {
           _historicalRateMessage = lookup.carriedForward
-              ? 'Market closed on ${_formatRateDate(requested)}; using latest trading close (${_formatRateDate(point.date)} • ${point.source}).'
-              : 'Auto-fetched ${point.symbol ?? query} • ${_formatRateDate(point.date)} • ${point.source}.';
+              ? localizations.investmentMarketClosedStockRate(
+                  _formatRateDate(requested),
+                  _formatRateDate(point.date),
+                  point.source,
+                )
+              : localizations.investmentAutoFetchedStockRate(
+                  point.symbol ?? query,
+                  _formatRateDate(point.date),
+                  point.source,
+                );
         });
       } else {
         setState(() {
-          _historicalRateMessage =
-              'No stock close found near ${_formatRateDate(requested)} for "$query". Enter rate manually.';
+          _historicalRateMessage = localizations.investmentNoStockCloseNearby(
+            _formatRateDate(requested),
+            query,
+          );
         });
       }
     } catch (error) {
       if (!mounted || generation != _lookupGeneration) return;
       setState(() {
-        _historicalRateMessage =
-            'Could not fetch stock rate for "$query": $error';
+        _historicalRateMessage = localizations.investmentStockFetchError(
+          query,
+          error.toString(),
+        );
       });
     } finally {
       if (mounted && generation == _lookupGeneration) {
@@ -1944,6 +2051,7 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
   }
 
   Future<void> _lookupMutualFundRate(int generation) async {
+    final localizations = AppLocalizations.of(context);
     final codeInput = _symbolController.text.trim();
     final nameInput = _nameController.text.trim();
     final query = codeInput.isNotEmpty ? codeInput : nameInput;
@@ -1951,7 +2059,8 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
       if (mounted && generation == _lookupGeneration) {
         setState(() {
           _lookingUpRate = false;
-          _historicalRateMessage = 'Search a Mutual Fund scheme name or AMFI code to auto-fetch its date-wise NAV.';
+          _historicalRateMessage =
+              localizations.investmentSearchMutualFundOrCode;
         });
       }
       return;
@@ -1961,8 +2070,10 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
     if (mounted && generation == _lookupGeneration) {
       setState(() {
         _lookingUpRate = true;
-        _historicalRateMessage =
-            'Fetching AMFI NAV for "$query" on ${_formatRateDate(requested)}…';
+        _historicalRateMessage = localizations.investmentFetchingAmfiNav(
+          query,
+          _formatRateDate(requested),
+        );
       });
     }
 
@@ -1980,19 +2091,30 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
         _priceController.text = point.price.toStringAsFixed(4);
         setState(() {
           _historicalRateMessage = lookup.carriedForward
-              ? 'No NAV published on ${_formatRateDate(requested)}; using latest NAV (${_formatRateDate(point.date)} • ${point.source}).'
-              : 'Auto-fetched AMFI NAV • ${_formatRateDate(point.date)} • ${point.source}.';
+              ? localizations.investmentMarketClosedNav(
+                  _formatRateDate(requested),
+                  _formatRateDate(point.date),
+                  point.source,
+                )
+              : localizations.investmentAutoFetchedNav(
+                  _formatRateDate(point.date),
+                  point.source,
+                );
         });
       } else {
         setState(() {
-          _historicalRateMessage =
-              'No NAV found near ${_formatRateDate(requested)} for "$query". Enter NAV or switch unit to Amt.';
+          _historicalRateMessage = localizations.investmentNoNavNearby(
+            _formatRateDate(requested),
+            query,
+          );
         });
       }
     } catch (error) {
       if (!mounted || generation != _lookupGeneration) return;
       setState(() {
-        _historicalRateMessage = 'Could not fetch mutual fund NAV: $error';
+        _historicalRateMessage = localizations.investmentFundNavError(
+          error.toString(),
+        );
       });
     } finally {
       if (mounted && generation == _lookupGeneration) {
@@ -2169,6 +2291,7 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final isSell = !widget.isBuy;
+    final localizations = AppLocalizations.of(context);
     final matchingHoldings = _availableHoldings
         .where((item) => item.assetType == _assetType)
         .toList();
@@ -2183,21 +2306,25 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                isSell ? 'Sell Investment' : 'Buy Investment',
+                isSell
+                    ? localizations.investmentSellFormTitle
+                    : localizations.investmentBuyFormTitle,
                 style: Theme.of(context).textTheme.headlineSmall
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 initialValue: _assetType,
-                decoration: const InputDecoration(
-                  labelText: 'Asset type',
+                decoration: InputDecoration(
+                  labelText: localizations.assetTypeLabel,
                   border: OutlineInputBorder(),
                 ),
                 items: widget.assetTypes
                     .map(
-                      (type) =>
-                          DropdownMenuItem(value: type, child: Text(type)),
+                      (type) => DropdownMenuItem(
+                        value: type,
+                        child: Text(_localizedAssetType(localizations, type)),
+                      ),
                     )
                     .toList(),
                 onChanged: _selectAssetType,
@@ -2206,8 +2333,8 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: _purity,
-                  decoration: const InputDecoration(
-                    labelText: 'Gold purity',
+                  decoration: InputDecoration(
+                    labelText: localizations.goldPurityLabel,
                     border: OutlineInputBorder(),
                   ),
                   items: const [
@@ -2265,8 +2392,8 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
                       )
                       ? _nameController.text
                       : matchingHoldings.first.assetName,
-                  decoration: const InputDecoration(
-                    labelText: 'Select holding',
+                  decoration: InputDecoration(
+                    labelText: localizations.selectHoldingLabel,
                     border: OutlineInputBorder(),
                   ),
                   items: matchingHoldings.map((item) {
@@ -2296,19 +2423,19 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
                   onChanged: (v) => _onStockTextChanged(v, fromSymbol: false),
                   decoration: InputDecoration(
                     labelText: _assetType == 'Mutual Funds'
-                        ? 'Scheme / Mutual Fund name'
-                        : 'Asset name',
+                        ? localizations.schemeOrFundNameLabel
+                        : localizations.assetNameLabel,
                     hintText: _assetType == 'Stocks'
-                        ? 'e.g. Reliance Industries, Tata Motors'
+                        ? localizations.investmentStockNameHint
                         : _assetType == 'Mutual Funds'
-                        ? 'e.g. Parag Parikh Flexi Cap, SBI Nifty 50'
+                        ? localizations.investmentFundNameHint
                         : _assetType == 'Others'
-                        ? 'e.g. NIFTYBEES ETF, Fixed Deposit, PPF'
-                        : 'e.g. 24K Gold, Fine Silver',
+                        ? localizations.investmentOtherNameHint
+                        : localizations.investmentMetalNameHint,
                     border: const OutlineInputBorder(),
                   ),
                   validator: (value) => (value == null || value.trim().isEmpty)
-                      ? 'Enter asset name'
+                      ? localizations.investmentEnterAssetName
                       : null,
                 ),
               if (!isSell || matchingHoldings.isEmpty) ...[
@@ -2323,15 +2450,15 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
                             _onStockTextChanged(v, fromSymbol: true),
                         decoration: InputDecoration(
                           labelText: _assetType == 'Stocks'
-                              ? 'Stock symbol (Groww live & historical)'
+                              ? localizations.stockSymbolLabel
                               : _assetType == 'Mutual Funds'
-                              ? 'AMFI scheme code (optional)'
+                              ? localizations.mfSchemeCodeLabel
                               : _assetType == 'Others'
-                              ? 'ETF / Ticker symbol (optional)'
-                              : 'Symbol (optional)',
+                              ? localizations.etfTickerSymbolLabel
+                              : localizations.optionalSymbolLabel,
                           hintText: _assetType == 'Mutual Funds'
-                              ? 'e.g. 122639 or search fund name above'
-                              : 'e.g. RELIANCE, NIFTYBEES',
+                              ? localizations.investmentFundCodeHint
+                              : localizations.investmentSymbolHint,
                           border: const OutlineInputBorder(),
                         ),
                       ),
@@ -2345,7 +2472,7 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
                             ? null
                             : _lookupHistoricalRate,
                         icon: const Icon(Icons.sync_rounded, size: 18),
-                        label: const Text('Fetch rate'),
+                        label: Text(localizations.investmentFetchRate),
                       ),
                     ],
                   ],
@@ -2401,7 +2528,9 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
                           dense: true,
                           title: Text(item.schemeName),
                           subtitle: Text(
-                            'AMFI Scheme Code: ${item.schemeCode}',
+                            localizations.investmentAmfiSchemeCode(
+                              item.schemeCode,
+                            ),
                           ),
                           onTap: () {
                             setState(() {
@@ -2429,18 +2558,30 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
                     ].contains(_quantityUnit)
                     ? _quantityUnit
                     : 'unit',
-                decoration: const InputDecoration(
-                  labelText: 'Quantity unit',
+                decoration: InputDecoration(
+                  labelText: localizations.quantityUnitLabel,
                   border: OutlineInputBorder(),
                 ),
-                items: const [
-                  DropdownMenuItem(value: 'gram', child: Text('Gram')),
-                  DropdownMenuItem(value: 'kg', child: Text('Kilogram')),
-                  DropdownMenuItem(value: 'share', child: Text('Share')),
-                  DropdownMenuItem(value: 'unit', child: Text('Unit')),
+                items: [
+                  DropdownMenuItem(
+                    value: 'gram',
+                    child: Text(_localizedQuantityUnit(localizations, 'gram')),
+                  ),
+                  DropdownMenuItem(
+                    value: 'kg',
+                    child: Text(_localizedQuantityUnit(localizations, 'kg')),
+                  ),
+                  DropdownMenuItem(
+                    value: 'share',
+                    child: Text(_localizedQuantityUnit(localizations, 'share')),
+                  ),
+                  DropdownMenuItem(
+                    value: 'unit',
+                    child: Text(_localizedQuantityUnit(localizations, 'unit')),
+                  ),
                   DropdownMenuItem(
                     value: 'Amt.',
-                    child: Text('Amt. (₹ invested)'),
+                    child: Text(_localizedQuantityUnit(localizations, 'Amt.')),
                   ),
                 ],
                 onChanged: (value) {
@@ -2465,12 +2606,22 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
                 ],
                 decoration: InputDecoration(
                   labelText: _quantityUnit == 'Amt.'
-                      ? 'Amount invested (₹)'
-                      : 'Quantity',
+                      ? localizations.amountInvestedLabel
+                      : localizations.quantityLabel,
                   helperText: isSell && matchingHoldings.isNotEmpty
-                      ? 'Available: ${matchingHoldings.firstWhere((item) => item.assetName == _nameController.text, orElse: () => matchingHoldings.first).quantity} $_quantityUnit'
+                      ? localizations.investmentAvailableQuantity(
+                          matchingHoldings
+                              .firstWhere(
+                                (item) =>
+                                    item.assetName == _nameController.text,
+                                orElse: () => matchingHoldings.first,
+                              )
+                              .quantity
+                              .toString(),
+                          _localizedQuantityUnit(localizations, _quantityUnit),
+                        )
                       : (_quantityUnit == 'Amt.'
-                            ? 'Enter total ₹ invested directly'
+                            ? localizations.investmentEnterTotalInvested
                             : null),
                   border: const OutlineInputBorder(),
                 ),
@@ -2478,16 +2629,16 @@ class _InvestmentEntrySheetState extends State<_InvestmentEntrySheet> {
                   final parsed = double.tryParse(value ?? '');
                   if (parsed == null || parsed <= 0) {
                     return _quantityUnit == 'Amt.'
-                        ? 'Enter a valid invested amount'
-                        : 'Enter a valid quantity';
+                        ? localizations.investmentValidInvestedAmount
+                        : localizations.investmentValidQuantity;
                   }
                   return null;
                 },
               ),
               if (_assetType == 'Silver')
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 8),
-                  child: Text('Silver benchmark: 999 purity (per gram).'),
+                  child: Text(localizations.investmentSilverBenchmark),
                 ),
               const SizedBox(height: 12),
               TextFormField(

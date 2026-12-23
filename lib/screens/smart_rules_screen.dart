@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/category_rule.dart';
 import 'package:mymoney/models/finance_transaction.dart';
 import 'package:mymoney/repositories/category_rule_repository.dart';
@@ -55,6 +56,7 @@ class _SmartRulesScreenState extends State<SmartRulesScreen> {
   }
 
   Future<void> _showAddRuleDialog() async {
+    final l10n = AppLocalizations.of(context);
     final patternCtrl = TextEditingController();
     final categoryCtrl = TextEditingController(text: 'Food');
     final tagsCtrl = TextEditingController();
@@ -64,36 +66,36 @@ class _SmartRulesScreenState extends State<SmartRulesScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => AlertDialog(
-          title: const Text('Add Custom Rule'),
+          title: Text(l10n.smartRuleAddDialogTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: patternCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Match Pattern (e.g. SWIGGY* or ^UBER)',
+                decoration: InputDecoration(
+                  labelText: l10n.smartRuleMatchPatternLabel,
                   border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<RuleMatchType>(
                 initialValue: matchType,
-                decoration: const InputDecoration(
-                  labelText: 'Match Type',
+                decoration: InputDecoration(
+                  labelText: l10n.smartRuleMatchTypeLabel,
                   border: OutlineInputBorder(),
                 ),
-                items: const [
+                items: [
                   DropdownMenuItem(
                     value: RuleMatchType.contains,
-                    child: Text('Contains'),
+                    child: Text(l10n.smartRuleContains),
                   ),
                   DropdownMenuItem(
                     value: RuleMatchType.prefix,
-                    child: Text('Starts with (Prefix)'),
+                    child: Text(l10n.smartRuleStartsWith),
                   ),
                   DropdownMenuItem(
                     value: RuleMatchType.regex,
-                    child: Text('Regular Expression (Regex)'),
+                    child: Text(l10n.smartRuleRegularExpression),
                   ),
                 ],
                 onChanged: (v) {
@@ -103,16 +105,16 @@ class _SmartRulesScreenState extends State<SmartRulesScreen> {
               const SizedBox(height: 10),
               TextField(
                 controller: categoryCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Target Category',
+                decoration: InputDecoration(
+                  labelText: l10n.smartRuleTargetCategoryLabel,
                   border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: tagsCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Tags (comma-separated, optional)',
+                decoration: InputDecoration(
+                  labelText: l10n.smartRuleTagsLabel,
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -121,10 +123,12 @@ class _SmartRulesScreenState extends State<SmartRulesScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancel),
             ),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: widget.accentColor),
+              style: FilledButton.styleFrom(
+                backgroundColor: widget.accentColor,
+              ),
               onPressed: () {
                 if (patternCtrl.text.trim().isEmpty ||
                     categoryCtrl.text.trim().isEmpty) {
@@ -132,7 +136,7 @@ class _SmartRulesScreenState extends State<SmartRulesScreen> {
                 }
                 Navigator.of(ctx).pop(true);
               },
-              child: const Text('Save Rule'),
+              child: Text(l10n.smartRuleSave),
             ),
           ],
         ),
@@ -158,6 +162,7 @@ class _SmartRulesScreenState extends State<SmartRulesScreen> {
   }
 
   Future<void> _analyzeAndRecategorize() async {
+    final l10n = AppLocalizations.of(context);
     final txs = await _txRepo.getTransactions();
     final suggestions = SmartRulesEngine.analyzeTransactions(
       transactions: txs,
@@ -165,18 +170,15 @@ class _SmartRulesScreenState extends State<SmartRulesScreen> {
     );
     if (!mounted) return;
     if (suggestions.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('All transactions already look clean and categorized!'),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.smartRuleNoChanges)));
       return;
     }
 
     final apply = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Preview ${suggestions.length} Smart Updates'),
+        title: Text(l10n.smartRulePreviewUpdates(suggestions.length)),
         content: SizedBox(
           width: 440,
           height: 320,
@@ -202,12 +204,12 @@ class _SmartRulesScreenState extends State<SmartRulesScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: widget.accentColor),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Apply All'),
+            child: Text(l10n.smartRuleApplyAll),
           ),
         ],
       ),
@@ -244,9 +246,9 @@ class _SmartRulesScreenState extends State<SmartRulesScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Updated ${suggestions.length} transactions.'),
+        content: Text(l10n.smartRuleUpdatedTransactions(suggestions.length)),
         action: SnackBarAction(
-          label: 'Undo',
+          label: l10n.smartRuleUndo,
           onPressed: _undoLastBatch,
         ),
       ),
@@ -254,21 +256,27 @@ class _SmartRulesScreenState extends State<SmartRulesScreen> {
   }
 
   Future<void> _undoLastBatch() async {
+    final l10n = AppLocalizations.of(context);
     for (final old in _lastUndoSnapshot) {
       await _txRepo.updateTransaction(old);
     }
     _lastUndoSnapshot = const [];
     widget.onTransactionsUpdated?.call();
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Reverted batch changes.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.smartRuleRevertedChanges)));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    String matchTypeLabel(RuleMatchType type) => switch (type) {
+      RuleMatchType.contains => l10n.smartRuleContains,
+      RuleMatchType.prefix => l10n.smartRuleStartsWith,
+      RuleMatchType.regex => l10n.smartRuleRegularExpression,
+    };
     final previewClean = SmartRulesEngine.cleanPayeeName(_previewCtrl.text);
     final previewSuggestion = SmartRulesEngine.suggest(
       text: _previewCtrl.text,
@@ -276,13 +284,13 @@ class _SmartRulesScreenState extends State<SmartRulesScreen> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Smart Rules & AI Engine')),
+      appBar: AppBar(title: Text(l10n.smartRulesTitle)),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: widget.accentColor,
         foregroundColor: Colors.white,
         onPressed: _showAddRuleDialog,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Add Rule'),
+        label: Text(l10n.smartRuleAddButton),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -299,7 +307,7 @@ class _SmartRulesScreenState extends State<SmartRulesScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Live Payee Cleanup & AI Tester',
+                          l10n.smartRuleLivePayeeTitle,
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w800,
                             color: widget.accentColor,
@@ -309,20 +317,20 @@ class _SmartRulesScreenState extends State<SmartRulesScreen> {
                         TextField(
                           controller: _previewCtrl,
                           onChanged: (_) => setState(() {}),
-                          decoration: const InputDecoration(
-                            labelText: 'Test raw UPI / Bank text',
+                          decoration: InputDecoration(
+                            labelText: l10n.smartRuleTestRawTextLabel,
                             border: OutlineInputBorder(),
                           ),
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'Cleaned Payee: $previewClean',
+                          l10n.smartRuleCleanedPayee(previewClean),
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         Text(
-                          'Suggested: ${previewSuggestion.category}'
-                          '${previewSuggestion.tags.isNotEmpty ? ' • #${previewSuggestion.tags.join(' #')}' : ''}'
-                          ' (${previewSuggestion.reason})',
+                          '${l10n.smartRuleSuggestedCategory(previewSuggestion.category)}'
+                          '${previewSuggestion.tags.isNotEmpty ? ' • ${l10n.smartRuleTagsSummary(previewSuggestion.tags.join(' #'))}' : ''}'
+                          ' • ${l10n.smartRuleReasonSummary(previewSuggestion.reason)}',
                           style: theme.textTheme.bodySmall,
                         ),
                       ],
@@ -337,13 +345,11 @@ class _SmartRulesScreenState extends State<SmartRulesScreen> {
                   ),
                   onPressed: _analyzeAndRecategorize,
                   icon: const Icon(Icons.auto_fix_high_rounded),
-                  label: const Text(
-                    'Analyze & Re-categorize Past Transactions',
-                  ),
+                  label: Text(l10n.smartRuleAnalyzePastTransactions),
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Custom Rules (${_rules.length})',
+                  l10n.smartRuleCustomRulesCount(_rules.length),
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -354,7 +360,7 @@ class _SmartRulesScreenState extends State<SmartRulesScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Text(
-                        'No custom rules yet. Example: Pattern "SWIGGY*" → Category "Food".',
+                        l10n.smartRuleEmptyHint,
                         style: theme.textTheme.bodySmall,
                       ),
                     ),
@@ -364,13 +370,16 @@ class _SmartRulesScreenState extends State<SmartRulesScreen> {
                     Card(
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
-                        leading: Icon(Icons.rule_rounded, color: widget.accentColor),
+                        leading: Icon(
+                          Icons.rule_rounded,
+                          color: widget.accentColor,
+                        ),
                         title: Text(
                           '${rule.pattern}  →  ${rule.category}',
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         subtitle: Text(
-                          '${rule.matchType.name.toUpperCase()}'
+                          '${l10n.smartRuleMatchTypeSummary(matchTypeLabel(rule.matchType))}'
                           '${rule.tags.isNotEmpty ? ' • #${rule.tags.join(' #')}' : ''}',
                         ),
                         trailing: IconButton(

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
@@ -82,8 +83,18 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
     super.dispose();
   }
 
+  String _localizedScope(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return switch (_scope) {
+      'Monthly' => l10n.scopeMonthly,
+      '3M' => l10n.scope3M,
+      '6M' => l10n.scope6M,
+      _ => l10n.scopeOverall,
+    };
+  }
+
   void _setPieScale(double targetScale) {
-    final clamped = targetScale.clamp(1.0, 2.8);
+    final clamped = targetScale.clamp(0.25, 4.0);
     if ((clamped - 1.0).abs() < 0.02) {
       _pieTransform.value = Matrix4.identity();
       setState(() => _pieScale = 1.0);
@@ -319,162 +330,166 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) => AlertDialog(
-          title: const Text('Customize Visual Analytics'),
-          content: SizedBox(
-            width: 440,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Time Granularity (Bar & Line)',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final g in _AnalysisGranularity.values)
-                        ChoiceChip(
-                          label: Text(
-                            g.name[0].toUpperCase() + g.name.substring(1),
+        builder: (context, setModalState) {
+          final l10n = AppLocalizations.of(context);
+          return AlertDialog(
+            title: Text(l10n.customizeVisualAnalytics),
+            content: SizedBox(
+              width: 440,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.timeGranularityLabel,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final g in _AnalysisGranularity.values)
+                          ChoiceChip(
+                            label: Text(
+                              g.name[0].toUpperCase() + g.name.substring(1),
+                            ),
+                            selected: gran == g,
+                            onSelected: (_) => setModalState(() => gran = g),
                           ),
-                          selected: gran == g,
-                          onSelected: (_) => setModalState(() => gran = g),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Histogram Brackets',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final count in [4, 6, 8, 10])
-                        ChoiceChip(
-                          label: Text('$count bins'),
-                          selected: bins == count,
-                          onSelected: (_) => setModalState(() => bins = count),
-                        ),
-                    ],
-                  ),
-                  const Divider(height: 18),
-                  const Text(
-                    'Visible Charts',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  CheckboxListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    value: sBar,
-                    title: const Text('Bar Graph • Income vs Expenses'),
-                    onChanged: (v) => setModalState(() => sBar = v ?? true),
-                  ),
-                  CheckboxListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    value: sLine,
-                    title: const Text('Line Graph • Savings Trajectory'),
-                    onChanged: (v) => setModalState(() => sLine = v ?? true),
-                  ),
-                  CheckboxListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    value: sPie,
-                    title: const Text('Pie Chart • Expense Distribution'),
-                    onChanged: (v) => setModalState(() => sPie = v ?? true),
-                  ),
-                  CheckboxListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    value: sHist,
-                    title: const Text('Histogram • Spend Size Distribution'),
-                    onChanged: (v) => setModalState(() => sHist = v ?? true),
-                  ),
-                  CheckboxListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    value: sWeek,
-                    title: const Text('Day-of-Week Outflow Pattern'),
-                    onChanged: (v) => setModalState(() => sWeek = v ?? true),
-                  ),
-                  const Divider(height: 18),
-                  SwitchListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Donut style (off = filled Pie)'),
-                    value: donut,
-                    onChanged: (v) => setModalState(() => donut = v),
-                  ),
-                  SwitchListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Show dashed average line'),
-                    value: avgLine,
-                    onChanged: (v) => setModalState(() => avgLine = v),
-                  ),
-                  SwitchListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Area shading under Savings line'),
-                    value: areaFill,
-                    onChanged: (v) => setModalState(() => areaFill = v),
-                  ),
-                  SwitchListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Include Investment BUY outflows'),
-                    value: incInv,
-                    onChanged: (v) => setModalState(() => incInv = v),
-                  ),
-                  SwitchListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Include Emergency expenses'),
-                    value: incEmg,
-                    onChanged: (v) => setModalState(() => incEmg = v),
-                  ),
-                ],
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.histogramBracketsLabel,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final count in [4, 6, 8, 10])
+                          ChoiceChip(
+                            label: Text('$count bins'),
+                            selected: bins == count,
+                            onSelected: (_) =>
+                                setModalState(() => bins = count),
+                          ),
+                      ],
+                    ),
+                    const Divider(height: 18),
+                    Text(
+                      l10n.visibleChartsLabel,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: sBar,
+                      title: Text(l10n.chartBarLabel),
+                      onChanged: (v) => setModalState(() => sBar = v ?? true),
+                    ),
+                    CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: sLine,
+                      title: Text(l10n.chartLineLabel),
+                      onChanged: (v) => setModalState(() => sLine = v ?? true),
+                    ),
+                    CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: sPie,
+                      title: Text(l10n.chartPieLabel),
+                      onChanged: (v) => setModalState(() => sPie = v ?? true),
+                    ),
+                    CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: sHist,
+                      title: Text(l10n.chartHistogramLabel),
+                      onChanged: (v) => setModalState(() => sHist = v ?? true),
+                    ),
+                    CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: sWeek,
+                      title: Text(l10n.chartWeekdayLabel),
+                      onChanged: (v) => setModalState(() => sWeek = v ?? true),
+                    ),
+                    const Divider(height: 18),
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.donutStyleLabel),
+                      value: donut,
+                      onChanged: (v) => setModalState(() => donut = v),
+                    ),
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.showDashedAvgLabel),
+                      value: avgLine,
+                      onChanged: (v) => setModalState(() => avgLine = v),
+                    ),
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.areaShadingLabel),
+                      value: areaFill,
+                      onChanged: (v) => setModalState(() => areaFill = v),
+                    ),
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.includeInvBuyLabel),
+                      value: incInv,
+                      onChanged: (v) => setModalState(() => incInv = v),
+                    ),
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.includeEmergencyLabel),
+                      value: incEmg,
+                      onChanged: (v) => setModalState(() => incEmg = v),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                _barZoom.reset();
-                _lineZoom.reset();
-                _histZoom.reset();
-                _weekdayZoom.reset();
-                setState(() {
-                  _granularity = gran;
-                  _histogramBinCount = bins;
-                  _donutStyle = donut;
-                  _showAverageLine = avgLine;
-                  _showAreaFill = areaFill;
-                  _includeInvestments = incInv;
-                  _includeEmergency = incEmg;
-                  _showBar = sBar;
-                  _showLine = sLine;
-                  _showPie = sPie;
-                  _showHistogram = sHist;
-                  _showWeekday = sWeek;
-                  _selectedPieSlice = null;
-                });
-                Navigator.of(ctx).pop();
-              },
-              child: const Text('Apply'),
-            ),
-          ],
-        ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                onPressed: () {
+                  _barZoom.reset();
+                  _lineZoom.reset();
+                  _histZoom.reset();
+                  _weekdayZoom.reset();
+                  setState(() {
+                    _granularity = gran;
+                    _histogramBinCount = bins;
+                    _donutStyle = donut;
+                    _showAverageLine = avgLine;
+                    _showAreaFill = areaFill;
+                    _includeInvestments = incInv;
+                    _includeEmergency = incEmg;
+                    _showBar = sBar;
+                    _showLine = sLine;
+                    _showPie = sPie;
+                    _showHistogram = sHist;
+                    _showWeekday = sWeek;
+                    _selectedPieSlice = null;
+                  });
+                  Navigator.of(ctx).pop();
+                },
+                child: Text(l10n.applyLabel),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -519,11 +534,39 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: 'Monthly', label: Text('Monthly')),
-                    ButtonSegment(value: '3M', label: Text('3M')),
-                    ButtonSegment(value: '6M', label: Text('6M')),
-                    ButtonSegment(value: 'Overall', label: Text('Overall')),
+                  segments: [
+                    ButtonSegment(
+                      value: 'Monthly',
+                      label: Text(
+                        AppLocalizations.of(context).scopeMonthly,
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    ),
+                    ButtonSegment(
+                      value: '3M',
+                      label: Text(
+                        AppLocalizations.of(context).scope3M,
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    ),
+                    ButtonSegment(
+                      value: '6M',
+                      label: Text(
+                        AppLocalizations.of(context).scope6M,
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    ),
+                    ButtonSegment(
+                      value: 'Overall',
+                      label: Text(
+                        AppLocalizations.of(context).scopeOverall,
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    ),
                   ],
                   selected: {_scope},
                   onSelectionChanged: (v) {
@@ -540,7 +583,7 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                 OutlinedButton.icon(
                   onPressed: _openCustomizeDialog,
                   icon: const Icon(Icons.tune_rounded, size: 17),
-                  label: const Text('Customize'),
+                  label: Text(AppLocalizations.of(context).customizeLabel),
                 ),
               ],
             ),
@@ -552,13 +595,15 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
         if (_showBar) ...[
           _chartCard(
             context,
-            title:
-                'Bar Graph • ${_granularity.name[0].toUpperCase()}${_granularity.name.substring(1)} Income vs Expenses',
-            subtitle:
-                'Green = Income • Coral = Expenses${_showAverageLine ? ' • Dashed = Avg Expense' : ''}',
+            title: AppLocalizations.of(context).barGraphIncomeVsExpenses(
+              '${_granularity.name[0].toUpperCase()}${_granularity.name.substring(1)}',
+            ),
+            subtitle: _showAverageLine
+                ? AppLocalizations.of(context).barGraphLegendAvg
+                : AppLocalizations.of(context).barGraphLegend,
             child: periods.isEmpty
-                ? const _EmptyChartNote(
-                    'Add transactions to render the bar graph.',
+                ? _EmptyChartNote(
+                    AppLocalizations.of(context).emptyBarGraphHint,
                   )
                 : AnimatedChartReveal(
                     revealKey:
@@ -644,22 +689,37 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
         if (_showLine) ...[
           _chartCard(
             context,
-            title: 'Line Graph • Overall Savings Trend',
+            title: AppLocalizations.of(context).lineGraphSavingsTrend,
             subtitle: _cumulativeLineMode
-                ? 'Cumulative net savings progression over time'
-                : 'Net cashflow per ${_granularity.name} bucket',
+                ? AppLocalizations.of(context).lineGraphCumulativeSubtitle
+                : AppLocalizations.of(context)
+                      .lineGraphPerPeriodSubtitle(_granularity.name),
             trailing: SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: true, label: Text('Cumulative')),
-                ButtonSegment(value: false, label: Text('Per Period')),
+              segments: [
+                ButtonSegment(
+                  value: true,
+                  label: Text(
+                    AppLocalizations.of(context).cumulativeLabel,
+                    maxLines: 1,
+                    softWrap: false,
+                  ),
+                ),
+                ButtonSegment(
+                  value: false,
+                  label: Text(
+                    AppLocalizations.of(context).perPeriodLabel,
+                    maxLines: 1,
+                    softWrap: false,
+                  ),
+                ),
               ],
               selected: {_cumulativeLineMode},
               onSelectionChanged: (v) =>
                   setState(() => _cumulativeLineMode = v.first),
             ),
             child: periods.isEmpty
-                ? const _EmptyChartNote(
-                    'Add transactions to render the line graph.',
+                ? _EmptyChartNote(
+                    AppLocalizations.of(context).emptyLineGraphHint,
                   )
                 : AnimatedChartReveal(
                     revealKey:
@@ -742,40 +802,67 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
           _chartCard(
             context,
             title: switch (_pieMode) {
-              _PieBreakdownMode.categories =>
-                'Pie Chart • Expense Distribution ($_scope)',
-              _PieBreakdownMode.flowTypes =>
-                'Pie Chart • Outflow Types ($_scope)',
-              _PieBreakdownMode.income =>
-                'Pie Chart • Income Sources ($_scope)',
+              _PieBreakdownMode.categories => AppLocalizations.of(
+                context,
+              ).pieChartExpenseDistribution(_localizedScope(context)),
+              _PieBreakdownMode.flowTypes => AppLocalizations.of(
+                context,
+              ).pieChartOutflowTypes(_localizedScope(context)),
+              _PieBreakdownMode.income => AppLocalizations.of(
+                context,
+              ).pieChartIncomeSources(_localizedScope(context)),
             },
-            subtitle: 'Pinch/scroll/tap slices to zoom or inspect share & ticket averages',
-            trailing: SegmentedButton<_PieBreakdownMode>(
-              segments: const [
-                ButtonSegment(
-                  value: _PieBreakdownMode.categories,
-                  label: Text('Categories'),
+            subtitle: AppLocalizations.of(context).pieChartSubtitle,
+            trailing: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SegmentedButton<_PieBreakdownMode>(
+                style: ButtonStyle(
+                  visualDensity: VisualDensity.compact,
+                  padding: const WidgetStatePropertyAll(
+                    EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  ),
                 ),
-                ButtonSegment(
-                  value: _PieBreakdownMode.flowTypes,
-                  label: Text('Channels'),
-                ),
-                ButtonSegment(
-                  value: _PieBreakdownMode.income,
-                  label: Text('Income'),
-                ),
-              ],
-              selected: {_pieMode},
-              onSelectionChanged: (v) => setState(() {
-                _pieMode = v.first;
-                _selectedPieSlice = null;
-              }),
+                segments: [
+                  ButtonSegment(
+                    value: _PieBreakdownMode.categories,
+                    label: Text(
+                      AppLocalizations.of(context).categoriesTab,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  ButtonSegment(
+                    value: _PieBreakdownMode.flowTypes,
+                    label: Text(
+                      AppLocalizations.of(context).channelsTab,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  ButtonSegment(
+                    value: _PieBreakdownMode.income,
+                    label: Text(
+                      AppLocalizations.of(context).incomeLabel,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+                selected: {_pieMode},
+                onSelectionChanged: (v) => setState(() {
+                  _pieMode = v.first;
+                  _selectedPieSlice = null;
+                }),
+              ),
             ),
             child: pie.isEmpty
                 ? _EmptyChartNote(
                     _pieMode == _PieBreakdownMode.income
-                        ? 'No income recorded in this period.'
-                        : 'No expenses recorded in this period.',
+                        ? AppLocalizations.of(context).noIncomePeriod
+                        : AppLocalizations.of(context).noExpensesPeriod,
                   )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -803,7 +890,7 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                             children: [
                               InkWell(
                                 borderRadius: BorderRadius.circular(6),
-                                onTap: _pieScale > 1.02
+                                onTap: _pieScale > 0.26
                                     ? () => _setPieScale(_pieScale / 1.3)
                                     : null,
                                 child: Padding(
@@ -811,29 +898,47 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                                   child: Icon(
                                     Icons.remove_rounded,
                                     size: 16,
-                                    color: _pieScale > 1.02
+                                    color: _pieScale > 0.26
                                         ? theme.colorScheme.onSurface
                                         : theme.disabledColor,
                                   ),
                                 ),
                               ),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                ),
-                                child: Text(
-                                  '${_pieScale.toStringAsFixed(1)}x',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: _pieScale > 1.02
-                                        ? theme.colorScheme.primary
-                                        : theme.colorScheme.onSurfaceVariant,
+                              Tooltip(
+                                message: (_pieScale - 1.0).abs() > 0.02
+                                    ? AppLocalizations.of(context)
+                                          .resetZoomTooltip
+                                    : AppLocalizations.of(context)
+                                          .defaultZoomTooltip,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(6),
+                                  onTap: (_pieScale - 1.0).abs() > 0.02
+                                      ? () => _setPieScale(1.0)
+                                      : null,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 4,
+                                    ),
+                                    child: Text(
+                                      '${_pieScale.toStringAsFixed(_pieScale < 1.0 ? 2 : 1)}x',
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                            color:
+                                                (_pieScale - 1.0).abs() > 0.02
+                                                ? theme.colorScheme.primary
+                                                : theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                          ),
+                                    ),
                                   ),
                                 ),
                               ),
                               InkWell(
                                 borderRadius: BorderRadius.circular(6),
-                                onTap: _pieScale < 2.75
+                                onTap: _pieScale < 3.95
                                     ? () => _setPieScale(_pieScale * 1.3)
                                     : null,
                                 child: Padding(
@@ -841,13 +946,13 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                                   child: Icon(
                                     Icons.add_rounded,
                                     size: 16,
-                                    color: _pieScale < 2.75
+                                    color: _pieScale < 3.95
                                         ? theme.colorScheme.onSurface
                                         : theme.disabledColor,
                                   ),
                                 ),
                               ),
-                              if (_pieScale > 1.02)
+                              if ((_pieScale - 1.0).abs() > 0.02)
                                 InkWell(
                                   borderRadius: BorderRadius.circular(6),
                                   onTap: () => _setPieScale(1.0),
@@ -923,9 +1028,9 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                           final pieView = _supportsTouchScaleGestures
                               ? InteractiveViewer(
                                   transformationController: _pieTransform,
-                                  minScale: 1.0,
-                                  maxScale: 2.8,
-                                  panEnabled: _pieScale > 1.02,
+                                  minScale: 0.25,
+                                  maxScale: 4.0,
+                                  panEnabled: (_pieScale - 1.0).abs() > 0.02,
                                   trackpadScrollCausesScale: false,
                                   onInteractionEnd: (_) {
                                     final scale = _pieTransform.value
