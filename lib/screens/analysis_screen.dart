@@ -4,6 +4,7 @@ import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/screens/autopay_screen.dart';
 import 'package:mymoney/screens/budget_screen.dart';
 import 'package:mymoney/screens/emergency_screen.dart';
+import 'package:mymoney/screens/lending_screen.dart';
 import 'package:mymoney/screens/refund_tracker_screen.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
@@ -478,6 +479,11 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         label: 'Autopay',
         icon: Icons.notifications_active_outlined,
       ),
+      (
+        key: 'Lending',
+        label: 'Lending & Borrowing',
+        icon: Icons.handshake_outlined,
+      ),
     ];
 
     final header = Padding(
@@ -506,7 +512,18 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 label: Text(sec.label),
                 labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                 selected: selected,
-                onSelected: (_) => setState(() => _section = sec.key),
+                onSelected: (_) {
+                  if (sec.key == 'Lending') {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            LendingScreen(accentColor: widget.palette.accent),
+                      ),
+                    );
+                    return;
+                  }
+                  setState(() => _section = sec.key);
+                },
               );
             }).toList(),
           ),

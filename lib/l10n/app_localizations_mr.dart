@@ -96,4 +96,24 @@ class AppLocalizationsMr extends AppLocalizations {
   @override
   String get noAdsLoanNotice =>
       'फक्त स्थानिक ट्रॅकर. कोणतीही कर्ज जाहिरात नाही.';
+
+  @override
+  String get navNews => 'बातम्या';
+
+  @override
+  String get addTransaction => 'व्यवहार जोडा';
+
+  @override
+  String get helpAndFeedback => 'मदत व अभिप्राय';
+
+  @override
+  String get helpAndFeedbackSubtitle =>
+      'अभिप्राय, नवीन फीचर विनंती किंवा मदत तिकीट पाठवा';
+
+  @override
+  String get chooseLanguage => 'भाषा निवडा';
+
+  @override
+  String get languageAppliesImmediately =>
+      'बदल संपूर्ण ॲपमध्ये लगेच लागू होतात.';
 }

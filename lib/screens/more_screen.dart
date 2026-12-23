@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 
@@ -92,9 +93,37 @@ class MoreScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
     final account = currentAccount;
+    final openHelpOrFeedback = onOpenFeedback ?? onOpenHelpSupport;
 
     final sections = <({String title, IconData icon, bool initiallyExpanded, List<_MoreMenuItem> items})>[
+      if (onOpenLanguage != null || onOpenAccount != null)
+        (
+          title: 'Account & Quick Settings',
+          icon: Icons.tune_rounded,
+          initiallyExpanded: true,
+          items: [
+            if (onOpenLanguage != null)
+              _MoreMenuItem(
+                title: l10n.languageTitle,
+                subtitle: 'English, हिन्दी (Hindi), मराठी (Marathi)',
+                icon: Icons.translate_rounded,
+                onTap: onOpenLanguage!,
+              ),
+            if (onOpenAccount != null)
+              _MoreMenuItem(
+                title: account == null
+                    ? 'Account & Security'
+                    : 'Account & Security • @${account.username}',
+                subtitle: account == null
+                    ? 'Profile, Passkey / Biometric lock & account switching'
+                    : '${account.fullName} · Passkey / Biometric lock & 2FA',
+                icon: Icons.manage_accounts_rounded,
+                onTap: onOpenAccount!,
+              ),
+          ],
+        ),
       (
         title: 'AI & Planning',
         icon: Icons.auto_awesome_rounded,
@@ -158,35 +187,35 @@ class MoreScreen extends StatelessWidget {
             ),
           if (onOpenLending != null)
             _MoreMenuItem(
-              title: 'Lending & Borrowing',
-              subtitle: 'IOUs, custom reminders & loan amortization calculator',
+              title: l10n.lendingTitle,
+              subtitle: 'IOUs, custom reminders & loan calculator',
               icon: Icons.handshake_outlined,
               onTap: onOpenLending!,
             ),
           if (onOpenHousehold != null)
             _MoreMenuItem(
-              title: 'Household & Group Splitting',
+              title: l10n.householdTitle,
               subtitle: 'Shared family budgets & unlimited free bill splitting',
               icon: Icons.groups_outlined,
               onTap: onOpenHousehold!,
             ),
           if (onOpenSmartRules != null)
             _MoreMenuItem(
-              title: 'Smart Rules & AI Engine',
-              subtitle: 'UPI cleanup, regex rules & batch re-categorization',
+              title: l10n.smartRulesTitle,
+              subtitle: 'UPI cleanup, smart matching rules & batch sorting',
               icon: Icons.auto_fix_high_rounded,
               onTap: onOpenSmartRules!,
             ),
           if (onOpenCalculator != null)
             _MoreMenuItem(
               title: 'Smart Calculator & FX',
-              subtitle: 'Basic/Scientific, live currency rates, EMI, SIP, GST & split',
+              subtitle: 'Basic/Scientific, live currency rates, EMI, Loan, SIP, GST & split',
               icon: Icons.calculate_outlined,
               onTap: onOpenCalculator!,
             ),
           if (onOpenScanBill != null)
             _MoreMenuItem(
-              title: 'Bill Scan (OCR)',
+              title: 'Bill Scan',
               subtitle: 'Scan receipts to auto-fill expenses & earn coins',
               icon: Icons.document_scanner_outlined,
               onTap: onOpenScanBill!,
@@ -194,7 +223,7 @@ class MoreScreen extends StatelessWidget {
           if (onOpenCoinsWallet != null)
             _MoreMenuItem(
               title: 'Coins Wallet',
-              subtitle: 'View earned rewards, scan streaks & ledger history',
+              subtitle: 'View earned rewards, scan streaks & reward history',
               icon: Icons.monetization_on_outlined,
               onTap: onOpenCoinsWallet!,
             ),
@@ -240,17 +269,6 @@ class MoreScreen extends StatelessWidget {
         icon: Icons.manage_accounts_outlined,
         initiallyExpanded: true,
         items: [
-          if (onOpenAccount != null)
-            _MoreMenuItem(
-              title: account == null
-                  ? 'Account & Security'
-                  : 'Account & Security • @${account.username}',
-              subtitle: account == null
-                  ? 'Profile, Passkey / Biometric lock & account switching'
-                  : '${account.fullName} · Passkey / Biometric lock & 2FA',
-              icon: Icons.manage_accounts_rounded,
-              onTap: onOpenAccount!,
-            ),
           _MoreMenuItem(
             title: 'Cards & Accounts',
             subtitle: 'Named Cash, Cards, and Bank/UPI accounts',
@@ -266,22 +284,15 @@ class MoreScreen extends StatelessWidget {
             ),
           if (onOpenExportData != null)
             _MoreMenuItem(
-              title: 'Export Data & Reports',
-              subtitle: 'Custom PDF charts, Excel (.xlsx), CSV & JSON backup',
+              title: l10n.exportDataTitle,
+              subtitle: 'Custom PDF charts, Excel (.xlsx), CSV & backup file',
               icon: Icons.download_rounded,
               onTap: onOpenExportData!,
             ),
-          if (onOpenLanguage != null)
-            _MoreMenuItem(
-              title: 'Language',
-              subtitle: 'English, हिन्दी (Hindi), मराठी (Marathi)',
-              icon: Icons.translate_rounded,
-              onTap: onOpenLanguage!,
-            ),
           if (onOpenPermissions != null)
             _MoreMenuItem(
-              title: 'Permissions',
-              subtitle: 'Review Notifications, Camera, Location & Android access',
+              title: l10n.permissionsTitle,
+              subtitle: 'Review Notifications, Camera, Location & device access',
               icon: Icons.security_rounded,
               onTap: onOpenPermissions!,
             ),
@@ -295,7 +306,7 @@ class MoreScreen extends StatelessWidget {
           if (onOpenWidgetSettings != null)
             _MoreMenuItem(
               title: 'Widgets & Quick Access',
-              subtitle: 'Home screen widgets, market symbols & tray shortcuts',
+              subtitle: 'Home screen widgets, themes, backgrounds & shortcuts',
               icon: Icons.widgets_outlined,
               onTap: onOpenWidgetSettings!,
             ),
@@ -311,19 +322,12 @@ class MoreScreen extends StatelessWidget {
             icon: Icons.palette_outlined,
             onTap: onOpenThemeSettings,
           ),
-          if (onOpenFeedback != null)
+          if (openHelpOrFeedback != null)
             _MoreMenuItem(
-              title: 'Feedback & Requests',
-              subtitle: 'Send a report or suggestion to the developer',
-              icon: Icons.feedback_outlined,
-              onTap: onOpenFeedback!,
-            ),
-          if (onOpenHelpSupport != null)
-            _MoreMenuItem(
-              title: 'Help & Support',
-              subtitle: 'Raise a structured support ticket (MM-SUP)',
+              title: l10n.helpAndFeedback,
+              subtitle: l10n.helpAndFeedbackSubtitle,
               icon: Icons.support_agent_outlined,
-              onTap: onOpenHelpSupport!,
+              onTap: openHelpOrFeedback,
             ),
           if (onOpenTerms != null)
             _MoreMenuItem(
@@ -346,7 +350,7 @@ class MoreScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 100),
       children: [
         Text(
-          'More',
+          l10n.navMore,
           style: TextStyle(
             fontSize: 27,
             fontWeight: FontWeight.bold,

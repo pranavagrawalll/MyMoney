@@ -28,5 +28,11 @@
   "save": "Save",
   "add": "Add",
   "settle": "Settle",
-  "noAdsLoanNotice": "Local-only tracker. Zero loan ads or BNPL promotions."
+  "noAdsLoanNotice": "Local-only tracker. Zero loan ads or BNPL promotions.",
+  "navNews": "News",
+  "addTransaction": "Add Transaction",
+  "helpAndFeedback": "Help & Feedback",
+  "helpAndFeedbackSubtitle": "Send feedback, feature requests, or raise a support ticket",
+  "chooseLanguage": "Choose Language",
+  "languageAppliesImmediately": "Changes apply immediately across the app."
 }

@@ -96,4 +96,24 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get noAdsLoanNotice =>
       'केवल लोकल ट्रैकर। कोई लोन विज्ञापन या BNPL प्रचार नहीं।';
+
+  @override
+  String get navNews => 'समाचार';
+
+  @override
+  String get addTransaction => 'लेन-देन जोड़ें';
+
+  @override
+  String get helpAndFeedback => 'सहायता और फ़ीडबैक';
+
+  @override
+  String get helpAndFeedbackSubtitle =>
+      'फ़ीडबैक, फ़ीचर अनुरोध भेजें या सहायता टिकट खोलें';
+
+  @override
+  String get chooseLanguage => 'भाषा चुनें';
+
+  @override
+  String get languageAppliesImmediately =>
+      'बदलाव पूरे ऐप में तुरंत लागू होते हैं।';
 }

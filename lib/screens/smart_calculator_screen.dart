@@ -279,14 +279,27 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
   String _unitFrom = 'km';
   String _unitTo = 'm';
 
+  static const List<({String label, IconData icon})> _modeOptions = [
+    (label: 'Calculator', icon: Icons.calculate_outlined),
+    (label: 'Currency', icon: Icons.currency_exchange_rounded),
+    (label: 'EMI', icon: Icons.payments_outlined),
+    (label: 'SIP', icon: Icons.trending_up_rounded),
+    (label: 'GST', icon: Icons.receipt_long_outlined),
+    (label: 'Split', icon: Icons.groups_outlined),
+    (label: 'Units', icon: Icons.straighten_rounded),
+    (label: 'History', icon: Icons.history_rounded),
+    (label: 'Loan Calculator', icon: Icons.account_balance_outlined),
+  ];
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: 8,
+      length: _modeOptions.length,
       vsync: this,
-      initialIndex: widget.initialTabIndex.clamp(0, 7),
+      initialIndex: widget.initialTabIndex.clamp(0, _modeOptions.length - 1),
     );
+    _tabController.addListener(_onModeTabChanged);
     if (widget.exchangeService != null) {
       _fxService = widget.exchangeService!;
     } else {
@@ -296,8 +309,14 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
     _loadInitialData();
   }
 
+  void _onModeTabChanged() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
   @override
   void dispose() {
+    _tabController.removeListener(_onModeTabChanged);
     _tabController.dispose();
     _calcFocusNode.dispose();
     _fxAmountCtrl.dispose();
@@ -566,23 +585,65 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
         backgroundColor: palette.background,
         elevation: 0,
         title: const Text('Smart Calculator'),
-        bottom: TabBar(
-          controller: _tabController,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          labelColor: palette.accent,
-          indicatorColor: palette.accent,
-          unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-          tabs: const [
-            Tab(text: 'Calculator'),
-            Tab(text: 'Currency'),
-            Tab(text: 'EMI'),
-            Tab(text: 'SIP'),
-            Tab(text: 'GST'),
-            Tab(text: 'Split'),
-            Tab(text: 'Units'),
-            Tab(text: 'History'),
-          ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(62),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: DropdownButtonFormField<int>(
+                key: const Key('smart_calc_mode_dropdown'),
+                initialValue: _tabController.index,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: 'Calculator mode',
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  filled: true,
+                  fillColor: palette.card,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: theme.colorScheme.outline.withValues(alpha: 0.35),
+                    ),
+                  ),
+                ),
+                items: [
+                  for (var i = 0; i < _modeOptions.length; i++)
+                    DropdownMenuItem<int>(
+                      value: i,
+                      child: Row(
+                        children: [
+                          Icon(
+                            _modeOptions[i].icon,
+                            size: 18,
+                            color: palette.accent,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              _modeOptions[i].label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+                onChanged: (idx) {
+                  if (idx == null) return;
+                  _tabController.animateTo(idx);
+                },
+              ),
+            ),
+          ),
         ),
       ),
       body: Center(
@@ -599,6 +660,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
               _buildSplitTab(context, palette),
               _buildUnitsTab(context, palette),
               _buildHistoryTab(context, palette),
+              _buildEmiTab(context, palette, titleOverride: 'Loan Calculator'),
             ],
           ),
         ),
@@ -1228,7 +1290,11 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
     );
   }
 
-  Widget _buildEmiTab(BuildContext context, ThemePalette palette) {
+  Widget _buildEmiTab(
+    BuildContext context,
+    ThemePalette palette, {
+    String titleOverride = 'EMI / Loan Calculator',
+  }) {
     final principal = double.tryParse(_emiPrincipalCtrl.text.trim()) ?? 0;
     final rate = double.tryParse(_emiRateCtrl.text.trim()) ?? 0;
     final tenure = int.tryParse(_emiTenureCtrl.text.trim()) ?? 0;
@@ -1247,7 +1313,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
 
     return _financeCard(
       palette: palette,
-      title: 'EMI / Loan Calculator',
+      title: titleOverride,
       inputs: [
         _numField(_emiPrincipalCtrl, 'Loan Principal (${widget.currency})'),
         _numField(_emiRateCtrl, 'Annual Interest Rate (%)'),

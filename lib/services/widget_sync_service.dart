@@ -191,6 +191,76 @@ class WidgetTransactionItem {
       );
 }
 
+class WidgetCustomization {
+  /// Color theme identifier: 'emerald', 'midnight', 'minimal_white', 'amber', 'ocean'
+  final String themeId;
+
+  /// Background style: 'theme', 'visual', or 'gallery'
+  final String backgroundStyle;
+
+  /// Visual preset identifier when [backgroundStyle] == 'visual'.
+  final String visualPresetId;
+
+  /// Optional local path to a user-selected gallery image.
+  final String? backgroundImagePath;
+
+  final bool showMonthlySummary;
+  final bool showQuickActions;
+  final bool hideBalance;
+
+  const WidgetCustomization({
+    this.themeId = 'emerald',
+    this.backgroundStyle = 'theme',
+    this.visualPresetId = 'emerald_aurora',
+    this.backgroundImagePath,
+    this.showMonthlySummary = true,
+    this.showQuickActions = true,
+    this.hideBalance = false,
+  });
+
+  WidgetCustomization copyWith({
+    String? themeId,
+    String? backgroundStyle,
+    String? visualPresetId,
+    String? backgroundImagePath,
+    bool clearBackgroundImage = false,
+    bool? showMonthlySummary,
+    bool? showQuickActions,
+    bool? hideBalance,
+  }) => WidgetCustomization(
+    themeId: themeId ?? this.themeId,
+    backgroundStyle: backgroundStyle ?? this.backgroundStyle,
+    visualPresetId: visualPresetId ?? this.visualPresetId,
+    backgroundImagePath: clearBackgroundImage
+        ? null
+        : (backgroundImagePath ?? this.backgroundImagePath),
+    showMonthlySummary: showMonthlySummary ?? this.showMonthlySummary,
+    showQuickActions: showQuickActions ?? this.showQuickActions,
+    hideBalance: hideBalance ?? this.hideBalance,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'themeId': themeId,
+    'backgroundStyle': backgroundStyle,
+    'visualPresetId': visualPresetId,
+    'backgroundImagePath': backgroundImagePath,
+    'showMonthlySummary': showMonthlySummary,
+    'showQuickActions': showQuickActions,
+    'hideBalance': hideBalance,
+  };
+
+  factory WidgetCustomization.fromJson(Map<String, dynamic> json) =>
+      WidgetCustomization(
+        themeId: json['themeId']?.toString() ?? 'emerald',
+        backgroundStyle: json['backgroundStyle']?.toString() ?? 'theme',
+        visualPresetId: json['visualPresetId']?.toString() ?? 'emerald_aurora',
+        backgroundImagePath: json['backgroundImagePath']?.toString(),
+        showMonthlySummary: json['showMonthlySummary'] != false,
+        showQuickActions: json['showQuickActions'] != false,
+        hideBalance: json['hideBalance'] == true,
+      );
+}
+
 class WidgetSnapshot {
   final double totalBalance;
   final double monthlyIncome;
@@ -201,6 +271,7 @@ class WidgetSnapshot {
   final List<WidgetTransactionItem> recentTransactions;
   final String currencySymbol;
   final DateTime updatedAt;
+  final WidgetCustomization customization;
 
   const WidgetSnapshot({
     required this.totalBalance,
@@ -212,6 +283,7 @@ class WidgetSnapshot {
     required this.recentTransactions,
     this.currencySymbol = '₹',
     required this.updatedAt,
+    this.customization = const WidgetCustomization(),
   });
 
   Map<String, dynamic> toJson() => {
@@ -224,6 +296,7 @@ class WidgetSnapshot {
     'recentTransactions': recentTransactions.map((e) => e.toJson()).toList(),
     'currencySymbol': currencySymbol,
     'updatedAt': updatedAt.toIso8601String(),
+    'customization': customization.toJson(),
   };
 
   String toJsonString() => jsonEncode(toJson());
@@ -270,6 +343,11 @@ class WidgetSnapshot {
       updatedAt:
           DateTime.tryParse(json['updatedAt']?.toString() ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
+      customization: json['customization'] is Map
+          ? WidgetCustomization.fromJson(
+              Map<String, dynamic>.from(json['customization'] as Map),
+            )
+          : const WidgetCustomization(),
     );
   }
 
@@ -301,12 +379,14 @@ class WidgetSyncService {
   static const String keyMonthlyExpense = 'mymoney_widget_monthly_expense';
   static const String keyNetSavings = 'mymoney_widget_net_savings';
   static const String keyUpdatedAt = 'mymoney_widget_updated_at';
+  static const String keyCustomizationJson = 'mymoney_widget_customization';
 
   /// Preference keys inside Flutter `SharedPreferences`.
   static const String prefAutoSync = 'mymoney_widget_auto_sync';
   static const String prefMarketSymbols = 'mymoney_widget_market_symbols';
   static const String prefLastSyncedAt = 'mymoney_widget_last_synced_at';
   static const String prefLastSnapshot = 'mymoney_widget_last_snapshot_json';
+  static const String prefCustomization = 'mymoney_widget_customization_v1';
 
   /// Native Android AppWidgetProvider class names.
   static const List<String> androidWidgetNames = [
@@ -379,6 +459,19 @@ class WidgetSyncService {
 
   bool _isInitialized = false;
   StreamSubscription<Uri?>? _widgetClickSub;
+  WidgetDeepLink? _pendingDeepLink;
+
+  /// Saves a deep link received before auth restoration completes.
+  void setPendingDeepLink(WidgetDeepLink link) {
+    _pendingDeepLink = link;
+  }
+
+  /// Returns and clears any queued widget deep link.
+  WidgetDeepLink? consumePendingDeepLink() {
+    final next = _pendingDeepLink;
+    _pendingDeepLink = null;
+    return next;
+  }
 
   static bool get _supportsHomeWidget {
     if (kIsWeb) return false;
@@ -473,6 +566,46 @@ class WidgetSyncService {
       prefMarketSymbols,
       cleaned.isEmpty ? defaultMarketSymbols : cleaned,
     );
+  }
+
+  Future<WidgetCustomization> getCustomization() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(prefCustomization);
+    if (raw == null || raw.isEmpty) return const WidgetCustomization();
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        return WidgetCustomization.fromJson(decoded);
+      }
+    } catch (_) {
+      // Fall back cleanly to default emerald theme.
+    }
+    return const WidgetCustomization();
+  }
+
+  Future<void> saveCustomization(WidgetCustomization customization) async {
+    final prefs = await SharedPreferences.getInstance();
+    final jsonString = jsonEncode(customization.toJson());
+    await prefs.setString(prefCustomization, jsonString);
+    if (_supportsHomeWidget) {
+      try {
+        await HomeWidget.saveWidgetData<String>(
+          keyCustomizationJson,
+          jsonString,
+        );
+        if (Platform.isAndroid) {
+          for (final androidName in androidWidgetNames) {
+            await HomeWidget.updateWidget(androidName: androidName);
+          }
+        } else if (Platform.isIOS || Platform.isMacOS) {
+          for (final kind in appleWidgetKinds) {
+            await HomeWidget.updateWidget(iOSName: kind, name: kind);
+          }
+        }
+      } catch (error) {
+        debugPrint('WidgetSyncService customization push skipped: $error');
+      }
+    }
   }
 
   Future<DateTime?> getLastSyncedAt() async {
@@ -640,12 +773,25 @@ class WidgetSyncService {
     }
 
     final resolvedMarkets = marketRates ?? await loadCachedMarketRates();
-    final snapshot = buildSnapshot(
+    final customization = await getCustomization();
+    final baseSnapshot = buildSnapshot(
       totalBalance: totalBalance,
       monthlyIncome: monthlyIncome,
       monthlyExpense: monthlyExpense,
       transactions: transactions,
       marketRates: resolvedMarkets,
+    );
+    final snapshot = WidgetSnapshot(
+      totalBalance: baseSnapshot.totalBalance,
+      monthlyIncome: baseSnapshot.monthlyIncome,
+      monthlyExpense: baseSnapshot.monthlyExpense,
+      netSavings: baseSnapshot.netSavings,
+      dailyExpenses7d: baseSnapshot.dailyExpenses7d,
+      marketRates: baseSnapshot.marketRates,
+      recentTransactions: baseSnapshot.recentTransactions,
+      currencySymbol: baseSnapshot.currencySymbol,
+      updatedAt: baseSnapshot.updatedAt,
+      customization: customization,
     );
 
     final jsonString = snapshot.toJsonString();
@@ -684,6 +830,10 @@ class WidgetSyncService {
         HomeWidget.saveWidgetData<String>(
           keyUpdatedAt,
           snapshot.updatedAt.toIso8601String(),
+        ),
+        HomeWidget.saveWidgetData<String>(
+          keyCustomizationJson,
+          jsonEncode(snapshot.customization.toJson()),
         ),
       ]);
 

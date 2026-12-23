@@ -96,4 +96,24 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get noAdsLoanNotice =>
       'Local-only tracker. Zero loan ads or BNPL promotions.';
+
+  @override
+  String get navNews => 'News';
+
+  @override
+  String get addTransaction => 'Add Transaction';
+
+  @override
+  String get helpAndFeedback => 'Help & Feedback';
+
+  @override
+  String get helpAndFeedbackSubtitle =>
+      'Send feedback, feature requests, or raise a support ticket';
+
+  @override
+  String get chooseLanguage => 'Choose Language';
+
+  @override
+  String get languageAppliesImmediately =>
+      'Changes apply immediately across the app.';
 }

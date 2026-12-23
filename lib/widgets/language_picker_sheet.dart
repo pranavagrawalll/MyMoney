@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/services/locale_service.dart';
 
 class LanguagePickerSheet extends StatelessWidget {
@@ -19,6 +20,10 @@ class LanguagePickerSheet extends StatelessWidget {
       animation: service,
       builder: (context, _) {
         final current = service.locale.languageCode;
+        final l10n = Localizations.of<AppLocalizations>(
+          context,
+          AppLocalizations,
+        );
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
           child: Column(
@@ -26,7 +31,7 @@ class LanguagePickerSheet extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Choose Language',
+                l10n?.chooseLanguage ?? 'Choose Language',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w800,
                   color: const Color(0xFF064635),
@@ -34,7 +39,8 @@ class LanguagePickerSheet extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                'Structured for easy expansion to Tamil, Telugu & more.',
+                l10n?.languageAppliesImmediately ??
+                    'Changes apply immediately across the app.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 12),

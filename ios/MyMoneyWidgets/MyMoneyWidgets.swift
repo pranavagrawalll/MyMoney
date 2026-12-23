@@ -1,5 +1,8 @@
 import SwiftUI
 import WidgetKit
+#if canImport(AppIntents)
+import AppIntents
+#endif
 
 // MARK: - Shared Configuration
 
@@ -7,6 +10,7 @@ private enum MyMoneyWidgetConfig {
     /// Update this App Group ID if you change your Apple Developer Team / Bundle ID.
     static let appGroupId = "group.com.mymoney.widgets"
     static let snapshotKey = "mymoney_widget_snapshot"
+    static let customizationKey = "mymoney_widget_customization"
 
     static let emerald = Color(red: 6 / 255, green: 70 / 255, blue: 53 / 255)
     static let emeraldAccent = Color(red: 32 / 255, green: 164 / 255, blue: 119 / 255)
@@ -14,6 +18,92 @@ private enum MyMoneyWidgetConfig {
     static let danger = Color(red: 185 / 255, green: 28 / 255, blue: 28 / 255)
     static let muted = Color(red: 89 / 255, green: 101 / 255, blue: 121 / 255)
 }
+
+// MARK: - Customization Model
+
+struct MyMoneyWidgetCustomization: Codable {
+    var themeId: String = "emerald"
+    var backgroundStyle: String = "theme"
+    var visualPresetId: String = "emerald_aurora"
+    var showMonthlySummary: Bool = true
+    var showQuickActions: Bool = true
+    var hideBalance: Bool = false
+
+    static let `default` = MyMoneyWidgetCustomization()
+
+    static func load() -> MyMoneyWidgetCustomization {
+        guard let defaults = UserDefaults(suiteName: MyMoneyWidgetConfig.appGroupId),
+              let raw = defaults.string(forKey: MyMoneyWidgetConfig.customizationKey),
+              let data = raw.data(using: .utf8),
+              let decoded = try? JSONDecoder().decode(MyMoneyWidgetCustomization.self, from: data) else {
+            return .default
+        }
+        return decoded
+    }
+
+    func save() {
+        guard let defaults = UserDefaults(suiteName: MyMoneyWidgetConfig.appGroupId),
+              let data = try? JSONEncoder().encode(self),
+              let raw = String(data: data, encoding: .utf8) else {
+            return
+        }
+        defaults.set(raw, forKey: MyMoneyWidgetConfig.customizationKey)
+    }
+
+    var isLight: Bool {
+        backgroundStyle == "theme" && themeId == "minimal_white"
+    }
+
+    var backgroundColor: Color {
+        switch themeId {
+        case "midnight": return Color(red: 15 / 255, green: 23 / 255, blue: 42 / 255)
+        case "minimal_white": return Color(red: 248 / 255, green: 250 / 255, blue: 252 / 255)
+        case "amber": return Color(red: 146 / 255, green: 64 / 255, blue: 14 / 255)
+        case "ocean": return Color(red: 12 / 255, green: 74 / 255, blue: 110 / 255)
+        default: return MyMoneyWidgetConfig.emerald
+        }
+    }
+
+    var gradientColors: [Color] {
+        switch visualPresetId {
+        case "sunset_mesh":
+            return [Color(red: 124/255, green: 45/255, blue: 18/255), Color(red: 245/255, green: 158/255, blue: 11/255)]
+        case "minimal_grid":
+            return [Color(red: 30/255, green: 41/255, blue: 59/255), Color(red: 71/255, green: 85/255, blue: 105/255)]
+        case "night_horizon":
+            return [Color(red: 15/255, green: 23/255, blue: 42/255), MyMoneyWidgetConfig.emerald]
+        default:
+            return [MyMoneyWidgetConfig.emerald, Color(red: 21/255, green: 155/255, blue: 112/255)]
+        }
+    }
+}
+
+#if canImport(AppIntents)
+@available(iOS 17.0, macOS 14.0, *)
+struct ToggleWidgetBalanceVisibilityIntent: AppIntent {
+    static var title: LocalizedStringResource = "Toggle Balance Visibility"
+    static var description = IntentDescription("Hide or show your Total Balance directly in the widget without opening MyMoney.")
+
+    func perform() async throws -> some IntentResult {
+        var config = MyMoneyWidgetCustomization.load()
+        config.hideBalance.toggle()
+        config.save()
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result()
+    }
+}
+
+@available(iOS 17.0, macOS 14.0, *)
+struct RefreshWidgetIntent: AppIntent {
+    static var title: LocalizedStringResource = "Refresh MyMoney Widget"
+    static var description = IntentDescription("Reload the latest synced balance in the widget.")
+
+    func perform() async throws -> some IntentResult {
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result()
+    }
+}
+#endif
 
 // MARK: - Snapshot Models
 
@@ -56,24 +146,13 @@ struct MyMoneyWidgetSnapshot: Decodable {
     let updatedAt: String
 
     static let placeholder = MyMoneyWidgetSnapshot(
-        totalBalance: 48250.0,
-        monthlyIncome: 75000.0,
-        monthlyExpense: 26750.0,
-        netSavings: 48250.0,
-        dailyExpenses7d: [
-            .init(dayLabel: "Mon", amount: 1200, dateIso: "1"),
-            .init(dayLabel: "Tue", amount: 850, dateIso: "2"),
-            .init(dayLabel: "Wed", amount: 2400, dateIso: "3"),
-            .init(dayLabel: "Thu", amount: 600, dateIso: "4"),
-            .init(dayLabel: "Fri", amount: 1900, dateIso: "5"),
-            .init(dayLabel: "Sat", amount: 3100, dateIso: "6"),
-            .init(dayLabel: "Sun", amount: 950, dateIso: "7"),
-        ],
+        totalBalance: 0.0,
+        monthlyIncome: 0.0,
+        monthlyExpense: 0.0,
+        netSavings: 0.0,
+        dailyExpenses7d: [],
         marketRates: [],
-        recentTransactions: [
-            .init(id: "p1", title: "Groceries", category: "Food", amount: 840, isIncome: false, isTransfer: false, dateIso: "1"),
-            .init(id: "p2", title: "Salary", category: "Income", amount: 75000, isIncome: true, isTransfer: false, dateIso: "2"),
-        ],
+        recentTransactions: [],
         currencySymbol: "₹",
         updatedAt: ""
     )
@@ -155,61 +234,103 @@ struct QuickBalanceWidgetView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
+        let style = MyMoneyWidgetCustomization.load()
+        let fg = style.isLight ? MyMoneyWidgetConfig.emerald : Color.white
+        let fgMuted = style.isLight ? MyMoneyWidgetConfig.muted : Color.white.opacity(0.75)
+        let pillBg = style.isLight ? MyMoneyWidgetConfig.emerald.opacity(0.1) : Color.white.opacity(0.18)
+
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 EmeraldMBrandMark()
                 Text("Total Balance")
                     .font(.caption.weight(.bold))
-                    .foregroundColor(.white.opacity(0.85))
+                    .foregroundColor(fgMuted)
                 Spacer()
+                #if canImport(AppIntents)
+                if #available(iOS 17.0, macOS 14.0, *) {
+                    Button(intent: ToggleWidgetBalanceVisibilityIntent()) {
+                        Image(systemName: style.hideBalance ? "eye.fill" : "eye.slash.fill")
+                            .font(.caption2)
+                            .foregroundColor(fgMuted)
+                    }
+                    .buttonStyle(.plain)
+                }
+                #endif
             }
 
-            Text(formatMoney(entry.snapshot.totalBalance, symbol: entry.snapshot.currencySymbol, decimals: true))
+            Text(
+                style.hideBalance
+                    ? "••••••"
+                    : formatMoney(entry.snapshot.totalBalance, symbol: entry.snapshot.currencySymbol, decimals: true)
+            )
                 .font(family == .systemSmall ? .title3.weight(.heavy) : .title2.weight(.heavy))
-                .foregroundColor(.white)
+                .foregroundColor(fg)
                 .minimumScaleFactor(0.65)
                 .lineLimit(1)
 
             Text("Cash + Card + UPI")
                 .font(.system(size: 10))
-                .foregroundColor(.white.opacity(0.68))
+                .foregroundColor(fgMuted)
 
             Spacer(minLength: 2)
 
-            HStack(spacing: 6) {
-                Link(destination: URL(string: "mymoney://add?type=expense")!) {
-                    Text(family == .systemSmall ? "- Exp" : "+ Expense")
-                        .font(.caption2.weight(.bold))
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                        .background(Color.white.opacity(0.18))
-                        .cornerRadius(8)
-                }
-                Link(destination: URL(string: "mymoney://add?type=income")!) {
-                    Text(family == .systemSmall ? "+ Inc" : "+ Income")
-                        .font(.caption2.weight(.bold))
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                        .background(Color.white.opacity(0.18))
-                        .cornerRadius(8)
-                }
-                if family != .systemSmall {
-                    Link(destination: URL(string: "mymoney://calculator")!) {
-                        Text("Calc")
+            if style.showQuickActions {
+                HStack(spacing: 6) {
+                    Link(destination: URL(string: "mymoney://add?type=expense")!) {
+                        Text(family == .systemSmall ? "- Exp" : "+ Expense")
                             .font(.caption2.weight(.bold))
-                            .foregroundColor(.white)
+                            .foregroundColor(fg)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 6)
-                            .background(Color.white.opacity(0.18))
+                            .background(pillBg)
                             .cornerRadius(8)
+                    }
+                    Link(destination: URL(string: "mymoney://add?type=income")!) {
+                        Text(family == .systemSmall ? "+ Inc" : "+ Income")
+                            .font(.caption2.weight(.bold))
+                            .foregroundColor(fg)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                            .background(pillBg)
+                            .cornerRadius(8)
+                    }
+                    if family != .systemSmall {
+                        Link(destination: URL(string: "mymoney://calculator")!) {
+                            Text("Calc")
+                                .font(.caption2.weight(.bold))
+                                .foregroundColor(fg)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 6)
+                                .background(pillBg)
+                                .cornerRadius(8)
+                        }
                     }
                 }
             }
         }
         .padding(12)
-        .myMoneyWidgetBackground(MyMoneyWidgetConfig.emerald)
+        .modifier(DynamicWidgetBackground(style: style))
+    }
+}
+
+private struct DynamicWidgetBackground: ViewModifier {
+    let style: MyMoneyWidgetCustomization
+
+    func body(content: Content) -> some View {
+        if style.backgroundStyle == "visual" {
+            let gradient = LinearGradient(
+                colors: style.gradientColors,
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            if #available(iOS 17.0, macOS 14.0, *) {
+                content.containerBackground(gradient, for: .widget)
+            } else {
+                content.background(gradient)
+            }
+        } else {
+            content.myMoneyWidgetBackground(style.backgroundColor)
+        }
     }
 }
 

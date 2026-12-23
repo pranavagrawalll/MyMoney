@@ -273,6 +273,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Local-only tracker. Zero loan ads or BNPL promotions.'**
   String get noAdsLoanNotice;
+
+  /// No description provided for @navNews.
+  ///
+  /// In en, this message translates to:
+  /// **'News'**
+  String get navNews;
+
+  /// No description provided for @addTransaction.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Transaction'**
+  String get addTransaction;
+
+  /// No description provided for @helpAndFeedback.
+  ///
+  /// In en, this message translates to:
+  /// **'Help & Feedback'**
+  String get helpAndFeedback;
+
+  /// No description provided for @helpAndFeedbackSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send feedback, feature requests, or raise a support ticket'**
+  String get helpAndFeedbackSubtitle;
+
+  /// No description provided for @chooseLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Language'**
+  String get chooseLanguage;
+
+  /// No description provided for @languageAppliesImmediately.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes apply immediately across the app.'**
+  String get languageAppliesImmediately;
 }
 
 class _AppLocalizationsDelegate

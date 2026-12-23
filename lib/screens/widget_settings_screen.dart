@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,6 +35,43 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
   bool _refreshing = false;
   bool _pinning = false;
   String _selectedWidgetKey = 'quick_balance';
+  WidgetCustomization _customization = const WidgetCustomization();
+
+  static const _themeOptions = <({String id, String label, Color bg, Color fg})>[
+    (id: 'emerald', label: 'Emerald', bg: Color(0xFF064635), fg: Colors.white),
+    (id: 'midnight', label: 'Midnight', bg: Color(0xFF0F172A), fg: Colors.white),
+    (
+      id: 'minimal_white',
+      label: 'Minimal White',
+      bg: Color(0xFFF8FAFC),
+      fg: Color(0xFF064635),
+    ),
+    (id: 'amber', label: 'Amber', bg: Color(0xFF92400E), fg: Colors.white),
+    (id: 'ocean', label: 'Ocean', bg: Color(0xFF0C4A6E), fg: Colors.white),
+  ];
+
+  static const _visualPresets = <({String id, String label, List<Color> colors})>[
+    (
+      id: 'emerald_aurora',
+      label: 'Emerald Aurora',
+      colors: [Color(0xFF064635), Color(0xFF0F766E), Color(0xFF159B70)],
+    ),
+    (
+      id: 'sunset_mesh',
+      label: 'Sunset Mesh',
+      colors: [Color(0xFF7C2D12), Color(0xFFC2410C), Color(0xFFF59E0B)],
+    ),
+    (
+      id: 'minimal_grid',
+      label: 'Minimal Slate',
+      colors: [Color(0xFF1E293B), Color(0xFF334155), Color(0xFF475569)],
+    ),
+    (
+      id: 'night_horizon',
+      label: 'Night Horizon',
+      colors: [Color(0xFF0F172A), Color(0xFF1E3A5F), Color(0xFF064635)],
+    ),
+  ];
 
   @override
   void initState() {
@@ -47,14 +85,57 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
       service.isAutoSyncEnabled(),
       service.getSelectedMarketSymbols(),
       service.getLastSyncedAt(),
+      service.getCustomization(),
     ]);
     if (!mounted) return;
     setState(() {
       _autoSync = results[0] as bool;
       _selectedSymbols = List<String>.from(results[1] as List<String>);
       _lastSyncedAt = results[2] as DateTime?;
+      _customization = results[3] as WidgetCustomization;
       _loading = false;
     });
+  }
+
+  Future<void> _updateCustomization(WidgetCustomization next) async {
+    setState(() => _customization = next);
+    await WidgetSyncService.instance.saveCustomization(next);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          duration: Duration(seconds: 2),
+          content: Text('Widget style saved and synced.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _pickGalleryBackground() async {
+    try {
+      final files = await FilePicker.pickFiles(type: FileType.image);
+      if (files.isEmpty) return;
+      final path = files.first.path;
+      if (path == null || path.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Gallery image selected. Preview updated for this session.'),
+          ),
+        );
+        return;
+      }
+      await _updateCustomization(
+        _customization.copyWith(
+          backgroundStyle: 'gallery',
+          backgroundImagePath: path,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open the photo gallery.')),
+      );
+    }
   }
 
   Future<void> _toggleAutoSync(bool value) async {
@@ -512,6 +593,8 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                       ),
                     ),
                     const SizedBox(height: 18),
+                    _buildCustomizationCard(theme),
+                    const SizedBox(height: 18),
                     Text(
                       'Market Watch Widget Symbols',
                       style: theme.textTheme.titleMedium?.copyWith(
@@ -604,25 +687,199 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
     );
   }
 
+  Widget _buildCustomizationCard(ThemeData theme) {
+    return Card(
+      color: widget.palette.card,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Customize Appearance',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Pick colors, background style, and what appears on your home-screen widgets.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Color Theme',
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _themeOptions.map((opt) {
+                final selected =
+                    _customization.backgroundStyle == 'theme' &&
+                    _customization.themeId == opt.id;
+                return ChoiceChip(
+                  avatar: CircleAvatar(
+                    radius: 8,
+                    backgroundColor: opt.bg,
+                    child: opt.id == 'minimal_white'
+                        ? const Icon(Icons.circle_outlined, size: 12)
+                        : null,
+                  ),
+                  label: Text(opt.label),
+                  selected: selected,
+                  onSelected: (_) => _updateCustomization(
+                    _customization.copyWith(
+                      themeId: opt.id,
+                      backgroundStyle: 'theme',
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Visual Background',
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ..._visualPresets.map((preset) {
+                  final selected =
+                      _customization.backgroundStyle == 'visual' &&
+                      _customization.visualPresetId == preset.id;
+                  return ChoiceChip(
+                    avatar: Container(
+                      width: 16,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(colors: preset.colors),
+                      ),
+                    ),
+                    label: Text(preset.label),
+                    selected: selected,
+                    onSelected: (_) => _updateCustomization(
+                      _customization.copyWith(
+                        backgroundStyle: 'visual',
+                        visualPresetId: preset.id,
+                      ),
+                    ),
+                  );
+                }),
+                ActionChip(
+                  avatar: const Icon(Icons.photo_library_outlined, size: 16),
+                  label: const Text('Gallery Photo'),
+                  onPressed: _pickGalleryBackground,
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            const Divider(height: 1),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Hide balance by default',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+              ),
+              subtitle: const Text(
+                'Tap the eye icon right on the widget to reveal or hide',
+              ),
+              value: _customization.hideBalance,
+              onChanged: (v) =>
+                  _updateCustomization(_customization.copyWith(hideBalance: v)),
+            ),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Show monthly summary',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+              ),
+              value: _customization.showMonthlySummary,
+              onChanged: (v) => _updateCustomization(
+                _customization.copyWith(showMonthlySummary: v),
+              ),
+            ),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Show quick action buttons',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+              ),
+              value: _customization.showQuickActions,
+              onChanged: (v) => _updateCustomization(
+                _customization.copyWith(showQuickActions: v),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildBrandHeroCard(WidgetSnapshot? snapshot) {
-    final balanceText = snapshot == null
+    final activeTheme = _themeOptions.firstWhere(
+      (t) => t.id == _customization.themeId,
+      orElse: () => _themeOptions.first,
+    );
+    final activeVisual = _visualPresets.firstWhere(
+      (p) => p.id == _customization.visualPresetId,
+      orElse: () => _visualPresets.first,
+    );
+    final isLightMinimal =
+        _customization.backgroundStyle == 'theme' &&
+        _customization.themeId == 'minimal_white';
+    final fg = isLightMinimal ? const Color(0xFF064635) : Colors.white;
+    final fgMuted = isLightMinimal ? const Color(0xFF475569) : Colors.white70;
+
+    final balanceText = _customization.hideBalance
+        ? '••••••'
+        : snapshot == null
         ? '₹0.00'
         : '${snapshot.currencySymbol}${snapshot.totalBalance.toStringAsFixed(2)}';
-    final incomeText = snapshot == null
+    final incomeText = _customization.hideBalance
+        ? '••••'
+        : snapshot == null
         ? '₹0'
         : '${snapshot.currencySymbol}${snapshot.monthlyIncome.toStringAsFixed(0)}';
-    final expenseText = snapshot == null
+    final expenseText = _customization.hideBalance
+        ? '••••'
+        : snapshot == null
         ? '₹0'
         : '${snapshot.currencySymbol}${snapshot.monthlyExpense.toStringAsFixed(0)}';
-    final savingsText = snapshot == null
+    final savingsText = _customization.hideBalance
+        ? '••••'
+        : snapshot == null
         ? '₹0'
         : '${snapshot.currencySymbol}${snapshot.netSavings.toStringAsFixed(0)}';
 
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: _emerald,
+        color: _customization.backgroundStyle == 'visual'
+            ? null
+            : activeTheme.bg,
+        gradient: _customization.backgroundStyle == 'visual'
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: activeVisual.colors,
+              )
+            : null,
         borderRadius: BorderRadius.circular(20),
+        border: isLightMinimal
+            ? Border.all(color: _emerald.withValues(alpha: 0.25))
+            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -631,73 +888,123 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
             children: [
               const MyMoneyLogo(size: 32),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'MyMoney Live Widget Snapshot',
+                  'MyMoney Live Widget Preview',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: Colors.white,
+                    color: fg,
                     fontWeight: FontWeight.w800,
                     fontSize: 15,
                   ),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: const Text(
-                  '4 Widgets',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
+              IconButton(
+                tooltip: _customization.hideBalance
+                    ? 'Show balance'
+                    : 'Hide balance',
+                onPressed: () => _updateCustomization(
+                  _customization.copyWith(
+                    hideBalance: !_customization.hideBalance,
                   ),
+                ),
+                icon: Icon(
+                  _customization.hideBalance
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  color: fgMuted,
+                  size: 19,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          const Text(
+          const SizedBox(height: 12),
+          Text(
             'Total Balance (Cash + Card + UPI)',
-            style: TextStyle(color: Colors.white70, fontSize: 12),
+            style: TextStyle(color: fgMuted, fontSize: 12),
           ),
           const SizedBox(height: 2),
           Text(
             balanceText,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: fg,
               fontSize: 28,
               fontWeight: FontWeight.w900,
               letterSpacing: -0.5,
             ),
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              _miniMetric('Income', incomeText),
-              _miniMetric('Expense', expenseText),
-              _miniMetric('Savings', savingsText),
-            ],
-          ),
+          if (_customization.showMonthlySummary) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                _miniMetric('Income', incomeText, fg: fg, fgMuted: fgMuted),
+                _miniMetric('Expense', expenseText, fg: fg, fgMuted: fgMuted),
+                _miniMetric('Savings', savingsText, fg: fg, fgMuted: fgMuted),
+              ],
+            ),
+          ],
+          if (_customization.showQuickActions) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _previewActionPill('- Exp', fg: fg, light: isLightMinimal),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _previewActionPill('+ Inc', fg: fg, light: isLightMinimal),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _previewActionPill('Calc', fg: fg, light: isLightMinimal),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _miniMetric(String label, String value) => Expanded(
+  Widget _previewActionPill(
+    String label, {
+    required Color fg,
+    required bool light,
+  }) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: light
+          ? _emerald.withValues(alpha: 0.1)
+          : Colors.white.withValues(alpha: 0.18),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Text(
+      label,
+      style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 12),
+    ),
+  );
+
+  Widget _miniMetric(
+    String label,
+    String value, {
+    Color fg = Colors.white,
+    Color fgMuted = Colors.white70,
+  }) => Expanded(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: const TextStyle(color: Colors.white70, fontSize: 11),
+          style: TextStyle(color: fgMuted, fontSize: 11),
         ),
         Text(
           value,
-          style: const TextStyle(
-            color: Colors.white,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: fg,
             fontWeight: FontWeight.w700,
             fontSize: 13.5,
           ),
@@ -740,9 +1047,9 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              '• Android: 4 home-screen AppWidgets (Quick Balance, Monthly Summary, Market Rates, Recent Transactions).\n'
-              '• iOS & macOS: WidgetKit SwiftUI extensions using App Group group.com.mymoney.widgets.\n'
-              '• Windows: System Tray quick-access menu for balance, add income/expense, markets, and calculator.',
+              '• Android: 4 home-screen widgets (Quick Balance, Monthly Summary, Market Rates, Recent Transactions).\n'
+              '• iOS & macOS: Home Screen and desktop widgets synced automatically with your latest balance and theme.\n'
+              '• Windows: System tray quick-access menu for balance, add income/expense, markets, and calculator.',
               style: TextStyle(fontSize: 12.5, height: 1.5),
             ),
           ],
