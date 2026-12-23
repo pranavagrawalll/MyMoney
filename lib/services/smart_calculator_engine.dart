@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:mymoney/utils/time_unit.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 class CalculatorResult {
@@ -196,7 +198,22 @@ class SmartCalculatorEngine {
     required double annualRatePercent,
     required int tenureMonths,
   }) {
-    if (principal <= 0 || tenureMonths <= 0) {
+    return calculateEmiForUnit(
+      principal: principal,
+      annualRatePercent: annualRatePercent,
+      tenure: tenureMonths,
+      unit: TimeUnit.months,
+    );
+  }
+
+  /// Reducing-balance installment calculator supporting Days, Weeks, Months, and Years.
+  static EmiResult calculateEmiForUnit({
+    required double principal,
+    required double annualRatePercent,
+    required int tenure,
+    required TimeUnit unit,
+  }) {
+    if (principal <= 0 || tenure <= 0) {
       return EmiResult(
         monthlyEmi: 0,
         totalPayment: math.max(0, principal),
@@ -205,20 +222,20 @@ class SmartCalculatorEngine {
       );
     }
     if (annualRatePercent <= 0) {
-      final emi = principal / tenureMonths;
+      final installment = principal / tenure;
       return EmiResult(
-        monthlyEmi: emi,
+        monthlyEmi: installment,
         totalPayment: principal,
         totalInterest: 0,
         principal: principal,
       );
     }
-    final monthlyRate = annualRatePercent / 12.0 / 100.0;
-    final factor = math.pow(1 + monthlyRate, tenureMonths).toDouble();
-    final emi = principal * monthlyRate * factor / (factor - 1);
-    final totalPayment = emi * tenureMonths;
+    final periodicRate = annualRatePercent / unit.periodsPerYear / 100.0;
+    final factor = math.pow(1 + periodicRate, tenure).toDouble();
+    final installment = principal * periodicRate * factor / (factor - 1);
+    final totalPayment = installment * tenure;
     return EmiResult(
-      monthlyEmi: emi,
+      monthlyEmi: installment,
       totalPayment: totalPayment,
       totalInterest: totalPayment - principal,
       principal: principal,
@@ -230,15 +247,30 @@ class SmartCalculatorEngine {
     required double expectedAnnualReturnPercent,
     required int years,
   }) {
-    final months = math.max(0, years * 12);
-    if (monthlyAmount <= 0 || months <= 0) {
+    return calculateSipForUnit(
+      periodicAmount: monthlyAmount,
+      expectedAnnualReturnPercent: expectedAnnualReturnPercent,
+      duration: years,
+      unit: TimeUnit.years,
+    );
+  }
+
+  /// Compounding SIP calculator supporting Days, Weeks, Months, and Years.
+  static SipResult calculateSipForUnit({
+    required double periodicAmount,
+    required double expectedAnnualReturnPercent,
+    required int duration,
+    required TimeUnit unit,
+  }) {
+    final months = duration <= 0 ? 0 : unit.toWholeMonths(duration);
+    if (periodicAmount <= 0 || months <= 0) {
       return const SipResult(
         totalInvested: 0,
         estimatedReturns: 0,
         estimatedValue: 0,
       );
     }
-    final totalInvested = monthlyAmount * months;
+    final totalInvested = periodicAmount * months;
     if (expectedAnnualReturnPercent <= 0) {
       return SipResult(
         totalInvested: totalInvested,
@@ -247,7 +279,7 @@ class SmartCalculatorEngine {
       );
     }
     final r = expectedAnnualReturnPercent / 12.0 / 100.0;
-    final fv = monthlyAmount * ((math.pow(1 + r, months) - 1) / r) * (1 + r);
+    final fv = periodicAmount * ((math.pow(1 + r, months) - 1) / r) * (1 + r);
     return SipResult(
       totalInvested: totalInvested,
       estimatedReturns: fv - totalInvested,

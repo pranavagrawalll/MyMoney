@@ -561,11 +561,11 @@ class WidgetSyncService {
     final selectedUpper = selected.map((s) => s.toUpperCase()).toList();
     final resultBySymbol = <String, WidgetMarketRate>{};
 
-    // 1. Cached Gold/Silver prices from SQLite `investment_market_prices`
+    // 1. Cached Gold/Silver prices from SQLite `investment_price_cache`
     try {
       final db = await AppDatabase.instance.database;
       final rows = await db.query(
-        'investment_market_prices',
+        'investment_price_cache',
         where: "asset_type IN ('Gold', 'Silver')",
         orderBy: 'fetched_at DESC',
       );

@@ -7,6 +7,7 @@ import 'package:mymoney/services/currency_exchange_service.dart';
 import 'package:mymoney/services/smart_calculator_engine.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
+import 'package:mymoney/utils/time_unit.dart';
 
 /// Action produced by mapping a physical keyboard key event on the Calculator tab.
 enum CalculatorKeyActionType { token, evaluate, backspace, clear }
@@ -244,6 +245,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
   );
   final TextEditingController _emiRateCtrl = TextEditingController(text: '9.5');
   final TextEditingController _emiTenureCtrl = TextEditingController(text: '36');
+  TimeUnit _emiTenureUnit = TimeUnit.months;
 
   // SIP state
   final TextEditingController _sipMonthlyCtrl = TextEditingController(
@@ -251,6 +253,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
   );
   final TextEditingController _sipReturnCtrl = TextEditingController(text: '12');
   final TextEditingController _sipYearsCtrl = TextEditingController(text: '10');
+  TimeUnit _sipDurationUnit = TimeUnit.years;
 
   // GST state
   static const List<double> _gstPresets = [0.0, 5.0, 12.0, 18.0, 28.0];
@@ -1229,11 +1232,18 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
     final principal = double.tryParse(_emiPrincipalCtrl.text.trim()) ?? 0;
     final rate = double.tryParse(_emiRateCtrl.text.trim()) ?? 0;
     final tenure = int.tryParse(_emiTenureCtrl.text.trim()) ?? 0;
-    final res = SmartCalculatorEngine.calculateEmi(
+    final res = SmartCalculatorEngine.calculateEmiForUnit(
       principal: principal,
       annualRatePercent: rate,
-      tenureMonths: tenure,
+      tenure: tenure,
+      unit: _emiTenureUnit,
     );
+    final installmentLabel = switch (_emiTenureUnit) {
+      TimeUnit.days => 'Daily Payment',
+      TimeUnit.weeks => 'Weekly Payment',
+      TimeUnit.months => 'Monthly EMI',
+      TimeUnit.years => 'Yearly Payment',
+    };
 
     return _financeCard(
       palette: palette,
@@ -1241,16 +1251,50 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
       inputs: [
         _numField(_emiPrincipalCtrl, 'Loan Principal (${widget.currency})'),
         _numField(_emiRateCtrl, 'Annual Interest Rate (%)'),
-        _numField(_emiTenureCtrl, 'Tenure (months)', decimal: false),
+        Row(
+          children: [
+            Expanded(
+              flex: 3,
+              child: _numField(
+                _emiTenureCtrl,
+                'Tenure (${_emiTenureUnit.label})',
+                decimal: false,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 2,
+              child: TimeUnitDropdown(
+                value: _emiTenureUnit,
+                labelText: 'Unit',
+                onChanged: (next) {
+                  if (next == _emiTenureUnit) return;
+                  final current =
+                      double.tryParse(_emiTenureCtrl.text.trim()) ?? 0;
+                  setState(() {
+                    if (current > 0) {
+                      _emiTenureCtrl.text = _emiTenureUnit
+                          .convert(current, target: next)
+                          .round()
+                          .clamp(1, 3650)
+                          .toString();
+                    }
+                    _emiTenureUnit = next;
+                  });
+                },
+              ),
+            ),
+          ],
+        ),
       ],
       metrics: [
-        ('Monthly EMI', CurrencyFormatter.format(res.monthlyEmi, currency: widget.currency)),
+        (installmentLabel, CurrencyFormatter.format(res.monthlyEmi, currency: widget.currency)),
         ('Total Interest', CurrencyFormatter.format(res.totalInterest, currency: widget.currency)),
         ('Total Payment', CurrencyFormatter.format(res.totalPayment, currency: widget.currency)),
       ],
-      actionLabel: 'Use Monthly EMI in Transaction',
+      actionLabel: 'Use $installmentLabel in Transaction',
       onAction: res.monthlyEmi > 0
-          ? () => _sendToTransaction(res.monthlyEmi, title: 'Loan EMI')
+          ? () => _sendToTransaction(res.monthlyEmi, title: 'Loan $installmentLabel')
           : null,
     );
   }
@@ -1258,11 +1302,12 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
   Widget _buildSipTab(BuildContext context, ThemePalette palette) {
     final monthly = double.tryParse(_sipMonthlyCtrl.text.trim()) ?? 0;
     final ret = double.tryParse(_sipReturnCtrl.text.trim()) ?? 0;
-    final years = int.tryParse(_sipYearsCtrl.text.trim()) ?? 0;
-    final res = SmartCalculatorEngine.calculateSip(
-      monthlyAmount: monthly,
+    final duration = int.tryParse(_sipYearsCtrl.text.trim()) ?? 0;
+    final res = SmartCalculatorEngine.calculateSipForUnit(
+      periodicAmount: monthly,
       expectedAnnualReturnPercent: ret,
-      years: years,
+      duration: duration,
+      unit: _sipDurationUnit,
     );
 
     return _financeCard(
@@ -1271,7 +1316,41 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
       inputs: [
         _numField(_sipMonthlyCtrl, 'Monthly Investment (${widget.currency})'),
         _numField(_sipReturnCtrl, 'Expected Annual Return (%)'),
-        _numField(_sipYearsCtrl, 'Time Period (years)', decimal: false),
+        Row(
+          children: [
+            Expanded(
+              flex: 3,
+              child: _numField(
+                _sipYearsCtrl,
+                'Time Period (${_sipDurationUnit.label})',
+                decimal: false,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 2,
+              child: TimeUnitDropdown(
+                value: _sipDurationUnit,
+                labelText: 'Unit',
+                onChanged: (next) {
+                  if (next == _sipDurationUnit) return;
+                  final current =
+                      double.tryParse(_sipYearsCtrl.text.trim()) ?? 0;
+                  setState(() {
+                    if (current > 0) {
+                      _sipYearsCtrl.text = _sipDurationUnit
+                          .convert(current, target: next)
+                          .round()
+                          .clamp(1, 3650)
+                          .toString();
+                    }
+                    _sipDurationUnit = next;
+                  });
+                },
+              ),
+            ),
+          ],
+        ),
       ],
       metrics: [
         ('Total Invested', CurrencyFormatter.format(res.totalInvested, currency: widget.currency)),

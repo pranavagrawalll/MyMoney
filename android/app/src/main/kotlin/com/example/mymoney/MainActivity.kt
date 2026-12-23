@@ -1,6 +1,7 @@
 package com.example.mymoney
 
 import android.Manifest
+import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -24,6 +25,7 @@ class MainActivity : FlutterFragmentActivity() {
         private const val EVENT_CHANNEL = "mymoney/tx_detector_events"
         private const val OCR_CHANNEL = "mymoney/ocr"
         private const val PERMISSIONS_CHANNEL = "mymoney/permissions"
+        private const val WIDGETS_CHANNEL = "mymoney/widgets"
         private const val REQ_SMS_PERMISSIONS = 4109
         private const val REQ_RUNTIME_PERMISSION = 4110
     }
@@ -172,6 +174,44 @@ class MainActivity : FlutterFragmentActivity() {
                                 REQ_RUNTIME_PERMISSION
                             )
                         }
+                    }
+
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, WIDGETS_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "isRequestPinSupported" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            val manager = AppWidgetManager.getInstance(this)
+                            result.success(manager.isRequestPinAppWidgetSupported)
+                        } else {
+                            result.success(false)
+                        }
+                    }
+
+                    "requestPinWidget" -> {
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        val widgetKey = call.argument<String>("widget") ?: "quick_balance"
+                        val providerClass = when (widgetKey) {
+                            "monthly_summary" -> MonthlySummaryWidgetProvider::class.java
+                            "market_rates" -> MarketRatesWidgetProvider::class.java
+                            "recent_transactions" -> RecentTransactionsWidgetProvider::class.java
+                            else -> QuickBalanceWidgetProvider::class.java
+                        }
+                        val manager = AppWidgetManager.getInstance(this)
+                        if (!manager.isRequestPinAppWidgetSupported) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        val provider = ComponentName(this, providerClass)
+                        val requested = manager.requestPinAppWidget(provider, null, null)
+                        result.success(requested)
                     }
 
                     else -> result.notImplemented()

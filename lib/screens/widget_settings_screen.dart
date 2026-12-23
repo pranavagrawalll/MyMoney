@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/services/widget_sync_service.dart';
 import 'package:mymoney/theme/app_theme.dart';
@@ -21,6 +23,7 @@ class WidgetSettingsScreen extends StatefulWidget {
 
 class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
   static const Color _emerald = Color(0xFF064635);
+  static const MethodChannel _widgetsChannel = MethodChannel('mymoney/widgets');
 
   bool _autoSync = true;
   List<String> _selectedSymbols = List<String>.from(
@@ -29,6 +32,8 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
   DateTime? _lastSyncedAt;
   bool _loading = true;
   bool _refreshing = false;
+  bool _pinning = false;
+  String _selectedWidgetKey = 'quick_balance';
 
   @override
   void initState() {
@@ -110,6 +115,327 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
     }
   }
 
+  Future<void> _handleAddToHomeScreen() async {
+    if (_pinning) return;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      setState(() => _pinning = true);
+      try {
+        final supported =
+            await _widgetsChannel.invokeMethod<bool>('isRequestPinSupported') ??
+            false;
+        if (!supported) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Your launcher does not support direct pinning. Long-press the Home Screen and pick MyMoney under Widgets.',
+              ),
+            ),
+          );
+          return;
+        }
+        final ok =
+            await _widgetsChannel.invokeMethod<bool>(
+              'requestPinWidget',
+              {'widget': _selectedWidgetKey},
+            ) ??
+            false;
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              ok
+                  ? 'Confirm the widget prompt on your Android Home Screen.'
+                  : 'Could not open the widget pin prompt. Try adding MyMoney from the launcher widget picker.',
+            ),
+          ),
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Widget pin failed: $e')),
+        );
+      } finally {
+        if (mounted) setState(() => _pinning = false);
+      }
+      return;
+    }
+
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      await _showIosWidgetGuide();
+      return;
+    }
+
+    await _showDesktopWidgetGuide();
+  }
+
+  Future<void> _showIosWidgetGuide() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Add to iOS Home Screen',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: _emerald,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Apple restricts apps from pinning widgets automatically. Follow these 3 quick steps:',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _guideStep(
+                  '1',
+                  'Long-press an empty area on your iOS Home Screen until icons jiggle.',
+                ),
+                const SizedBox(height: 10),
+                _guideStep(
+                  '2',
+                  'Tap Edit (or the + button in the top-left corner), then choose Add Widget.',
+                ),
+                const SizedBox(height: 10),
+                _guideStep(
+                  '3',
+                  'Search for MyMoney, pick your preferred widget size, and tap Add Widget.',
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _emerald,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      _refreshNow();
+                    },
+                    icon: const Icon(Icons.sync_rounded),
+                    label: const Text('Sync Widget Data Now'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _showDesktopWidgetGuide() async {
+    final isMac = !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isMac ? 'macOS Menu-Bar & Widgets' : 'Windows Tray Quick Access',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: _emerald,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _guideStep(
+                  '1',
+                  isMac
+                      ? 'Look for the MyMoney M icon in the macOS menu bar for instant balance & quick-add.'
+                      : 'Look for the MyMoney M icon in the Windows System Tray (near the clock).',
+                ),
+                const SizedBox(height: 10),
+                _guideStep(
+                  '2',
+                  isMac
+                      ? 'To pin desktop widgets, right-click the desktop → Edit Widgets → search MyMoney.'
+                      : 'Right-click the tray icon to jump straight to Add Expense, Add Income, Markets, or Calculator.',
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _emerald,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      _refreshNow();
+                    },
+                    icon: const Icon(Icons.sync_rounded),
+                    label: const Text('Sync Snapshot Now'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _guideStep(String number, String text) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CircleAvatar(
+          radius: 12,
+          backgroundColor: _emerald,
+          foregroundColor: Colors.white,
+          child: Text(
+            number,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(text, style: const TextStyle(fontSize: 13.5, height: 1.4)),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAddToHomeScreenCard(ThemeData theme) {
+    final isAndroid = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+    return Card(
+      color: widget.palette.card,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.widgets_rounded, color: _emerald),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    isAndroid
+                        ? 'Pin Widget to Home Screen'
+                        : isIos
+                        ? 'Add to iOS Home Screen'
+                        : 'Quick Access & Desktop Widgets',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              isAndroid
+                  ? 'Pick a MyMoney widget and pin it directly to your Android Home Screen.'
+                  : isIos
+                  ? 'Follow a 3-step guide to place MyMoney widgets on your iOS Home Screen and sync data instantly.'
+                  : 'Keep MyMoney balance and quick-add shortcuts handy from your Menu Bar or System Tray.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            if (isAndroid) ...[
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: _selectedWidgetKey,
+                decoration: const InputDecoration(
+                  labelText: 'Widget Type',
+                  isDense: true,
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'quick_balance',
+                    child: Text('Quick Balance (Cash + Card + UPI)'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'monthly_summary',
+                    child: Text('Monthly Summary'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'market_rates',
+                    child: Text('Live Market Rates'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'recent_transactions',
+                    child: Text('Recent Transactions'),
+                  ),
+                ],
+                onChanged: (v) {
+                  if (v != null) setState(() => _selectedWidgetKey = v);
+                },
+              ),
+            ],
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _emerald,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: _pinning ? null : _handleAddToHomeScreen,
+                  icon: _pinning
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Icon(
+                          isAndroid
+                              ? Icons.add_to_home_screen_rounded
+                              : isIos
+                              ? Icons.help_outline_rounded
+                              : Icons.desktop_mac_outlined,
+                          size: 18,
+                        ),
+                  label: Text(
+                    isAndroid
+                        ? 'Add to Home Screen'
+                        : isIos
+                        ? 'Add to iOS Home Screen'
+                        : 'Show Setup Guide',
+                  ),
+                ),
+                if (isIos)
+                  OutlinedButton.icon(
+                    onPressed: _refreshing ? null : () => _refreshNow(),
+                    icon: const Icon(Icons.sync_rounded, size: 18),
+                    label: const Text('Sync Widget Data Now'),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   String _formatTimestamp(DateTime? dt) {
     if (dt == null) return 'Not synced yet';
     final local = dt.toLocal();
@@ -132,7 +458,9 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                   padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
                   children: [
                     _buildBrandHeroCard(snapshot),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
+                    _buildAddToHomeScreenCard(theme),
+                    const SizedBox(height: 14),
                     Card(
                       color: widget.palette.card,
                       child: Column(

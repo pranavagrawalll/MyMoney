@@ -463,6 +463,7 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
       child: _sectionMode == 'Market Watch'
           ? InvestmentMarketWatch(
               viewMode: 'prices_only',
+              scrollable: true,
               initialSearchQuery: _portfolioQuery.trim().isEmpty
                   ? widget.initialSearchQuery
                   : _portfolioQuery.trim(),
@@ -470,6 +471,7 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
           : _sectionMode == 'Analytical Graphs'
           ? InvestmentMarketWatch(
               viewMode: 'charts_only',
+              scrollable: true,
               initialSearchQuery: _portfolioQuery.trim().isEmpty
                   ? widget.initialSearchQuery
                   : _portfolioQuery.trim(),
@@ -699,12 +701,11 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
       },
       child: Stack(
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              header,
-              Expanded(child: bodyStage),
+          NestedScrollView(
+            headerSliverBuilder: (context, _) => [
+              SliverToBoxAdapter(child: header),
             ],
+            body: bodyStage,
           ),
           if (_pendingDeleteEntry != null)
             Positioned(

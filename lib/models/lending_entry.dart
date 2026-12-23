@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:mymoney/utils/time_unit.dart';
+
 enum LendingDirection { lent, borrowed }
 
 enum LendingInterestType { none, simple, compound }
@@ -239,6 +241,8 @@ class LoanAmortizationResult {
   final double principal;
   final double annualRatePercent;
   final int tenureMonths;
+  final int tenureValue;
+  final TimeUnit tenureUnit;
   final double emi;
   final double totalInterest;
   final double totalPayment;
@@ -248,11 +252,13 @@ class LoanAmortizationResult {
     required this.principal,
     required this.annualRatePercent,
     required this.tenureMonths,
+    int? tenureValue,
+    this.tenureUnit = TimeUnit.months,
     required this.emi,
     required this.totalInterest,
     required this.totalPayment,
     required this.schedule,
-  });
+  }) : tenureValue = tenureValue ?? tenureMonths;
 
   /// Pure local reducing-balance EMI & month-by-month amortization schedule.
   static LoanAmortizationResult calculate({
@@ -260,44 +266,63 @@ class LoanAmortizationResult {
     required double annualRatePercent,
     required int tenureMonths,
   }) {
-    if (principal <= 0 || tenureMonths <= 0) {
+    return calculateForUnit(
+      principal: principal,
+      annualRatePercent: annualRatePercent,
+      tenure: tenureMonths,
+      unit: TimeUnit.months,
+    );
+  }
+
+  /// Pure local reducing-balance amortization supporting Days, Weeks, Months, and Years.
+  static LoanAmortizationResult calculateForUnit({
+    required double principal,
+    required double annualRatePercent,
+    required int tenure,
+    required TimeUnit unit,
+  }) {
+    final safeTenure = tenure.clamp(0, 3650);
+    final equivMonths = safeTenure == 0 ? 0 : unit.toWholeMonths(safeTenure);
+    if (principal <= 0 || safeTenure <= 0) {
       return LoanAmortizationResult(
         principal: principal,
         annualRatePercent: annualRatePercent,
-        tenureMonths: tenureMonths,
+        tenureMonths: equivMonths,
+        tenureValue: safeTenure,
+        tenureUnit: unit,
         emi: 0,
         totalInterest: 0,
         totalPayment: 0,
         schedule: const [],
       );
     }
-    final monthlyRate = annualRatePercent / 12.0 / 100.0;
-    final double emi;
-    if (monthlyRate <= 0) {
-      emi = principal / tenureMonths;
+    final periodicRate = annualRatePercent / unit.periodsPerYear / 100.0;
+    final double installment;
+    if (periodicRate <= 0) {
+      installment = principal / safeTenure;
     } else {
-      final factor = math.pow(1 + monthlyRate, tenureMonths).toDouble();
-      emi = principal * monthlyRate * factor / (factor - 1);
+      final factor = math.pow(1 + periodicRate, safeTenure).toDouble();
+      installment = principal * periodicRate * factor / (factor - 1);
     }
 
     var balance = principal;
     var totalInterest = 0.0;
     final rows = <AmortizationRow>[];
-    for (var m = 1; m <= tenureMonths; m++) {
-      final interest = monthlyRate <= 0 ? 0.0 : balance * monthlyRate;
-      var principalPart = emi - interest;
-      var actualEmi = emi;
-      if (m == tenureMonths || principalPart > balance) {
+    for (var p = 1; p <= safeTenure; p++) {
+      final interest = periodicRate <= 0 ? 0.0 : balance * periodicRate;
+      var principalPart = installment - interest;
+      var actualPayment = installment;
+      if (p == safeTenure || principalPart > balance) {
         principalPart = balance;
-        actualEmi = principalPart + interest;
+        actualPayment = principalPart + interest;
       }
       balance = (balance - principalPart);
       if (balance < 0.01) balance = 0;
       totalInterest += interest;
       rows.add(
         AmortizationRow(
-          month: m,
-          emi: _round2(actualEmi),
+          month: p,
+          emi: _round2(actualPayment),
           principalPaid: _round2(principalPart),
           interestPaid: _round2(interest),
           remainingBalance: _round2(balance),
@@ -308,8 +333,10 @@ class LoanAmortizationResult {
     return LoanAmortizationResult(
       principal: _round2(principal),
       annualRatePercent: annualRatePercent,
-      tenureMonths: tenureMonths,
-      emi: _round2(emi),
+      tenureMonths: equivMonths,
+      tenureValue: safeTenure,
+      tenureUnit: unit,
+      emi: _round2(installment),
       totalInterest: _round2(totalInterest),
       totalPayment: _round2(principal + totalInterest),
       schedule: rows,
