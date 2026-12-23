@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/services/bank_statement_parser_service.dart';
 import 'package:mymoney/services/statement_analysis_service.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
@@ -26,8 +27,9 @@ Future<Set<StatementReportSection>?> showStatementReportSectionPicker(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setModalState) {
+        final localizations = AppLocalizations.of(context);
         return AlertDialog(
-          title: const Text('Choose Report Sections'),
+          title: Text(AppLocalizations.of(context).chooseReportSections),
           content: SizedBox(
             width: 440,
             child: SingleChildScrollView(
@@ -35,8 +37,8 @@ Future<Set<StatementReportSection>?> showStatementReportSectionPicker(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Select the charts and summary tables to render on screen and include in your PDF export.',
+                  Text(
+                    localizations.statementSelectChartsDescription,
                     style: TextStyle(fontSize: 13),
                   ),
                   const SizedBox(height: 8),
@@ -46,11 +48,11 @@ Future<Set<StatementReportSection>?> showStatementReportSectionPicker(
                       contentPadding: EdgeInsets.zero,
                       value: selected.contains(section),
                       title: Text(
-                        section.title,
+                        section.localizedTitle(localizations),
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       subtitle: Text(
-                        section.subtitle,
+                        section.localizedSubtitle(localizations),
                         style: const TextStyle(fontSize: 11),
                       ),
                       onChanged: (checked) {
@@ -78,19 +80,19 @@ Future<Set<StatementReportSection>?> showStatementReportSectionPicker(
               }),
               child: Text(
                 selected.length == StatementReportSection.values.length
-                    ? 'Clear all'
-                    : 'Select all',
+                    ? localizations.statementClearAll
+                    : localizations.statementSelectAll,
               ),
             ),
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cancel'),
+              child: Text(AppLocalizations.of(context).cancel),
             ),
             FilledButton(
               onPressed: selected.isEmpty
                   ? null
                   : () => Navigator.of(dialogContext).pop(selected),
-              child: const Text('View Analysis'),
+              child: Text(AppLocalizations.of(context).viewAnalysisLabel),
             ),
           ],
         );
@@ -196,11 +198,24 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
         _activeReport = StatementAnalysisReport.fromParsed(
           widget.parsedSource!,
           config: next,
+          localizations: AppLocalizations.of(context),
         );
       }
       _selectedPieIndex = null;
     });
   }
+
+  String _localizedWeekdayLabel(AppLocalizations l10n, String day) =>
+      switch (day) {
+        'Mon' => l10n.dashboardWeekdayMondayShort,
+        'Tue' => l10n.dashboardWeekdayTuesdayShort,
+        'Wed' => l10n.dashboardWeekdayWednesdayShort,
+        'Thu' => l10n.dashboardWeekdayThursdayShort,
+        'Fri' => l10n.dashboardWeekdayFridayShort,
+        'Sat' => l10n.dashboardWeekdaySaturdayShort,
+        'Sun' => l10n.dashboardWeekdaySundayShort,
+        _ => day,
+      };
 
   String _fmtDate(DateTime? d) {
     if (d == null) return '—';
@@ -214,8 +229,9 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setModalState) {
+          final localizations = AppLocalizations.of(context);
           return AlertDialog(
-            title: const Text('Customize Charts & PDF Report'),
+            title: Text(AppLocalizations.of(context).customizeChartsPdfReport),
             content: SizedBox(
               width: 450,
               child: SingleChildScrollView(
@@ -224,8 +240,8 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (canRecompute) ...[
-                      const Text(
-                        'Time Period Grouping',
+                      Text(
+                        localizations.statementPeriodGrouping,
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 6),
@@ -245,8 +261,8 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      const Text(
-                        'Histogram Brackets',
+                      Text(
+                        localizations.statementHistogramBrackets,
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 6),
@@ -255,7 +271,9 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                         children: [
                           for (final bins in [4, 6, 8, 10])
                             ChoiceChip(
-                              label: Text('$bins bins'),
+                              label: Text(
+                                localizations.statementHistogramBins(bins),
+                              ),
                               selected: draft.histogramBins == bins,
                               onSelected: (_) => setModalState(
                                 () =>
@@ -265,8 +283,8 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      const Text(
-                        'Top Merchants Limit',
+                      Text(
+                        localizations.statementTopMerchantsLimit,
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 6),
@@ -275,7 +293,11 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                         children: [
                           for (final lim in [5, 12, 25, 0])
                             ChoiceChip(
-                              label: Text(lim == 0 ? 'All' : 'Top $lim'),
+                              label: Text(
+                                lim == 0
+                                    ? 'All'
+                                    : localizations.statementTopMerchants(lim),
+                              ),
                               selected: draft.topMerchantLimit == lim,
                               onSelected: (_) => setModalState(
                                 () => draft = draft.copyWith(
@@ -290,7 +312,9 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                     SwitchListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Donut ring style (off = full Pie)'),
+                      title: Text(
+                        AppLocalizations.of(context).donutRingStyleLabel,
+                      ),
                       value: draft.donutStyle,
                       onChanged: (v) => setModalState(
                         () => draft = draft.copyWith(donutStyle: v),
@@ -299,7 +323,9 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                     SwitchListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Show axis gridlines & rupee scales'),
+                      title: Text(
+                        AppLocalizations.of(context).showAxisGridlinesLabel,
+                      ),
                       value: draft.showGridLines,
                       onChanged: (v) => setModalState(
                         () => draft = draft.copyWith(showGridLines: v),
@@ -308,7 +334,9 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                     SwitchListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Show average benchmark line'),
+                      title: Text(
+                        AppLocalizations.of(context).showAvgBenchmarkLine,
+                      ),
                       value: draft.showAverageLine,
                       onChanged: (v) => setModalState(
                         () => draft = draft.copyWith(showAverageLine: v),
@@ -317,7 +345,9 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                     SwitchListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Include Executive Insights box'),
+                      title: Text(
+                        AppLocalizations.of(context).includeExecutiveInsights,
+                      ),
                       value: draft.includeExecutiveInsights,
                       onChanged: (v) => setModalState(
                         () =>
@@ -327,7 +357,9 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                     SwitchListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Include Day-of-Week Outflow chart'),
+                      title: Text(
+                        AppLocalizations.of(context).includeWeekdayChart,
+                      ),
                       value: draft.includeWeekdayBreakdown,
                       onChanged: (v) => setModalState(
                         () =>
@@ -337,7 +369,9 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                     SwitchListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Include Top 10 Largest Transactions'),
+                      title: Text(
+                        AppLocalizations.of(context).includeTop10Largest,
+                      ),
                       value: draft.includeLargestTransactions,
                       onChanged: (v) => setModalState(
                         () => draft = draft.copyWith(
@@ -352,14 +386,14 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Cancel'),
+                child: Text(AppLocalizations.of(context).cancel),
               ),
               FilledButton(
                 onPressed: () {
                   _applyConfig(draft);
                   Navigator.of(dialogContext).pop();
                 },
-                child: const Text('Apply'),
+                child: Text(AppLocalizations.of(context).applyLabel),
               ),
             ],
           );
@@ -392,14 +426,12 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
       final action = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Export Detailed PDF Report'),
-          content: const Text(
-            'Your customized standalone executive report (KPI grid, insights, Y-axis vector graphs, and merchant tables) is ready:',
-          ),
+          title: Text(AppLocalizations.of(context).exportDetailedPdfReport),
+          content: Text(AppLocalizations.of(context).statementExportReady),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel'),
+              child: Text(AppLocalizations.of(context).cancel),
             ),
             if (!kIsWeb &&
                 (defaultTargetPlatform == TargetPlatform.macOS ||
@@ -408,12 +440,12 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
               OutlinedButton.icon(
                 onPressed: () => Navigator.of(ctx).pop('open'),
                 icon: const Icon(Icons.open_in_new_rounded),
-                label: const Text('Open / Print PDF'),
+                label: Text(AppLocalizations.of(context).openPrintPdf),
               ),
             FilledButton.icon(
               onPressed: () => Navigator.of(ctx).pop('save'),
               icon: const Icon(Icons.save_alt_rounded),
-              label: const Text('Save PDF File'),
+              label: Text(AppLocalizations.of(context).savePdfFile),
             ),
           ],
         ),
@@ -438,7 +470,11 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
         }
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Opened $outName in system PDF viewer')),
+            SnackBar(
+              content: Text(
+                AppLocalizations.of(context).statementPdfOpened(outName),
+              ),
+            ),
           );
         }
       } else {
@@ -451,12 +487,16 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                   });
           if (savedPath != null && mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('PDF report saved: $savedPath')),
+              SnackBar(
+                content: Text(
+                  AppLocalizations.of(context).statementPdfSaved(savedPath),
+                ),
+              ),
             );
           }
         } else {
           final savedUri = await FilePicker.saveFile(
-            dialogTitle: 'Save Statement Analysis Report',
+            dialogTitle: AppLocalizations.of(context).statementSaveDialogTitle,
             fileName: outName,
             bytes: bytes,
             mimeType: 'application/pdf',
@@ -466,16 +506,25 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                 ? savedUri.toFilePath()
                 : savedUri.toString();
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('PDF report saved: $location')),
+              SnackBar(
+                content: Text(
+                  AppLocalizations.of(context).statementPdfSaved(location),
+                ),
+              ),
             );
           }
         }
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Could not export PDF: $error')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)
+                  .statementPdfExportError(error.toString()),
+            ),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _exportingPdf = false);
@@ -510,18 +559,19 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
   Widget build(BuildContext context) {
     final report = _activeReport;
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Statement Analysis (Standalone)'),
+        title: Text(AppLocalizations.of(context).statementAnalysisStandalone),
         actions: [
           IconButton(
-            tooltip: 'Customize charts & bins',
+            tooltip: AppLocalizations.of(context).customizeChartsBinsTooltip,
             onPressed: _openCustomizationDialog,
             icon: const Icon(Icons.tune_rounded),
           ),
           IconButton(
-            tooltip: 'Choose report sections',
+            tooltip: AppLocalizations.of(context).chooseReportSectionsTooltip,
             onPressed: _adjustSections,
             icon: const Icon(Icons.checklist_rounded),
           ),
@@ -536,7 +586,7 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.picture_as_pdf_outlined, size: 18),
-              label: const Text('Export as PDF'),
+              label: Text(AppLocalizations.of(context).exportAsPdf),
             ),
           ),
         ],
@@ -566,7 +616,9 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                         ),
                       ),
                       Chip(
-                        label: const Text('Read-only • DB untouched'),
+                        label: Text(
+                          AppLocalizations.of(context).readOnlyDbUntouched,
+                        ),
                         backgroundColor: widget.chartColor.withValues(
                           alpha: 0.12,
                         ),
@@ -575,9 +627,14 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Period: ${_fmtDate(report.startDate)} – ${_fmtDate(report.endDate)}  •  '
-                    '${report.transactionCount} txns (${report.incomeCount} Credits, ${report.expenseCount} Debits) • '
-                    '${report.fileType.toUpperCase()}',
+                    localizations.statementPeriodSummary(
+                      _fmtDate(report.startDate),
+                      _fmtDate(report.endDate),
+                      report.transactionCount,
+                      report.incomeCount,
+                      report.expenseCount,
+                      report.fileType.toUpperCase(),
+                    ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -601,9 +658,9 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                           ),
                         ActionChip(
                           avatar: const Icon(Icons.tune_rounded, size: 15),
-                          label: const Text(
-                            'Customize',
-                            style: TextStyle(fontSize: 11),
+                          label: Text(
+                            localizations.customizeLabel,
+                            style: const TextStyle(fontSize: 11),
                           ),
                           visualDensity: VisualDensity.compact,
                           onPressed: _openCustomizationDialog,
@@ -623,34 +680,34 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                   : (constraints.maxWidth >= 460 ? 2 : 1);
               final cards = [
                 _metricCard(
-                  'Total Income',
+                  localizations.statementTotalIncome,
                   '₹${report.totalIncome.toStringAsFixed(0)}',
                   const Color(0xFF159B70),
                 ),
                 _metricCard(
-                  'Total Expense',
+                  localizations.statementTotalExpense,
                   '₹${report.totalExpense.toStringAsFixed(0)}',
                   const Color(0xFFE16D55),
                 ),
                 _metricCard(
-                  'Net Cashflow',
+                  localizations.statementNetCashflow,
                   '${report.netCashflow >= 0 ? '+' : '-'}₹${report.netCashflow.abs().toStringAsFixed(0)}',
                   report.netCashflow >= 0
                       ? const Color(0xFF159B70)
                       : const Color(0xFFE16D55),
                 ),
                 _metricCard(
-                  'Savings Rate',
+                  localizations.statementSavingsRate,
                   '${report.savingsRatePercent.toStringAsFixed(1)}%',
                   widget.accentColor,
                 ),
                 _metricCard(
-                  'Avg Daily Spend',
+                  localizations.statementAverageDailySpend,
                   '₹${report.avgDailySpend.toStringAsFixed(0)}',
                   widget.chartColor,
                 ),
                 _metricCard(
-                  'Median / Avg Debit',
+                  localizations.statementMedianAverageDebit,
                   '₹${report.medianExpense.toStringAsFixed(0)} / ₹${report.averageExpense.toStringAsFixed(0)}',
                   widget.accentColor,
                 ),
@@ -669,8 +726,8 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
           const SizedBox(height: 14),
           if (_config.includeExecutiveInsights && report.insights.isNotEmpty)
             _sectionCard(
-              title: 'Executive Financial Insights',
-              subtitle: 'Key cashflow, merchant & spending patterns computed automatically from this file',
+              title: localizations.statementExecutiveInsightsTitle,
+              subtitle: localizations.statementExecutiveInsightsSubtitle,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -700,12 +757,14 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
             ),
           if (_sections.contains(StatementReportSection.incomeExpenseBar))
             _sectionCard(
-              title: StatementReportSection.incomeExpenseBar.title,
+              title: StatementReportSection.incomeExpenseBar.localizedTitle(
+                localizations,
+              ),
               subtitle: report.periodBuckets.isEmpty
-                  ? 'No period bars available.'
-                  : 'Pinch, scroll wheel or use + / − to zoom; hover or tap any bar for exact breakdown',
+                  ? localizations.statementNoPeriodBars
+                  : localizations.statementIncomeExpenseChartHint,
               child: report.periodBuckets.isEmpty
-                  ? const Text('No transactions to plot.')
+                  ? Text(AppLocalizations.of(context).noTransactionsToPlot)
                   : AnimatedChartReveal(
                       revealKey:
                           'stmt_bar_${report.periodBuckets.length}_${_config.granularity.name}',
@@ -732,20 +791,22 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                             title: b.label,
                             anchorFractionX: anchorX,
                             deltaPercent: margin,
-                            deltaLabel: margin == null ? null : 'margin',
+                            deltaLabel: margin == null
+                                ? null
+                                : localizations.statementMarginLabel,
                             rows: [
                               (
-                                label: 'In',
+                                label: localizations.statementIncomeLegend,
                                 value: '₹${b.income.toStringAsFixed(0)}',
                                 color: const Color(0xFF159B70),
                               ),
                               (
-                                label: 'Out',
+                                label: localizations.statementExpenseLegend,
                                 value: '₹${b.expense.toStringAsFixed(0)}',
                                 color: const Color(0xFFE16D55),
                               ),
                               (
-                                label: 'Net',
+                                label: localizations.statementNetCashflow,
                                 value: CurrencyFormatter.format(
                                   b.net,
                                   showPositiveSign: true,
@@ -780,12 +841,20 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
             ),
           if (_sections.contains(StatementReportSection.cumulativeCashflowLine))
             _sectionCard(
-              title: StatementReportSection.cumulativeCashflowLine.title,
+              title: StatementReportSection.cumulativeCashflowLine
+                  .localizedTitle(localizations),
               subtitle: report.cumulativeCashflow.isEmpty
-                  ? 'No cashflow trajectory available.'
-                  : 'Peak ${report.peakCashflow != null ? '₹${report.peakCashflow!.toStringAsFixed(0)}' : '—'} • Low ${report.troughCashflow != null ? '₹${report.troughCashflow!.toStringAsFixed(0)}' : '—'}',
+                  ? localizations.statementNoCashflow
+                  : localizations.statementCashflowPeakLow(
+                      report.peakCashflow != null
+                          ? '₹${report.peakCashflow!.toStringAsFixed(0)}'
+                          : '—',
+                      report.troughCashflow != null
+                          ? '₹${report.troughCashflow!.toStringAsFixed(0)}'
+                          : '—',
+                    ),
               child: report.cumulativeCashflow.isEmpty
-                  ? const Text('No data to plot.')
+                  ? Text(AppLocalizations.of(context).noDataToPlot)
                   : AnimatedChartReveal(
                       revealKey:
                           'stmt_line_${report.cumulativeCashflow.length}',
@@ -810,7 +879,7 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                             anchorFractionX: anchorX,
                             rows: [
                               (
-                                label: 'Day Net',
+                                label: localizations.statementNetCashflow,
                                 value: CurrencyFormatter.format(
                                   pt.dailyNet,
                                   showPositiveSign: true,
@@ -820,7 +889,7 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                                     : const Color(0xFFE16D55),
                               ),
                               (
-                                label: 'Cumulative',
+                                label: localizations.statementCumulativeLabel,
                                 value: '₹${pt.cumulative.toStringAsFixed(0)}',
                                 color: widget.chartColor,
                               ),
@@ -850,19 +919,30 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
             ),
           if (_sections.contains(StatementReportSection.categoryDonutPie))
             _sectionCard(
-              title: StatementReportSection.categoryDonutPie.title,
+              title: StatementReportSection.categoryDonutPie.localizedTitle(
+                localizations,
+              ),
               subtitle: report.categoryBreakdown.isEmpty
-                  ? 'No expense categories found in statement.'
+                  ? localizations.statementNoExpenseCategories
                   : _selectedPieIndex != null &&
                         _selectedPieIndex! < report.categoryBreakdown.length
-                  ? '${report.categoryBreakdown[_selectedPieIndex!].category}: '
-                        '₹${report.categoryBreakdown[_selectedPieIndex!].amount.toStringAsFixed(0)} '
-                        '(${report.categoryBreakdown[_selectedPieIndex!].sharePercent.toStringAsFixed(1)}% • '
-                        '${report.categoryBreakdown[_selectedPieIndex!].count} txns • '
-                        'avg ₹${(report.categoryBreakdown[_selectedPieIndex!].amount / math.max(1, report.categoryBreakdown[_selectedPieIndex!].count)).toStringAsFixed(0)})'
-                  : 'Pinch/scroll/tap slices • ₹${report.totalExpense.toStringAsFixed(0)} total spending across ${report.categoryBreakdown.length} categories',
+                  ? () {
+                      final slice =
+                          report.categoryBreakdown[_selectedPieIndex!];
+                      return localizations.statementCategorySelectionSummary(
+                        slice.category,
+                        '₹${slice.amount.toStringAsFixed(0)}',
+                        slice.sharePercent.toStringAsFixed(1),
+                        slice.count,
+                        '₹${(slice.amount / math.max(1, slice.count)).toStringAsFixed(0)}',
+                      );
+                    }()
+                  : localizations.statementCategoryChartSummary(
+                      '₹${report.totalExpense.toStringAsFixed(0)}',
+                      report.categoryBreakdown.length,
+                    ),
               child: report.categoryBreakdown.isEmpty
-                  ? const Text('No debit categories present.')
+                  ? Text(AppLocalizations.of(context).noDebitCategories)
                   : LayoutBuilder(
                       builder: (context, constraints) {
                         const chartSize = Size(205, 205);
@@ -927,9 +1007,9 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                         final pieView = _supportsTouchScaleGestures
                             ? InteractiveViewer(
                                 transformationController: _pieTransform,
-                                minScale: 1.0,
-                                maxScale: 2.8,
-                                panEnabled: _pieScale > 1.02,
+                                minScale: 0.25,
+                                maxScale: 4.0,
+                                panEnabled: (_pieScale - 1.0).abs() > 0.02,
                                 trackpadScrollCausesScale: false,
                                 onInteractionEnd: (_) {
                                   final scale = _pieTransform.value
@@ -1138,12 +1218,16 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
             ),
           if (_sections.contains(StatementReportSection.amountHistogram))
             _sectionCard(
-              title: StatementReportSection.amountHistogram.title,
+              title: StatementReportSection.amountHistogram.localizedTitle(
+                localizations,
+              ),
               subtitle: report.histogramBins.isEmpty
-                  ? 'No bins available.'
-                  : '${report.histogramBins.length}-bracket transaction size distribution • Zoomable',
+                  ? localizations.statementNoHistogramBins
+                  : localizations.statementHistogramDistribution(
+                      report.histogramBins.length,
+                    ),
               child: report.histogramBins.isEmpty
-                  ? const Text('No data available.')
+                  ? Text(AppLocalizations.of(context).noDataAvailable)
                   : AnimatedChartReveal(
                       revealKey: 'stmt_hist_${report.histogramBins.length}',
                       builder: (context, progress) => InteractiveChartViewport(
@@ -1163,11 +1247,13 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                           );
                           final b = visible[visIdx];
                           return ChartFloatingTooltip(
-                            title: 'Bracket ₹${b.label}',
+                            title: localizations.statementBracketTooltip(
+                              b.label,
+                            ),
                             anchorFractionX: anchorX,
                             rows: [
                               (
-                                label: 'Transactions',
+                                label: localizations.statementTransactionsLabel,
                                 value: '${b.count}',
                                 color: widget.accentColor,
                               ),
@@ -1197,8 +1283,8 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
             ),
           if (_config.includeWeekdayBreakdown && report.weekdaySpend.isNotEmpty)
             _sectionCard(
-              title: 'Day-of-Week Outflow Pattern',
-              subtitle: 'Weekday vs weekend spending distribution (Mon – Sun) • Zoomable',
+              title: localizations.statementWeekdayPatternTitle,
+              subtitle: localizations.statementWeekdayPatternSubtitle,
               child: AnimatedChartReveal(
                 revealKey: 'stmt_weekday_${report.weekdaySpend.length}',
                 builder: (context, progress) => InteractiveChartViewport(
@@ -1215,15 +1301,19 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                     );
                     final d = visible[visIdx];
                     return ChartFloatingTooltip(
-                      title: d.dayName,
+                      title: _localizedWeekdayLabel(localizations, d.dayName),
                       anchorFractionX: anchorX,
                       rows: [
                         (
-                          label: 'Spend',
+                          label: localizations.statementSpendLabel,
                           value: '₹${d.totalExpense.toStringAsFixed(0)}',
                           color: widget.accentColor,
                         ),
-                        (label: 'Debits', value: '${d.count}', color: null),
+                        (
+                          label: localizations.statementDebitsLabel,
+                          value: '${d.count}',
+                          color: null,
+                        ),
                       ],
                     );
                   },
@@ -1235,6 +1325,14 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                     return CustomPaint(
                       painter: _WeekdayBarPainter(
                         days: visible,
+                        dayLabels: visible
+                            .map(
+                              (day) => _localizedWeekdayLabel(
+                                localizations,
+                                day.dayName,
+                              ),
+                            )
+                            .toList(growable: false),
                         startDayOffset: window.startIndex,
                         weekdayColor: widget.accentColor,
                         weekendColor: const Color(0xFFF39C35),
@@ -1252,24 +1350,43 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
             ),
           if (_sections.contains(StatementReportSection.topMerchantsTable))
             _sectionCard(
-              title: StatementReportSection.topMerchantsTable.title,
-              subtitle:
-                  'Top merchants & payees ranked by total amount (${report.topMerchants.length} shown)',
+              title: StatementReportSection.topMerchantsTable.localizedTitle(
+                localizations,
+              ),
+              subtitle: localizations.statementTopMerchantsSubtitle(
+                report.topMerchants.length,
+              ),
               child: report.topMerchants.isEmpty
-                  ? const Text('No merchant rows available.')
+                  ? Text(AppLocalizations.of(context).noMerchantRows)
                   : SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: DataTable(
                         headingRowHeight: 38,
                         dataRowMinHeight: 38,
                         dataRowMaxHeight: 46,
-                        columns: const [
+                        columns: [
                           DataColumn(label: Text('#')),
-                          DataColumn(label: Text('Merchant')),
-                          DataColumn(label: Text('Category')),
-                          DataColumn(label: Text('Type')),
-                          DataColumn(numeric: true, label: Text('Txns')),
-                          DataColumn(numeric: true, label: Text('Total')),
+                          DataColumn(
+                            label: Text(
+                              AppLocalizations.of(context).merchantCol,
+                            ),
+                          ),
+                          DataColumn(
+                            label: Text(
+                              AppLocalizations.of(context).categoryLabel,
+                            ),
+                          ),
+                          DataColumn(
+                            label: Text(AppLocalizations.of(context).typeCol),
+                          ),
+                          DataColumn(
+                            numeric: true,
+                            label: Text(AppLocalizations.of(context).txnsCol),
+                          ),
+                          DataColumn(
+                            numeric: true,
+                            label: Text(AppLocalizations.of(context).totalCol),
+                          ),
                         ],
                         rows: [
                           for (var i = 0; i < report.topMerchants.length; i++)
@@ -1281,8 +1398,8 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                                 DataCell(
                                   Text(
                                     report.topMerchants[i].isIncome
-                                        ? 'Credit'
-                                        : 'Debit',
+                                        ? localizations.statementCreditType
+                                        : localizations.statementDebitType,
                                     style: TextStyle(
                                       color: report.topMerchants[i].isIncome
                                           ? const Color(0xFF159B70)
@@ -1311,21 +1428,33 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
           if (_config.includeLargestTransactions &&
               report.largestTransactions.isNotEmpty)
             _sectionCard(
-              title:
-                  'Top ${report.largestTransactions.length} Largest Transactions',
-              subtitle: 'Highest single-ticket inflows & outflows in statement',
+              title: localizations.statementLargestTransactionsTitle(
+                report.largestTransactions.length,
+              ),
+              subtitle: localizations.statementLargestTransactionsSubtitle,
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: DataTable(
                   headingRowHeight: 36,
                   dataRowMinHeight: 36,
                   dataRowMaxHeight: 44,
-                  columns: const [
-                    DataColumn(label: Text('Date')),
-                    DataColumn(label: Text('Title')),
-                    DataColumn(label: Text('Category')),
-                    DataColumn(label: Text('Type')),
-                    DataColumn(numeric: true, label: Text('Amount')),
+                  columns: [
+                    DataColumn(
+                      label: Text(AppLocalizations.of(context).dateCol),
+                    ),
+                    DataColumn(
+                      label: Text(AppLocalizations.of(context).titleCol),
+                    ),
+                    DataColumn(
+                      label: Text(AppLocalizations.of(context).categoryLabel),
+                    ),
+                    DataColumn(
+                      label: Text(AppLocalizations.of(context).typeCol),
+                    ),
+                    DataColumn(
+                      numeric: true,
+                      label: Text(AppLocalizations.of(context).amountCol),
+                    ),
                   ],
                   rows: [
                     for (final tx in report.largestTransactions)
@@ -1336,7 +1465,9 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                           DataCell(Text(tx.category)),
                           DataCell(
                             Text(
-                              tx.isIncome ? 'Credit' : 'Debit',
+                              tx.isIncome
+                                  ? localizations.statementCreditType
+                                  : localizations.statementDebitType,
                               style: TextStyle(
                                 color: tx.isIncome
                                     ? const Color(0xFF159B70)
@@ -1977,6 +2108,7 @@ class _AmountHistogramPainter extends CustomPainter {
 
 class _WeekdayBarPainter extends CustomPainter {
   final List<WeekdaySpendBucket> days;
+  final List<String> dayLabels;
   final int startDayOffset;
   final Color weekdayColor;
   final Color weekendColor;
@@ -1988,6 +2120,7 @@ class _WeekdayBarPainter extends CustomPainter {
 
   const _WeekdayBarPainter({
     required this.days,
+    required this.dayLabels,
     this.startDayOffset = 0,
     required this.weekdayColor,
     required this.weekendColor,
@@ -2051,7 +2184,7 @@ class _WeekdayBarPainter extends CustomPainter {
       );
       lastLabelRight = ChartMath.paintCenteredXLabel(
         canvas,
-        text: d.dayName,
+        text: dayLabels[i],
         centerX: cx,
         y: size.height - 15,
         minLeft: rect.left,

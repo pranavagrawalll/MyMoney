@@ -59,6 +59,16 @@
             android:name="flutterEmbedding"
             android:value="2" />
 
+        <!-- Translucent Quick-Log overlay for Home Screen widget actions (no login redirect) -->
+        <activity
+            android:name=".QuickAddWidgetActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.MyMoney.QuickAddOverlay"
+            android:windowSoftInputMode="adjustResize" />
+
         <receiver
             android:name=".SmsTransactionReceiver"
             android:exported="true"

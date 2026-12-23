@@ -79,6 +79,7 @@ import 'package:mymoney/widgets/transaction_sheets.dart';
 import 'package:mymoney/widgets/mymoney_logo.dart';
 import 'package:mymoney/widgets/undo_delete_toast.dart';
 import 'package:mymoney/widgets/video_sidebar.dart';
+import 'package:mymoney/widgets/widget_quick_log_dialog.dart';
 
 export 'package:mymoney/models/ui_transaction.dart';
 export 'package:mymoney/theme/app_theme.dart'
@@ -103,13 +104,48 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
   final AppRemoteConfig _remoteConfig = AppRemoteConfig.instance;
   late final AuthService _authService =
       widget.authService ?? AuthService.instance;
+  final GlobalKey<NavigatorState> _rootNavKey = GlobalKey<NavigatorState>();
   String? _loadedScopeAccountId;
+  bool _quickLogOverlayOpen = false;
 
   @override
   void initState() {
     super.initState();
     _authService.addListener(_onAuthChanged);
+    WidgetSyncService.instance.pendingDeepLinkNotifier.addListener(
+      _onGlobalPendingWidgetDeepLink,
+    );
     _bootstrap();
+  }
+
+  void _onGlobalPendingWidgetDeepLink() {
+    final link = WidgetSyncService.instance.pendingDeepLinkNotifier.value;
+    if (link == null) return;
+    final isQuickAdd =
+        link.target == WidgetDeepLinkTarget.addExpense ||
+        link.target == WidgetDeepLinkTarget.addIncome ||
+        link.target == WidgetDeepLinkTarget.addTransfer;
+    if (!isQuickAdd) return;
+    // If the user is already authenticated, MainScreen handles the deep link directly.
+    if (_authService.currentAccount != null) return;
+    if (_quickLogOverlayOpen) return;
+
+    // Never leave the user on the Login / Onboarding screen for a quick-add widget tap!
+    final consumed = WidgetSyncService.instance.consumePendingDeepLink();
+    if (consumed == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final ctx = _rootNavKey.currentContext;
+      if (ctx == null || _quickLogOverlayOpen) return;
+      _quickLogOverlayOpen = true;
+      try {
+        await WidgetQuickLogDialog.show(
+          ctx,
+          initialIsIncome: consumed.target == WidgetDeepLinkTarget.addIncome,
+        );
+      } finally {
+        _quickLogOverlayOpen = false;
+      }
+    });
   }
 
   Future<void> _bootstrap() async {
@@ -157,9 +193,7 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
           homeWidget = const Scaffold(
             key: ValueKey('auth_bootstrap_loader'),
             backgroundColor: Color(0xFF064635),
-            body: Center(
-              child: CircularProgressIndicator(color: Colors.white),
-            ),
+            body: Center(child: CircularProgressIndicator(color: Colors.white)),
           );
         } else if (activeAccount == null) {
           homeWidget = WelcomeSplashScreen(
@@ -187,6 +221,7 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
             .accessibilityFeatures
             .disableAnimations;
         return MaterialApp(
+          navigatorKey: _rootNavKey,
           debugShowCheckedModeBanner: false,
           title: 'MyMoney',
           localizationsDelegates: const [
@@ -229,6 +264,9 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
 
   @override
   void dispose() {
+    WidgetSyncService.instance.pendingDeepLinkNotifier.removeListener(
+      _onGlobalPendingWidgetDeepLink,
+    );
     _authService.removeListener(_onAuthChanged);
     controller.dispose();
     super.dispose();
@@ -259,13 +297,14 @@ class _DisabledFeatureScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '$feature is disabled by admin',
+                  AppLocalizations.of(context)
+                      .mainDisabledFeatureMessage(feature),
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'This feature is temporarily unavailable.',
+                  AppLocalizations.of(context).mainDisabledFeatureUnavailable,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -307,7 +346,7 @@ class MaintenanceScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                'We’ll be back soon',
+                AppLocalizations.of(context).mainMaintenanceBackSoon,
                 style: Theme.of(context).textTheme.titleLarge,
                 textAlign: TextAlign.center,
               ),
@@ -422,14 +461,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   double get totalBalance => cashBalance + cardBalance + upiBalance;
   String get currency => '₹';
 
-  static const List<({IconData icon, String label})> _baseNavigationItems = [
-    (icon: Icons.home_rounded, label: 'Home'),
-    (icon: Icons.receipt_long_rounded, label: 'Transactions'),
-    (icon: Icons.analytics_rounded, label: 'Analysis'),
-    (icon: Icons.trending_up_rounded, label: 'Investment'),
-    (icon: Icons.lightbulb_outline_rounded, label: 'Suggestions'),
-  ];
-
   static const int _newsTabIndex = 5;
   static const _remoteFeatureKeys = [
     'finance_news_enabled',
@@ -450,11 +481,18 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
   int get _moreTabIndex => _newsEnabled ? _newsTabIndex + 1 : _newsTabIndex;
 
-  List<({IconData icon, String label})> get _navigationItems => [
-    ..._baseNavigationItems,
-    if (_newsEnabled) (icon: Icons.newspaper_rounded, label: 'News'),
-    (icon: Icons.grid_view_rounded, label: 'More'),
-  ];
+  List<({IconData icon, String label})> get _navigationItems {
+    final l10n = AppLocalizations.of(context);
+    return [
+      (icon: Icons.home_rounded, label: l10n.navHome),
+      (icon: Icons.receipt_long_rounded, label: l10n.navTransactions),
+      (icon: Icons.analytics_rounded, label: l10n.navAnalysis),
+      (icon: Icons.trending_up_rounded, label: l10n.navInvestment),
+      (icon: Icons.lightbulb_outline_rounded, label: l10n.navSuggestions),
+      if (_newsEnabled) (icon: Icons.newspaper_rounded, label: l10n.navNews),
+      (icon: Icons.grid_view_rounded, label: l10n.navMore),
+    ];
+  }
 
   @override
   void initState() {
@@ -498,9 +536,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _loadSidebarWidth();
     if (_remoteConfig.smsAutodetectEnabled) unawaited(_initTxDetector());
     unawaited(
-      WidgetSyncService.instance.initialize(
-        onDeepLink: _handleWidgetDeepLink,
-      ),
+      WidgetSyncService.instance.initialize(onDeepLink: _handleWidgetDeepLink),
     );
     unawaited(
       WindowsTrayService.instance.initialize(
@@ -629,7 +665,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   void _openLiveMarketsFromHome() {
-    if (!_requireFeature('investments_enabled', 'Investments')) return;
+    if (!_requireFeature('investments_enabled')) return;
     setState(() {
       _investmentInitialSectionMode = _remoteConfig.marketWatchEnabled
           ? 'Market Watch'
@@ -750,10 +786,24 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _ => true,
   };
 
-  bool _requireFeature(String key, String name) {
+  bool _requireFeature(String key) {
     if (_featureEnabled(key)) return true;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('$name is disabled by admin.')));
+    final l10n = AppLocalizations.of(context);
+    final feature = switch (key) {
+      'investments_enabled' => l10n.navInvestment,
+      'emergency_payments_enabled' => l10n.emergencyPaymentsTitle,
+      'budget_planner_enabled' => l10n.budgetPlannerTitle,
+      'refund_tracker_enabled' => l10n.refundTrackerTitle,
+      'autopay_reminders_enabled' => l10n.autopayTitle,
+      'sms_autodetect_enabled' => l10n.smsAutoDetectTitle,
+      'calendar_view_enabled' => l10n.calendarViewTitle,
+      'bank_import_enabled' => l10n.mainFeatureBankImport,
+      'ai_chatbot_enabled' => l10n.aiAssistantTitle,
+      _ => l10n.mainGenericFeature,
+    };
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(l10n.mainFeatureDisabledByAdmin(feature))),
+    );
     return false;
   }
 
@@ -1033,7 +1083,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   id: item.id,
                   accountId: item.accountId,
                   accountName: accountById[item.accountId]?.name,
-                  title: '${item.isBuy ? 'Buy' : 'Sell'} • ${item.assetName}',
+                  title:
+                      '${item.isBuy ? AppLocalizations.of(context).investmentBuyLabel : AppLocalizations.of(context).investmentSellLabel} • ${item.assetName}',
                   category: item.assetType,
                   method: item.paymentMethod,
                   amount: item.totalAmount,
@@ -1044,8 +1095,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               ),
               ...loadedTransfers.map((trf) {
                 final fromName =
-                    accountById[trf.fromAccountId]?.name ?? 'Account';
-                final toName = accountById[trf.toAccountId]?.name ?? 'Account';
+                    accountById[trf.fromAccountId]?.name ??
+                    AppLocalizations.of(context).accountTitle;
+                final toName =
+                    accountById[trf.toAccountId]?.name ??
+                    AppLocalizations.of(context).accountTitle;
                 final note = trf.description?.trim();
                 return Transaction(
                   id: trf.id,
@@ -1053,7 +1107,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   accountName: '$fromName → $toName',
                   title: (note != null && note.isNotEmpty)
                       ? note
-                      : 'Transfer: $fromName → $toName',
+                      : AppLocalizations.of(context)
+                            .mainTransferTitle(fromName, toName),
                   category: 'Transfer',
                   method: 'Transfer',
                   amount: trf.amount,
@@ -1163,8 +1218,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                 ),
                 title: Text(
                   alert.isExceeded
-                      ? 'Budget limit exceeded'
-                      : 'Budget warning — 80% used',
+                      ? AppLocalizations.of(dialogContext)
+                            .mainBudgetExceededTitle
+                      : AppLocalizations.of(dialogContext)
+                            .mainBudgetWarningTitle,
                 ),
                 content: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -1175,30 +1232,44 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 10),
-                    Text('Spent: ₹${alert.spent.toStringAsFixed(2)}'),
-                    Text('Budget limit: ₹${alert.limit.toStringAsFixed(2)}'),
                     Text(
-                      'Remaining: ${alert.remaining >= 0 ? '₹${alert.remaining.toStringAsFixed(2)}' : '-₹${alert.remaining.abs().toStringAsFixed(2)}'}',
+                      AppLocalizations.of(dialogContext)
+                          .mainAlertSpent('₹${alert.spent.toStringAsFixed(2)}'),
+                    ),
+                    Text(
+                      AppLocalizations.of(dialogContext)
+                          .mainAlertLimit('₹${alert.limit.toStringAsFixed(2)}'),
+                    ),
+                    Text(
+                      AppLocalizations.of(dialogContext).mainAlertRemaining(
+                        alert.remaining >= 0
+                            ? '₹${alert.remaining.toStringAsFixed(2)}'
+                            : '-₹${alert.remaining.abs().toStringAsFixed(2)}',
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       alert.isExceeded
-                          ? 'You have crossed this budget. Review your remaining spending.'
-                          : 'You have used at least 80% of this budget. Keep an eye on your remaining spending.',
+                          ? AppLocalizations.of(dialogContext)
+                                .mainBudgetExceededBody
+                          : AppLocalizations.of(dialogContext)
+                                .mainBudgetWarningBody,
                     ),
                   ],
                 ),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(dialogContext),
-                    child: const Text('Got it'),
+                    child: Text(AppLocalizations.of(dialogContext).mainGotIt),
                   ),
                   FilledButton(
                     onPressed: () {
                       Navigator.pop(dialogContext);
                       _openBudget();
                     },
-                    child: const Text('View Budget'),
+                    child: Text(
+                      AppLocalizations.of(dialogContext).mainViewBudget,
+                    ),
                   ),
                 ],
               ),
@@ -1234,32 +1305,41 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                 color: Colors.amber.shade700,
                 size: 32,
               ),
-              title: const Text('Upcoming Auto-Debit Reminder'),
+              title: Text(
+                AppLocalizations.of(dialogContext).mainAutopayReminderTitle,
+              ),
               content: SizedBox(
                 width: 380,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Maintain minimum required balance ahead of scheduled autopays:',
+                    Text(
+                      AppLocalizations.of(dialogContext)
+                          .mainAutopayReminderIntro,
                       style: TextStyle(fontSize: 13),
                     ),
                     const SizedBox(height: 10),
                     ...dueAlerts.map((alert) {
                       final m = alert.mandate;
                       final acctName =
-                          alert.linkedAccount?.name ?? m.paymentMethod;
+                          alert.linkedAccount?.name ??
+                          _localizedPaymentMethod(
+                            AppLocalizations.of(dialogContext),
+                            m.paymentMethod,
+                          );
                       final when = alert.daysRemaining == 0
-                          ? 'today'
+                          ? AppLocalizations.of(dialogContext).autopayToday
                           : alert.daysRemaining == 1
-                          ? 'tomorrow'
-                          : 'in ${alert.daysRemaining} days';
+                          ? AppLocalizations.of(dialogContext).autopayTomorrow
+                          : AppLocalizations.of(dialogContext)
+                                .autopayInDays(alert.daysRemaining);
+                      final l10n = AppLocalizations.of(dialogContext);
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 8),
                         child: Text(
-                          '• ${m.name} ($currency${m.amount.toStringAsFixed(0)}) due $when — keep min balance in $acctName'
-                          '${alert.isLowBalance ? ' (Current: $currency${alert.linkedAccount!.balance.toStringAsFixed(0)} — SHORT!)' : ''}',
+                          '• ${l10n.mainAutopayDueItem(m.name, '$currency${m.amount.toStringAsFixed(0)}', when, acctName)}'
+                          '${alert.isLowBalance ? ' ${l10n.mainAutopayLowBalance('$currency${alert.linkedAccount!.balance.toStringAsFixed(0)}')}' : ''}',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: alert.isLowBalance
@@ -1278,14 +1358,18 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Dismiss'),
+                  child: Text(
+                    AppLocalizations.of(dialogContext).suggestionsDismiss,
+                  ),
                 ),
                 FilledButton(
                   onPressed: () {
                     Navigator.pop(dialogContext);
                     _openAutopay();
                   },
-                  child: const Text('View Auto-Debits'),
+                  child: Text(
+                    AppLocalizations.of(dialogContext).mainViewAutopay,
+                  ),
                 ),
               ],
             ),
@@ -1304,6 +1388,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     if (method == 'Debit Card' || method == 'Credit Card') return 'Card';
     return 'UPI';
   }
+
+  String _localizedPaymentMethod(AppLocalizations l10n, String method) =>
+      switch (method) {
+        'Cash' => l10n.cashLabel,
+        'Debit Card' || 'Credit Card' => l10n.cardLabel,
+        'UPI' || 'Google Pay' || 'PhonePe' || 'Paytm' => l10n.upiLabel,
+        _ => method,
+      };
 
   FinanceAccount? _resolveAccount({String? accountId, required String method}) {
     if (accountId != null) {
@@ -1331,15 +1423,25 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     bool isBillScanned = false,
   }) async {
     if (isEmergency && !_remoteConfig.emergencyPaymentsEnabled) {
-      throw StateError('Emergency Payments are disabled by admin.');
+      throw StateError(
+        AppLocalizations.of(context).mainFeatureDisabledByAdmin(
+          AppLocalizations.of(context).emergencyPaymentsTitle,
+        ),
+      );
     }
     if (isEmergency &&
         (emergencyReason == null || emergencyReason.trim().isEmpty)) {
-      throw ArgumentError('Please enter the emergency reason.');
+      throw ArgumentError(
+        AppLocalizations.of(context).mainEmergencyReasonRequired,
+      );
     }
     final account = _resolveAccount(accountId: accountId, method: method);
     if (account == null) {
-      throw StateError('Could not find an active account for $method.');
+      throw StateError(
+        AppLocalizations.of(context).mainAccountMethodNotFound(
+          _localizedPaymentMethod(AppLocalizations.of(context), method),
+        ),
+      );
     }
 
     final signedAmount = isIncome ? amount : -amount;
@@ -1476,7 +1578,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Transferred ₹${amount.toStringAsFixed(0)} cleanly. Total Balance unchanged.',
+          AppLocalizations.of(context)
+              .mainTransferSuccess('₹${amount.toStringAsFixed(0)}'),
         ),
       ),
     );
@@ -1514,25 +1617,26 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         accounts: _accounts,
         initialAmount: amount,
         onSave: addTransaction,
-        onSaveWithBill: ({
-          required String title,
-          required String category,
-          required String method,
-          required double amount,
-          required bool isIncome,
-          String? accountId,
-          String? billAttachmentPath,
-          String? billAttachmentName,
-        }) => addTransaction(
-          title: title,
-          category: category,
-          method: method,
-          amount: amount,
-          isIncome: isIncome,
-          accountId: accountId,
-          billAttachmentPath: billAttachmentPath,
-          billAttachmentName: billAttachmentName,
-        ),
+        onSaveWithBill:
+            ({
+              required String title,
+              required String category,
+              required String method,
+              required double amount,
+              required bool isIncome,
+              String? accountId,
+              String? billAttachmentPath,
+              String? billAttachmentName,
+            }) => addTransaction(
+              title: title,
+              category: category,
+              method: method,
+              amount: amount,
+              isIncome: isIncome,
+              accountId: accountId,
+              billAttachmentPath: billAttachmentPath,
+              billAttachmentName: billAttachmentName,
+            ),
         onScanBill: _startBillScan,
         onSaveTransfer: _addTransfer,
         initialMode: isIncome ? AddEntryMode.income : AddEntryMode.expense,
@@ -1564,8 +1668,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   void showTransferSheet() {
     if (_accounts.length < 2) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Create at least two active accounts to transfer.'),
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context).mainTransferAccountsRequired,
+          ),
         ),
       );
       return;
@@ -1580,7 +1686,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   void showAddEmergencyTransaction() {
-    if (!_requireFeature('emergency_payments_enabled', 'Emergency Payments')) {
+    if (!_requireFeature('emergency_payments_enabled')) {
       return;
     }
     showModalBottomSheet(
@@ -1612,7 +1718,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _editEmergencyTransaction(Transaction transaction) async {
-    if (!_requireFeature('emergency_payments_enabled', 'Emergency Payments')) {
+    if (!_requireFeature('emergency_payments_enabled')) {
       return;
     }
     try {
@@ -1642,7 +1748,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   method: method,
                 );
                 if (account == null) {
-                  throw StateError('Could not find the selected account.');
+                  throw StateError(
+                    AppLocalizations.of(context).mainSelectedAccountNotFound,
+                  );
                 }
 
                 final updated = FinanceTransaction(
@@ -1667,7 +1775,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not edit emergency payment: $error')),
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context)
+                .mainEditEmergencyFailed(error.toString()),
+          ),
+        ),
       );
     }
   }
@@ -1690,7 +1803,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not delete transaction: $error')),
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)
+                  .mainDeleteTransactionFailed(error.toString()),
+            ),
+          ),
         );
       }
     }
@@ -1710,7 +1828,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Could not move selected transactions: $error'),
+            content: Text(
+              AppLocalizations.of(context)
+                  .mainMoveTransactionsFailed(error.toString()),
+            ),
           ),
         );
       }
@@ -1779,7 +1900,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openBudget() async {
-    if (!_requireFeature('budget_planner_enabled', 'Budget Planner')) return;
+    if (!_requireFeature('budget_planner_enabled')) return;
     await Navigator.of(context).push(
       AnimatedScreenRoute(
         builder: (_) => BudgetScreen(onChanged: _loadFinanceData),
@@ -1808,7 +1929,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     required String accountId,
     required DateTime date,
   }) async {
-    if (!_requireFeature('refund_tracker_enabled', 'Refund Tracker')) return;
+    if (!_requireFeature('refund_tracker_enabled')) return;
     FinanceAccount? target;
     for (final a in _accounts) {
       if (a.id == accountId) {
@@ -1848,7 +1969,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openRefunds() async {
-    if (!_requireFeature('refund_tracker_enabled', 'Refund Tracker')) return;
+    if (!_requireFeature('refund_tracker_enabled')) return;
     await Navigator.of(context).push(
       AnimatedScreenRoute(
         builder: (_) => RefundTrackerScreen(
@@ -1865,7 +1986,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openAutopay() async {
-    if (!_requireFeature('autopay_reminders_enabled', 'Autopay Reminders')) {
+    if (!_requireFeature('autopay_reminders_enabled')) {
       return;
     }
     await Navigator.of(context).push(
@@ -1948,7 +2069,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openAutoDetect() async {
-    if (!_requireFeature('sms_autodetect_enabled', 'SMS Auto-Detect')) return;
+    if (!_requireFeature('sms_autodetect_enabled')) return;
     await Navigator.of(context).push(
       AnimatedScreenRoute(
         builder: (_) => TxDetectorSettingsScreen(
@@ -1965,7 +2086,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openCalendar() async {
-    if (!_requireFeature('calendar_view_enabled', 'Calendar View')) return;
+    if (!_requireFeature('calendar_view_enabled')) return;
     await Navigator.of(context).push(
       AnimatedScreenRoute(
         builder: (_) => CalendarViewSection(
@@ -1978,7 +2099,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openEmergency() async {
-    if (!_requireFeature('emergency_payments_enabled', 'Emergency Payments')) {
+    if (!_requireFeature('emergency_payments_enabled')) {
       return;
     }
     await Navigator.of(context).push(
@@ -2004,7 +2125,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openStatementImport() async {
-    if (!_requireFeature('bank_import_enabled', 'Bank Statement Import')) {
+    if (!_requireFeature('bank_import_enabled')) {
       return;
     }
     try {
@@ -2024,7 +2145,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not open statement importer: $error')),
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context)
+                .mainStatementImporterFailed(error.toString()),
+          ),
+        ),
       );
     }
   }
@@ -2077,7 +2203,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openFinanceAssistant() async {
-    if (!_requireFeature('ai_chatbot_enabled', 'AI Finance Assistant')) return;
+    if (!_requireFeature('ai_chatbot_enabled')) return;
     final account = _authService.currentAccount;
     if (account == null) return;
     await Navigator.of(context).push(
@@ -2116,19 +2242,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final shouldExit = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Exit MyMoney?'),
-        content: const Text(
-          'Your saved transactions and account data will remain safe. '
-          'Are you sure you want to close the app?',
-        ),
+        title: Text(AppLocalizations.of(dialogContext).mainExitTitle),
+        content: Text(AppLocalizations.of(dialogContext).mainExitContent),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(AppLocalizations.of(dialogContext).cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Exit'),
+            child: Text(AppLocalizations.of(dialogContext).mainExitButton),
           ),
         ],
       ),
@@ -2160,10 +2283,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             Expanded(
               child: Row(
                 children: [
-                  MyMoneyLogo(
-                    size: 26,
-                    backgroundColor: palette.accent,
-                  ),
+                  MyMoneyLogo(size: 26, backgroundColor: palette.accent),
                   SizedBox(width: compactMobile ? 5 : 8),
                   Flexible(
                     child: Text(
@@ -2195,7 +2315,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               ),
             ),
           Tooltip(
-            message: 'Search anywhere in MyMoney',
+            message: AppLocalizations.of(context).mainSearchTooltip,
             child: IconButton(
               constraints: minTapConstraints,
               style: compactMobile
@@ -2210,7 +2330,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           ),
           if (_remoteConfig.smartCalculatorEnabled)
             Tooltip(
-              message: 'Smart Calculator',
+              message: AppLocalizations.of(context).smartCalculatorLabel,
               child: IconButton(
                 constraints: minTapConstraints,
                 style: compactMobile
@@ -2488,7 +2608,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               initialSearchQuery: _investmentSearchSeed,
               navigationRequestId: _investmentNavigationRequestId,
             )
-          : const _DisabledFeatureScreen('Investments & Portfolio'),
+          : _DisabledFeatureScreen(
+              AppLocalizations.of(context).mainDisabledInvestmentsName,
+            ),
       _remoteConfig.suggestionsEnabled
           ? SuggestionsScreen(
               palette: palette,
@@ -2507,7 +2629,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               },
               onOpenTerms: _openTermsScreen,
             )
-          : const _DisabledFeatureScreen('Smart Suggestions'),
+          : _DisabledFeatureScreen(
+              AppLocalizations.of(context).mainDisabledSuggestionsName,
+            ),
       if (_newsEnabled) const FinanceNewsScreen(),
       MoreScreen(
         palette: palette,
@@ -2631,172 +2755,186 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               onUsePasswordFallback: () {},
             )
           : LayoutBuilder(
-        builder: (context, constraints) {
-          final isDesktop = constraints.maxWidth >= 900;
-          return Scaffold(
-            backgroundColor: palette.background,
-            body: SafeArea(
-              child: Stack(
-                children: [
-                  Row(
-                    children: [
-                      if (isDesktop) ...[
-                        _buildSideNavigation(),
-                        if (!_sidebarCollapsed &&
-                            widget.controller.sidebarStyle ==
-                                SidebarStyle.collapsibleFlyOut)
-                          _buildSidebarResizeHandle(),
-                      ],
-                      Expanded(
-                        child: Column(
+              builder: (context, constraints) {
+                final isDesktop = constraints.maxWidth >= 900;
+                return Scaffold(
+                  backgroundColor: palette.background,
+                  body: SafeArea(
+                    child: Stack(
+                      children: [
+                        Row(
                           children: [
-                            _buildTopBar(
-                              isDesktop: isDesktop,
-                              availableWidth: constraints.maxWidth,
-                            ),
+                            if (isDesktop) ...[
+                              _buildSideNavigation(),
+                              if (!_sidebarCollapsed &&
+                                  widget.controller.sidebarStyle ==
+                                      SidebarStyle.collapsibleFlyOut)
+                                _buildSidebarResizeHandle(),
+                            ],
                             Expanded(
-                              child: Align(
-                                alignment: Alignment.topCenter,
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: 1120,
+                              child: Column(
+                                children: [
+                                  _buildTopBar(
+                                    isDesktop: isDesktop,
+                                    availableWidth: constraints.maxWidth,
                                   ),
-                                  child: SizedBox(
-                                    width: double.infinity,
-                                    child: AnimatedTabStage(
-                                      activeKey: ValueKey<int>(selectedIndex),
-                                      child: pages[selectedIndex],
+                                  Expanded(
+                                    child: Align(
+                                      alignment: Alignment.topCenter,
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 1120,
+                                        ),
+                                        child: SizedBox(
+                                          width: double.infinity,
+                                          child: AnimatedTabStage(
+                                            activeKey: ValueKey<int>(
+                                              selectedIndex,
+                                            ),
+                                            child: pages[selectedIndex],
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                ),
+                                ],
                               ),
                             ),
                           ],
                         ),
-                      ),
-                    ],
-                  ),
-                  if (_pendingDeleteTx != null ||
-                      (_pendingBulkDeleteIds != null &&
-                          _pendingBulkDeleteIds!.isNotEmpty))
-                    Positioned(
-                      left: 16,
-                      right: 16,
-                      bottom: 92,
-                      child: Center(
-                        child: UndoDeleteBanner(
-                          key: ValueKey('undo_$_undoToastToken'),
-                          duration: const Duration(seconds: 4),
-                          message: _pendingDeleteTx != null
-                              ? '"${_pendingDeleteTx!.title}" deleted'
-                              : '${_pendingBulkDeleteIds!.length} transactions deleted',
-                          accentColor: palette.accent,
-                          onUndo: _undoPendingDelete,
-                          onTimeout: () {
-                            final tx = _pendingDeleteTx;
-                            final bulk = _pendingBulkDeleteIds;
-                            setState(() {
-                              _pendingDeleteTx = null;
-                              _pendingBulkDeleteIds = null;
-                            });
-                            if (tx != null) {
-                              unawaited(_commitPendingDelete(tx));
-                            }
-                            if (bulk != null && bulk.isNotEmpty) {
-                              unawaited(_commitPendingBulkDelete(bulk));
-                            }
-                          },
-                        ),
-                      ),
-                    ),
-                  if (_widgetQuickAddPopupActive)
-                    Positioned.fill(
-                      child: ColoredBox(
-                        color: const Color(0xFF064635).withValues(alpha: 0.92),
-                        child: const Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.bolt_rounded,
-                                color: Colors.white,
-                                size: 36,
+                        if (_pendingDeleteTx != null ||
+                            (_pendingBulkDeleteIds != null &&
+                                _pendingBulkDeleteIds!.isNotEmpty))
+                          Positioned(
+                            left: 16,
+                            right: 16,
+                            bottom: 92,
+                            child: Center(
+                              child: UndoDeleteBanner(
+                                key: ValueKey('undo_$_undoToastToken'),
+                                duration: const Duration(seconds: 4),
+                                message: _pendingDeleteTx != null
+                                    ? '"${_pendingDeleteTx!.title}" deleted'
+                                    : '${_pendingBulkDeleteIds!.length} transactions deleted',
+                                accentColor: palette.accent,
+                                onUndo: _undoPendingDelete,
+                                onTimeout: () {
+                                  final tx = _pendingDeleteTx;
+                                  final bulk = _pendingBulkDeleteIds;
+                                  setState(() {
+                                    _pendingDeleteTx = null;
+                                    _pendingBulkDeleteIds = null;
+                                  });
+                                  if (tx != null) {
+                                    unawaited(_commitPendingDelete(tx));
+                                  }
+                                  if (bulk != null && bulk.isNotEmpty) {
+                                    unawaited(_commitPendingBulkDelete(bulk));
+                                  }
+                                },
                               ),
-                              SizedBox(height: 8),
-                              Text(
-                                'MyMoney Quick Add',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        if (_widgetQuickAddPopupActive)
+                          Positioned.fill(
+                            child: ColoredBox(
+                              color: const Color(0xFF064635)
+                                  .withValues(alpha: 0.92),
+                              child: Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.bolt_rounded,
+                                      color: Colors.white,
+                                      size: 36,
+                                    ),
+                                    SizedBox(height: 8),
+                                    Text(
+                                      AppLocalizations.of(context)
+                                          .mainQuickAddTitle,
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
+                            ),
                           ),
-                        ),
-                      ),
+                      ],
                     ),
-                ],
-              ),
-            ),
-            bottomNavigationBar: isDesktop
-                ? null
-                : NavigationBar(
-                    selectedIndex: selectedIndex < 4 ? selectedIndex : 4,
-                    labelBehavior:
-                        NavigationDestinationLabelBehavior.onlyShowSelected,
-                    animationDuration: const Duration(milliseconds: 360),
-                    onDestinationSelected: (idx) =>
-                        _selectTab(idx == 4 ? _moreTabIndex : idx),
-                    backgroundColor: palette.card,
-                    indicatorColor: palette.accent.withValues(alpha: 0.14),
-                    destinations: [
-                      NavigationDestination(
-                        icon: const Icon(Icons.home_rounded),
-                        label: AppLocalizations.of(context).navHome,
-                      ),
-                      NavigationDestination(
-                        icon: const Icon(Icons.receipt_long_rounded),
-                        label: AppLocalizations.of(context).navTransactions,
-                      ),
-                      NavigationDestination(
-                        icon: const Icon(Icons.analytics_rounded),
-                        label: AppLocalizations.of(context).navAnalysis,
-                      ),
-                      NavigationDestination(
-                        icon: const Icon(Icons.trending_up_rounded),
-                        label: AppLocalizations.of(context).navInvestment,
-                      ),
-                      NavigationDestination(
-                        icon: const Icon(Icons.grid_view_rounded),
-                        label: AppLocalizations.of(context).navMore,
-                      ),
-                    ],
                   ),
-            floatingActionButton: selectedIndex == 0 || selectedIndex == 1
-                ? FloatingActionButton.extended(
-                    onPressed: showAddTransaction,
-                    backgroundColor: palette.accent,
-                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                    icon: const Icon(Icons.add),
-                    label: Text(AppLocalizations.of(context).addTransaction),
-                  )
-                : _remoteConfig.aiChatbotEnabled &&
-                      (selectedIndex == 2 ||
-                          selectedIndex == 3 ||
-                          selectedIndex == 4 ||
-                          selectedIndex == _moreTabIndex)
-                ? FloatingActionButton.small(
-                    tooltip: 'AI Finance Assistant',
-                    onPressed: _openFinanceAssistant,
-                    backgroundColor: palette.accent,
-                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                    child: const Icon(Icons.auto_awesome_outlined),
-                  )
-                : null,
-          );
-        },
-      ),
+                  bottomNavigationBar: isDesktop
+                      ? null
+                      : NavigationBar(
+                          selectedIndex: selectedIndex < 4 ? selectedIndex : 4,
+                          labelBehavior: NavigationDestinationLabelBehavior
+                              .onlyShowSelected,
+                          animationDuration: const Duration(milliseconds: 360),
+                          onDestinationSelected: (idx) =>
+                              _selectTab(idx == 4 ? _moreTabIndex : idx),
+                          backgroundColor: palette.card,
+                          indicatorColor: palette.accent.withValues(
+                            alpha: 0.14,
+                          ),
+                          destinations: [
+                            NavigationDestination(
+                              icon: const Icon(Icons.home_rounded),
+                              label: AppLocalizations.of(context).navHome,
+                            ),
+                            NavigationDestination(
+                              icon: const Icon(Icons.receipt_long_rounded),
+                              label: AppLocalizations.of(context)
+                                  .navTransactions,
+                            ),
+                            NavigationDestination(
+                              icon: const Icon(Icons.analytics_rounded),
+                              label: AppLocalizations.of(context).navAnalysis,
+                            ),
+                            NavigationDestination(
+                              icon: const Icon(Icons.trending_up_rounded),
+                              label: AppLocalizations.of(context).navInvestment,
+                            ),
+                            NavigationDestination(
+                              icon: const Icon(Icons.grid_view_rounded),
+                              label: AppLocalizations.of(context).navMore,
+                            ),
+                          ],
+                        ),
+                  floatingActionButton: selectedIndex == 0 || selectedIndex == 1
+                      ? FloatingActionButton.extended(
+                          onPressed: showAddTransaction,
+                          backgroundColor: palette.accent,
+                          foregroundColor: Theme.of(context)
+                              .colorScheme
+                              .onPrimary,
+                          icon: const Icon(Icons.add),
+                          label: Text(
+                            AppLocalizations.of(context).addTransaction,
+                          ),
+                        )
+                      : _remoteConfig.aiChatbotEnabled &&
+                            (selectedIndex == 2 ||
+                                selectedIndex == 3 ||
+                                selectedIndex == 4 ||
+                                selectedIndex == _moreTabIndex)
+                      ? FloatingActionButton.small(
+                          tooltip: AppLocalizations.of(context)
+                              .aiAssistantTitle,
+                          onPressed: _openFinanceAssistant,
+                          backgroundColor: palette.accent,
+                          foregroundColor: Theme.of(context)
+                              .colorScheme
+                              .onPrimary,
+                          child: const Icon(Icons.auto_awesome_outlined),
+                        )
+                      : null,
+                );
+              },
+            ),
     );
   }
 }

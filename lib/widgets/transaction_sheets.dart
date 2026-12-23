@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/core/motion/motion_graphics.dart';
 import 'package:mymoney/core/motion/motion_tokens.dart';
 import 'package:mymoney/models/finance_account.dart';
@@ -187,6 +188,27 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     }
   }
 
+  String _accountTypeLabel(
+    AppLocalizations localizations,
+    FinanceAccount account,
+  ) => switch (account.type.toLowerCase()) {
+    'cash' => localizations.autopayCashMethod,
+    'card' => localizations.autopayCardMethod,
+    'upi' => 'UPI',
+    'bank' => localizations.transactionBankType,
+    _ => account.type,
+  };
+
+  String _accountChoiceLabel(
+    AppLocalizations localizations,
+    FinanceAccount account,
+  ) => localizations.transactionAccountChoice(
+    account.name,
+    _accountTypeLabel(localizations, account),
+    '₹',
+    account.balance.toStringAsFixed(0),
+  );
+
   @override
   void dispose() {
     titleController.dispose();
@@ -208,10 +230,13 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   }
 
   Future<void> save() async {
+    final localizations = AppLocalizations.of(context);
     final amount = double.tryParse(amountController.text.trim());
     if (amount == null || !amount.isFinite || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid positive amount.')),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).enterValidPositiveAmount),
+        ),
       );
       return;
     }
@@ -221,18 +246,18 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
           _toAccountId == null ||
           _fromAccountId == _toAccountId) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Choose two different accounts or cards for transfer.',
-            ),
+          SnackBar(
+            content: Text(localizations.transactionChooseDifferentAccounts),
           ),
         );
         return;
       }
       if (widget.onSaveTransfer == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Account transfer handler unavailable.'),
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context).transferHandlerUnavailable,
+            ),
           ),
         );
         return;
@@ -251,9 +276,13 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
       } catch (e) {
         if (!mounted) return;
         setState(() => isSaving = false);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Could not save transfer: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context).transferSaveError(e.toString()),
+            ),
+          ),
+        );
       }
       return;
     }
@@ -261,7 +290,9 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     final title = titleController.text.trim();
     if (title.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a description.')),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).enterDescriptionError),
+        ),
       );
       return;
     }
@@ -270,15 +301,21 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
       final reason = reasonController.text.trim();
       if (reason.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Please enter the mandatory emergency reason.'),
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context).enterEmergencyReasonError,
+            ),
           ),
         );
         return;
       }
       if (widget.onSaveEmergency == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Emergency handler unavailable.')),
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context).emergencyHandlerUnavailable,
+            ),
+          ),
         );
         return;
       }
@@ -297,7 +334,12 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
         if (!mounted) return;
         setState(() => isSaving = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not save emergency payment: $error')),
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)
+                  .emergencyPaymentSaveError(error.toString()),
+            ),
+          ),
         );
       }
       return;
@@ -331,7 +373,11 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
       if (!mounted) return;
       setState(() => isSaving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save transaction: $error')),
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context).transactionSaveError(error.toString()),
+          ),
+        ),
       );
     }
   }
@@ -339,6 +385,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context);
     final hasMultiAccounts = widget.accounts.length >= 2;
     return Padding(
       padding: EdgeInsets.only(
@@ -354,9 +401,9 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Add Transaction',
+                    localizations.transactionAddTitle,
                     style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -376,14 +423,15 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                         Icons.document_scanner_outlined,
                         size: 16,
                       ),
-                      label: const Text(
-                        'Scan Bill',
+                      label: Text(
+                        localizations.transactionScanBill,
                         style: TextStyle(fontSize: 12.5),
                       ),
                     ),
                   ),
                 IconButton(
-                  tooltip: 'Close Add Transaction',
+                  tooltip: AppLocalizations.of(context)
+                      .closeAddTransactionTooltip,
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close),
                 ),
@@ -403,27 +451,27 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                     >[
                       (
                         mode: AddEntryMode.expense,
-                        label: 'Expense',
+                        label: localizations.transactionExpenseMode,
                         icon: Icons.arrow_upward_rounded,
                         color: theme.colorScheme.error,
                       ),
                       (
                         mode: AddEntryMode.income,
-                        label: 'Income',
+                        label: localizations.transactionIncomeMode,
                         icon: Icons.arrow_downward_rounded,
                         color: const Color(0xFF159B70),
                       ),
                       if (widget.onSaveTransfer != null)
                         (
                           mode: AddEntryMode.transfer,
-                          label: 'Transfer',
+                          label: localizations.transactionTransferMode,
                           icon: Icons.sync_alt_rounded,
                           color: theme.colorScheme.primary,
                         ),
                       if (widget.onSaveEmergency != null)
                         (
                           mode: AddEntryMode.emergency,
-                          label: 'Emergency',
+                          label: localizations.transactionEmergencyMode,
                           icon: Icons.emergency_rounded,
                           color: theme.colorScheme.error,
                         ),
@@ -529,21 +577,20 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
-                              'Moves money between Cash, Cards, and Bank/UPI accounts without affecting Total Balance, Total Income, or Total Expense.',
+                              localizations.transactionTransferDisclaimer,
                               style: theme.textTheme.bodySmall,
                             ),
                           ),
                           const SizedBox(height: 14),
                           if (!hasMultiAccounts)
-                            const Text(
-                              'Create at least two accounts or cards to record a transfer.',
-                            )
+                            Text(localizations.transactionTwoAccountsRequired)
                           else ...[
                             DropdownButtonFormField<String>(
                               initialValue: _fromAccountId,
                               isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'From Account / Card',
+                              decoration: InputDecoration(
+                                labelText: AppLocalizations.of(context)
+                                    .fromAccountCard,
                                 border: OutlineInputBorder(),
                               ),
                               items: widget.accounts
@@ -551,7 +598,10 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                                     (a) => DropdownMenuItem(
                                       value: a.id,
                                       child: Text(
-                                        '${a.name} (${a.type} • ₹${a.balance.toStringAsFixed(0)})',
+                                        _accountChoiceLabel(
+                                          AppLocalizations.of(context),
+                                          a,
+                                        ),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
@@ -573,7 +623,8 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                             const SizedBox(height: 10),
                             Center(
                               child: IconButton.outlined(
-                                tooltip: 'Swap accounts',
+                                tooltip: AppLocalizations.of(context)
+                                    .swapAccountsTooltip,
                                 onPressed: () {
                                   setState(() {
                                     final tmp = _fromAccountId;
@@ -594,8 +645,9 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                             DropdownButtonFormField<String>(
                               initialValue: _toAccountId,
                               isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'To Account / Card',
+                              decoration: InputDecoration(
+                                labelText: AppLocalizations.of(context)
+                                    .toAccountCard,
                                 border: OutlineInputBorder(),
                               ),
                               items: widget.accounts
@@ -603,7 +655,10 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                                     (a) => DropdownMenuItem(
                                       value: a.id,
                                       child: Text(
-                                        '${a.name} (${a.type} • ₹${a.balance.toStringAsFixed(0)})',
+                                        _accountChoiceLabel(
+                                          AppLocalizations.of(context),
+                                          a,
+                                        ),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
@@ -622,8 +677,9 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                                   const TextInputType.numberWithOptions(
                                     decimal: true,
                                   ),
-                              decoration: const InputDecoration(
-                                labelText: 'Amount (₹)',
+                              decoration: InputDecoration(
+                                labelText: AppLocalizations.of(context)
+                                    .amountInrLabel,
                                 prefixText: '₹ ',
                                 border: OutlineInputBorder(),
                               ),
@@ -631,9 +687,11 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                             const SizedBox(height: 14),
                             TextField(
                               controller: noteController,
-                              decoration: const InputDecoration(
-                                labelText: 'Note (Optional)',
-                                hintText: 'e.g. ATM withdrawal, UPI top-up, Card payment',
+                              decoration: InputDecoration(
+                                labelText: AppLocalizations.of(context)
+                                    .noteOptionalLabel,
+                                hintText: AppLocalizations.of(context)
+                                    .transferNoteHint,
                                 border: OutlineInputBorder(),
                               ),
                             ),
@@ -647,9 +705,11 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                         children: [
                           TextField(
                             controller: titleController,
-                            decoration: const InputDecoration(
-                              labelText: 'Description',
-                              hintText: 'e.g. Lunch, Salary, Travel',
+                            decoration: InputDecoration(
+                              labelText: AppLocalizations.of(context)
+                                  .descriptionLabel,
+                              hintText: AppLocalizations.of(context)
+                                  .txDescriptionHint,
                               border: OutlineInputBorder(),
                             ),
                           ),
@@ -659,8 +719,9 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
-                            decoration: const InputDecoration(
-                              labelText: 'Amount (₹)',
+                            decoration: InputDecoration(
+                              labelText: AppLocalizations.of(context)
+                                  .amountInrLabel,
                               prefixText: '₹ ',
                               border: OutlineInputBorder(),
                             ),
@@ -668,8 +729,9 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                           const SizedBox(height: 14),
                           DropdownButtonFormField<String>(
                             initialValue: category,
-                            decoration: const InputDecoration(
-                              labelText: 'Category',
+                            decoration: InputDecoration(
+                              labelText: AppLocalizations.of(context)
+                                  .categoryLabel,
                               border: OutlineInputBorder(),
                             ),
                             items: _categories
@@ -691,8 +753,9 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                             DropdownButtonFormField<String>(
                               initialValue: _selectedAccountId,
                               isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Account / Card',
+                              decoration: InputDecoration(
+                                labelText: AppLocalizations.of(context)
+                                    .accountCardLabel,
                                 border: OutlineInputBorder(),
                               ),
                               items: widget.accounts
@@ -700,7 +763,10 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                                     (a) => DropdownMenuItem(
                                       value: a.id,
                                       child: Text(
-                                        '${a.name} (${a.type} • ₹${a.balance.toStringAsFixed(0)})',
+                                        _accountChoiceLabel(
+                                          AppLocalizations.of(context),
+                                          a,
+                                        ),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
@@ -718,8 +784,9 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                           ],
                           DropdownButtonFormField<String>(
                             initialValue: method,
-                            decoration: const InputDecoration(
-                              labelText: 'Payment Channel',
+                            decoration: InputDecoration(
+                              labelText: AppLocalizations.of(context)
+                                  .paymentChannelLabel,
                               border: OutlineInputBorder(),
                             ),
                             items: _methods
@@ -740,9 +807,11 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                               controller: reasonController,
                               minLines: 2,
                               maxLines: 3,
-                              decoration: const InputDecoration(
-                                labelText: 'Emergency Reason (Required)',
-                                hintText: 'e.g. Medical checkup (excluded from regular budgets)',
+                              decoration: InputDecoration(
+                                labelText: AppLocalizations.of(context)
+                                    .emergencyReasonRequired,
+                                hintText: AppLocalizations.of(context)
+                                    .emergencyReasonHint,
                                 border: OutlineInputBorder(),
                               ),
                             ),
@@ -795,8 +864,14 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                                 child: TextButton.icon(
                                   onPressed: () =>
                                       setState(() => _attachedBill = null),
-                                  icon: const Icon(Icons.close_rounded, size: 16),
-                                  label: const Text('Remove bill'),
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    size: 16,
+                                  ),
+                                  label: Text(
+                                    AppLocalizations.of(context)
+                                        .removeBillTooltip,
+                                  ),
                                 ),
                               ),
                           ],
@@ -842,11 +917,17 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                         )
                       : Text(
                           isSaving
-                              ? 'Saving...'
+                              ? AppLocalizations.of(context).transactionSaving
                               : switch (_mode) {
-                                  AddEntryMode.transfer => 'Confirm Transfer',
-                                  AddEntryMode.emergency => 'Save Emergency',
-                                  _ => 'Save Transaction',
+                                  AddEntryMode.transfer => AppLocalizations.of(
+                                    context,
+                                  ).transferConfirm,
+                                  AddEntryMode.emergency => AppLocalizations.of(
+                                    context,
+                                  ).emergencySaveAction,
+                                  _ => AppLocalizations.of(
+                                    context,
+                                  ).transactionSaveTransaction,
                                 },
                           key: ValueKey('${isSaving}_${_mode.name}'),
                           style: const TextStyle(fontSize: 16),
@@ -916,6 +997,25 @@ class _AddEmergencyTransactionSheetState
     'Credit Card',
   ];
 
+  String _accountChoiceLabel(
+    AppLocalizations localizations,
+    FinanceAccount account,
+  ) {
+    final type = switch (account.type.toLowerCase()) {
+      'cash' => localizations.autopayCashMethod,
+      'card' => localizations.autopayCardMethod,
+      'upi' => 'UPI',
+      'bank' => localizations.transactionBankType,
+      _ => account.type,
+    };
+    return localizations.transactionAccountChoice(
+      account.name,
+      type,
+      '₹',
+      account.balance.toStringAsFixed(0),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -954,10 +1054,8 @@ class _AddEmergencyTransactionSheetState
         amount <= 0 ||
         reason.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Enter a description, valid amount and emergency reason.',
-          ),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).emergencyValidation),
         ),
       );
       return;
@@ -968,23 +1066,29 @@ class _AddEmergencyTransactionSheetState
       builder: (dialogContext) => AlertDialog(
         title: Text(
           widget.initialTransaction == null
-              ? 'Confirm emergency payment'
-              : 'Confirm emergency update',
+              ? AppLocalizations.of(context).emergencyConfirmPayment
+              : AppLocalizations.of(context).emergencyConfirmUpdate,
         ),
         content: Text(
-          '${widget.initialTransaction == null ? 'Save' : 'Update'} ₹${amount.toStringAsFixed(2)} as an emergency payment?\n\nReason: $reason',
+          AppLocalizations.of(context).emergencyConfirmDetails(
+            widget.initialTransaction == null
+                ? AppLocalizations.of(context).save
+                : AppLocalizations.of(context).emergencyUpdateAction,
+            amount.toStringAsFixed(2),
+            reason,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Review'),
+            child: Text(AppLocalizations.of(context).reviewLabel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(
               widget.initialTransaction == null
-                  ? 'Confirm & Save'
-                  : 'Confirm & Update',
+                  ? AppLocalizations.of(context).emergencyConfirmAndSave
+                  : AppLocalizations.of(context).emergencyConfirmAndUpdate,
             ),
           ),
         ],
@@ -1007,7 +1111,12 @@ class _AddEmergencyTransactionSheetState
       if (!mounted) return;
       setState(() => isSaving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save emergency payment: $error')),
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context)
+                .emergencyPaymentSaveError(error.toString()),
+          ),
+        ),
       );
     }
   }
@@ -1031,8 +1140,8 @@ class _AddEmergencyTransactionSheetState
                 Expanded(
                   child: Text(
                     widget.initialTransaction == null
-                        ? 'Add Emergency Payment'
-                        : 'Edit Emergency Payment',
+                        ? AppLocalizations.of(context).emergencyAddTitle
+                        : AppLocalizations.of(context).emergencyEditTitle,
                     style: const TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.bold,
@@ -1047,15 +1156,15 @@ class _AddEmergencyTransactionSheetState
             ),
             const SizedBox(height: 6),
             Text(
-              'Deducts from the selected account, requires a reason, and is excluded from normal budget spending.',
+              AppLocalizations.of(context).emergencyDescription,
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 18),
             TextField(
               controller: titleController,
-              decoration: const InputDecoration(
-                labelText: 'Payment description',
-                hintText: 'e.g. Hospital bill',
+              decoration: InputDecoration(
+                labelText: AppLocalizations.of(context).paymentDescriptionLabel,
+                hintText: AppLocalizations.of(context).hospitalBillHint,
                 border: OutlineInputBorder(),
               ),
             ),
@@ -1065,8 +1174,8 @@ class _AddEmergencyTransactionSheetState
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: const InputDecoration(
-                labelText: 'Amount (₹)',
+              decoration: InputDecoration(
+                labelText: AppLocalizations.of(context).amountInrLabel,
                 prefixText: '₹ ',
                 border: OutlineInputBorder(),
               ),
@@ -1074,8 +1183,8 @@ class _AddEmergencyTransactionSheetState
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
               initialValue: category,
-              decoration: const InputDecoration(
-                labelText: 'Category',
+              decoration: InputDecoration(
+                labelText: AppLocalizations.of(context).categoryLabel,
                 border: OutlineInputBorder(),
               ),
               items: categories
@@ -1093,8 +1202,8 @@ class _AddEmergencyTransactionSheetState
               DropdownButtonFormField<String>(
                 initialValue: _selectedAccountId,
                 isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Account / Card',
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context).accountCardLabel,
                   border: OutlineInputBorder(),
                 ),
                 items: widget.accounts
@@ -1102,7 +1211,7 @@ class _AddEmergencyTransactionSheetState
                       (a) => DropdownMenuItem(
                         value: a.id,
                         child: Text(
-                          '${a.name} (${a.type} • ₹${a.balance.toStringAsFixed(0)})',
+                          _accountChoiceLabel(AppLocalizations.of(context), a),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -1116,8 +1225,8 @@ class _AddEmergencyTransactionSheetState
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
               initialValue: method,
-              decoration: const InputDecoration(
-                labelText: 'Payment method',
+              decoration: InputDecoration(
+                labelText: AppLocalizations.of(context).paymentMethodLabel,
                 border: OutlineInputBorder(),
               ),
               items: methods
@@ -1135,9 +1244,9 @@ class _AddEmergencyTransactionSheetState
               controller: reasonController,
               minLines: 2,
               maxLines: 4,
-              decoration: const InputDecoration(
-                labelText: 'Why is this an emergency? (Required)',
-                hintText: 'Enter a brief reason',
+              decoration: InputDecoration(
+                labelText: AppLocalizations.of(context).whyEmergencyRequired,
+                hintText: AppLocalizations.of(context).enterBriefReasonHint,
                 border: OutlineInputBorder(),
               ),
             ),
@@ -1157,11 +1266,13 @@ class _AddEmergencyTransactionSheetState
                 label: Text(
                   isSaving
                       ? (widget.initialTransaction == null
-                            ? 'Saving...'
-                            : 'Updating...')
+                            ? AppLocalizations.of(context).emergencySavingStatus
+                            : AppLocalizations.of(context)
+                                  .emergencyUpdatingStatus)
                       : (widget.initialTransaction == null
-                            ? 'Save Emergency Payment'
-                            : 'Update Emergency Payment'),
+                            ? AppLocalizations.of(context).emergencySaveAction
+                            : AppLocalizations.of(context)
+                                  .emergencyConfirmAndUpdate),
                 ),
               ),
             ),
@@ -1221,14 +1332,18 @@ class _AccountTransferSheetState extends State<AccountTransferSheet> {
     final amount = double.tryParse(_amountController.text.trim());
     if (amount == null || !amount.isFinite || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a valid transfer amount.')),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).enterValidTransferAmount),
+        ),
       );
       return;
     }
     if (_fromId == _toId) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Select two different accounts to transfer between.'),
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context).selectDifferentAccountsError,
+          ),
         ),
       );
       return;
@@ -1249,7 +1364,11 @@ class _AccountTransferSheetState extends State<AccountTransferSheet> {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not complete transfer: $e')),
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context).transferCompleteError(e.toString()),
+          ),
+        ),
       );
     }
   }
@@ -1271,10 +1390,13 @@ class _AccountTransferSheetState extends State<AccountTransferSheet> {
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Transfer Between Accounts',
-                    style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+                    AppLocalizations.of(context).transferBetweenAccountsTitle,
+                    style: const TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 IconButton(
@@ -1285,7 +1407,7 @@ class _AccountTransferSheetState extends State<AccountTransferSheet> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Moves funds cleanly between Cash, Cards, and Bank/UPI accounts without changing Total Balance or inflating expenses.',
+              AppLocalizations.of(context).transferDescription,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -1297,8 +1419,8 @@ class _AccountTransferSheetState extends State<AccountTransferSheet> {
                   child: DropdownButtonFormField<String>(
                     initialValue: _fromId,
                     isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'From',
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context).fromLabel,
                       border: OutlineInputBorder(),
                     ),
                     items: widget.accounts
@@ -1306,7 +1428,12 @@ class _AccountTransferSheetState extends State<AccountTransferSheet> {
                           (a) => DropdownMenuItem(
                             value: a.id,
                             child: Text(
-                              '${a.name} (₹${a.balance.toStringAsFixed(0)})',
+                              AppLocalizations.of(context)
+                                  .transactionAccountBalance(
+                                    a.name,
+                                    '₹',
+                                    a.balance.toStringAsFixed(0),
+                                  ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -1328,7 +1455,7 @@ class _AccountTransferSheetState extends State<AccountTransferSheet> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: IconButton.outlined(
-                    tooltip: 'Swap accounts',
+                    tooltip: AppLocalizations.of(context).swapAccountsTooltip,
                     onPressed: () {
                       setState(() {
                         final tmp = _fromId;
@@ -1343,8 +1470,8 @@ class _AccountTransferSheetState extends State<AccountTransferSheet> {
                   child: DropdownButtonFormField<String>(
                     initialValue: _toId,
                     isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'To',
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context).toLabel,
                       border: OutlineInputBorder(),
                     ),
                     items: widget.accounts
@@ -1352,7 +1479,12 @@ class _AccountTransferSheetState extends State<AccountTransferSheet> {
                           (a) => DropdownMenuItem(
                             value: a.id,
                             child: Text(
-                              '${a.name} (₹${a.balance.toStringAsFixed(0)})',
+                              AppLocalizations.of(context)
+                                  .transactionAccountBalance(
+                                    a.name,
+                                    '₹',
+                                    a.balance.toStringAsFixed(0),
+                                  ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -1371,8 +1503,8 @@ class _AccountTransferSheetState extends State<AccountTransferSheet> {
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: const InputDecoration(
-                labelText: 'Amount (₹)',
+              decoration: InputDecoration(
+                labelText: AppLocalizations.of(context).amountInrLabel,
                 prefixText: '₹ ',
                 border: OutlineInputBorder(),
               ),
@@ -1380,9 +1512,9 @@ class _AccountTransferSheetState extends State<AccountTransferSheet> {
             const SizedBox(height: 14),
             TextField(
               controller: _noteController,
-              decoration: const InputDecoration(
-                labelText: 'Note (Optional)',
-                hintText: 'e.g. ATM withdrawal, UPI top-up',
+              decoration: InputDecoration(
+                labelText: AppLocalizations.of(context).noteOptionalLabel,
+                hintText: AppLocalizations.of(context).transferNoteHintExample,
                 border: OutlineInputBorder(),
               ),
             ),
@@ -1393,7 +1525,11 @@ class _AccountTransferSheetState extends State<AccountTransferSheet> {
               child: FilledButton.icon(
                 onPressed: _saving ? null : _submit,
                 icon: const Icon(Icons.sync_alt_rounded),
-                label: Text(_saving ? 'Transferring...' : 'Confirm Transfer'),
+                label: Text(
+                  _saving
+                      ? AppLocalizations.of(context).transferInProgress
+                      : AppLocalizations.of(context).transferConfirm,
+                ),
               ),
             ),
           ],

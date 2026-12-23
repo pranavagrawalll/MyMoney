@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/feedback/services/feedback_submission_service.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -58,6 +59,27 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   Uint8List? _screenshot;
   String? _screenshotName;
 
+  String _feedbackTypeLabel(AppLocalizations localizations, String type) =>
+      switch (type) {
+        'Bug Report' => localizations.feedbackBugReport,
+        'Feature Request' => localizations.feedbackFeatureRequest,
+        'UI/UX Suggestion' => localizations.feedbackUiUxSuggestion,
+        'General Feedback' => localizations.feedbackGeneralFeedback,
+        _ => type,
+      };
+
+  String _supportCategoryLabel(AppLocalizations localizations, String type) =>
+      switch (type) {
+        'Sync' => localizations.feedbackSyncCategory,
+        'Balance' => localizations.feedbackBalanceCategory,
+        'Transactions' => localizations.feedbackTransactionsCategory,
+        'Investments' => localizations.feedbackInvestmentsCategory,
+        'Bills' => localizations.feedbackBillsCategory,
+        'Account' => localizations.feedbackAccountCategory,
+        'Other' => localizations.feedbackOtherCategory,
+        _ => type,
+      };
+
   @override
   void initState() {
     super.initState();
@@ -82,7 +104,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
   void _addBulletPoint() {
     if (_bulletControllers.length >= 10) {
-      _showMessage('You can add up to 10 issue points per ticket.');
+      _showMessage(AppLocalizations.of(context).feedbackMaxIssuePoints(10));
       return;
     }
     setState(() => _bulletControllers.add(TextEditingController()));
@@ -99,18 +121,19 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   }
 
   Future<void> _pickScreenshot() async {
+    final localizations = AppLocalizations.of(context);
     try {
       final files = await FilePicker.pickFiles(type: FileType.image);
       if (files.isEmpty) return;
       final file = files.first;
       final fileLength = file.lengthSync() ?? await file.length();
       if (fileLength == null || fileLength > 3 * 1024 * 1024) {
-        _showMessage('Choose an image that is 3 MB or smaller.');
+        _showMessage(localizations.feedbackImageTooLarge('3 MB'));
         return;
       }
       final bytes = await file.readAsBytes();
       if (bytes.isEmpty) {
-        _showMessage('The selected image could not be read.');
+        _showMessage(localizations.feedbackImageReadError);
         return;
       }
       setState(() {
@@ -118,14 +141,14 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         _screenshotName = file.name;
       });
     } catch (_) {
-      _showMessage('Could not open the image picker.');
+      _showMessage(localizations.feedbackImagePickerError);
     }
   }
 
   Future<void> _submitFeedback() async {
     if (_submitting || !_feedbackFormKey.currentState!.validate()) return;
     if (_includeEmail && !_validEmail(_emailController.text.trim())) {
-      _showMessage('Enter a valid contact email or turn off email follow-up.');
+      _showMessage(AppLocalizations.of(context).feedbackEmailPromptValidation);
       return;
     }
     setState(() => _submitting = true);
@@ -146,7 +169,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         _supportResult = null;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Thanks—your feedback was submitted.')),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).feedbackThankYouSnack),
+        ),
       );
     } catch (error) {
       if (mounted) {
@@ -164,7 +189,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         .where((t) => t.isNotEmpty)
         .toList();
     if (points.isEmpty) {
-      _showMessage('Add at least one bullet point describing the issue.');
+      _showMessage(AppLocalizations.of(context).feedbackIssuePointValidation);
       return;
     }
     setState(() => _submitting = true);
@@ -185,7 +210,10 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Support request ${result.referenceId} ready.'),
+          content: Text(
+            AppLocalizations.of(context)
+                .feedbackSupportReady(result.referenceId),
+          ),
         ),
       );
     } catch (error) {
@@ -203,6 +231,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   }
 
   Future<void> _launchSupportEmail(Uri uri) async {
+    final localizations = AppLocalizations.of(context);
     try {
       final launched = await launchUrl(
         uri,
@@ -210,26 +239,30 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       );
       if (!launched && mounted) {
         _showMessage(
-          'Could not open email app. Copy the query or email ${FeedbackSubmissionService.supportEmail}.',
+          localizations.feedbackEmailAppUnavailable(
+            FeedbackSubmissionService.supportEmail,
+          ),
         );
       }
     } catch (_) {
       _showMessage(
-        'Could not open email app. Email ${FeedbackSubmissionService.supportEmail} directly.',
+        localizations.feedbackEmailDirect(
+          FeedbackSubmissionService.supportEmail,
+        ),
       );
     }
   }
 
   Future<void> _copySupportDetails(SupportSubmissionResult result) async {
+    final localizations = AppLocalizations.of(context);
     await Clipboard.setData(ClipboardData(text: result.formattedBody));
-    _showMessage('Support details copied to clipboard.');
+    _showMessage(localizations.feedbackCopiedToClipboard);
   }
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   bool _validEmail(String value) =>
@@ -239,12 +272,13 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
         title: Text(
           _mode == FeedbackScreenMode.support
-              ? 'Help & Support'
-              : 'Feedback & Feature Requests',
+              ? localizations.feedbackHelpSupport
+              : localizations.feedbackTitle,
         ),
       ),
       body: Center(
@@ -263,20 +297,26 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                           child: SizedBox(
                             width: double.infinity,
                             child: SegmentedButton<FeedbackScreenMode>(
-                              segments: const [
+                              segments: [
                                 ButtonSegment(
                                   value: FeedbackScreenMode.feedback,
-                                  icon: Icon(Icons.rate_review_outlined, size: 16),
+                                  icon: Icon(
+                                    Icons.rate_review_outlined,
+                                    size: 16,
+                                  ),
                                   label: Text(
-                                    'Feedback',
+                                    localizations.feedbackTab,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                                 ButtonSegment(
                                   value: FeedbackScreenMode.support,
-                                  icon: Icon(Icons.support_agent_rounded, size: 16),
+                                  icon: Icon(
+                                    Icons.support_agent_rounded,
+                                    size: 16,
+                                  ),
                                   label: Text(
-                                    'Help & Support',
+                                    localizations.feedbackHelpSupport,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
@@ -284,9 +324,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                               selected: {_mode},
                               onSelectionChanged: _submitting
                                   ? null
-                                  : (selection) => setState(
-                                      () => _mode = selection.first,
-                                    ),
+                                  : (selection) =>
+                                        setState(() => _mode = selection.first),
                             ),
                           ),
                         ),
@@ -303,154 +342,16 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     );
   }
 
-  Widget _feedbackForm(ThemeData theme) => Form(
-    key: _feedbackFormKey,
-    child: ListView(
-      key: const ValueKey('feedback_form'),
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
-      children: [
-        Text(
-          'Help us make MyMoney better',
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w800,
-            color: widget.palette.accent,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Submissions are private to the development team and are stored securely.',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 18),
-        DropdownButtonFormField<String>(
-          initialValue: _type,
-          decoration: const InputDecoration(
-            labelText: 'Feedback type',
-            border: OutlineInputBorder(),
-          ),
-          items: _types
-              .map((type) => DropdownMenuItem(value: type, child: Text(type)))
-              .toList(),
-          onChanged: _submitting
-              ? null
-              : (value) => setState(() => _type = value ?? _types.first),
-        ),
-        const SizedBox(height: 14),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 4,
-          children: [
-            const Text('Optional rating'),
-            for (var star = 1; star <= 5; star++)
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip: '$star star${star == 1 ? '' : 's'}',
-                onPressed: _submitting
-                    ? null
-                    : () => setState(
-                        () => _rating = _rating == star ? null : star,
-                      ),
-                icon: Icon(
-                  star <= (_rating ?? 0)
-                      ? Icons.star_rounded
-                      : Icons.star_outline_rounded,
-                  color: Colors.amber.shade700,
-                ),
-              ),
-            if (_rating != null)
-              TextButton(
-                onPressed: () => setState(() => _rating = null),
-                child: const Text('Clear'),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: _titleController,
-          maxLength: 120,
-          decoration: const InputDecoration(
-            labelText: 'Title',
-            border: OutlineInputBorder(),
-          ),
-          validator: (value) => (value?.trim().length ?? 0) < 3
-              ? 'Enter a short descriptive title.'
-              : null,
-        ),
-        const SizedBox(height: 12),
-        TextFormField(
-          controller: _messageController,
-          minLines: 5,
-          maxLines: 10,
-          maxLength: 5000,
-          decoration: const InputDecoration(
-            labelText: 'Details',
-            alignLabelWithHint: true,
-            border: OutlineInputBorder(),
-          ),
-          validator: (value) => (value?.trim().length ?? 0) < 10
-              ? 'Please provide at least 10 characters.'
-              : null,
-        ),
-        SwitchListTile.adaptive(
-          contentPadding: EdgeInsets.zero,
-          value: _includeEmail,
-          onChanged: _submitting
-              ? null
-              : (value) => setState(() => _includeEmail = value),
-          title: const Text('Allow follow-up by email'),
-          subtitle: Text(
-            _includeEmail
-                ? 'Your email is attached privately to this submission.'
-                : 'Your profile email is not included.',
-          ),
-        ),
-        if (_includeEmail) ...[
-          TextFormField(
-            controller: _emailController,
-            keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(
-              labelText: 'Contact email',
-              border: OutlineInputBorder(),
-            ),
-            validator: (value) =>
-                _includeEmail && !_validEmail(value?.trim() ?? '')
-                ? 'Enter a valid email address.'
-                : null,
-          ),
-          const SizedBox(height: 12),
-        ],
-        _screenshotPickerButton(),
-        const SizedBox(height: 16),
-        SizedBox(
-          height: 46,
-          child: FilledButton.icon(
-            onPressed: _submitting ? null : _submitFeedback,
-            icon: _submitting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.send_rounded),
-            label: Text(_submitting ? 'Submitting…' : 'Submit feedback'),
-          ),
-        ),
-      ],
-    ),
-  );
-
-  Widget _supportForm(ThemeData theme) {
-    final platform = FeedbackSubmissionService.currentPlatformLabel();
+  Widget _feedbackForm(ThemeData theme) {
+    final localizations = AppLocalizations.of(context);
     return Form(
-      key: _supportFormKey,
+      key: _feedbackFormKey,
       child: ListView(
-        key: const ValueKey('support_form'),
+        key: const ValueKey('feedback_form'),
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
         children: [
           Text(
-            'Need help with MyMoney?',
+            localizations.feedbackHeading,
             style: theme.textTheme.headlineSmall?.copyWith(
               fontWeight: FontWeight.w800,
               color: widget.palette.accent,
@@ -458,7 +359,162 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'List your issue in quick bullet points. We save your ticket securely and route it to ${FeedbackSubmissionService.supportEmail}.',
+            localizations.feedbackPrivacyHint,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 18),
+          DropdownButtonFormField<String>(
+            initialValue: _type,
+            decoration: InputDecoration(
+              labelText: localizations.feedbackTypeLabel,
+              border: OutlineInputBorder(),
+            ),
+            items: _types
+                .map(
+                  (type) => DropdownMenuItem(
+                    value: type,
+                    child: Text(_feedbackTypeLabel(localizations, type)),
+                  ),
+                )
+                .toList(),
+            onChanged: _submitting
+                ? null
+                : (value) => setState(() => _type = value ?? _types.first),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 4,
+            children: [
+              Text(localizations.feedbackOptionalRating),
+              for (var star = 1; star <= 5; star++)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: star == 1
+                      ? localizations.feedbackOneStar
+                      : localizations.feedbackStarCount(star),
+                  onPressed: _submitting
+                      ? null
+                      : () => setState(
+                          () => _rating = _rating == star ? null : star,
+                        ),
+                  icon: Icon(
+                    star <= (_rating ?? 0)
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
+                    color: Colors.amber.shade700,
+                  ),
+                ),
+              if (_rating != null)
+                TextButton(
+                  onPressed: () => setState(() => _rating = null),
+                  child: Text(localizations.feedbackClear),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: _titleController,
+            maxLength: 120,
+            decoration: InputDecoration(
+              labelText: localizations.feedbackTitleLabel,
+              border: OutlineInputBorder(),
+            ),
+            validator: (value) => (value?.trim().length ?? 0) < 3
+                ? localizations.feedbackShortTitleValidation
+                : null,
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _messageController,
+            minLines: 5,
+            maxLines: 10,
+            maxLength: 5000,
+            decoration: InputDecoration(
+              labelText: localizations.feedbackDetailsLabel,
+              alignLabelWithHint: true,
+              border: OutlineInputBorder(),
+            ),
+            validator: (value) => (value?.trim().length ?? 0) < 10
+                ? localizations.feedbackDetailsValidation
+                : null,
+          ),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            value: _includeEmail,
+            onChanged: _submitting
+                ? null
+                : (value) => setState(() => _includeEmail = value),
+            title: Text(localizations.feedbackAllowEmail),
+            subtitle: Text(
+              _includeEmail
+                  ? localizations.feedbackEmailIncludedHint
+                  : localizations.feedbackEmailExcludedHint,
+            ),
+          ),
+          if (_includeEmail) ...[
+            TextFormField(
+              controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(
+                labelText: localizations.feedbackContactEmail,
+                border: OutlineInputBorder(),
+              ),
+              validator: (value) =>
+                  _includeEmail && !_validEmail(value?.trim() ?? '')
+                  ? localizations.feedbackEmailValidation
+                  : null,
+            ),
+            const SizedBox(height: 12),
+          ],
+          _screenshotPickerButton(),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 46,
+            child: FilledButton.icon(
+              onPressed: _submitting ? null : _submitFeedback,
+              icon: _submitting
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.send_rounded),
+              label: Text(
+                _submitting
+                    ? localizations.feedbackSubmitting
+                    : localizations.feedbackSubmitButton,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _supportForm(ThemeData theme) {
+    final platform = FeedbackSubmissionService.currentPlatformLabel();
+    final localizations = AppLocalizations.of(context);
+    return Form(
+      key: _supportFormKey,
+      child: ListView(
+        key: const ValueKey('support_form'),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+        children: [
+          Text(
+            localizations.feedbackNeedHelpHeading,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: widget.palette.accent,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            localizations.feedbackSupportIntro(
+              FeedbackSubmissionService.supportEmail,
+            ),
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -466,15 +522,17 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
             initialValue: _supportCategory,
-            decoration: const InputDecoration(
-              labelText: 'Issue category',
+            decoration: InputDecoration(
+              labelText: localizations.feedbackIssueCategory,
               border: OutlineInputBorder(),
               prefixIcon: Icon(Icons.category_outlined),
             ),
             items: FeedbackSubmissionService.supportCategories
                 .map(
-                  (category) =>
-                      DropdownMenuItem(value: category, child: Text(category)),
+                  (category) => DropdownMenuItem(
+                    value: category,
+                    child: Text(_supportCategoryLabel(localizations, category)),
+                  ),
                 )
                 .toList(),
             onChanged: _submitting
@@ -489,13 +547,13 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           TextFormField(
             controller: _supportSummaryController,
             maxLength: 90,
-            decoration: const InputDecoration(
-              labelText: 'Short subject',
-              hintText: 'e.g., Balance mismatch after UPI transfer',
+            decoration: InputDecoration(
+              labelText: localizations.feedbackShortSubject,
+              hintText: localizations.feedbackSubjectHint,
               border: OutlineInputBorder(),
             ),
             validator: (value) => (value?.trim().length ?? 0) < 3
-                ? 'Enter a brief subject (at least 3 characters).'
+                ? localizations.feedbackSubjectValidation
                 : null,
           ),
           const SizedBox(height: 10),
@@ -506,7 +564,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
             runSpacing: 4,
             children: [
               Text(
-                'Issue details (bullet points)',
+                localizations.feedbackIssueDetails,
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -514,7 +572,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               TextButton.icon(
                 onPressed: _submitting ? null : _addBulletPoint,
                 icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
-                label: const Text('Add another point'),
+                label: Text(localizations.feedbackAddPoint),
               ),
             ],
           ),
@@ -541,8 +599,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                     maxLines: 3,
                     decoration: InputDecoration(
                       hintText: i == 0
-                          ? 'Describe what happened or what you expected…'
-                          : 'Add another detail or step to reproduce…',
+                          ? localizations.feedbackFirstBulletHint
+                          : localizations.feedbackNextBulletHint,
                       border: const OutlineInputBorder(),
                     ),
                     validator: i == 0
@@ -551,7 +609,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                               (c) => c.text.trim().isNotEmpty,
                             );
                             if (!hasAny) {
-                              return 'Add at least one issue detail point.';
+                              return localizations.feedbackIssuePointValidation;
                             }
                             return null;
                           }
@@ -560,7 +618,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 ),
                 if (_bulletControllers.length > 1)
                   IconButton(
-                    tooltip: 'Remove point',
+                    tooltip: localizations.feedbackRemovePoint,
                     onPressed: _submitting ? null : () => _removeBulletPoint(i),
                     icon: const Icon(Icons.close_rounded, size: 18),
                   ),
@@ -592,7 +650,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        'Diagnostics attached automatically (no secrets)',
+                        localizations.feedbackNoSecretDiagnostics,
                         style: theme.textTheme.labelMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: widget.palette.accent,
@@ -603,9 +661,13 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Account: ${widget.account.email.isEmpty ? 'Local profile' : widget.account.email}  •  '
-                  'Version: ${FeedbackSubmissionService.appVersion}  •  '
-                  'Platform: $platform',
+                  localizations.feedbackAccountVersionPlatform(
+                    widget.account.email.isEmpty
+                        ? localizations.feedbackLocalProfile
+                        : widget.account.email,
+                    FeedbackSubmissionService.appVersion,
+                    platform,
+                  ),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -626,7 +688,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                     )
                   : const Icon(Icons.mail_outline_rounded),
               label: Text(
-                _submitting ? 'Sending ticket…' : 'Send Help & Support Query',
+                _submitting
+                    ? localizations.feedbackSendingTicket
+                    : localizations.feedbackSendSupportQuery,
               ),
             ),
           ),
@@ -635,43 +699,47 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     );
   }
 
-  Widget _screenshotPickerButton() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      SizedBox(
-        height: 44,
-        child: OutlinedButton.icon(
-          onPressed: _submitting ? null : _pickScreenshot,
-          icon: Icon(
-            _screenshot == null
-                ? Icons.add_photo_alternate_outlined
-                : Icons.check_circle_outline_rounded,
-          ),
-          label: Text(
-            _screenshotName ?? 'Attach optional screenshot (max 3 MB)',
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ),
-      if (_screenshot != null)
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-            onPressed: _submitting
-                ? null
-                : () => setState(() {
-                    _screenshot = null;
-                    _screenshotName = null;
-                  }),
-            icon: const Icon(Icons.close_rounded, size: 16),
-            label: const Text('Remove image'),
+  Widget _screenshotPickerButton() {
+    final localizations = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 44,
+          child: OutlinedButton.icon(
+            onPressed: _submitting ? null : _pickScreenshot,
+            icon: Icon(
+              _screenshot == null
+                  ? Icons.add_photo_alternate_outlined
+                  : Icons.check_circle_outline_rounded,
+            ),
+            label: Text(
+              _screenshotName ?? localizations.feedbackAttachScreenshot('3 MB'),
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ),
-    ],
-  );
+        if (_screenshot != null)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: _submitting
+                  ? null
+                  : () => setState(() {
+                      _screenshot = null;
+                      _screenshotName = null;
+                    }),
+              icon: const Icon(Icons.close_rounded, size: 16),
+              label: Text(localizations.feedbackRemoveImage),
+            ),
+          ),
+      ],
+    );
+  }
 
   Widget _confirmation(ThemeData theme) {
     final support = _supportResult;
+    final localizations = AppLocalizations.of(context);
     if (support != null) {
       return Center(
         key: const ValueKey('support_confirmation'),
@@ -695,7 +763,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               ),
               const SizedBox(height: 16),
               Text(
-                'Support Request Logged',
+                localizations.feedbackSupportRequestLogged,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w800,
@@ -715,7 +783,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   ),
                 ),
                 child: SelectableText(
-                  'Ref: ${support.referenceId}',
+                  localizations.feedbackReferenceId(support.referenceId),
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     color: widget.palette.accent,
@@ -725,7 +793,20 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               ),
               const SizedBox(height: 12),
               Text(
-                support.statusMessage,
+                support.emailDelivered
+                    ? localizations.feedbackSupportEmailSent(
+                        support.referenceId,
+                        FeedbackSubmissionService.supportEmail,
+                      )
+                    : support.savedToCloud
+                    ? localizations.feedbackSupportSaved(
+                        support.referenceId,
+                        FeedbackSubmissionService.supportEmail,
+                      )
+                    : localizations.feedbackSupportNeedsEmail(
+                        support.referenceId,
+                        FeedbackSubmissionService.supportEmail,
+                      ),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
@@ -739,7 +820,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   child: FilledButton.icon(
                     onPressed: () => _launchSupportEmail(support.mailtoUri),
                     icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                    label: const Text('Open Email App'),
+                    label: Text(localizations.feedbackOpenEmailApp),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -752,11 +833,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   OutlinedButton.icon(
                     onPressed: () => _copySupportDetails(support),
                     icon: const Icon(Icons.copy_rounded, size: 16),
-                    label: const Text('Copy Query'),
+                    label: Text(localizations.feedbackCopyQuery),
                   ),
                   TextButton(
                     onPressed: () => Navigator.of(context).maybePop(),
-                    child: const Text('Done'),
+                    child: Text(localizations.feedbackDone),
                   ),
                 ],
               ),
@@ -780,21 +861,21 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
             ),
             const SizedBox(height: 14),
             Text(
-              'Thank you for helping MyMoney improve.',
+              localizations.feedbackConfirmationThankYou,
               textAlign: TextAlign.center,
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w800,
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Your submission was securely sent to the development team.',
+            Text(
+              localizations.feedbackConfirmationSent,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
             OutlinedButton(
               onPressed: () => Navigator.of(context).maybePop(),
-              child: const Text('Done'),
+              child: Text(localizations.feedbackDone),
             ),
           ],
         ),

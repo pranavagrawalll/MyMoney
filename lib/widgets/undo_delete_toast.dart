@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 
 /// Draining circular countdown ring + Undo button with platform-aware
 /// keyboard shortcut hints (shown only on macOS desktop).
@@ -83,10 +84,7 @@ class _UndoDeleteBannerState extends State<UndoDeleteBanner>
           opacity: enter,
           child: Transform.translate(
             offset: Offset(0, 18 * (1.0 - enter)),
-            child: Transform.scale(
-              scale: 0.96 + 0.04 * enter,
-              child: child,
-            ),
+            child: Transform.scale(scale: 0.96 + 0.04 * enter, child: child),
           ),
         );
       },
@@ -116,9 +114,10 @@ class _UndoDeleteBannerState extends State<UndoDeleteBanner>
                 animation: _controller,
                 builder: (_, _) {
                   final remaining = 1.0 - _controller.value;
-                  final secsLeft = (widget.duration.inMilliseconds * remaining / 1000.0)
-                      .ceil()
-                      .clamp(0, 99);
+                  final secsLeft =
+                      (widget.duration.inMilliseconds * remaining / 1000.0)
+                          .ceil()
+                          .clamp(0, 99);
                   return SizedBox(
                     width: 26,
                     height: 26,
@@ -208,8 +207,8 @@ class _UndoDeleteBannerState extends State<UndoDeleteBanner>
                   minimumSize: const Size(0, 36),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: const Text(
-                  'Undo',
+                child: Text(
+                  AppLocalizations.of(context).smartRuleUndo,
                   maxLines: 1,
                   softWrap: false,
                   style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),

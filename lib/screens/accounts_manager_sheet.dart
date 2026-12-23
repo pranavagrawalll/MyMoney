@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/repositories/account_repository.dart';
 import 'package:mymoney/services/multi_currency_ledger.dart';
@@ -53,15 +54,22 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
       unawaited(CloudSyncService.instance.flushPendingSync());
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Account balances recalculated from ledger.'),
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context).accountsManagerRecalculated,
+            ),
           ),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not recalculate balances: $e')),
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)
+                  .accountsManagerRecalculateFailed(e.toString()),
+            ),
+          ),
         );
       }
     } finally {
@@ -87,7 +95,17 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
     return Icons.qr_code_rounded;
   }
 
+  String _displayAccountType(AppLocalizations l10n, String type) =>
+      switch (type) {
+        'Cash' => l10n.cashLabel,
+        'Card' => l10n.cardLabel,
+        'Bank' => l10n.transactionBankType,
+        'UPI' => l10n.upiLabel,
+        _ => type,
+      };
+
   Future<void> _openForm({FinanceAccount? existing}) async {
+    final l10n = AppLocalizations.of(context);
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final balCtrl = TextEditingController(
       text: existing == null ? '0' : existing.balance.toStringAsFixed(2),
@@ -100,7 +118,11 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => AlertDialog(
-          title: Text(existing == null ? 'Add Account / Card' : 'Rename Account / Card'),
+          title: Text(
+            existing == null
+                ? l10n.accountsManagerAddTitle
+                : l10n.accountsManagerRenameTitle,
+          ),
           content: SizedBox(
             width: 380,
             child: SingleChildScrollView(
@@ -109,27 +131,32 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Use simple friendly names (e.g. Card 1, Card 2, Account 1). Never enter sensitive card numbers, PINs, or CVVs.',
+                    l10n.accountsManagerSensitiveInfoNotice,
                     style: Theme.of(ctx).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 14),
                   TextField(
                     controller: nameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Friendly Name',
-                      hintText: 'e.g. Card 2, HDFC Bank, Cash Wallet',
+                    decoration: InputDecoration(
+                      labelText: l10n.accountsManagerFriendlyName,
+                      hintText: l10n.accountsManagerNameHint,
                       border: OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     initialValue: type,
-                    decoration: const InputDecoration(
-                      labelText: 'Account Type',
+                    decoration: InputDecoration(
+                      labelText: l10n.accountsManagerAccountType,
                       border: OutlineInputBorder(),
                     ),
                     items: allowedTypes
-                        .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                        .map(
+                          (t) => DropdownMenuItem(
+                            value: t,
+                            child: Text(_displayAccountType(l10n, t)),
+                          ),
+                        )
                         .toList(),
                     onChanged: existing != null
                         ? null
@@ -144,8 +171,8 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(
-                        labelText: 'Opening Balance (₹)',
+                      decoration: InputDecoration(
+                        labelText: l10n.accountsManagerOpeningBalance,
                         prefixText: '₹ ',
                         border: OutlineInputBorder(),
                       ),
@@ -158,7 +185,7 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancel),
             ),
             FilledButton(
               onPressed: () async {
@@ -166,7 +193,7 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
                 final opening = double.tryParse(balCtrl.text.trim()) ?? 0.0;
                 if (cleanName.isEmpty) {
                   ScaffoldMessenger.of(ctx).showSnackBar(
-                    const SnackBar(content: Text('Enter an account or card name.')),
+                    SnackBar(content: Text(l10n.accountsManagerInvalidName)),
                   );
                   return;
                 }
@@ -193,7 +220,7 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
                 }
                 if (ctx.mounted) Navigator.pop(ctx, true);
               },
-              child: Text(existing == null ? 'Add' : 'Save'),
+              child: Text(existing == null ? l10n.add : l10n.save),
             ),
           ],
         ),
@@ -221,19 +248,27 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not remove account: $e')),
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)
+                  .accountsManagerRemoveFailed(e.toString()),
+            ),
+          ),
         );
       }
     }
   }
 
   Future<void> _deleteAccount(FinanceAccount account) async {
-    final activeCount =
-        _accounts.where((a) => _pendingDelete?.id != a.id).length;
+    final activeCount = _accounts
+        .where((a) => _pendingDelete?.id != a.id)
+        .length;
     if (activeCount <= 1) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('At least one money account must remain active.'),
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context).accountsManagerKeepOneAccount,
+          ),
         ),
       );
       return;
@@ -257,6 +292,7 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
     final visibleAccounts = _pendingDelete == null
         ? _accounts
         : _accounts.where((a) => a.id != _pendingDelete!.id).toList();
@@ -271,170 +307,180 @@ class _AccountsManagerSheetState extends State<AccountsManagerSheet> {
             _undoPendingDelete,
       },
       child: SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          16,
-          20,
-          MediaQuery.of(context).viewInsets.bottom + 20,
-        ),
-        child: SizedBox(
-          height: 490,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Cards & Accounts',
-                      style: TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  FilledButton.icon(
-                    onPressed: () => _openForm(),
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Add New'),
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    tooltip: 'Close accounts',
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Total Balance across ${visibleAccounts.length} accounts: $baseSym${total.toStringAsFixed(2)} (${_fxLedger.baseCurrency})',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.primary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  TextButton.icon(
-                    onPressed: _recalculating ? null : _recalculateBalances,
-                    icon: _recalculating
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.refresh_rounded, size: 16),
-                    label: const Text('Recalculate'),
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: Stack(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            16,
+            20,
+            MediaQuery.of(context).viewInsets.bottom + 20,
+          ),
+          child: SizedBox(
+            height: 490,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    _loading
-                        ? const Center(child: CircularProgressIndicator())
-                        : ListView.builder(
-                            itemCount: _accounts.length,
-                            itemBuilder: (context, index) {
-                              final a = _accounts[index];
-                              return AnimatedDeletableItem(
-                                isDeleted: _pendingDelete?.id == a.id,
-                                child: Card(
-                                  margin: const EdgeInsets.only(bottom: 8),
-                                  child: ListTile(
-                                    leading: CircleAvatar(
-                                      child: Icon(_iconFor(a.type), size: 20),
-                                    ),
-                                    title: Text(
-                                      a.name,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    subtitle: Text(() {
-                                      final nativeSym =
-                                          MultiCurrencyLedger.symbolFor(
-                                            a.currency,
-                                          );
-                                      final isSameCurrency =
-                                          a.currency.toUpperCase() ==
-                                          _fxLedger.baseCurrency.toUpperCase();
-                                      if (isSameCurrency) {
-                                        return '${a.type} • $nativeSym${a.balance.toStringAsFixed(2)}';
-                                      }
-                                      final converted = _fxLedger
-                                          .accountBalanceInBase(a);
-                                      return '${a.type} • $nativeSym${a.balance.toStringAsFixed(2)} ${a.currency} (≈ $baseSym${converted.toStringAsFixed(2)})';
-                                    }()),
-                                    trailing: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        IconButton(
-                                          tooltip: 'Rename',
-                                          icon: const Icon(
-                                            Icons.edit_outlined,
-                                            size: 19,
-                                          ),
-                                          onPressed: () =>
-                                              _openForm(existing: a),
-                                        ),
-                                        IconButton(
-                                          tooltip: 'Move to Trash',
-                                          icon: const Icon(
-                                            Icons.delete_outline,
-                                            size: 19,
-                                          ),
-                                          onPressed: () => _deleteAccount(a),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                    if (_pendingDelete != null)
-                      Positioned(
-                        left: 4,
-                        right: 4,
-                        bottom: 8,
-                        child: Center(
-                          child: UndoDeleteBanner(
-                            key: ValueKey('acct_undo_$_undoToken'),
-                            duration: const Duration(seconds: 4),
-                            message: '"${_pendingDelete!.name}" deleted',
-                            accentColor: theme.colorScheme.primary,
-                            onUndo: _undoPendingDelete,
-                            onTimeout: () {
-                              final acct = _pendingDelete;
-                              if (acct != null) {
-                                setState(() => _pendingDelete = null);
-                                unawaited(_commitPendingDelete(acct));
-                              }
-                            },
-                          ),
+                    Expanded(
+                      child: Text(
+                        l10n.cardsAccountsTitle,
+                        style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
+                    ),
+                    FilledButton.icon(
+                      onPressed: () => _openForm(),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: Text(l10n.accountsManagerAddNew),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      tooltip: l10n.accountsManagerCloseTooltip,
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close),
+                    ),
                   ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l10n.accountsManagerTotalBalance(
+                          visibleAccounts.length,
+                          '$baseSym${total.toStringAsFixed(2)}',
+                          _fxLedger.baseCurrency,
+                        ),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: _recalculating ? null : _recalculateBalances,
+                      icon: _recalculating
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.refresh_rounded, size: 16),
+                      label: Text(l10n.accountsManagerRecalculate),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: Stack(
+                    children: [
+                      _loading
+                          ? const Center(child: CircularProgressIndicator())
+                          : _accounts.isEmpty
+                          ? Center(child: Text(l10n.accountsManagerEmpty))
+                          : ListView.builder(
+                              itemCount: _accounts.length,
+                              itemBuilder: (context, index) {
+                                final a = _accounts[index];
+                                return AnimatedDeletableItem(
+                                  isDeleted: _pendingDelete?.id == a.id,
+                                  child: Card(
+                                    margin: const EdgeInsets.only(bottom: 8),
+                                    child: ListTile(
+                                      leading: CircleAvatar(
+                                        child: Icon(_iconFor(a.type), size: 20),
+                                      ),
+                                      title: Text(
+                                        a.name,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      subtitle: Text(() {
+                                        final nativeSym =
+                                            MultiCurrencyLedger.symbolFor(
+                                              a.currency,
+                                            );
+                                        final isSameCurrency =
+                                            a.currency.toUpperCase() ==
+                                            _fxLedger.baseCurrency
+                                                .toUpperCase();
+                                        if (isSameCurrency) {
+                                          return '${_displayAccountType(l10n, a.type)} • $nativeSym${a.balance.toStringAsFixed(2)}';
+                                        }
+                                        final converted = _fxLedger
+                                            .accountBalanceInBase(a);
+                                        return '${_displayAccountType(l10n, a.type)} • $nativeSym${a.balance.toStringAsFixed(2)} ${a.currency} (≈ $baseSym${converted.toStringAsFixed(2)})';
+                                      }()),
+                                      trailing: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton(
+                                            tooltip: l10n
+                                                .accountsManagerRenameTooltip,
+                                            icon: const Icon(
+                                              Icons.edit_outlined,
+                                              size: 19,
+                                            ),
+                                            onPressed: () =>
+                                                _openForm(existing: a),
+                                          ),
+                                          IconButton(
+                                            tooltip: l10n.moveToTrashTooltip,
+                                            icon: const Icon(
+                                              Icons.delete_outline,
+                                              size: 19,
+                                            ),
+                                            onPressed: () => _deleteAccount(a),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                      if (_pendingDelete != null)
+                        Positioned(
+                          left: 4,
+                          right: 4,
+                          bottom: 8,
+                          child: Center(
+                            child: UndoDeleteBanner(
+                              key: ValueKey('acct_undo_$_undoToken'),
+                              duration: const Duration(seconds: 4),
+                              message: l10n.accountsManagerDeleted(
+                                _pendingDelete!.name,
+                              ),
+                              accentColor: theme.colorScheme.primary,
+                              onUndo: _undoPendingDelete,
+                              onTimeout: () {
+                                final acct = _pendingDelete;
+                                if (acct != null) {
+                                  setState(() => _pendingDelete = null);
+                                  unawaited(_commitPendingDelete(acct));
+                                }
+                              },
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
     );
   }
 }

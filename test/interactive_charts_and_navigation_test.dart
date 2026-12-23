@@ -2,8 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/features/auth/services/auth_service.dart';
@@ -104,6 +106,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: InteractiveChartViewport(
               itemCount: 3,
@@ -145,6 +149,8 @@ void main() {
     ) async {
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: SizedBox(
               width: 300,
@@ -178,6 +184,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Column(
               children: [
@@ -243,6 +251,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: ListView(
               controller: pageController,
@@ -305,6 +315,16 @@ void main() {
     late Directory testDbDir;
 
     setUpAll(() async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('home_widget'),
+            (_) async => null,
+          );
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('home_widget/updates'),
+            (_) async => null,
+          );
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
       testDbDir = await Directory.systemTemp.createTemp('mymoney_nav_test_');
@@ -568,13 +588,7 @@ void main() {
             )
             .map((destination) => destination.label)
             .toList(),
-        [
-          'Home',
-          'Transactions',
-          'Analysis',
-          'Investment',
-          'More',
-        ],
+        ['Home', 'Transactions', 'Analysis', 'Investment', 'More'],
       );
       expect(find.text(moreSubtitle), findsOneWidget);
 
@@ -590,13 +604,7 @@ void main() {
             )
             .map((destination) => destination.label)
             .toList(),
-        [
-          'Home',
-          'Transactions',
-          'Analysis',
-          'Investment',
-          'More',
-        ],
+        ['Home', 'Transactions', 'Analysis', 'Investment', 'More'],
       );
       expect(find.text(moreSubtitle), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -618,6 +626,8 @@ void main() {
         // Empty state check in dark mode
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             themeMode: ThemeMode.dark,
             darkTheme: buildAppTheme(midnightPalette, Brightness.dark),
             home: Scaffold(
@@ -638,6 +648,8 @@ void main() {
         // Single data point check in dark mode + zoom viewport present
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             themeMode: ThemeMode.dark,
             darkTheme: buildAppTheme(midnightPalette, Brightness.dark),
             home: Scaffold(

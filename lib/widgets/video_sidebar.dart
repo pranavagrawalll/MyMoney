@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/theme/app_theme.dart';
@@ -102,6 +103,7 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
         ? const <GlobalSearchHit>[]
         : queryMyMoneyApp(
             query: _searchQuery,
+            localizations: AppLocalizations.of(context),
             transactions: widget.transactions,
             accounts: widget.accounts,
             currency: widget.currency,
@@ -183,7 +185,8 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                             ),
                             const SizedBox(height: 8),
                             IconButton(
-                              tooltip: 'Expand sidebar',
+                              tooltip: AppLocalizations.of(context)
+                                  .sidebarExpandTooltip,
                               visualDensity: VisualDensity.compact,
                               onPressed: widget.onToggleCollapsed,
                               icon: const Icon(Icons.chevron_right_rounded),
@@ -235,7 +238,7 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                                 ),
                               ),
                               const SizedBox(width: 9),
-                              const Expanded(
+                              Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   mainAxisSize: MainAxisSize.min,
@@ -251,7 +254,8 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                                       ),
                                     ),
                                     Text(
-                                      'SMART WEALTH SUITE',
+                                      AppLocalizations.of(context)
+                                          .sidebarSmartWealthSuite,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
@@ -290,7 +294,8 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                   padding: EdgeInsets.symmetric(horizontal: isRail ? 14 : 14),
                   child: isRail
                       ? Tooltip(
-                          message: 'Search anywhere in MyMoney',
+                          message: AppLocalizations.of(context)
+                              .sidebarSearchTooltip,
                           child: InkWell(
                             onTap: widget.onOpenGlobalSearch,
                             borderRadius: BorderRadius.circular(14),
@@ -333,7 +338,8 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                               Icons.search_rounded,
                               size: 18,
                             ),
-                            hintText: 'Search app...',
+                            hintText: AppLocalizations.of(context)
+                                .sidebarSearchHint,
                             hintStyle: const TextStyle(fontSize: 12.5),
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 10,
@@ -357,7 +363,8 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                             ),
                             suffixIcon: _searchQuery.isNotEmpty
                                 ? IconButton(
-                                    tooltip: 'Clear search',
+                                    tooltip: AppLocalizations.of(context)
+                                        .sidebarClearSearchTooltip,
                                     onPressed: _clearSearch,
                                     icon: const Icon(Icons.close, size: 16),
                                   )
@@ -396,7 +403,8 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                             ),
                             const SizedBox(height: 8),
                             Tooltip(
-                              message: 'Tab Colours & Picker',
+                              message: AppLocalizations.of(context)
+                                  .sidebarTabColorsTooltip,
                               child: IconButton.outlined(
                                 onPressed: widget.onOpenThemeStudio,
                                 icon: const Icon(
@@ -419,7 +427,8 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                                 ),
                                 const SizedBox(width: 8),
                                 Tooltip(
-                                  message: 'Tab Colour Studio & Picker',
+                                  message: AppLocalizations.of(context)
+                                      .sidebarTabColorsStudioTooltip,
                                   child: InkWell(
                                     onTap: widget.onOpenThemeStudio,
                                     borderRadius: BorderRadius.circular(12),
@@ -449,7 +458,8 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'MyMoney • Tab Colours Ready',
+                              AppLocalizations.of(context)
+                                  .sidebarTabColorsReady,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -495,7 +505,8 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
             children: [
               if (widget.onAddTransaction != null)
                 Tooltip(
-                  message: 'Add Transaction',
+                  message: AppLocalizations.of(context)
+                      .sidebarAddTransactionTooltip,
                   child: IconButton(
                     visualDensity: VisualDensity.compact,
                     onPressed: widget.onAddTransaction,
@@ -504,7 +515,8 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                 ),
               if (widget.onTransfer != null)
                 Tooltip(
-                  message: 'Transfer Funds',
+                  message: AppLocalizations.of(context)
+                      .sidebarTransferFundsTooltip,
                   child: IconButton(
                     visualDensity: VisualDensity.compact,
                     onPressed: widget.onTransfer,
@@ -513,7 +525,8 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                 ),
               if (widget.onAddEmergency != null)
                 Tooltip(
-                  message: 'Record Emergency Spend',
+                  message: AppLocalizations.of(context)
+                      .sidebarRecordEmergencyTooltip,
                   child: IconButton(
                     visualDensity: VisualDensity.compact,
                     onPressed: widget.onAddEmergency,
@@ -525,7 +538,8 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                 ),
               if (widget.onImportStatement != null)
                 Tooltip(
-                  message: 'Import Statement (PDF / Excel / CSV)',
+                  message: AppLocalizations.of(context)
+                      .sidebarImportStatementTooltip,
                   child: IconButton(
                     visualDensity: VisualDensity.compact,
                     onPressed: widget.onImportStatement,
@@ -554,14 +568,14 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'No local matches',
+              Text(
+                AppLocalizations.of(context).sidebarNoLocalMatches,
                 style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
               TextButton(
                 onPressed: widget.onOpenGlobalSearch,
-                child: const Text('Full Search'),
+                child: Text(AppLocalizations.of(context).sidebarFullSearch),
               ),
             ],
           ),
@@ -580,7 +594,8 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
               children: [
                 Expanded(
                   child: Text(
-                    'RESULTS (${hits.length})',
+                    AppLocalizations.of(context)
+                        .sidebarResultsCount(hits.length),
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w700,
@@ -592,7 +607,7 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                 InkWell(
                   onTap: widget.onOpenGlobalSearch,
                   child: Text(
-                    'Expand',
+                    AppLocalizations.of(context).sidebarExpand,
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -650,7 +665,7 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
             child: Text(
-              'MENU',
+              AppLocalizations.of(context).sidebarMenu,
               style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w700,
@@ -805,7 +820,7 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
               child: Text(
-                'WORKSPACE TOOLS',
+                AppLocalizations.of(context).sidebarWorkspaceTools,
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,
@@ -820,7 +835,7 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
               _accordionExpanded) ...[
             _ShortcutRow(
               icon: Icons.account_balance_wallet_outlined,
-              label: 'Budget Planner',
+              label: AppLocalizations.of(context).sidebarBudgetPlanner,
               accent: palette.accent,
               onTap: () => widget.onSelectSearchHit(
                 const GlobalSearchHit(
@@ -835,7 +850,7 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
             ),
             _ShortcutRow(
               icon: Icons.receipt_long_outlined,
-              label: 'Refunds & Interest',
+              label: AppLocalizations.of(context).sidebarRefundsInterest,
               accent: palette.accent,
               onTap: () => widget.onSelectSearchHit(
                 const GlobalSearchHit(
@@ -850,7 +865,7 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
             ),
             _ShortcutRow(
               icon: Icons.notifications_active_outlined,
-              label: 'Autopay Reminders',
+              label: AppLocalizations.of(context).sidebarAutopayReminders,
               accent: palette.accent,
               onTap: () => widget.onSelectSearchHit(
                 const GlobalSearchHit(
@@ -865,7 +880,7 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
             ),
             _ShortcutRow(
               icon: Icons.show_chart_rounded,
-              label: 'Live Markets',
+              label: AppLocalizations.of(context).sidebarLiveMarkets,
               accent: palette.accent,
               onTap: () => widget.onSelectSearchHit(
                 const GlobalSearchHit(
@@ -881,7 +896,7 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
             if (widget.onOpenTrash != null)
               _ShortcutRow(
                 icon: Icons.delete_outline_rounded,
-                label: 'Trash & Recovery',
+                label: AppLocalizations.of(context).sidebarTrashRecovery,
                 accent: palette.accent,
                 onTap: widget.onOpenTrash!,
               ),
@@ -905,7 +920,7 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
           children: [
             Expanded(
               child: Text(
-                'WORKSPACE ACCORDION',
+                AppLocalizations.of(context).sidebarWorkspaceAccordion,
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,

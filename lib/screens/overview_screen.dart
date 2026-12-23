@@ -215,7 +215,8 @@ class OverviewScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          AppLocalizations.of(context).financialOverviewSubtitle,
+                          AppLocalizations.of(context)
+                              .financialOverviewSubtitle,
                           style: TextStyle(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -225,7 +226,8 @@ class OverviewScreen extends StatelessWidget {
                   ),
                   if (onOpenCustomizeLayout != null && wide)
                     Tooltip(
-                      message: 'Switch dashboard layout & colours',
+                      message: AppLocalizations.of(context)
+                          .themeSwitchDashboardLayoutTooltip,
                       child: ActionChip(
                         avatar: Icon(
                           layoutPreset.icon,
@@ -233,7 +235,9 @@ class OverviewScreen extends StatelessWidget {
                           color: palette.accent,
                         ),
                         label: Text(
-                          layoutPreset.label,
+                          layoutPreset.localizedLabel(
+                            AppLocalizations.of(context),
+                          ),
                           style: const TextStyle(fontSize: 12),
                         ),
                         onPressed: onOpenCustomizeLayout,

@@ -511,12 +511,17 @@ class WidgetSyncService {
     }
 
     try {
-      _widgetClickSub = HomeWidget.widgetClicked.listen((uri) {
-        final link = WidgetDeepLink.parse(uri);
-        if (link != null) {
-          onDeepLink(link);
-        }
-      });
+      _widgetClickSub = HomeWidget.widgetClicked.listen(
+        (uri) {
+          final link = WidgetDeepLink.parse(uri);
+          if (link != null) {
+            onDeepLink(link);
+          }
+        },
+        onError: (Object error) {
+          debugPrint('WidgetSyncService widgetClicked stream skipped: $error');
+        },
+      );
     } catch (error) {
       debugPrint('WidgetSyncService widgetClicked listener skipped: $error');
     }

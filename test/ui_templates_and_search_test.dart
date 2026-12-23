@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -58,6 +59,8 @@ void main() {
 
           await tester.pumpWidget(
             MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
               home: Scaffold(
                 body: ThemeSettingsSheet(
                   controller: controller,
@@ -132,6 +135,8 @@ void main() {
           Color? picked;
           await tester.pumpWidget(
             MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
               home: Builder(
                 builder: (context) => Scaffold(
                   body: ElevatedButton(
@@ -201,6 +206,8 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: StatefulBuilder(
               builder: (context, setLocalState) => Scaffold(
                 body: Row(
@@ -324,6 +331,8 @@ void main() {
 
           await tester.pumpWidget(
             MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
               home: Scaffold(
                 body: TransactionsScreen(
                   allTransactions: txs,
@@ -378,7 +387,11 @@ void main() {
           addTearDown(() => tester.binding.setSurfaceSize(null));
 
           await tester.pumpWidget(
-            const MaterialApp(home: Scaffold(body: InvestmentScreen())),
+            MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(body: InvestmentScreen()),
+            ),
           );
           for (var i = 0; i < 20; i++) {
             await tester.runAsync(
@@ -399,7 +412,11 @@ void main() {
 
           // Market Watch dedicated search bar
           await tester.pumpWidget(
-            const MaterialApp(home: Scaffold(body: InvestmentMarketWatch())),
+            MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(body: InvestmentMarketWatch()),
+            ),
           );
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 100)),
@@ -425,6 +442,8 @@ void main() {
             await tester.binding.setSurfaceSize(size);
             await tester.pumpWidget(
               MaterialApp(
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
                 home: Scaffold(
                   body: OverviewScreen(
                     palette: ThemeController.builtInPresets['Navy']!,

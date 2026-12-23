@@ -103,6 +103,8 @@ void main() {
   ) async {
     await tester.pumpWidget(
       const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: HouseholdScreen(accentColor: Color(0xFF064635)),
       ),
     );

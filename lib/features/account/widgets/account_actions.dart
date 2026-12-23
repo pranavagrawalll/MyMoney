@@ -3,6 +3,7 @@ import 'package:mymoney/features/auth/services/auth_service.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/auth/services/otp_delivery_service.dart';
 import 'package:mymoney/features/auth/widgets/welcome_auth_screen.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 
 /// Opens the required 2-option modal for adding another account:
@@ -13,6 +14,7 @@ Future<bool> showAddAnotherAccountChooser({
   required AuthService authService,
   OtpDeliveryGateway? otpGateway,
 }) async {
+  final l10n = AppLocalizations.of(context);
   final choice = await showModalBottomSheet<AuthInitialMode>(
     context: context,
     shape: const RoundedRectangleBorder(
@@ -21,84 +23,83 @@ Future<bool> showAddAnotherAccountChooser({
     builder: (sheetCtx) {
       final theme = Theme.of(sheetCtx);
       return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Add another account',
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Switch between your personal money profiles without losing your current session or data.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                key: const ValueKey('add_existing_account_option'),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: theme.colorScheme.outline.withValues(alpha: 0.35),
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.accountAddTitle,
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color: theme.colorScheme.onSurface,
                   ),
                 ),
-                leading: CircleAvatar(
-                  backgroundColor: const Color(0xFF064E3B)
-                      .withValues(alpha: 0.14),
-                  child: const Icon(
-                    Icons.login_rounded,
-                    color: Color(0xFF047857),
+                const SizedBox(height: 6),
+                Text(
+                  l10n.accountAddDescription,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                title: const Text(
-                  'Add existing account',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: const Text(
-                  'Sign in to another profile and keep this session active',
-                ),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.of(sheetCtx).pop(AuthInitialMode.login),
-              ),
-              const SizedBox(height: 10),
-              ListTile(
-                key: const ValueKey('create_new_account_option'),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: theme.colorScheme.outline.withValues(alpha: 0.35),
+                const SizedBox(height: 16),
+                ListTile(
+                  key: const ValueKey('add_existing_account_option'),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: theme.colorScheme.outline.withValues(alpha: 0.35),
+                    ),
                   ),
-                ),
-                leading: CircleAvatar(
-                  backgroundColor: const Color(0xFFD4AF37)
-                      .withValues(alpha: 0.18),
-                  child: const Icon(
-                    Icons.person_add_alt_1_rounded,
-                    color: Color(0xFFA87F24),
+                  leading: CircleAvatar(
+                    backgroundColor: const Color(0xFF064E3B)
+                        .withValues(alpha: 0.14),
+                    child: const Icon(
+                      Icons.login_rounded,
+                      color: Color(0xFF047857),
+                    ),
                   ),
+                  title: Text(
+                    l10n.accountAddExistingTitle,
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(l10n.accountAddExistingDescription),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () =>
+                      Navigator.of(sheetCtx).pop(AuthInitialMode.login),
                 ),
-                title: const Text(
-                  'Create a new account',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                const SizedBox(height: 10),
+                ListTile(
+                  key: const ValueKey('create_new_account_option'),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: theme.colorScheme.outline.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  leading: CircleAvatar(
+                    backgroundColor: const Color(0xFFD4AF37)
+                        .withValues(alpha: 0.18),
+                    child: const Icon(
+                      Icons.person_add_alt_1_rounded,
+                      color: Color(0xFFA87F24),
+                    ),
+                  ),
+                  title: Text(
+                    l10n.accountCreateNewTitle,
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(l10n.accountCreateNewDescription),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () =>
+                      Navigator.of(sheetCtx).pop(AuthInitialMode.register),
                 ),
-                subtitle: const Text(
-                  'Set up a fresh profile with private data and email verification',
-                ),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () =>
-                    Navigator.of(sheetCtx).pop(AuthInitialMode.register),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );
@@ -128,6 +129,7 @@ Future<bool> confirmAndLogOut({
 }) async {
   final current = authService.currentAccount;
   if (current == null) return false;
+  final l10n = AppLocalizations.of(context);
   final otherSignedIn = authService.signedInAccounts
       .where((a) => a.id != current.id)
       .toList();
@@ -136,21 +138,17 @@ Future<bool> confirmAndLogOut({
     context: context,
     builder: (dialogCtx) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      title: Text('Log out of @${current.username}?'),
-      content: const Text(
-        'Your financial records, investments, balances, and custom theme will '
-        'stay safely saved in your personal account folder. You can sign back in '
-        'anytime to resume right where you left off.',
-      ),
+      title: Text(l10n.accountLogoutQuestion(current.username)),
+      content: Text(l10n.accountLogoutDescription),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialogCtx).pop('cancel'),
-          child: const Text('Cancel'),
+          child: Text(l10n.cancel),
         ),
         if (otherSignedIn.isNotEmpty)
           OutlinedButton(
             onPressed: () => Navigator.of(dialogCtx).pop('switch'),
-            child: Text('Switch to @${otherSignedIn.first.username}'),
+            child: Text(l10n.accountSwitchTo(otherSignedIn.first.username)),
           ),
         FilledButton(
           key: const ValueKey('confirm_logout_btn'),
@@ -159,7 +157,7 @@ Future<bool> confirmAndLogOut({
             foregroundColor: Colors.white,
           ),
           onPressed: () => Navigator.of(dialogCtx).pop('welcome'),
-          child: const Text('Log out'),
+          child: Text(l10n.logOutLabel),
         ),
       ],
     ),
@@ -191,6 +189,7 @@ Future<bool> showSwitchAccountPasswordDialog({
   required String targetAccountId,
   required String targetUsername,
 }) async {
+  final l10n = AppLocalizations.of(context);
   final pwCtrl = TextEditingController();
   var hidePw = true;
   String? errorMsg;
@@ -201,15 +200,12 @@ Future<bool> showSwitchAccountPasswordDialog({
     builder: (dialogCtx) => StatefulBuilder(
       builder: (context, setModalState) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Text('Unlock @$targetUsername'),
+        title: Text(l10n.accountUnlockTitle(targetUsername)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Enter the password for this account to switch safely.',
-              style: TextStyle(fontSize: 13),
-            ),
+            Text(l10n.accountUnlockDescription, style: TextStyle(fontSize: 13)),
             const SizedBox(height: 12),
             TextField(
               key: const ValueKey('switch_account_password_field'),
@@ -217,11 +213,13 @@ Future<bool> showSwitchAccountPasswordDialog({
               obscureText: hidePw,
               autofocus: true,
               decoration: InputDecoration(
-                labelText: 'Password',
+                labelText: l10n.accountPasswordLabel,
                 errorText: errorMsg,
                 border: const OutlineInputBorder(),
                 suffixIcon: IconButton(
-                  tooltip: hidePw ? 'Show password' : 'Hide password',
+                  tooltip: hidePw
+                      ? l10n.accountShowPassword
+                      : l10n.accountHidePassword,
                   onPressed: () => setModalState(() => hidePw = !hidePw),
                   icon: Icon(
                     hidePw
@@ -236,7 +234,7 @@ Future<bool> showSwitchAccountPasswordDialog({
         actions: [
           TextButton(
             onPressed: busy ? null : () => Navigator.of(dialogCtx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             key: const ValueKey('switch_account_unlock_btn'),
@@ -269,11 +267,13 @@ Future<bool> showSwitchAccountPasswordDialog({
                       if (!dialogCtx.mounted) return;
                       setModalState(() {
                         busy = false;
-                        errorMsg = 'Could not switch accounts: $e';
+                        errorMsg = l10n.accountSwitchFailed(e.toString());
                       });
                     }
                   },
-            child: Text(busy ? 'Unlocking...' : 'Unlock Account'),
+            child: Text(
+              busy ? l10n.accountUnlocking : l10n.accountUnlockButton,
+            ),
           ),
         ],
       ),
@@ -357,74 +357,79 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-    title: Row(
-      children: [
-        const Icon(Icons.delete_forever_rounded, color: Color(0xFFB91C1C)),
-        const SizedBox(width: 8),
-        Expanded(child: Text('Delete @${widget.account.username}?')),
-      ],
-    ),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      title: Row(
         children: [
-          const Text(
-            'This permanently deletes ONLY this user profile, saved preferences, '
-            'and dedicated account vault folder. Other accounts on this device '
-            'will not be affected. This cannot be undone.',
-            style: TextStyle(fontSize: 13),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            key: const ValueKey('delete_account_confirm_field'),
-            controller: _confirm,
-            decoration: InputDecoration(
-              labelText: 'Type DELETE or ${widget.account.username}',
-              border: const OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            key: const ValueKey('delete_account_password_field'),
-            controller: _password,
-            obscureText: _hidePassword,
-            decoration: InputDecoration(
-              labelText: 'Re-enter your Password',
-              errorText: _error,
-              border: const OutlineInputBorder(),
-              suffixIcon: IconButton(
-                tooltip: _hidePassword ? 'Show password' : 'Hide password',
-                onPressed: () => setState(() => _hidePassword = !_hidePassword),
-                icon: Icon(
-                  _hidePassword
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                ),
-              ),
-            ),
+          const Icon(Icons.delete_forever_rounded, color: Color(0xFFB91C1C)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(l10n.accountDeleteQuestion(widget.account.username)),
           ),
         ],
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        key: const ValueKey('confirm_delete_account_btn'),
-        style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFFB91C1C),
-          foregroundColor: Colors.white,
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.accountDeleteDescription, style: TextStyle(fontSize: 13)),
+            const SizedBox(height: 14),
+            TextField(
+              key: const ValueKey('delete_account_confirm_field'),
+              controller: _confirm,
+              decoration: InputDecoration(
+                labelText: l10n.accountDeleteConfirmationHint(
+                  widget.account.username,
+                ),
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const ValueKey('delete_account_password_field'),
+              controller: _password,
+              obscureText: _hidePassword,
+              decoration: InputDecoration(
+                labelText: l10n.accountReenterPassword,
+                errorText: _error,
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  tooltip: _hidePassword
+                      ? l10n.accountShowPassword
+                      : l10n.accountHidePassword,
+                  onPressed: () =>
+                      setState(() => _hidePassword = !_hidePassword),
+                  icon: Icon(
+                    _hidePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
-        onPressed: _submit,
-        child: const Text('Delete Permanently'),
       ),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          key: const ValueKey('confirm_delete_account_btn'),
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFFB91C1C),
+            foregroundColor: Colors.white,
+          ),
+          onPressed: _submit,
+          child: Text(l10n.accountDeletePermanently),
+        ),
+      ],
+    );
+  }
 }
 
 class _DeleteAccountRequest {

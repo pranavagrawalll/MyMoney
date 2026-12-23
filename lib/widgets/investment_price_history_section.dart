@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
 import 'package:mymoney/services/market_graph_preferences.dart';
 import 'package:mymoney/services/market_usage_telemetry.dart';
@@ -449,6 +450,7 @@ class _InvestmentPriceHistorySectionState
   }
 
   Future<void> _load({bool force = false}) async {
+    final localizations = AppLocalizations.of(context);
     final generation = ++_loadGeneration;
     final selectedAsset = _asset;
     final selectedPurity = selectedAsset == 'Silver' ? '999' : _purity;
@@ -479,7 +481,8 @@ class _InvestmentPriceHistorySectionState
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _loading = false;
-        _fetchError = 'Could not read saved chart data: $error';
+        _fetchError = AppLocalizations.of(context)
+            .chartCacheReadError(error.toString());
       });
     }
 
@@ -514,7 +517,7 @@ class _InvestmentPriceHistorySectionState
       try {
         await _service.loadCopperSeries(forceRefresh: force);
       } catch (error) {
-        fetchErrors.add('Copper LME: $error');
+        fetchErrors.add(localizations.marketCopperFetchError(error.toString()));
       }
     }
 
@@ -583,7 +586,11 @@ class _InvestmentPriceHistorySectionState
         await _load(force: true);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('$ticker is already in your list.')),
+            SnackBar(
+              content: Text(
+                AppLocalizations.of(context).marketTickerAlreadyTracked(ticker),
+              ),
+            ),
           );
         }
         return;
@@ -618,7 +625,12 @@ class _InvestmentPriceHistorySectionState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Could not add ${isEtf ? 'ETF' : 'stock'}: $error'),
+          content: Text(
+            AppLocalizations.of(context).marketAddInstrumentError(
+              isEtf ? 'ETF' : 'stock',
+              error.toString(),
+            ),
+          ),
         ),
       );
     }
@@ -713,7 +725,7 @@ class _InvestmentPriceHistorySectionState
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) => AlertDialog(
-          title: const Text('Customize Market Chart'),
+          title: Text(AppLocalizations.of(context).customizeMarketChart),
           content: SizedBox(
             width: 420,
             child: SingleChildScrollView(
@@ -731,7 +743,12 @@ class _InvestmentPriceHistorySectionState
                     children: [
                       for (final lim in [0, 120, 60, 30])
                         ChoiceChip(
-                          label: Text(lim == 0 ? 'All in range' : 'Last $lim'),
+                          label: Text(
+                            lim == 0
+                                ? AppLocalizations.of(context).marketAllInRange
+                                : AppLocalizations.of(context)
+                                      .marketLastBars(lim),
+                          ),
                           selected: zoomLimit == lim,
                           onSelected: (_) =>
                               setModalState(() => zoomLimit = lim),
@@ -742,42 +759,48 @@ class _InvestmentPriceHistorySectionState
                   SwitchListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Show Volume histogram bars'),
+                    title: Text(AppLocalizations.of(context).showVolumeBars),
                     value: showVol,
                     onChanged: (v) => setModalState(() => showVol = v),
                   ),
                   SwitchListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Show Gridlines & Vertical time guides'),
+                    title: Text(
+                      AppLocalizations.of(context).showGridlinesGuides,
+                    ),
                     value: showGrid,
                     onChanged: (v) => setModalState(() => showGrid = v),
                   ),
                   SwitchListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Hollow bullish candles'),
+                    title: Text(
+                      AppLocalizations.of(context).hollowBullishCandles,
+                    ),
                     value: hollow,
                     onChanged: (v) => setModalState(() => hollow = v),
                   ),
                   SwitchListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Floating OHLCV crosshair HUD'),
+                    title: Text(AppLocalizations.of(context).floatingOhlcvHud),
                     value: tooltip,
                     onChanged: (v) => setModalState(() => tooltip = v),
                   ),
                   SwitchListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Dashed average price baseline (Line)'),
+                    title: Text(AppLocalizations.of(context).dashedAvgBaseline),
                     value: avgLine,
                     onChanged: (v) => setModalState(() => avgLine = v),
                   ),
                   SwitchListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Gradient area shading (Line)'),
+                    title: Text(
+                      AppLocalizations.of(context).gradientAreaShading,
+                    ),
                     value: areaFill,
                     onChanged: (v) => setModalState(() => areaFill = v),
                   ),
@@ -788,7 +811,7 @@ class _InvestmentPriceHistorySectionState
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel'),
+              child: Text(AppLocalizations.of(context).cancel),
             ),
             FilledButton(
               onPressed: () {
@@ -809,7 +832,7 @@ class _InvestmentPriceHistorySectionState
                 });
                 Navigator.of(ctx).pop();
               },
-              child: const Text('Apply'),
+              child: Text(AppLocalizations.of(context).applyLabel),
             ),
           ],
         ),
@@ -825,7 +848,7 @@ class _InvestmentPriceHistorySectionState
         return StatefulBuilder(
           builder: (context, setModalState) {
             return AlertDialog(
-              title: const Text('Trading Indicators'),
+              title: Text(AppLocalizations.of(context).tradingIndicatorsTitle),
               content: SizedBox(
                 width: 420,
                 child: SingleChildScrollView(
@@ -834,7 +857,7 @@ class _InvestmentPriceHistorySectionState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Price Overlays',
+                        AppLocalizations.of(context).priceOverlaysLabel,
                         style: Theme.of(context).textTheme.labelLarge
                             ?.copyWith(fontWeight: FontWeight.w700),
                       ),
@@ -856,7 +879,10 @@ class _InvestmentPriceHistorySectionState
                           ),
                           title: Text(ind.shortLabel),
                           subtitle: Text(
-                            ind.description,
+                            _indicatorDescription(
+                              ind,
+                              AppLocalizations.of(context),
+                            ),
                             style: const TextStyle(fontSize: 11),
                           ),
                           onChanged: (checked) {
@@ -878,7 +904,7 @@ class _InvestmentPriceHistorySectionState
                         ),
                       const Divider(height: 16),
                       Text(
-                        'Momentum Oscillators',
+                        AppLocalizations.of(context).momentumOscillatorsLabel,
                         style: Theme.of(context).textTheme.labelLarge
                             ?.copyWith(fontWeight: FontWeight.w700),
                       ),
@@ -900,7 +926,10 @@ class _InvestmentPriceHistorySectionState
                           ),
                           title: Text(ind.shortLabel),
                           subtitle: Text(
-                            ind.description,
+                            _indicatorDescription(
+                              ind,
+                              AppLocalizations.of(context),
+                            ),
                             style: const TextStyle(fontSize: 11),
                           ),
                           onChanged: (checked) {
@@ -930,11 +959,11 @@ class _InvestmentPriceHistorySectionState
                     setModalState(initial.clear);
                     setState(_enabledIndicators.clear);
                   },
-                  child: const Text('Clear all'),
+                  child: Text(AppLocalizations.of(context).clearAllLabel),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Done'),
+                  child: Text(AppLocalizations.of(context).done),
                 ),
               ],
             );
@@ -1073,55 +1102,106 @@ class _InvestmentPriceHistorySectionState
     return result;
   }
 
-  String _friendlyFetchError(String error) {
+  String _friendlyFetchError(String error, AppLocalizations l10n) {
     if (error.contains('HTTP 500')) {
-      return 'Data provider returned HTTP 500. Showing saved data; try refresh later.';
+      return l10n.marketProviderServerError;
     }
     if (error.contains('HTTP 503')) {
-      return 'Data provider temporarily unavailable. Showing saved data; try again later.';
+      return l10n.marketProviderUnavailable;
     }
-    return 'Could not refresh the provider. Showing saved data where available. $error';
+    return l10n.marketProviderRefreshError(error);
   }
 
   String _date(DateTime date, {bool includeTime = false}) {
-    final d =
-        '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+    final localizations = MaterialLocalizations.of(context);
+    final d = localizations.formatMediumDate(date);
     if (!includeTime) return d;
-    final hh = date.hour.toString().padLeft(2, '0');
-    final mm = date.minute.toString().padLeft(2, '0');
-    return '$d $hh:$mm';
+    return AppLocalizations.of(context).marketDateAtTime(
+      d,
+      localizations.formatTimeOfDay(TimeOfDay.fromDateTime(date)),
+    );
   }
 
-  String _subtitleForAsset() {
+  String _subtitleForAsset(AppLocalizations l10n) {
     return switch (_asset) {
-      'Stocks' =>
-        'Groww Live Stocks (NSE/BSE) • ${_selectedStockSymbol ?? 'Select a stock'}',
-      'ETFs' => 'Groww Live ETFs • $_selectedEtfSymbol • ₹/unit',
-      'Copper' =>
-        '${_copperSourceLabel(_allPoints)} + Frankfurter USD/INR • ₹/kg',
-      _ => 'TrackLivePrice + Dharun IBJA daily benchmark • ₹/gram',
+      'Stocks' => l10n.marketStocksSubtitle(
+        _selectedStockSymbol ?? l10n.selectStockLabel,
+      ),
+      'ETFs' => l10n.marketEtfsSubtitle(_selectedEtfSymbol),
+      'Copper' => l10n.marketCopperSubtitle(_copperSourceLabel(_allPoints)),
+      _ => l10n.marketDefaultSubtitle,
     };
   }
 
   String _copperSourceLabel(List<HistoricalPricePoint> points) {
-    if (points.isEmpty) return 'Copper benchmark source unavailable';
+    if (points.isEmpty) {
+      return AppLocalizations.of(context).marketNoCopperSource;
+    }
     final source = points.last.source.toLowerCase();
-    if (source.contains('yahoo')) return 'Yahoo Finance HG=F copper futures';
-    if (source.contains('westmetall')) return 'Westmetall LME Copper cash';
+    if (source.contains('yahoo')) {
+      return AppLocalizations.of(context).marketYahooCopperSource;
+    }
+    if (source.contains('westmetall')) {
+      return AppLocalizations.of(context).marketWestmetallCopperSource;
+    }
     return points.last.source;
   }
 
-  String _selectedPointSummary(HistoricalPricePoint p) {
+  String _indicatorDescription(
+    TechnicalIndicator indicator,
+    AppLocalizations l10n,
+  ) => switch (indicator) {
+    TechnicalIndicator.sma20 => l10n.indicatorSmaDescription,
+    TechnicalIndicator.ema9 => l10n.indicatorEmaFastDescription,
+    TechnicalIndicator.ema20 => l10n.indicatorEmaMediumDescription,
+    TechnicalIndicator.bollinger => l10n.indicatorBollingerDescription,
+    TechnicalIndicator.vwap => l10n.indicatorVwapDescription,
+    TechnicalIndicator.rsi14 => l10n.indicatorRsiDescription,
+    TechnicalIndicator.macd => l10n.indicatorMacdDescription,
+  };
+
+  Map<String, String> _localizedComparisonNames(AppLocalizations l10n) => {
+    'Gold 24K': l10n.marketGoldPurityLabel('24K'),
+    'Gold 22K': l10n.marketGoldPurityLabel('22K'),
+    'Gold 18K': l10n.marketGoldPurityLabel('18K'),
+    'Silver': l10n.marketAssetSilver,
+    'Copper LME': l10n.marketCopperLmeLabel,
+    for (final ticker in _customStocks)
+      'Stock $ticker': l10n.marketStockSymbolLabel(ticker),
+  };
+
+  String _selectedPointSummary(
+    HistoricalPricePoint p,
+    AppLocalizations localizations,
+  ) {
     final when = _date(p.date, includeTime: p.isIntraday);
     if (p.hasOhlc) {
-      final vol = p.volume == null ? '' : '  Vol ${_compactVol(p.volume!)}';
-      return '$when  •  O ₹${p.open!.toStringAsFixed(2)}  '
-          'H ₹${p.high!.toStringAsFixed(2)}  '
-          'L ₹${p.low!.toStringAsFixed(2)}  '
-          'C ₹${p.price.toStringAsFixed(2)}$vol';
+      final volume = p.volume == null
+          ? ''
+          : localizations.marketVolume(_compactVol(p.volume!));
+      return localizations.marketSelectedOhlcSummary(
+        when,
+        p.open!.toStringAsFixed(2),
+        p.high!.toStringAsFixed(2),
+        p.low!.toStringAsFixed(2),
+        p.price.toStringAsFixed(2),
+        volume,
+      );
     }
-    return '$when  •  ₹${p.price.toStringAsFixed(2)} / $_unitLabel';
+    return localizations.marketSelectedPriceSummary(
+      when,
+      p.price.toStringAsFixed(2),
+      _localizedUnit(localizations),
+    );
   }
+
+  String _localizedUnit(AppLocalizations localizations) =>
+      switch (_unitLabel.toLowerCase()) {
+        'gram' || 'g' => localizations.marketUnitGram,
+        'kg' || 'kilogram' => localizations.marketUnitKilogram,
+        'share' => localizations.marketUnitShare,
+        _ => localizations.marketUnit,
+      };
 
   String _compactVol(double v) {
     if (v >= 10000000) return '${(v / 10000000).toStringAsFixed(2)}Cr';
@@ -1133,6 +1213,7 @@ class _InvestmentPriceHistorySectionState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context);
     final fullPoints = _points;
     final fullPrices = fullPoints.map((point) => point.price).toList();
     final low = fullPoints.isEmpty
@@ -1248,7 +1329,7 @@ class _InvestmentPriceHistorySectionState
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  'Market Charts & Live Candles',
+                  localizations.marketChartsLiveCandlesTitle,
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -1259,7 +1340,8 @@ class _InvestmentPriceHistorySectionState
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     PopupMenuButton<String>(
-                      tooltip: 'Choose visible graphs and series',
+                      tooltip: AppLocalizations.of(context)
+                          .chooseVisibleGraphsTooltip,
                       onSelected: (key) => _toggleGraphItem(key),
                       itemBuilder: (context) => MarketGraphPreferences
                           .labels
@@ -1286,7 +1368,10 @@ class _InvestmentPriceHistorySectionState
                           )
                           .toList(),
                       child: Container(
-                        constraints: const BoxConstraints(minHeight: 40),
+                        constraints: const BoxConstraints(
+                          minHeight: 40,
+                          maxWidth: 230,
+                        ),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 8,
@@ -1300,9 +1385,13 @@ class _InvestmentPriceHistorySectionState
                           children: [
                             const Icon(Icons.visibility_outlined, size: 17),
                             const SizedBox(width: 6),
-                            Text(
-                              'Visible Graphs & Series',
-                              style: theme.textTheme.labelLarge,
+                            Flexible(
+                              child: Text(
+                                localizations.marketVisibleGraphSeries,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelLarge,
+                              ),
                             ),
                             const SizedBox(width: 4),
                             const Icon(Icons.arrow_drop_down_rounded),
@@ -1322,8 +1411,10 @@ class _InvestmentPriceHistorySectionState
                       icon: const Icon(Icons.tune_rounded, size: 17),
                       label: Text(
                         _visibleCandleLimit == 0
-                            ? 'Customize'
-                            : 'Last $_visibleCandleLimit',
+                            ? localizations.marketCustomize
+                            : localizations.marketLastCandles(
+                                _visibleCandleLimit,
+                              ),
                       ),
                     ),
                     OutlinedButton.icon(
@@ -1338,8 +1429,10 @@ class _InvestmentPriceHistorySectionState
                       icon: const Icon(Icons.insights_rounded, size: 18),
                       label: Text(
                         _enabledIndicators.isEmpty
-                            ? 'Indicators'
-                            : 'Indicators (${_enabledIndicators.length})',
+                            ? localizations.marketIndicators
+                            : localizations.marketIndicatorsCount(
+                                _enabledIndicators.length,
+                              ),
                       ),
                     ),
                     IconButton(
@@ -1347,7 +1440,8 @@ class _InvestmentPriceHistorySectionState
                         minWidth: 40,
                         minHeight: 40,
                       ),
-                      tooltip: 'Refresh chart data',
+                      tooltip: AppLocalizations.of(context)
+                          .refreshChartDataTooltip,
                       onPressed: (_loading || _refreshing)
                           ? null
                           : () => _load(force: true),
@@ -1364,7 +1458,7 @@ class _InvestmentPriceHistorySectionState
               ],
             ),
             Text(
-              _subtitleForAsset(),
+              _subtitleForAsset(localizations),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -1380,39 +1474,39 @@ class _InvestmentPriceHistorySectionState
                   child: DropdownButton<String>(
                     value: _asset,
                     isExpanded: true,
-                    items: const [
+                    items: [
                       DropdownMenuItem(
                         value: 'Gold',
                         child: Text(
-                          'Gold (IBJA)',
+                          localizations.marketAssetGold,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       DropdownMenuItem(
                         value: 'Silver',
                         child: Text(
-                          'Silver (IBJA)',
+                          localizations.marketAssetSilver,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       DropdownMenuItem(
                         value: 'Copper',
                         child: Text(
-                          'Physical Copper (LME)',
+                          localizations.marketAssetCopper,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       DropdownMenuItem(
                         value: 'ETFs',
                         child: Text(
-                          'ETFs (Groww Live)',
+                          localizations.marketAssetEtfs,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       DropdownMenuItem(
                         value: 'Stocks',
                         child: Text(
-                          'Custom Stocks (Groww Live)',
+                          localizations.marketAssetStocks,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -1453,7 +1547,7 @@ class _InvestmentPriceHistorySectionState
                   OutlinedButton.icon(
                     onPressed: () => _addInstrument(isEtf: true),
                     icon: const Icon(Icons.add),
-                    label: const Text('Add ETF'),
+                    label: Text(AppLocalizations.of(context).addEtfLabel),
                   ),
                 ],
                 if (_asset == 'Stocks') ...[
@@ -1464,7 +1558,7 @@ class _InvestmentPriceHistorySectionState
                             .contains(_selectedStockSymbol)
                         ? _selectedStockSymbol
                         : null,
-                    hint: const Text('Select stock'),
+                    hint: Text(AppLocalizations.of(context).selectStockLabel),
                     items: _customStocks
                         .where((s) => s != _pendingDeletedStock)
                         .map(
@@ -1489,11 +1583,12 @@ class _InvestmentPriceHistorySectionState
                   OutlinedButton.icon(
                     onPressed: () => _addInstrument(isEtf: false),
                     icon: const Icon(Icons.add),
-                    label: const Text('Add stock'),
+                    label: Text(AppLocalizations.of(context).addStockLabel),
                   ),
                   if (_selectedStockSymbol != null)
                     IconButton(
-                      tooltip: 'Remove selected stock',
+                      tooltip: AppLocalizations.of(context)
+                          .removeSelectedStockTooltip,
                       onPressed: _removeSelectedStock,
                       icon: const Icon(Icons.delete_outline),
                     ),
@@ -1514,13 +1609,31 @@ class _InvestmentPriceHistorySectionState
                   ),
                 DropdownButton<String>(
                   value: _range,
-                  items: const [
-                    DropdownMenuItem(value: '1D', child: Text('1 day')),
-                    DropdownMenuItem(value: '30D', child: Text('30 days')),
-                    DropdownMenuItem(value: '90D', child: Text('90 days')),
-                    DropdownMenuItem(value: '6M', child: Text('6 months')),
-                    DropdownMenuItem(value: '1Y', child: Text('1 year')),
-                    DropdownMenuItem(value: 'All', child: Text('All history')),
+                  items: [
+                    DropdownMenuItem(
+                      value: '1D',
+                      child: Text(AppLocalizations.of(context).range1Day),
+                    ),
+                    DropdownMenuItem(
+                      value: '30D',
+                      child: Text(AppLocalizations.of(context).range30Days),
+                    ),
+                    DropdownMenuItem(
+                      value: '90D',
+                      child: Text(AppLocalizations.of(context).range90Days),
+                    ),
+                    DropdownMenuItem(
+                      value: '6M',
+                      child: Text(AppLocalizations.of(context).range6Months),
+                    ),
+                    DropdownMenuItem(
+                      value: '1Y',
+                      child: Text(AppLocalizations.of(context).range1Year),
+                    ),
+                    DropdownMenuItem(
+                      value: 'All',
+                      child: Text(AppLocalizations.of(context).rangeAllHistory),
+                    ),
                   ],
                   onChanged: (value) {
                     if (value == null) return;
@@ -1536,7 +1649,7 @@ class _InvestmentPriceHistorySectionState
                 ),
                 if (_range == '1D' && _isGrowwAsset)
                   SegmentedButton<int>(
-                    segments: const [
+                    segments: [
                       ButtonSegment(value: 1, label: Text('1m')),
                       ButtonSegment(value: 5, label: Text('5m')),
                     ],
@@ -1548,16 +1661,16 @@ class _InvestmentPriceHistorySectionState
                     },
                   ),
                 SegmentedButton<String>(
-                  segments: const [
+                  segments: [
                     ButtonSegment(
                       value: 'Candles',
                       icon: Icon(Icons.candlestick_chart_outlined, size: 17),
-                      label: Text('Candles'),
+                      label: Text(AppLocalizations.of(context).candlesLabel),
                     ),
                     ButtonSegment(
                       value: 'Line',
                       icon: Icon(Icons.show_chart_rounded, size: 17),
-                      label: Text('Line'),
+                      label: Text(AppLocalizations.of(context).lineLabel),
                     ),
                   ],
                   selected: {_chartType},
@@ -1572,12 +1685,12 @@ class _InvestmentPriceHistorySectionState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Your custom stock watchlist is empty.'),
+                    Text(AppLocalizations.of(context).customWatchlistEmpty),
                     const SizedBox(height: 8),
                     FilledButton.icon(
                       onPressed: () => _addInstrument(isEtf: false),
                       icon: const Icon(Icons.add),
-                      label: const Text('Add your first stock'),
+                      label: Text(AppLocalizations.of(context).addFirstStock),
                     ),
                   ],
                 ),
@@ -1592,10 +1705,20 @@ class _InvestmentPriceHistorySectionState
                 padding: const EdgeInsets.symmetric(vertical: 22),
                 child: Text(
                   _refreshing
-                      ? 'Loading historical prices from the free data sources…'
+                      ? localizations.marketLoadingHistorical
                       : (_fetchError == null
-                            ? 'No saved ${_asset.toLowerCase()} history is available for this range yet.'
-                            : 'Feed unavailable and no saved records were found. $_fetchError'),
+                            ? localizations.marketNoSavedHistory(
+                                switch (_asset) {
+                                  'Gold' => localizations.marketAssetGold,
+                                  'Silver' => localizations.marketAssetSilver,
+                                  'Copper' => localizations.marketAssetCopper,
+                                  'ETFs' => localizations.marketAssetEtfs,
+                                  _ => localizations.marketAssetStocks,
+                                },
+                              )
+                            : localizations.marketFeedUnavailable(
+                                _fetchError!,
+                              )),
                   style: theme.textTheme.bodyMedium,
                 ),
               )
@@ -1604,7 +1727,10 @@ class _InvestmentPriceHistorySectionState
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
-                    _friendlyFetchError(_fetchError!),
+                    _friendlyFetchError(
+                      _fetchError!,
+                      AppLocalizations.of(context),
+                    ),
                     style: TextStyle(color: theme.colorScheme.error),
                   ),
                 ),
@@ -1665,7 +1791,7 @@ class _InvestmentPriceHistorySectionState
                           ),
                           const SizedBox(width: 5),
                           Text(
-                            'LIVE • ${_liveClock.hour.toString().padLeft(2, '0')}:${_liveClock.minute.toString().padLeft(2, '0')}:${_liveClock.second.toString().padLeft(2, '0')}',
+                            '${localizations.marketLiveBadge} • ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay(hour: _liveClock.hour, minute: _liveClock.minute))}:${_liveClock.second.toString().padLeft(2, '0')}',
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -1683,7 +1809,7 @@ class _InvestmentPriceHistorySectionState
                 Padding(
                   padding: const EdgeInsets.only(top: 6, right: 48),
                   child: Text(
-                    _selectedPointSummary(selected),
+                    _selectedPointSummary(selected, localizations),
                     softWrap: true,
                     style: theme.textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.w700,
@@ -1779,7 +1905,7 @@ class _InvestmentPriceHistorySectionState
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
-                        'Daily benchmark feed publishes a daily settlement rate (no intraday O/H/L).',
+                        localizations.marketDailyBenchmarkHint,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -1792,8 +1918,8 @@ class _InvestmentPriceHistorySectionState
                           ),
                           label: Text(
                             _asset == 'Gold'
-                                ? 'Open 1D Live Candles (GOLDBEES.NS)'
-                                : 'Open 1D Live Candles (SILVERBEES.NS)',
+                                ? localizations.marketOpenGoldLiveCandles
+                                : localizations.marketOpenSilverLiveCandles,
                           ),
                           onPressed: () {
                             final targetEtf = _asset == 'Gold'
@@ -1821,14 +1947,13 @@ class _InvestmentPriceHistorySectionState
                     child: AnimatedBuilder(
                       animation: _mainZoom,
                       builder: (context, _) {
-                        final window = _mainZoom.slice(
-                          fullPoints.length,
+                        final canZoomOut = _mainZoom.canZoomOut();
+                        final canZoomIn = _mainZoom.canZoomIn(
+                          totalCount: fullPoints.length,
                           minVisibleItems: math.min(5, fullPoints.length),
                         );
-                        final canZoomOut = _mainZoom.isZoomed;
-                        final canZoomIn =
-                            window.visibleCount >
-                            math.min(5, fullPoints.length);
+                        final mainZoomLabel =
+                            '${_mainZoom.zoomLevel.toStringAsFixed(_mainZoom.zoomLevel < 1.0 ? 2 : (_mainZoom.zoomLevel >= 10 ? 0 : 1))}x';
                         return Container(
                           margin: const EdgeInsets.only(bottom: 8),
                           padding: const EdgeInsets.symmetric(
@@ -1849,7 +1974,8 @@ class _InvestmentPriceHistorySectionState
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                tooltip: 'Zoom out',
+                                tooltip: AppLocalizations.of(context)
+                                    .zoomOutTooltip,
                                 visualDensity: VisualDensity.compact,
                                 constraints: const BoxConstraints(
                                   minWidth: 34,
@@ -1869,22 +1995,38 @@ class _InvestmentPriceHistorySectionState
                                       )
                                     : null,
                               ),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                ),
-                                child: Text(
-                                  '${_mainZoom.zoomLevel.toStringAsFixed(_mainZoom.zoomLevel >= 10 ? 0 : 1)}x',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: _mainZoom.isZoomed
-                                        ? theme.colorScheme.primary
-                                        : theme.colorScheme.onSurfaceVariant,
+                              Tooltip(
+                                message: _mainZoom.isZoomed
+                                    ? localizations.resetZoomTooltip
+                                    : localizations.defaultZoomTooltip,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(6),
+                                  onTap: _mainZoom.isZoomed
+                                      ? _mainZoom.reset
+                                      : null,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 4,
+                                    ),
+                                    child: Text(
+                                      mainZoomLabel,
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                            color: _mainZoom.isZoomed
+                                                ? theme.colorScheme.primary
+                                                : theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                          ),
+                                    ),
                                   ),
                                 ),
                               ),
                               IconButton(
-                                tooltip: 'Zoom in',
+                                tooltip: AppLocalizations.of(context)
+                                    .zoomInTooltip,
                                 visualDensity: VisualDensity.compact,
                                 constraints: const BoxConstraints(
                                   minWidth: 34,
@@ -1903,7 +2045,8 @@ class _InvestmentPriceHistorySectionState
                               ),
                               if (_mainZoom.isZoomed)
                                 IconButton(
-                                  tooltip: 'Reset zoom',
+                                  tooltip: AppLocalizations.of(context)
+                                      .resetZoomTooltip,
                                   visualDensity: VisualDensity.compact,
                                   constraints: const BoxConstraints(
                                     minWidth: 34,
@@ -1932,13 +2075,15 @@ class _InvestmentPriceHistorySectionState
                         child: LayoutBuilder(
                           builder: (context, constraints) {
                             final squareSide = constraints.maxWidth;
-                            final scrollCanvasWidth = math.max(
-                              squareSide * 1.6,
-                              fullPoints.length * 14.0,
-                            );
+                            final isZoomedOut = _mainZoom.isZoomedOut;
+                            final scrollCanvasWidth = isZoomedOut
+                                ? squareSide
+                                : math.max(squareSide, fullPoints.length * 6.5);
                             return SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
-                              physics: const BouncingScrollPhysics(),
+                              physics: isZoomedOut
+                                  ? const NeverScrollableScrollPhysics()
+                                  : const BouncingScrollPhysics(),
                               child: SizedBox(
                                 width: scrollCanvasWidth,
                                 height: squareSide,
@@ -1946,118 +2091,148 @@ class _InvestmentPriceHistorySectionState
                                   controller: _mainZoom,
                                   showZoomControls: false,
                                   itemCount: fullPoints.length,
-                                  minVisibleItems: math.min(5, fullPoints.length),
+                                  minVisibleItems: math.min(
+                                    5,
+                                    fullPoints.length,
+                                  ),
                                   height: squareSide,
                                   leftPlotInset: 6,
-                                  rightPlotInset: 64,
-                    onGlobalIndexChanged: (globalIdx) {
-                      if (globalIdx != _selectedIndex) {
-                        setState(() => _selectedIndex = globalIdx);
-                      }
-                    },
-                    tooltipBuilder: (context, window, visIdx, anchorX) {
-                      final globalIdx = window.startIndex + visIdx;
-                      if (globalIdx < 0 || globalIdx >= fullPoints.length) {
-                        return const SizedBox.shrink();
-                      }
-                      final p = fullPoints[globalIdx];
-                      final prev = globalIdx > 0
-                          ? fullPoints[globalIdx - 1].price
-                          : (p.open ?? p.price);
-                      final deltaPct = prev > 0
-                          ? ((p.price - prev) / prev) * 100
-                          : null;
-                      return ChartFloatingTooltip(
-                        title: _date(p.date, includeTime: p.isIntraday),
-                        anchorFractionX: anchorX,
-                        deltaPercent: deltaPct,
-                        rows: [
-                          if (p.hasOhlc) ...[
-                            (
-                              label: 'O / H',
-                              value:
-                                  '₹${p.open!.toStringAsFixed(2)} / ₹${p.high!.toStringAsFixed(2)}',
-                              color: null,
-                            ),
-                            (
-                              label: 'L / C',
-                              value:
-                                  '₹${p.low!.toStringAsFixed(2)} / ₹${p.price.toStringAsFixed(2)}',
-                              color: p.price >= p.open!
-                                  ? Colors.green.shade700
-                                  : Colors.red.shade700,
-                            ),
-                          ] else
-                            (
-                              label: 'Price',
-                              value:
-                                  '₹${p.price.toStringAsFixed(2)} / $_unitLabel',
-                              color: theme.colorScheme.primary,
-                            ),
-                        ],
-                      );
-                    },
-                    builder: (context, window, _) {
-                      final s = window.startIndex;
-                      final e = window.endIndex;
-                      final visiblePoints = fullPoints.sublist(s, e + 1);
-                      final visibleOverlays = fullOverlays
-                          .map(
-                            (o) => MarketOverlaySeries(
-                              label: o.label,
-                              color: o.color,
-                              values: o.values.sublist(s, e + 1),
-                            ),
-                          )
-                          .toList();
-                      final visibleBollinger = fullBollinger == null
-                          ? null
-                          : BollingerBandsResult(
-                              upper: fullBollinger.upper.sublist(s, e + 1),
-                              middle: fullBollinger.middle.sublist(s, e + 1),
-                              lower: fullBollinger.lower.sublist(s, e + 1),
-                            );
-                      final visSelected =
-                          _selectedIndex != null &&
-                              _selectedIndex! >= s &&
-                              _selectedIndex! <= e
-                          ? _selectedIndex! - s
-                          : null;
-                      return CustomPaint(
-                        painter: _chartType == 'Candles'
-                            ? MarketCandlestickChartPainter(
-                                points: visiblePoints,
-                                gridColor: theme.dividerColor,
-                                labelColor: theme.colorScheme.onSurfaceVariant,
-                                selectedIndex: visSelected,
-                                isIntraday: _range == '1D' && _isGrowwAsset,
-                                overlays: visibleOverlays,
-                                bollinger: visibleBollinger,
-                                showVolume: _showVolumeBars,
-                                showGrid: _showGridLines,
-                                hollowBullish: _hollowBullish,
-                                showTooltip: _showCanvasTooltip,
-                                revealProgress: progress,
-                              )
-                            : MarketLineChartPainter(
-                                points: visiblePoints,
-                                average: average,
-                                gridColor: theme.dividerColor,
-                                labelColor: theme.colorScheme.onSurfaceVariant,
-                                selectedIndex: visSelected,
-                                isIntraday: _range == '1D' && _isGrowwAsset,
-                                overlays: visibleOverlays,
-                                bollinger: visibleBollinger,
-                                showGrid: _showGridLines,
-                                showAverageLine: _showAverageLine,
-                                showAreaFill: _showAreaFill,
-                                showTooltip: _showCanvasTooltip,
-                                revealProgress: progress,
-                              ),
-                        child: const SizedBox.expand(),
-                      );
-                    },
-                  ),
+                                  rightPlotInset: 72,
+                                  onGlobalIndexChanged: (globalIdx) {
+                                    if (globalIdx != _selectedIndex) {
+                                      setState(
+                                        () => _selectedIndex = globalIdx,
+                                      );
+                                    }
+                                  },
+                                  tooltipBuilder: (context, window, visIdx, anchorX) {
+                                    final globalIdx =
+                                        window.startIndex + visIdx;
+                                    if (globalIdx < 0 ||
+                                        globalIdx >= fullPoints.length) {
+                                      return const SizedBox.shrink();
+                                    }
+                                    final p = fullPoints[globalIdx];
+                                    final prev = globalIdx > 0
+                                        ? fullPoints[globalIdx - 1].price
+                                        : (p.open ?? p.price);
+                                    final deltaPct = prev > 0
+                                        ? ((p.price - prev) / prev) * 100
+                                        : null;
+                                    return ChartFloatingTooltip(
+                                      title: _date(
+                                        p.date,
+                                        includeTime: p.isIntraday,
+                                      ),
+                                      anchorFractionX: anchorX,
+                                      deltaPercent: deltaPct,
+                                      rows: [
+                                        if (p.hasOhlc) ...[
+                                          (
+                                            label: localizations.marketOhlLabel,
+                                            value:
+                                                '₹${p.open!.toStringAsFixed(2)} / ₹${p.high!.toStringAsFixed(2)}',
+                                            color: null,
+                                          ),
+                                          (
+                                            label: localizations.marketLcLabel,
+                                            value:
+                                                '₹${p.low!.toStringAsFixed(2)} / ₹${p.price.toStringAsFixed(2)}',
+                                            color: p.price >= p.open!
+                                                ? Colors.green.shade700
+                                                : Colors.red.shade700,
+                                          ),
+                                        ] else
+                                          (
+                                            label:
+                                                localizations.marketPriceLabel,
+                                            value:
+                                                '₹${p.price.toStringAsFixed(2)} / ${_localizedUnit(localizations)}',
+                                            color: theme.colorScheme.primary,
+                                          ),
+                                      ],
+                                    );
+                                  },
+                                  builder: (context, window, _) {
+                                    final s = window.startIndex;
+                                    final e = window.endIndex;
+                                    final visiblePoints = fullPoints.sublist(
+                                      s,
+                                      e + 1,
+                                    );
+                                    final visibleOverlays = fullOverlays
+                                        .map(
+                                          (o) => MarketOverlaySeries(
+                                            label: o.label,
+                                            color: o.color,
+                                            values: o.values.sublist(s, e + 1),
+                                          ),
+                                        )
+                                        .toList();
+                                    final visibleBollinger =
+                                        fullBollinger == null
+                                        ? null
+                                        : BollingerBandsResult(
+                                            upper: fullBollinger.upper.sublist(
+                                              s,
+                                              e + 1,
+                                            ),
+                                            middle: fullBollinger.middle
+                                                .sublist(s, e + 1),
+                                            lower: fullBollinger.lower.sublist(
+                                              s,
+                                              e + 1,
+                                            ),
+                                          );
+                                    final visSelected =
+                                        _selectedIndex != null &&
+                                            _selectedIndex! >= s &&
+                                            _selectedIndex! <= e
+                                        ? _selectedIndex! - s
+                                        : null;
+                                    return CustomPaint(
+                                      painter: _chartType == 'Candles'
+                                          ? MarketCandlestickChartPainter(
+                                              points: visiblePoints,
+                                              gridColor: theme.dividerColor,
+                                              labelColor: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                              selectedIndex: visSelected,
+                                              isIntraday:
+                                                  _range == '1D' &&
+                                                  _isGrowwAsset,
+                                              overlays: visibleOverlays,
+                                              bollinger: visibleBollinger,
+                                              showVolume: _showVolumeBars,
+                                              showGrid: _showGridLines,
+                                              hollowBullish: _hollowBullish,
+                                              showTooltip: _showCanvasTooltip,
+                                              revealProgress: progress,
+                                            )
+                                          : MarketLineChartPainter(
+                                              points: visiblePoints,
+                                              average: average,
+                                              gridColor: theme.dividerColor,
+                                              labelColor: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                              selectedIndex: visSelected,
+                                              isIntraday:
+                                                  _range == '1D' &&
+                                                  _isGrowwAsset,
+                                              overlays: visibleOverlays,
+                                              bollinger: visibleBollinger,
+                                              showGrid: _showGridLines,
+                                              showAverageLine: _showAverageLine,
+                                              showAreaFill: _showAreaFill,
+                                              showTooltip: _showCanvasTooltip,
+                                              revealProgress: progress,
+                                            ),
+                                      child: const SizedBox.expand(),
+                                    );
+                                  },
+                                ),
                               ),
                             );
                           },
@@ -2162,7 +2337,10 @@ class _InvestmentPriceHistorySectionState
                           controller: _mainZoom,
                           showZoomControls: false,
                           itemCount: fullMacd.macdLine.length,
-                          minVisibleItems: math.min(5, fullMacd.macdLine.length),
+                          minVisibleItems: math.min(
+                            5,
+                            fullMacd.macdLine.length,
+                          ),
                           height: 230,
                           leftPlotInset: 6,
                           rightPlotInset: 64,
@@ -2211,19 +2389,26 @@ class _InvestmentPriceHistorySectionState
                 spacing: 22,
                 runSpacing: 10,
                 children: [
-                  _metric('Low', low),
-                  _metric('High', high),
-                  _metric('Average', average),
-                  _metric('Change', change, percent: true),
+                  _metric(localizations.marketLowLabel, low),
+                  _metric(localizations.marketHighLabel, high),
+                  _metric(localizations.marketAverageLabel, average),
+                  _metric(
+                    localizations.marketChangeLabel,
+                    change,
+                    percent: true,
+                  ),
                 ],
               ),
               if (_isGraphVisible('monthlyAverage')) ...[
                 const Divider(height: 28),
                 if (_isGraphVisible('monthlyAverage') && months.isEmpty) ...[
-                  Text('Monthly average', style: theme.textTheme.titleMedium),
+                  Text(
+                    localizations.monthlyAverageLabel,
+                    style: theme.textTheme.titleMedium,
+                  ),
                   const SizedBox(height: 6),
                   Text(
-                    'No monthly averages available for this range.',
+                    localizations.noMonthlyAveragesRange,
                     style: theme.textTheme.bodySmall,
                   ),
                 ] else if (_isGraphVisible('monthlyAverage'))
@@ -2246,9 +2431,8 @@ class _InvestmentPriceHistorySectionState
                             height: 240,
                             leftPlotInset: 4,
                             rightPlotInset: 4,
-                            title: 'Monthly average',
-                            subtitle:
-                                'Green ≥ avg • Red < avg • Pinch or wheel to zoom',
+                            title: localizations.monthlyAverageLabel,
+                            subtitle: localizations.marketAverageChartHint,
                             tooltipBuilder: (context, window, visIdx, anchorX) {
                               final m = months.sublist(
                                 window.startIndex,
@@ -2264,14 +2448,14 @@ class _InvestmentPriceHistorySectionState
                                 anchorFractionX: anchorX,
                                 rows: [
                                   (
-                                    label: 'Monthly Avg',
+                                    label: localizations.monthlyAverageLabel,
                                     value: '₹${m.average.toStringAsFixed(2)}',
                                     color: m.average >= avgAll
                                         ? Colors.green.shade700
                                         : Colors.red.shade700,
                                   ),
                                   (
-                                    label: 'Records',
+                                    label: localizations.marketRecordsLabel,
                                     value: '${m.count}',
                                     color: null,
                                   ),
@@ -2280,7 +2464,10 @@ class _InvestmentPriceHistorySectionState
                             },
                             builder: (context, window, hoveredVisIdx) {
                               final vis = months
-                                  .sublist(window.startIndex, window.endIndex + 1)
+                                  .sublist(
+                                    window.startIndex,
+                                    window.endIndex + 1,
+                                  )
                                   .map((m) => m.average)
                                   .toList();
                               final avgAll =
@@ -2310,8 +2497,8 @@ class _InvestmentPriceHistorySectionState
                 if (_isGraphVisible('intradayMovement') && moves.isEmpty) ...[
                   Text(
                     _range == '1D'
-                        ? 'Intraday / step percentage movement'
-                        : 'Daily percentage movement',
+                        ? localizations.marketIntradayMovementTitle
+                        : localizations.marketDailyMovementTitle,
                     style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(height: 6),
@@ -2339,10 +2526,13 @@ class _InvestmentPriceHistorySectionState
                             leftPlotInset: 4,
                             rightPlotInset: 4,
                             title: _range == '1D'
-                                ? 'Intraday / step percentage movement'
-                                : 'Daily percentage movement',
-                            subtitle:
-                                'Avg ${averageDailyMove! >= 0 ? '+' : ''}${averageDailyMove.toStringAsFixed(2)}% • Best +${bestDailyMove!.toStringAsFixed(2)}% • Worst ${worstDailyMove!.toStringAsFixed(2)}%',
+                                ? localizations.marketIntradayMovementTitle
+                                : localizations.marketDailyMovementTitle,
+                            subtitle: localizations.marketMovementSummary(
+                              '${averageDailyMove! >= 0 ? '+' : ''}${averageDailyMove.toStringAsFixed(2)}%',
+                              '+${bestDailyMove!.toStringAsFixed(2)}%',
+                              '${worstDailyMove!.toStringAsFixed(2)}%',
+                            ),
                             tooltipBuilder: (context, window, visIdx, anchorX) {
                               final m = moves.sublist(
                                 window.startIndex,
@@ -2357,7 +2547,7 @@ class _InvestmentPriceHistorySectionState
                                 deltaPercent: m.change,
                                 rows: [
                                   (
-                                    label: 'Move',
+                                    label: localizations.marketMoveLabel,
                                     value:
                                         '${m.change >= 0 ? '+' : ''}${m.change.toStringAsFixed(2)}%',
                                     color: m.change >= 0
@@ -2369,7 +2559,10 @@ class _InvestmentPriceHistorySectionState
                             },
                             builder: (context, window, hoveredVisIdx) {
                               final vis = moves
-                                  .sublist(window.startIndex, window.endIndex + 1)
+                                  .sublist(
+                                    window.startIndex,
+                                    window.endIndex + 1,
+                                  )
                                   .map((m) => m.change)
                                   .toList();
                               return CustomPaint(
@@ -2391,10 +2584,13 @@ class _InvestmentPriceHistorySectionState
               if (_isGraphVisible('weeklyAverage')) ...[
                 const Divider(height: 28),
                 if (_isGraphVisible('weeklyAverage') && weeks.isEmpty) ...[
-                  Text('Weekly average', style: theme.textTheme.titleMedium),
+                  Text(
+                    localizations.weeklyAverageLabel,
+                    style: theme.textTheme.titleMedium,
+                  ),
                   const SizedBox(height: 6),
                   Text(
-                    'No weekly averages available.',
+                    localizations.noWeeklyAverages,
                     style: theme.textTheme.bodySmall,
                   ),
                 ] else if (_isGraphVisible('weeklyAverage'))
@@ -2416,9 +2612,14 @@ class _InvestmentPriceHistorySectionState
                             height: 240,
                             leftPlotInset: 4,
                             rightPlotInset: 4,
-                            title: 'Weekly average',
-                            subtitle:
-                                'Overall weekly avg ₹${(weeks.map((w) => w.average).reduce((a, b) => a + b) / weeks.length).toStringAsFixed(2)}',
+                            title: localizations.weeklyAverageLabel,
+                            subtitle: localizations.marketOverallWeeklyAverage(
+                              (weeks
+                                          .map((w) => w.average)
+                                          .reduce((a, b) => a + b) /
+                                      weeks.length)
+                                  .toStringAsFixed(2),
+                            ),
                             tooltipBuilder: (context, window, visIdx, anchorX) {
                               final w = weeks.sublist(
                                 window.startIndex,
@@ -2434,14 +2635,14 @@ class _InvestmentPriceHistorySectionState
                                 anchorFractionX: anchorX,
                                 rows: [
                                   (
-                                    label: 'Weekly Avg',
+                                    label: localizations.weeklyAverageLabel,
                                     value: '₹${w.average.toStringAsFixed(2)}',
                                     color: w.average >= avgAll
                                         ? Colors.green.shade700
                                         : Colors.red.shade700,
                                   ),
                                   (
-                                    label: 'Records',
+                                    label: localizations.marketRecordsLabel,
                                     value: '${w.count}',
                                     color: null,
                                   ),
@@ -2450,7 +2651,10 @@ class _InvestmentPriceHistorySectionState
                             },
                             builder: (context, window, hoveredVisIdx) {
                               final vis = weeks
-                                  .sublist(window.startIndex, window.endIndex + 1)
+                                  .sublist(
+                                    window.startIndex,
+                                    window.endIndex + 1,
+                                  )
                                   .map((w) => w.average)
                                   .toList();
                               final avgAll =
@@ -2479,7 +2683,7 @@ class _InvestmentPriceHistorySectionState
                 const Divider(height: 28),
                 if (_isGraphVisible('histogram') && histogram.isEmpty) ...[
                   Text(
-                    'Price distribution (histogram)',
+                    localizations.priceDistributionHistogram,
                     style: theme.textTheme.titleMedium,
                   ),
                 ] else if (_isGraphVisible('histogram'))
@@ -2490,22 +2694,24 @@ class _InvestmentPriceHistorySectionState
                       controller: _histZoom,
                       itemCount: histogram.length,
                       minVisibleItems: math.min(2, histogram.length),
-                        height: 240,
-                        leftPlotInset: 4,
-                        rightPlotInset: 4,
-                        title: 'Price distribution (histogram)',
-                      subtitle:
-                          '${_points.length} total records across price bands',
+                      height: 240,
+                      leftPlotInset: 4,
+                      rightPlotInset: 4,
+                      title: localizations.priceDistributionHistogram,
+                      subtitle: localizations.marketHistogramRecordCount(
+                        _points.length,
+                      ),
                       tooltipBuilder: (context, window, visIdx, anchorX) {
                         final globalBand = window.startIndex + visIdx;
                         final count = histogram[globalBand].toInt();
                         return ChartFloatingTooltip(
-                          title: 'Band ${globalBand + 1}',
+                          title: localizations.marketBandLabel(globalBand + 1),
                           anchorFractionX: anchorX,
                           rows: [
                             (
-                              label: 'Frequency',
-                              value: '$count bar${count == 1 ? '' : 's'}',
+                              label: localizations.marketFrequencyLabel,
+                              value: localizations
+                                  .marketHistogramFrequencyCount(count),
                               color: theme.colorScheme.primary,
                             ),
                           ],
@@ -2537,14 +2743,15 @@ class _InvestmentPriceHistorySectionState
                 const Divider(height: 28),
                 Text(
                   _asset == 'Stocks'
-                      ? 'Stock vs Gold/Silver/Copper performance (indexed to 100)'
-                      : 'Gold vs Silver vs Copper performance (indexed to 100)',
+                      ? localizations.marketStockComparisonTitle
+                      : localizations.marketAssetComparisonTitle,
                   style: theme.textTheme.titleMedium,
                 ),
                 const SizedBox(height: 6),
                 MarketComparisonLegend(
                   series: _comparisonSeries,
                   keys: comparisonKeys,
+                  localizedNames: _localizedComparisonNames(localizations),
                 ),
                 if (_isGraphVisible('copper') && copperComparison.isNotEmpty)
                   Padding(
@@ -2552,7 +2759,9 @@ class _InvestmentPriceHistorySectionState
                     child: Chip(
                       avatar: const Icon(Icons.public_rounded, size: 16),
                       label: Text(
-                        'Copper source: ${_copperSourceLabel(copperComparison)}',
+                        localizations.marketCopperSource(
+                          _copperSourceLabel(copperComparison),
+                        ),
                       ),
                     ),
                   ),
@@ -2562,7 +2771,9 @@ class _InvestmentPriceHistorySectionState
                     padding: const EdgeInsets.only(top: 8),
                     child: Chip(
                       avatar: const Icon(Icons.sync_rounded, size: 16),
-                      label: const Text('Copper: syncing…'),
+                      label: Text(
+                        AppLocalizations.of(context).copperSyncingLabel,
+                      ),
                     ),
                   ),
                 Builder(
@@ -2575,7 +2786,7 @@ class _InvestmentPriceHistorySectionState
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         child: Text(
-                          'Not enough aligned history to compare assets yet.',
+                          localizations.notEnoughAlignedHistory,
                           style: theme.textTheme.bodySmall,
                         ),
                       );
@@ -2592,7 +2803,9 @@ class _InvestmentPriceHistorySectionState
                         tooltipBuilder: (context, window, visIdx, anchorX) {
                           final globalIdx = window.startIndex + visIdx;
                           return ChartFloatingTooltip(
-                            title: 'Aligned Point ${globalIdx + 1}',
+                            title: localizations.marketAlignedPoint(
+                              globalIdx + 1,
+                            ),
                             anchorFractionX: anchorX,
                             rows: [
                               for (var k = 0; k < comparisonKeys.length; k++)
@@ -2601,7 +2814,11 @@ class _InvestmentPriceHistorySectionState
                                         0) >
                                     globalIdx)
                                   (
-                                    label: comparisonKeys[k],
+                                    label:
+                                        _localizedComparisonNames(
+                                          localizations,
+                                        )[comparisonKeys[k]] ??
+                                        comparisonKeys[k],
                                     value:
                                         goldSilverSeries[comparisonKeys[k]]![globalIdx]
                                             .toStringAsFixed(1),
@@ -2642,13 +2859,14 @@ class _InvestmentPriceHistorySectionState
               if (_asset == 'Gold') ...[
                 const Divider(height: 28),
                 Text(
-                  'Gold purity comparison (indexed to 100)',
+                  AppLocalizations.of(context).goldPurityComparisonTitle,
                   style: theme.textTheme.titleMedium,
                 ),
                 const SizedBox(height: 6),
                 MarketComparisonLegend(
                   series: _comparisonSeries,
                   keys: const ['Gold 24K', 'Gold 22K', 'Gold 18K'],
+                  localizedNames: _localizedComparisonNames(localizations),
                 ),
                 Builder(
                   builder: (context) {
@@ -2658,7 +2876,7 @@ class _InvestmentPriceHistorySectionState
                     );
                     if (purCount == 0) {
                       return Text(
-                        'Not enough aligned Gold purity data.',
+                        localizations.marketNotEnoughGoldPurity,
                         style: theme.textTheme.bodySmall,
                       );
                     }
@@ -2675,7 +2893,9 @@ class _InvestmentPriceHistorySectionState
                         tooltipBuilder: (context, window, visIdx, anchorX) {
                           final globalIdx = window.startIndex + visIdx;
                           return ChartFloatingTooltip(
-                            title: 'Purity Index (${globalIdx + 1})',
+                            title: localizations.marketPurityIndex(
+                              globalIdx + 1,
+                            ),
                             anchorFractionX: anchorX,
                             rows: [
                               for (var k = 0; k < purityKeys.length; k++)
@@ -2722,7 +2942,7 @@ class _InvestmentPriceHistorySectionState
               ],
               const Divider(height: 28),
               Text(
-                'Dated price history (${points.length} records)',
+                localizations.marketDatedPriceHistory(points.length),
                 style: theme.textTheme.titleMedium,
               ),
               const SizedBox(height: 4),
@@ -2758,7 +2978,9 @@ class _InvestmentPriceHistorySectionState
                 child: UndoDeleteBanner(
                   key: ValueKey('stock_undo_$_stockUndoToken'),
                   duration: const Duration(seconds: 4),
-                  message: 'Removed $_pendingDeletedStock from watchlist',
+                  message: localizations.marketRemovedStockWatchlist(
+                    _pendingDeletedStock!,
+                  ),
                   accentColor: theme.colorScheme.primary,
                   onUndo: _undoRemoveStock,
                   onTimeout: () {

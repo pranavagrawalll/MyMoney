@@ -7,6 +7,7 @@ import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/features/auth/services/auth_service.dart';
 import 'package:mymoney/features/auth/widgets/welcome_auth_screen.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -86,6 +87,11 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
           home: WelcomeAuthScreen(
             authService: AuthService.instance,
             initialMode: AuthInitialMode.login,
@@ -150,6 +156,11 @@ void main() {
       var authCompleted = false;
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
           home: WelcomeAuthScreen(
             authService: AuthService.instance,
             initialMode: AuthInitialMode.login,

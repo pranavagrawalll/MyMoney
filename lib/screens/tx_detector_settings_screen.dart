@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/services/android_tx_detector_service.dart';
 import 'package:mymoney/services/notification_transaction_parser.dart';
@@ -84,10 +85,8 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
     if (!mounted) return;
     if (candidate == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Ignored: either not a valid debit/credit message, app channel is disabled, or duplicate.',
-          ),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).txDetectorIgnoredMessage),
         ),
       );
       await _load();
@@ -106,9 +105,20 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
     await _load();
   }
 
+  String _localizedStatus(AppLocalizations l10n, String status) =>
+      switch (status) {
+        'pending' => l10n.txDetectorStatusPending,
+        'auto_fed' => l10n.txDetectorStatusAutoFed,
+        'edited_saved' => l10n.txDetectorStatusEditedSaved,
+        'ignored' => l10n.txDetectorStatusIgnored,
+        'merged' => l10n.txDetectorStatusMerged,
+        _ => status,
+      };
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
     final status = _permStatus;
 
     return Scaffold(
@@ -116,7 +126,7 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
       appBar: AppBar(
         backgroundColor: widget.palette.background,
         elevation: 0,
-        title: const Text('SMS & Notification Auto-Detect'),
+        title: Text(l10n.txDetectorTitle),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -131,8 +141,8 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
                       color: widget.palette.accent.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Text(
-                      'Live SMS BroadcastReceiver & NotificationListenerService run natively on Android. You can configure app rules and test the 3-option detection workflow below.',
+                    child: Text(
+                      l10n.txDetectorDesktopNotice,
                       style: TextStyle(fontSize: 12.5),
                     ),
                   ),
@@ -145,91 +155,94 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
                       color: theme.colorScheme.outline.withValues(alpha: 0.35),
                     ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SwitchListTile.adaptive(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text(
-                          'Enable Auto-Detection',
-                          style: TextStyle(fontWeight: FontWeight.bold),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SwitchListTile.adaptive(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            l10n.txDetectorEnableTitle,
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          subtitle: Text(
+                            l10n.txDetectorEnableSubtitle,
+                            style: TextStyle(fontSize: 12),
+                          ),
+                          value: status?.masterEnabled ?? true,
+                          onChanged: (v) async {
+                            await _detector.setMasterEnabled(v);
+                            await _load();
+                          },
                         ),
-                        subtitle: const Text(
-                          'Detect eligible Bank SMS & payment notifications automatically',
-                          style: TextStyle(fontSize: 12),
+                        const Divider(),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(
+                            status?.smsGranted == true
+                                ? Icons.check_circle
+                                : Icons.sms_outlined,
+                            color: status?.smsGranted == true
+                                ? const Color(0xFF10B981)
+                                : widget.palette.accent,
+                          ),
+                          title: Text(l10n.txDetectorSmsPermissionTitle),
+                          subtitle: Text(
+                            status?.isAndroid == true
+                                ? (status!.smsGranted
+                                      ? l10n.txDetectorSmsPermissionGranted
+                                      : l10n.txDetectorSmsPermissionPrompt)
+                                : l10n.txDetectorAvailableOnAndroid,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          trailing:
+                              status?.isAndroid == true && !status!.smsGranted
+                              ? FilledButton.tonal(
+                                  onPressed: () async {
+                                    await _detector.requestSmsPermission();
+                                    await _load();
+                                  },
+                                  child: Text(l10n.txDetectorGrantButton),
+                                )
+                              : null,
                         ),
-                        value: status?.masterEnabled ?? true,
-                        onChanged: (v) async {
-                          await _detector.setMasterEnabled(v);
-                          await _load();
-                        },
-                      ),
-                      const Divider(),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(
-                          status?.smsGranted == true
-                              ? Icons.check_circle
-                              : Icons.sms_outlined,
-                          color: status?.smsGranted == true
-                              ? const Color(0xFF10B981)
-                              : widget.palette.accent,
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(
+                            status?.notificationAccessGranted == true
+                                ? Icons.check_circle
+                                : Icons.notifications_outlined,
+                            color: status?.notificationAccessGranted == true
+                                ? const Color(0xFF10B981)
+                                : widget.palette.accent,
+                          ),
+                          title: Text(l10n.txDetectorNotificationAccessTitle),
+                          subtitle: Text(
+                            status?.isAndroid == true
+                                ? (status!.notificationAccessGranted
+                                      ? l10n.txDetectorNotificationAccessEnabled
+                                      : l10n.txDetectorNotificationAccessPrompt)
+                                : l10n.txDetectorAvailableOnAndroid,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          trailing: status?.isAndroid == true
+                              ? OutlinedButton(
+                                  onPressed: () async {
+                                    await _detector
+                                        .openNotificationListenerSettings();
+                                  },
+                                  child: Text(l10n.txDetectorSettingsButton),
+                                )
+                              : null,
                         ),
-                        title: const Text('Android SMS Permission'),
-                        subtitle: Text(
-                          status?.isAndroid == true
-                              ? (status!.smsGranted
-                                    ? 'Granted — listening for bank debit/credit SMS'
-                                    : 'Tap to grant RECEIVE_SMS / READ_SMS permission')
-                              : 'Available on Android builds',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        trailing:
-                            status?.isAndroid == true && !status!.smsGranted
-                            ? FilledButton.tonal(
-                                onPressed: () async {
-                                  await _detector.requestSmsPermission();
-                                  await _load();
-                                },
-                                child: const Text('Grant'),
-                              )
-                            : null,
-                      ),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(
-                          status?.notificationAccessGranted == true
-                              ? Icons.check_circle
-                              : Icons.notifications_outlined,
-                          color: status?.notificationAccessGranted == true
-                              ? const Color(0xFF10B981)
-                              : widget.palette.accent,
-                        ),
-                        title: const Text('Payment App Notification Access'),
-                        subtitle: Text(
-                          status?.isAndroid == true
-                              ? (status!.notificationAccessGranted
-                                    ? 'Enabled in Android Notification Access'
-                                    : 'Enable MyMoney inside Android Notification Access')
-                              : 'Available on Android builds',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        trailing: status?.isAndroid == true
-                            ? OutlinedButton(
-                                onPressed: () async {
-                                  await _detector
-                                      .openNotificationListenerSettings();
-                                },
-                                child: const Text('Settings'),
-                              )
-                            : null,
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Per-App & Channel Controls',
+                  l10n.txDetectorAppChannelControls,
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -249,23 +262,30 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
                       color: theme.colorScheme.outline.withValues(alpha: 0.35),
                     ),
                   ),
-                  child: Column(
-                    children: AndroidTxDetectorService.supportedApps.map((app) {
-                      return SwitchListTile.adaptive(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(app),
-                        value: _appPrefs[app] ?? true,
-                        onChanged: (v) async {
-                          await _detector.setAppEnabled(app, v);
-                          await _load();
-                        },
-                      );
-                    }).toList(),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Column(
+                      children: AndroidTxDetectorService.supportedApps.map((
+                        app,
+                      ) {
+                        return SwitchListTile.adaptive(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            app == 'Bank SMS' ? l10n.txDetectorBankSms : app,
+                          ),
+                          value: _appPrefs[app] ?? true,
+                          onChanged: (v) async {
+                            await _detector.setAppEnabled(app, v);
+                            await _load();
+                          },
+                        );
+                      }).toList(),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Test Detection Prompt',
+                  l10n.txDetectorTestPrompt,
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -287,14 +307,14 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
                     children: [
                       DropdownButtonFormField<String>(
                         initialValue: _sampleSource,
-                        decoration: const InputDecoration(
-                          labelText: 'Source App / SMS',
+                        decoration: InputDecoration(
+                          labelText: l10n.txDetectorSourceAppSmsLabel,
                           border: OutlineInputBorder(),
                         ),
-                        items: const [
+                        items: [
                           DropdownMenuItem(
                             value: 'sms',
-                            child: Text('Bank SMS'),
+                            child: Text(l10n.txDetectorBankSms),
                           ),
                           DropdownMenuItem(
                             value: 'com.google.android.apps.nbu.paisa.user',
@@ -317,8 +337,8 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
                       TextField(
                         controller: _sampleCtrl,
                         maxLines: 2,
-                        decoration: const InputDecoration(
-                          labelText: 'Sample SMS / Notification Body',
+                        decoration: InputDecoration(
+                          labelText: l10n.txDetectorSampleBodyLabel,
                           border: OutlineInputBorder(),
                         ),
                       ),
@@ -328,7 +348,7 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
                         child: ElevatedButton.icon(
                           onPressed: _simulateMessage,
                           icon: const Icon(Icons.play_arrow_rounded),
-                          label: const Text('Parse & Show 3-Option Popup'),
+                          label: Text(l10n.txDetectorParsePromptButton),
                         ),
                       ),
                     ],
@@ -336,7 +356,7 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  'Recent Detection History (${_history.length})',
+                  l10n.txDetectorRecentHistory(_history.length),
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -345,7 +365,7 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
                 ),
                 const SizedBox(height: 8),
                 if (_history.isEmpty)
-                  const Text('No SMS or notification alerts recorded yet.')
+                  Text(l10n.txDetectorNoHistory)
                 else
                   ..._history.map(
                     (h) => Card(
@@ -358,7 +378,7 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                         subtitle: Text(
-                          '${h.sourceApp} • ${h.paymentMethod} • Status: ${h.status}',
+                          '${h.sourceApp} • ${h.paymentMethod} • ${l10n.txDetectorHistoryStatus(_localizedStatus(l10n, h.status))}',
                           style: const TextStyle(fontSize: 12),
                         ),
                       ),

@@ -108,7 +108,9 @@ class DashboardViewData {
     );
   }
 
-  List<({String label, double value})> last7DayExpenses() {
+  List<({String label, double value})> last7DayExpenses({
+    required List<String> weekdayLabels,
+  }) {
     final now = DateTime.now();
     final today = DateTime.utc(now.year, now.month, now.day);
     final totals = List<double>.filled(7, 0);
@@ -124,10 +126,9 @@ class DashboardViewData {
         totals[6 - daysAgo] += tx.amount;
       }
     }
-    const shortDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     return List.generate(7, (index) {
       final day = today.add(Duration(days: index - 6));
-      return (label: shortDays[day.weekday - 1], value: totals[index]);
+      return (label: weekdayLabels[day.weekday - 1], value: totals[index]);
     });
   }
 
@@ -257,6 +258,7 @@ class DashboardHeroBalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = data.palette;
     final heroStart = isDark
@@ -308,8 +310,10 @@ class DashboardHeroBalanceCard extends StatelessWidget {
               ),
               Tooltip(
                 message: data.accounts.isEmpty
-                    ? 'Money accounts included in Total Balance (Cash, Card, UPI)'
-                    : 'Included in Total Balance: ${data.accounts.map((a) => a.name).join(', ')}',
+                    ? l10n.dashboardBalanceIncludedEmpty
+                    : l10n.dashboardBalanceIncludedAccounts(
+                        data.accounts.map((a) => a.name).join(', '),
+                      ),
                 child: InkWell(
                   onTap: data.onManageAccounts,
                   borderRadius: BorderRadius.circular(999),
@@ -323,7 +327,7 @@ class DashboardHeroBalanceCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      '${data.accounts.length} active account${data.accounts.length == 1 ? '' : 's'}',
+                      l10n.dashboardActiveAccounts(data.accounts.length),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 11,
@@ -355,13 +359,13 @@ class DashboardHeroBalanceCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          const Row(
+          Row(
             children: [
               Icon(Icons.shield_outlined, color: Colors.white70, size: 15),
               SizedBox(width: 7),
               Expanded(
                 child: Text(
-                  'Cash + Card + UPI only • Investments tracked separately',
+                  l10n.dashboardBalanceSubtitle,
                   style: TextStyle(color: Colors.white70, fontSize: 12),
                 ),
               ),
@@ -615,6 +619,7 @@ class _DashboardQuickActionsBarState extends State<DashboardQuickActionsBar> {
         : const Color(0xFF159B70);
     final data = widget.data;
     final palette = data.palette;
+    final l10n = AppLocalizations.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -637,7 +642,7 @@ class _DashboardQuickActionsBarState extends State<DashboardQuickActionsBar> {
                 _ActionPill(
                   key: ValueKey(shortcut.id),
                   icon: _icons[shortcut.iconKey]!,
-                  label: shortcut.label,
+                  label: _dashboardShortcutLabel(l10n, shortcut),
                   color: shortcut.isIncome ? incomeColor : palette.accent,
                   cardColor: palette.card,
                   onTap: () => _activate(shortcut),
@@ -733,10 +738,11 @@ class _QuickShortcutManagerSheetState
   }
 
   Future<void> _addShortcut() async {
+    final l10n = AppLocalizations.of(context);
     final selected = await showDialog<_QuickShortcut>(
       context: context,
       builder: (dialogContext) => SimpleDialog(
-        title: const Text('Add a shortcut'),
+        title: Text(l10n.dashboardAddShortcutTitle),
         children: [
           for (final shortcut in _toolShortcuts.where(
             (item) => !_items.any((current) => current.id == item.id),
@@ -746,7 +752,7 @@ class _QuickShortcutManagerSheetState
               child: ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(widget.icons[shortcut.iconKey]),
-                title: Text(shortcut.label),
+                title: Text(_dashboardShortcutLabel(l10n, shortcut)),
               ),
             ),
           SimpleDialogOption(
@@ -759,10 +765,10 @@ class _QuickShortcutManagerSheetState
                 action: 'transaction',
               ),
             ),
-            child: const ListTile(
+            child: ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.add_circle_outline_rounded),
-              title: Text('Custom category'),
+              title: Text(l10n.dashboardCustomCategory),
             ),
           ),
         ],
@@ -778,6 +784,7 @@ class _QuickShortcutManagerSheetState
   }
 
   Future<_QuickShortcut?> _editShortcut(_QuickShortcut shortcut) async {
+    final l10n = AppLocalizations.of(context);
     final labelController = TextEditingController(text: shortcut.label);
     final categoryController = TextEditingController(
       text: shortcut.category ?? '',
@@ -788,7 +795,9 @@ class _QuickShortcutManagerSheetState
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: Text(
-            shortcut.label.isEmpty ? 'New shortcut' : 'Edit shortcut',
+            shortcut.label.isEmpty
+                ? l10n.dashboardNewShortcutTitle
+                : l10n.dashboardEditShortcutTitle,
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -797,20 +806,24 @@ class _QuickShortcutManagerSheetState
                 controller: labelController,
                 autofocus: true,
                 maxLength: 24,
-                decoration: const InputDecoration(labelText: 'Name'),
+                decoration: InputDecoration(
+                  labelText: l10n.dashboardShortcutName,
+                ),
               ),
               if (shortcut.action == 'transaction')
                 TextField(
                   controller: categoryController,
                   maxLength: 32,
-                  decoration: const InputDecoration(
-                    labelText: 'Transaction category',
+                  decoration: InputDecoration(
+                    labelText: l10n.dashboardTransactionCategory,
                   ),
                 ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: iconKey,
-                decoration: const InputDecoration(labelText: 'Icon'),
+                decoration: InputDecoration(
+                  labelText: l10n.dashboardShortcutIcon,
+                ),
                 items: [
                   for (final entry in widget.icons.entries)
                     DropdownMenuItem(
@@ -819,7 +832,7 @@ class _QuickShortcutManagerSheetState
                         children: [
                           Icon(entry.value, size: 20),
                           const SizedBox(width: 10),
-                          Text(entry.key),
+                          Text(_dashboardIconLabel(l10n, entry.key)),
                         ],
                       ),
                     ),
@@ -833,7 +846,7 @@ class _QuickShortcutManagerSheetState
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancel),
             ),
             FilledButton(
               onPressed: () {
@@ -859,7 +872,7 @@ class _QuickShortcutManagerSheetState
                   ),
                 );
               },
-              child: const Text('Save'),
+              child: Text(l10n.save),
             ),
           ],
         ),
@@ -871,102 +884,181 @@ class _QuickShortcutManagerSheetState
   }
 
   @override
-  Widget build(BuildContext context) => FractionallySizedBox(
-    heightFactor: 0.82,
-    child: Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 2, 20, 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  AppLocalizations.of(context).manageQuickAdd,
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-                ),
-              ),
-              FilledButton.icon(
-                onPressed: _addShortcut,
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('Add'),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: ReorderableListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-            itemCount: _items.length,
-            onReorderItem: (oldIndex, newIndex) {
-              final next = List<_QuickShortcut>.of(_items);
-              final item = next.removeAt(oldIndex);
-              next.insert(newIndex, item);
-              _commit(next);
-            },
-            itemBuilder: (context, index) {
-              final shortcut = _items[index];
-              return Card(
-                key: ValueKey(shortcut.id),
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  leading: ReorderableDragStartListener(
-                    index: index,
-                    child: Icon(widget.icons[shortcut.iconKey]),
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return FractionallySizedBox(
+      heightFactor: 0.82,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 2, 20, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    AppLocalizations.of(context).manageQuickAdd,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                  title: Text(shortcut.label),
-                  subtitle: Text(
-                    shortcut.action == 'transaction'
-                        ? shortcut.category ?? 'Custom category'
-                        : switch (shortcut.action) {
-                            'investments' => 'Portfolio',
-                            'refunds' => 'Refunds & Interest',
-                            'live_markets' => 'Market Watch',
-                            'import' => 'CSV, Excel & PDF statements',
-                            _ => 'App action',
+                ),
+                FilledButton.icon(
+                  onPressed: _addShortcut,
+                  icon: const Icon(Icons.add_rounded),
+                  label: Text(l10n.add),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ReorderableListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+              itemCount: _items.length,
+              onReorderItem: (oldIndex, newIndex) {
+                final next = List<_QuickShortcut>.of(_items);
+                final item = next.removeAt(oldIndex);
+                next.insert(newIndex, item);
+                _commit(next);
+              },
+              itemBuilder: (context, index) {
+                final shortcut = _items[index];
+                return Card(
+                  key: ValueKey(shortcut.id),
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    leading: ReorderableDragStartListener(
+                      index: index,
+                      child: Icon(widget.icons[shortcut.iconKey]),
+                    ),
+                    title: Text(_dashboardShortcutLabel(l10n, shortcut)),
+                    subtitle: Text(
+                      shortcut.action == 'transaction'
+                          ? _dashboardCategoryLabel(
+                              l10n,
+                              shortcut.category ?? l10n.dashboardCustomCategory,
+                            )
+                          : switch (shortcut.action) {
+                              'investments' => l10n.tabPortfolio,
+                              'refunds' => l10n.dashboardShortcutRefundInterest,
+                              'live_markets' => l10n.tabMarketWatch,
+                              'import' => l10n.dashboardShortcutStatements,
+                              _ => l10n.dashboardShortcutAppAction,
+                            },
+                    ),
+                    trailing: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Switch.adaptive(
+                          value: shortcut.visible,
+                          onChanged: (value) {
+                            final next = List<_QuickShortcut>.of(_items);
+                            next[index] = shortcut.copyWith(visible: value);
+                            _commit(next);
                           },
-                  ),
-                  trailing: Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Switch.adaptive(
-                        value: shortcut.visible,
-                        onChanged: (value) {
-                          final next = List<_QuickShortcut>.of(_items);
-                          next[index] = shortcut.copyWith(visible: value);
-                          _commit(next);
-                        },
-                      ),
-                      IconButton(
-                        tooltip: 'Rename or change icon',
-                        onPressed: () async {
-                          final edited = await _editShortcut(shortcut);
-                          if (edited == null || !mounted) return;
-                          final next = List<_QuickShortcut>.of(_items);
-                          next[index] = edited;
-                          _commit(next);
-                        },
-                        icon: const Icon(Icons.edit_outlined),
-                      ),
-                      IconButton(
-                        tooltip: 'Delete shortcut',
-                        onPressed: () => _commit(
-                          _items
-                              .where((item) => item.id != shortcut.id)
-                              .toList(),
                         ),
-                        icon: const Icon(Icons.delete_outline_rounded),
-                      ),
-                    ],
+                        IconButton(
+                          tooltip: l10n.dashboardRenameShortcutTooltip,
+                          onPressed: () async {
+                            final edited = await _editShortcut(shortcut);
+                            if (edited == null || !mounted) return;
+                            final next = List<_QuickShortcut>.of(_items);
+                            next[index] = edited;
+                            _commit(next);
+                          },
+                          icon: const Icon(Icons.edit_outlined),
+                        ),
+                        IconButton(
+                          tooltip: l10n.dashboardDeleteShortcutTooltip,
+                          onPressed: () => _commit(
+                            _items
+                                .where((item) => item.id != shortcut.id)
+                                .toList(),
+                          ),
+                          icon: const Icon(Icons.delete_outline_rounded),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
+
+String _dashboardShortcutLabel(AppLocalizations l10n, _QuickShortcut shortcut) {
+  final label = switch (shortcut.id) {
+    'food_mess' when shortcut.label == 'Food / Mess' =>
+      l10n.dashboardShortcutFoodMess,
+    'travel' when shortcut.label == 'Travel' => l10n.budgetCategoryTravel,
+    'cash' when shortcut.label == 'Cash' => l10n.cashLabel,
+    'upi' when shortcut.label == 'UPI' => l10n.upiLabel,
+    'card' when shortcut.label == 'Card' => l10n.cardLabel,
+    'pocket_money' when shortcut.label == 'Pocket money' =>
+      l10n.dashboardShortcutPocketMoney,
+    'tool_transactions' when shortcut.label == 'Transactions' =>
+      l10n.navTransactions,
+    'tool_investments' when shortcut.label == 'Investments' =>
+      l10n.dashboardShortcutInvestments,
+    'tool_budget' when shortcut.label == 'Budget Planner' =>
+      l10n.budgetPlannerTitle,
+    'tool_refunds' when shortcut.label == 'Refund Tracker' =>
+      l10n.refundTrackerTitle,
+    'tool_autopay' when shortcut.label == 'Autopay Reminders' =>
+      l10n.autopayTitle,
+    'tool_import' when shortcut.label == 'Import a file' =>
+      l10n.dashboardShortcutImportFile,
+    'tool_transfer' when shortcut.label == 'Transfer' => l10n.transfer,
+    'tool_emergency' when shortcut.label == 'Emergency' =>
+      l10n.dashboardShortcutEmergency,
+    'tool_live_markets' when shortcut.label == 'Live Markets' =>
+      l10n.liveMarketsTitle,
+    _ => null,
+  };
+  return label ?? shortcut.label;
+}
+
+String _dashboardCategoryLabel(AppLocalizations l10n, String category) =>
+    switch (category) {
+      'Food' => l10n.budgetCategoryFood,
+      'Travel' => l10n.budgetCategoryTravel,
+      'Salary' => l10n.statementCategorySalary,
+      _ => category,
+    };
+
+String _dashboardAccountTypeLabel(AppLocalizations l10n, String type) =>
+    switch (type) {
+      'Cash' => l10n.cashLabel,
+      'Card' => l10n.cardLabel,
+      'Bank' => l10n.transactionBankType,
+      'UPI' => l10n.upiLabel,
+      _ => type,
+    };
+
+String _dashboardIconLabel(AppLocalizations l10n, String iconKey) =>
+    switch (iconKey) {
+      'food' => l10n.budgetCategoryFood,
+      'travel' => l10n.budgetCategoryTravel,
+      'cash' => l10n.cashLabel,
+      'upi' => l10n.upiLabel,
+      'card' => l10n.cardLabel,
+      'savings' => l10n.dashboardSavingsLabel,
+      'investments' => l10n.dashboardShortcutInvestments,
+      'budget' => l10n.budgetPlannerTitle,
+      'refunds' => l10n.refundTrackerTitle,
+      'autopay' => l10n.autopayTitle,
+      'import' => l10n.dashboardShortcutImportFile,
+      'transactions' => l10n.navTransactions,
+      'transfer' => l10n.transfer,
+      'markets' => l10n.liveMarketsTitle,
+      'emergency' => l10n.dashboardShortcutEmergency,
+      'custom' => l10n.dashboardCustomCategory,
+      _ => iconKey,
+    };
 
 class _ActionPill extends StatefulWidget {
   final IconData icon;
@@ -1138,6 +1230,7 @@ class DashboardBudgetCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = data.palette;
+    final l10n = AppLocalizations.of(context);
     final budget = data.homeBudget;
 
     if (data.budgetOverviewLoading) {
@@ -1233,10 +1326,10 @@ class DashboardBudgetCard extends StatelessWidget {
         ? remaining / daysLeft
         : 0.0;
     final safeToSpendLabel = budgetIsActive
-        ? 'Safe to spend today'
+        ? l10n.dashboardSafeToSpendToday
         : todayStart.isBefore(budgetStart)
-        ? 'Budget starts later'
-        : 'Budget period ended';
+        ? l10n.dashboardBudgetStartsLater
+        : l10n.dashboardBudgetEnded;
 
     return LimitWarningPulse(
       active: budget.isOverspent || isNearLimit,
@@ -1296,7 +1389,16 @@ class DashboardBudgetCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Spent ${CurrencyFormatter.format(budget.spent, currency: data.currency)} of ${CurrencyFormatter.format(budget.amount, currency: data.currency)}',
+                l10n.dashboardSpentOf(
+                  CurrencyFormatter.format(
+                    budget.spent,
+                    currency: data.currency,
+                  ),
+                  CurrencyFormatter.format(
+                    budget.amount,
+                    currency: data.currency,
+                  ),
+                ),
                 style: TextStyle(
                   fontSize: 12,
                   color: theme.colorScheme.onSurfaceVariant,
@@ -1308,8 +1410,8 @@ class DashboardBudgetCard extends StatelessWidget {
                   Expanded(
                     child: _BudgetPaceValue(
                       label: budget.isOverspent
-                          ? 'Over this limit'
-                          : 'Left in this budget',
+                          ? l10n.dashboardOverBudgetLimit
+                          : l10n.dashboardBudgetRemaining,
                       value: budget.isOverspent ? -remaining : remaining,
                       currency: data.currency,
                       color: statusColor,
@@ -1407,6 +1509,7 @@ class DashboardSavingsGoalCard extends StatelessWidget {
   final DashboardViewData data;
 
   Future<void> _editGoal(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
     final currentGoal = data.savingsGoal;
     final nameController = TextEditingController(text: currentGoal?.name ?? '');
     final targetController = TextEditingController(
@@ -1419,16 +1522,20 @@ class DashboardSavingsGoalCard extends StatelessWidget {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(currentGoal == null ? 'Set a savings goal' : 'Edit goal'),
+        title: Text(
+          currentGoal == null
+              ? l10n.dashboardSetSavingsGoal
+              : l10n.dashboardEditSavingsGoal,
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: nameController,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'What are you saving for?',
-                hintText: 'Trip, laptop, hostel deposit…',
+              decoration: InputDecoration(
+                labelText: l10n.dashboardSavingsGoalPurpose,
+                hintText: l10n.dashboardSavingsGoalExample,
               ),
             ),
             TextField(
@@ -1436,21 +1543,21 @@ class DashboardSavingsGoalCard extends StatelessWidget {
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: const InputDecoration(labelText: 'Goal amount'),
+              decoration: InputDecoration(labelText: l10n.dashboardGoalAmount),
             ),
             TextField(
               controller: savedController,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: const InputDecoration(labelText: 'Saved so far'),
+              decoration: InputDecoration(labelText: l10n.dashboardSavedSoFar),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: data.onSaveSavingsGoal == null
@@ -1464,9 +1571,7 @@ class DashboardSavingsGoalCard extends StatelessWidget {
                         target <= 0 ||
                         saved < 0) {
                       ScaffoldMessenger.of(dialogContext).showSnackBar(
-                        const SnackBar(
-                          content: Text('Enter a goal name and valid amounts.'),
-                        ),
+                        SnackBar(content: Text(l10n.dashboardGoalValidation)),
                       );
                       return;
                     }
@@ -1479,7 +1584,7 @@ class DashboardSavingsGoalCard extends StatelessWidget {
                     );
                     if (dialogContext.mounted) Navigator.pop(dialogContext);
                   },
-            child: const Text('Save goal'),
+            child: Text(l10n.dashboardSaveGoal),
           ),
         ],
       ),
@@ -1511,21 +1616,28 @@ class DashboardSavingsGoalCard extends StatelessWidget {
             children: [
               Icon(Icons.savings_outlined, color: palette.accent, size: 19),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Savings goal',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  AppLocalizations.of(context).savingsGoalTitle,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                  ),
                 ),
               ),
               TextButton(
                 onPressed: () => _editGoal(context),
-                child: Text(goal == null ? 'Set one' : 'Edit'),
+                child: Text(
+                  goal == null
+                      ? AppLocalizations.of(context).setOneLabel
+                      : AppLocalizations.of(context).edit,
+                ),
               ),
             ],
           ),
           if (goal == null)
             Text(
-              'Choose something you care about and track progress at your pace.',
+              AppLocalizations.of(context).savingsGoalEmptyHint,
               style: TextStyle(
                 color: theme.colorScheme.onSurfaceVariant,
                 fontSize: 12.5,
@@ -1589,11 +1701,14 @@ class DashboardStreakPill extends StatelessWidget {
   final DashboardViewData data;
 
   void _showStreakSheet(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final streak = data.loggingStreak;
     final best = data.bestLoggingStreak;
     final loggedToday = data.loggedToday;
-    final flameColor = streak > 0 ? Colors.orange.shade700 : data.palette.accent;
+    final flameColor = streak > 0
+        ? Colors.orange.shade700
+        : data.palette.accent;
 
     showModalBottomSheet<void>(
       context: context,
@@ -1624,15 +1739,15 @@ class DashboardStreakPill extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Logging Streak',
+                          l10n.dashboardStreakTitle,
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w800,
                           ),
                         ),
                         Text(
                           loggedToday
-                              ? 'You have already logged today!'
-                              : 'Log a transaction today to keep building momentum.',
+                              ? l10n.dashboardStreakAlreadyLogged
+                              : l10n.dashboardStreakLogToday,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -1648,8 +1763,8 @@ class DashboardStreakPill extends StatelessWidget {
                   Expanded(
                     child: _streakStatBox(
                       theme,
-                      label: 'Current',
-                      value: '$streak day${streak == 1 ? '' : 's'}',
+                      label: l10n.dashboardStreakCurrent,
+                      value: l10n.dashboardStreakDays(streak),
                       accent: flameColor,
                     ),
                   ),
@@ -1657,8 +1772,8 @@ class DashboardStreakPill extends StatelessWidget {
                   Expanded(
                     child: _streakStatBox(
                       theme,
-                      label: 'Best',
-                      value: '$best day${best == 1 ? '' : 's'}',
+                      label: l10n.dashboardStreakBest,
+                      value: l10n.dashboardStreakDays(best),
                       accent: data.palette.accent,
                     ),
                   ),
@@ -1666,8 +1781,10 @@ class DashboardStreakPill extends StatelessWidget {
                   Expanded(
                     child: _streakStatBox(
                       theme,
-                      label: 'Today',
-                      value: loggedToday ? 'Logged' : 'Pending',
+                      label: l10n.dashboardStreakToday,
+                      value: loggedToday
+                          ? l10n.dashboardStreakLogged
+                          : l10n.dashboardStreakPending,
                       accent: loggedToday
                           ? const Color(0xFF059669)
                           : theme.colorScheme.onSurfaceVariant,
@@ -1716,15 +1833,16 @@ class DashboardStreakPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final streak = data.loggingStreak;
     final active = streak > 0;
     final color = active ? Colors.orange.shade700 : data.palette.accent;
     final label = active
-        ? '$streak day streak'
-        : 'Start streak';
+        ? l10n.dashboardStreakPill(streak)
+        : l10n.dashboardStartStreak;
 
     return Tooltip(
-      message: 'View logging streak summary',
+      message: l10n.dashboardStreakTooltip,
       child: Material(
         color: color.withValues(alpha: active ? 0.13 : 0.09),
         shape: StadiumBorder(
@@ -1788,16 +1906,21 @@ class DashboardWeeklyInsightCard extends StatelessWidget {
             children: [
               Icon(Icons.auto_awesome_outlined, color: data.palette.accent),
               const SizedBox(width: 8),
-              const Text(
-                'Your week, gently summed up',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+              Expanded(
+                child: Text(
+                  AppLocalizations.of(context).weeklySummaryTitle,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 12),
           if (category == null)
             Text(
-              'No spending logged this week yet. Add entries as they happen to see a helpful summary here.',
+              AppLocalizations.of(context).weeklySummaryEmptyHint,
               style: TextStyle(
                 color: theme.colorScheme.onSurfaceVariant,
                 fontSize: 12.5,
@@ -1809,7 +1932,12 @@ class DashboardWeeklyInsightCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'Your top category was ${category.category}.',
+                    AppLocalizations.of(context).dashboardTopCategory(
+                      _dashboardCategoryLabel(
+                        AppLocalizations.of(context),
+                        category.category,
+                      ),
+                    ),
                     style: TextStyle(
                       color: theme.colorScheme.onSurfaceVariant,
                       fontSize: 12.5,
@@ -1916,7 +2044,8 @@ class DashboardAccountsSection extends StatelessWidget {
               return SizedBox(
                 width: 155,
                 child: _AcctTile(
-                  title: '${acct.name} (${acct.type})',
+                  title:
+                      '${acct.name} (${_dashboardAccountTypeLabel(AppLocalizations.of(context), acct.type)})',
                   amount: acct.balance,
                   currency: data.currency,
                   icon: icon,
@@ -2002,12 +2131,13 @@ class DashboardRecentSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = data.palette;
+    final l10n = AppLocalizations.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DashboardSectionHeading(
-          title: 'Recent Transactions',
-          actionLabel: 'View all',
+          title: l10n.recentTransactions,
+          actionLabel: l10n.viewAll,
           accent: palette.accent,
           onAction: data.onViewAllTransactions,
         ),
@@ -2024,7 +2154,7 @@ class DashboardRecentSection extends StatelessWidget {
               ),
             ),
             child: Text(
-              'No transactions recorded yet. Add one using Quick Actions above.',
+              l10n.noTransactionsRecordedHint,
               style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
             ),
           )

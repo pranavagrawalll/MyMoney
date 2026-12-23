@@ -368,7 +368,7 @@ class MarketCandlestickChartPainter extends CustomPainter {
     if (points.isEmpty) return;
     const padTop = 10.0;
     const padLeft = 6.0;
-    const rightAxisWidth = 64.0;
+    const rightAxisWidth = 72.0;
     const bottomAxisHeight = 20.0;
     final hasVolume = showVolume && points.any((p) => (p.volume ?? 0) > 0);
     final totalChartHeight = math.max(
@@ -601,7 +601,7 @@ class MarketLineChartPainter extends CustomPainter {
     if (points.isEmpty) return;
     const padTop = 10.0;
     const padLeft = 6.0;
-    const rightAxisWidth = 64.0;
+    const rightAxisWidth = 72.0;
     const bottomAxisHeight = 20.0;
     final priceRect = Rect.fromLTWH(
       padLeft,
@@ -786,7 +786,7 @@ class MarketRsiChartPainter extends CustomPainter {
     const padLeft = 6.0;
     const padTop = 6.0;
     const padBottom = 6.0;
-    const rightAxisWidth = 64.0;
+    const rightAxisWidth = 72.0;
     final rect = Rect.fromLTWH(
       padLeft,
       padTop,
@@ -875,7 +875,7 @@ class MarketMacdChartPainter extends CustomPainter {
     const padLeft = 6.0;
     const padTop = 6.0;
     const padBottom = 6.0;
-    const rightAxisWidth = 64.0;
+    const rightAxisWidth = 72.0;
     final rect = Rect.fromLTWH(
       padLeft,
       padTop,
@@ -1023,8 +1023,9 @@ class MarketBarChartPainter extends CustomPainter {
     final prog = revealProgress.clamp(0.0, 1.0);
 
     if (maxValue > 0 && average.isFinite && average > 0) {
-      final avgY = (baselineY - (average / maxValue).clamp(0.0, 1.0) * usableHeight)
-          .clamp(topPad, baselineY);
+      final avgY =
+          (baselineY - (average / maxValue).clamp(0.0, 1.0) * usableHeight)
+              .clamp(topPad, baselineY);
       final dashPaint = Paint()
         ..color = Colors.blueGrey.withValues(alpha: 0.55)
         ..strokeWidth = 1.0;
@@ -1161,10 +1162,16 @@ const List<Color> marketComparisonColors = [
 ];
 
 class MarketComparisonLegend extends StatelessWidget {
-  const MarketComparisonLegend({super.key, required this.series, this.keys});
+  const MarketComparisonLegend({
+    super.key,
+    required this.series,
+    this.keys,
+    this.localizedNames,
+  });
 
   final Map<String, List<HistoricalPricePoint>> series;
   final List<String>? keys;
+  final Map<String, String>? localizedNames;
 
   @override
   Widget build(BuildContext context) {
@@ -1187,7 +1194,7 @@ class MarketComparisonLegend extends StatelessWidget {
               ),
               const SizedBox(width: 5),
               Text(
-                '${names[i]} (${series[names[i]]?.length ?? 0})',
+                '${localizedNames?[names[i]] ?? names[i]} (${series[names[i]]?.length ?? 0})',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],

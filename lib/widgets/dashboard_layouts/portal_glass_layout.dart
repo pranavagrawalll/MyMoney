@@ -18,15 +18,28 @@ class PortalGlassDashboardLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final palette = data.palette;
-    final incomeColor =
-        isDark ? const Color(0xFF4CD995) : const Color(0xFF159B70);
-    final expenseColor =
-        isDark ? const Color(0xFFFF7A6B) : const Color(0xFFE16D55);
+    final incomeColor = isDark
+        ? const Color(0xFF4CD995)
+        : const Color(0xFF159B70);
+    final expenseColor = isDark
+        ? const Color(0xFFFF7A6B)
+        : const Color(0xFFE16D55);
 
-    final bars = data.last7DayExpenses();
+    final bars = data.last7DayExpenses(
+      weekdayLabels: [
+        l10n.dashboardWeekdayMondayShort,
+        l10n.dashboardWeekdayTuesdayShort,
+        l10n.dashboardWeekdayWednesdayShort,
+        l10n.dashboardWeekdayThursdayShort,
+        l10n.dashboardWeekdayFridayShort,
+        l10n.dashboardWeekdaySaturdayShort,
+        l10n.dashboardWeekdaySundayShort,
+      ],
+    );
     final budgetPct = data.budgetUsedPercent;
     final progressColor = budgetPct > 90
         ? expenseColor
@@ -37,9 +50,7 @@ class PortalGlassDashboardLayout extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.card,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: palette.accent.withValues(alpha: 0.35),
-        ),
+        border: Border.all(color: palette.accent.withValues(alpha: 0.35)),
         boxShadow: [
           BoxShadow(
             color: palette.accent.withValues(alpha: isDark ? 0.14 : 0.06),
@@ -124,14 +135,14 @@ class PortalGlassDashboardLayout extends StatelessWidget {
         decoration: BoxDecoration(
           color: palette.card,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: palette.accent.withValues(alpha: 0.35),
-          ),
+          border: Border.all(color: palette.accent.withValues(alpha: 0.35)),
         ),
         child: Column(
           children: [
             Text(
-              data.homeBudget != null ? 'Budget Utilization' : 'Expense / Income',
+              data.homeBudget != null
+                  ? 'Budget Utilization'
+                  : 'Expense / Income',
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 15,
@@ -206,7 +217,7 @@ class PortalGlassDashboardLayout extends StatelessWidget {
               Expanded(
                 flex: 3,
                 child: DashboardSummaryKpiCard(
-                  title: AppLocalizations.of(context).monthlyIncome,
+                  title: l10n.monthlyIncome,
                   amount: data.monthlyIncome,
                   currency: data.currency,
                   icon: Icons.south_west_rounded,
@@ -290,9 +301,7 @@ class PortalGlassDashboardLayout extends StatelessWidget {
             decoration: BoxDecoration(
               color: palette.card,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: palette.accent.withValues(alpha: 0.35),
-              ),
+              border: Border.all(color: palette.accent.withValues(alpha: 0.35)),
             ),
             child: Row(
               children: [
@@ -301,16 +310,16 @@ class PortalGlassDashboardLayout extends StatelessWidget {
                 const Expanded(
                   child: Text(
                     'Invested Portfolio (Separate from Total Balance)',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13.5,
+                    ),
                   ),
                 ),
                 AnimatedMetricValue(
                   value: data.totalInvestedAmount,
                   builder: (context, v) => Text(
-                    CurrencyFormatter.format(
-                      v,
-                      currency: data.currency,
-                    ),
+                    CurrencyFormatter.format(v, currency: data.currency),
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       color: palette.accent,

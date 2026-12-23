@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/widgets/mymoney_logo.dart';
 import 'package:mymoney/features/auth/services/auth_service.dart';
 import 'package:mymoney/features/auth/widgets/welcome_auth_screen.dart';
@@ -112,7 +113,7 @@ class _WelcomeSplashScreenState extends State<WelcomeSplashScreen>
                         ),
                         const SizedBox(height: 32),
                         Text(
-                          'MONEY, MADE CLEAR',
+                          AppLocalizations.of(context).splashTagline,
                           style: TextStyle(
                             color: accent,
                             fontSize: 11,
@@ -122,7 +123,7 @@ class _WelcomeSplashScreenState extends State<WelcomeSplashScreen>
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          'Feel good about\nwhere it goes.',
+                          AppLocalizations.of(context).splashHeadline,
                           style: TextStyle(
                             color: foreground,
                             fontFamily: 'Georgia',
@@ -134,7 +135,7 @@ class _WelcomeSplashScreenState extends State<WelcomeSplashScreen>
                         ),
                         const SizedBox(height: 14),
                         Text(
-                          'Track every rupee, plan smarter, and stay in control of your money — all in one calm, clear place.',
+                          AppLocalizations.of(context).splashBody,
                           style: TextStyle(
                             color: theme.colorScheme.onSurfaceVariant,
                             fontSize: 15,
@@ -144,12 +145,12 @@ class _WelcomeSplashScreenState extends State<WelcomeSplashScreen>
                         const SizedBox(height: 26),
                         _SplashFeature(
                           icon: Icons.receipt_long_rounded,
-                          label: 'Know what you spent today',
+                          label: AppLocalizations.of(context).splashFeature1,
                         ),
                         const SizedBox(height: 12),
                         _SplashFeature(
                           icon: Icons.savings_outlined,
-                          label: 'Make room for what matters',
+                          label: AppLocalizations.of(context).splashFeature2,
                         ),
                         const SizedBox(height: 30),
                         SizedBox(
@@ -181,8 +182,8 @@ class _WelcomeSplashScreenState extends State<WelcomeSplashScreen>
                                     ),
                               label: Text(
                                 widget.isReady
-                                    ? 'Get started'
-                                    : 'Preparing your space',
+                                    ? AppLocalizations.of(context).splashGetStarted
+                                    : AppLocalizations.of(context).splashPreparing,
                               ),
                             ),
                           ),
@@ -195,7 +196,7 @@ class _WelcomeSplashScreenState extends State<WelcomeSplashScreen>
                                 ? () => _openAuth(AuthInitialMode.login)
                                 : null,
                             child: Text(
-                              'Already have an account? Sign in',
+                              AppLocalizations.of(context).splashSignInPrompt,
                               style: TextStyle(color: accent),
                             ),
                           ),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/assistant/services/finance_assistant_service.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/suggestions/models/finance_suggestion_snapshot.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/screens/finance_assistant_screen.dart';
 import 'package:mymoney/screens/feedback_screen.dart';
@@ -375,6 +376,8 @@ void main() {
       );
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           theme: buildAppTheme(palette, Brightness.light),
           home: SuggestionsScreen(
             palette: palette,
@@ -437,6 +440,8 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         theme: buildAppTheme(palette, Brightness.light),
         home: SuggestionsScreen(
           palette: palette,
@@ -479,6 +484,8 @@ void main() {
     String? openedCategory;
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         theme: buildAppTheme(palette, Brightness.light),
         home: SuggestionsScreen(
           palette: palette,
@@ -529,6 +536,8 @@ void main() {
     var openedTerms = false;
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         theme: buildAppTheme(palette, Brightness.light),
         home: SuggestionsScreen(
           palette: palette,
@@ -582,6 +591,8 @@ void main() {
     final reloads = <Completer<List<HistoricalMarketTrend>>>[];
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         theme: buildAppTheme(palette, Brightness.light),
         home: Scaffold(
           body: SuggestionsScreen(
@@ -643,6 +654,8 @@ void main() {
     final palette = ThemeController.builtInPresets['Emerald Green']!;
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         theme: buildAppTheme(palette, Brightness.light),
         home: FeedbackScreen(account: account, palette: palette),
       ),

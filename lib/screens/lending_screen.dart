@@ -122,15 +122,15 @@ class _LendingScreenState extends State<LendingScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SegmentedButton<LendingDirection>(
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                         value: LendingDirection.lent,
-                        label: Text('I Lent'),
+                        label: Text(AppLocalizations.of(context).iLentLabel),
                         icon: Icon(Icons.call_made_rounded, size: 16),
                       ),
                       ButtonSegment(
                         value: LendingDirection.borrowed,
-                        label: Text('I Borrowed'),
+                        label: Text(AppLocalizations.of(context).iBorrowedLabel),
                         icon: Icon(Icons.call_received_rounded, size: 16),
                       ),
                     ],
@@ -141,9 +141,9 @@ class _LendingScreenState extends State<LendingScreen>
                   const SizedBox(height: 12),
                   TextField(
                     controller: nameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Person / Counterparty',
-                      hintText: 'e.g. Rahul Sharma',
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context).personCounterpartyLabel,
+                      hintText: AppLocalizations.of(context).personNameHint,
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -152,30 +152,30 @@ class _LendingScreenState extends State<LendingScreen>
                     controller: amountCtrl,
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                      labelText: 'Principal Amount (₹)',
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context).principalAmountInr,
                       border: OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<LendingInterestType>(
                     initialValue: interestType,
-                    decoration: const InputDecoration(
-                      labelText: 'Interest Type (Optional)',
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context).interestTypeOptional,
                       border: OutlineInputBorder(),
                     ),
-                    items: const [
+                    items: [
                       DropdownMenuItem(
                         value: LendingInterestType.none,
-                        child: Text('No Interest'),
+                        child: Text(AppLocalizations.of(context).noInterestLabel),
                       ),
                       DropdownMenuItem(
                         value: LendingInterestType.simple,
-                        child: Text('Simple Interest'),
+                        child: Text(AppLocalizations.of(context).simpleInterestLabel),
                       ),
                       DropdownMenuItem(
                         value: LendingInterestType.compound,
-                        child: Text('Compound Interest (Annual)'),
+                        child: Text(AppLocalizations.of(context).compoundInterestAnnual),
                       ),
                     ],
                     onChanged: (v) {
@@ -190,8 +190,8 @@ class _LendingScreenState extends State<LendingScreen>
                       controller: rateCtrl,
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
-                        labelText: 'Annual Interest Rate (%)',
+                      decoration: InputDecoration(
+                        labelText: AppLocalizations.of(context).annualInterestRateLabel,
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -223,7 +223,7 @@ class _LendingScreenState extends State<LendingScreen>
                       ),
                       if (dueDate != null)
                         IconButton(
-                          tooltip: 'Clear due date',
+                          tooltip: AppLocalizations.of(context).clearDueDateTooltip,
                           icon: const Icon(Icons.clear_rounded),
                           onPressed: () => setModalState(() => dueDate = null),
                         ),
@@ -249,8 +249,8 @@ class _LendingScreenState extends State<LendingScreen>
                   TextField(
                     controller: reminderCtrl,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Custom reminder days before due date',
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context).customReminderDaysLabel,
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -258,8 +258,8 @@ class _LendingScreenState extends State<LendingScreen>
                   TextField(
                     controller: notesCtrl,
                     maxLines: 2,
-                    decoration: const InputDecoration(
-                      labelText: 'Notes (Optional)',
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context).notesOptionalLabel,
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -270,7 +270,7 @@ class _LendingScreenState extends State<LendingScreen>
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
+              child: Text(AppLocalizations.of(context).cancel),
             ),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: widget.accentColor),
@@ -280,7 +280,7 @@ class _LendingScreenState extends State<LendingScreen>
                 if (name.isEmpty || amt <= 0) return;
                 Navigator.of(ctx).pop(true);
               },
-              child: const Text('Save'),
+              child: Text(AppLocalizations.of(context).save),
             ),
           ],
         ),
@@ -327,16 +327,16 @@ class _LendingScreenState extends State<LendingScreen>
               controller: amtCtrl,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Repayment Amount (₹)',
+              decoration: InputDecoration(
+                labelText: AppLocalizations.of(context).repaymentAmountInr,
                 border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: noteCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Note (Optional)',
+              decoration: InputDecoration(
+                labelText: AppLocalizations.of(context).noteOptionalLabel,
                 border: OutlineInputBorder(),
               ),
             ),
@@ -345,7 +345,7 @@ class _LendingScreenState extends State<LendingScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(AppLocalizations.of(context).cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: widget.accentColor),
@@ -354,7 +354,7 @@ class _LendingScreenState extends State<LendingScreen>
               if (amt <= 0) return;
               Navigator.of(ctx).pop(true);
             },
-            child: const Text('Record'),
+            child: Text(AppLocalizations.of(context).recordLabel),
           ),
         ],
       ),
@@ -382,7 +382,7 @@ class _LendingScreenState extends State<LendingScreen>
         foregroundColor: Colors.white,
         onPressed: () => _showAddEntryDialog(),
         icon: const Icon(Icons.add_rounded),
-        label: const Text('New IOU'),
+        label: Text(AppLocalizations.of(context).newIouLabel),
       ),
       body: NestedScrollView(
         headerSliverBuilder: (context, _) => [
@@ -456,7 +456,7 @@ class _LendingScreenState extends State<LendingScreen>
               const SizedBox(height: 8),
               Text(_error!, textAlign: TextAlign.center),
               const SizedBox(height: 12),
-              FilledButton(onPressed: _load, child: const Text('Retry')),
+              FilledButton(onPressed: _load, child: Text(AppLocalizations.of(context).retry)),
             ],
           ),
         ),
@@ -714,10 +714,10 @@ class _LendingScreenState extends State<LendingScreen>
                   TextButton.icon(
                     onPressed: () => _showAddRepaymentDialog(entry),
                     icon: const Icon(Icons.payments_outlined, size: 16),
-                    label: const Text('Repay'),
+                    label: Text(AppLocalizations.of(context).repayLabel),
                   ),
                 IconButton(
-                  tooltip: 'Delete entry',
+                  tooltip: AppLocalizations.of(context).deleteEntryTooltip,
                   icon: const Icon(Icons.delete_outline, size: 18),
                   onPressed: () async {
                     await _repository.deleteEntry(entry.id);
@@ -756,8 +756,8 @@ class _LendingScreenState extends State<LendingScreen>
                   controller: _principalCtrl,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'Loan Principal (₹)',
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.of(context).loanPrincipalInr,
                     border: OutlineInputBorder(),
                   ),
                   onChanged: (_) => _recalculateLoan(),
@@ -768,8 +768,8 @@ class _LendingScreenState extends State<LendingScreen>
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  decoration: const InputDecoration(
-                    labelText: 'Annual Rate (%)',
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.of(context).annualRatePercent,
                     border: OutlineInputBorder(),
                   ),
                   onChanged: (_) => _recalculateLoan(),
@@ -794,7 +794,7 @@ class _LendingScreenState extends State<LendingScreen>
                       flex: 2,
                       child: TimeUnitDropdown(
                         value: _tenureUnit,
-                        labelText: 'Unit',
+                        labelText: AppLocalizations.of(context).unitLabel,
                         onChanged: (next) {
                           if (next == _tenureUnit) return;
                           final current =
@@ -861,10 +861,10 @@ class _LendingScreenState extends State<LendingScreen>
               child: DataTable(
                 columns: [
                   DataColumn(label: Text(_tenureUnit.shortLabel)),
-                  const DataColumn(label: Text('Payment')),
-                  const DataColumn(label: Text('Principal')),
-                  const DataColumn(label: Text('Interest')),
-                  const DataColumn(label: Text('Balance')),
+                  DataColumn(label: Text(AppLocalizations.of(context).paymentCol)),
+                  DataColumn(label: Text(AppLocalizations.of(context).principalCol)),
+                  DataColumn(label: Text(AppLocalizations.of(context).interestCol)),
+                  DataColumn(label: Text(AppLocalizations.of(context).balanceCol)),
                 ],
                 rows: res.schedule.take(120).map((row) {
                   return DataRow(

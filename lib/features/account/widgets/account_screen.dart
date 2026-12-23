@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/features/account/widgets/account_actions.dart';
 import 'package:mymoney/features/auth/models/age_calculator.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
@@ -121,9 +122,9 @@ class _AccountScreenState extends State<AccountScreen> {
         );
         if (!synced && mounted && _syncConfig.hasSupabase) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text(
-                'Saved on this device; cloud settings sync is unavailable.',
+                AppLocalizations.of(context).settingsSavedCloudSyncUnavailable,
               ),
             ),
           );
@@ -132,8 +133,10 @@ class _AccountScreenState extends State<AccountScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not update Finance News settings.'),
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context).couldNotUpdateNewsSettings,
+            ),
           ),
         );
       }
@@ -156,8 +159,10 @@ class _AccountScreenState extends State<AccountScreen> {
         );
         if (!synced && mounted && updated.hasSupabase) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Cloud profile settings could not sync right now.'),
+            SnackBar(
+              content: Text(
+                AppLocalizations.of(context).cloudProfileSyncUnavailable,
+              ),
             ),
           );
         }
@@ -165,8 +170,10 @@ class _AccountScreenState extends State<AccountScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not update profile sync settings.'),
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context).couldNotUpdateProfileSync,
+            ),
           ),
         );
       }
@@ -201,9 +208,8 @@ class _AccountScreenState extends State<AccountScreen> {
     if (!mounted) return;
     setState(() => _appLockBusy = false);
     if (!res.success && res.message != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(res.message!)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(res.message!)));
     }
   }
 
@@ -262,9 +268,13 @@ class _AccountScreenState extends State<AccountScreen> {
       if (!mounted) return;
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not save profile: $error')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context).couldNotSaveProfile(error.toString()),
+          ),
+        ),
+      );
     }
   }
 
@@ -336,26 +346,28 @@ class _AccountScreenState extends State<AccountScreen> {
 
     if (account == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Account')),
-        body: const Center(child: Text('No active account signed in.')),
+        appBar: AppBar(title: Text(AppLocalizations.of(context).accountTitle)),
+        body: Center(
+          child: Text(AppLocalizations.of(context).noActiveAccountSignedIn),
+        ),
       );
     }
 
     final signedIn = widget.authService.signedInAccounts;
     final dobText = account.dateOfBirth == null
-        ? 'Not set'
+        ? AppLocalizations.of(context).notSetLabel
         : '${account.dateOfBirth!.day.toString().padLeft(2, '0')}/${account.dateOfBirth!.month.toString().padLeft(2, '0')}/${account.dateOfBirth!.year}';
 
     return Scaffold(
       backgroundColor: palette.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        title: const Text('Account'),
+        title: Text(AppLocalizations.of(context).accountTitle),
         actions: [
           TextButton.icon(
             onPressed: () => _openEditProfile(account),
             icon: const Icon(Icons.edit_outlined, size: 18),
-            label: const Text('Edit Profile'),
+            label: Text(AppLocalizations.of(context).editProfileLabel),
           ),
           const SizedBox(width: 8),
         ],
@@ -412,8 +424,10 @@ class _AccountScreenState extends State<AccountScreen> {
                   children: [
                     _verificationChip(
                       label: account.phoneVerified
-                          ? 'Phone verified'
-                          : (account.hasPhone ? 'Verify phone' : 'Link phone'),
+                          ? AppLocalizations.of(context).phoneVerified
+                          : (account.hasPhone
+                                ? AppLocalizations.of(context).verifyPhone
+                                : AppLocalizations.of(context).linkPhone),
                       verified: account.phoneVerified,
                       icon: Icons.phone_android_rounded,
                       onTap: account.phoneVerified
@@ -422,8 +436,8 @@ class _AccountScreenState extends State<AccountScreen> {
                     ),
                     _verificationChip(
                       label: account.emailVerified
-                          ? 'Email verified'
-                          : 'Verify email',
+                          ? AppLocalizations.of(context).emailVerified
+                          : AppLocalizations.of(context).verifyEmail,
                       verified: account.emailVerified,
                       icon: Icons.mark_email_read_outlined,
                       onTap: account.emailVerified
@@ -452,7 +466,7 @@ class _AccountScreenState extends State<AccountScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'PERSONAL PROFILE',
+                  AppLocalizations.of(context).personalProfileUpper,
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
@@ -461,37 +475,46 @@ class _AccountScreenState extends State<AccountScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                _detailRow(Icons.badge_outlined, 'Full Name', account.fullName),
+                _detailRow(
+                  Icons.badge_outlined,
+                  AppLocalizations.of(context).fullNameLabel,
+                  account.fullName,
+                ),
                 _detailRow(
                   Icons.cake_outlined,
-                  'Age',
-                  account.age != null ? '${account.age} yrs' : 'Not set',
+                  AppLocalizations.of(context).ageLabel,
+                  account.age != null
+                      ? AppLocalizations.of(context)
+                            .accountAgeYears(account.age!)
+                      : AppLocalizations.of(context).notSetLabel,
                 ),
                 _detailRow(
                   Icons.calendar_today_outlined,
-                  'Date of Birth',
+                  AppLocalizations.of(context).dateOfBirthLabel,
                   dobText,
                 ),
                 _detailRow(
                   Icons.work_outline_rounded,
-                  'Occupation',
+                  AppLocalizations.of(context).occupationLabel,
                   account.occupation,
                 ),
                 _detailRow(
                   Icons.mail_outline_rounded,
-                  'Email ID',
+                  AppLocalizations.of(context).emailIdLabel,
                   account.email,
                 ),
                 _detailRow(
                   Icons.phone_outlined,
-                  'Phone Number (optional)',
-                  account.hasPhone ? account.formattedPhone : 'Not linked',
+                  AppLocalizations.of(context).phoneNumberOptional,
+                  account.hasPhone
+                      ? account.formattedPhone
+                      : AppLocalizations.of(context).notLinkedLabel,
                 ),
                 if (account.bioOrNotes != null &&
                     account.bioOrNotes!.isNotEmpty)
                   _detailRow(
                     Icons.notes_rounded,
-                    'Goal / Notes',
+                    AppLocalizations.of(context).goalNotesOptional,
                     account.bioOrNotes!,
                   ),
               ],
@@ -510,13 +533,15 @@ class _AccountScreenState extends State<AccountScreen> {
             child: SwitchListTile.adaptive(
               key: const ValueKey('totp_security_toggle'),
               secondary: const Icon(Icons.security_rounded),
-              title: const Text('Authenticator app'),
+              title: Text(AppLocalizations.of(context).authenticatorAppLabel),
               subtitle: Text(
                 _totpLoading
-                    ? 'Checking security settings...'
+                    ? AppLocalizations.of(context).checkingSecuritySettings
                     : (_totpFactor == null
-                          ? 'Optional two-factor authentication'
-                          : 'Enabled · your authenticator app protects this account'),
+                          ? AppLocalizations.of(context)
+                                .optionalTwoFactorAuthentication
+                          : AppLocalizations.of(context)
+                                .authenticatorAppEnabledDescription),
               ),
               value: _totpFactor != null,
               onChanged: _totpLoading ? null : _toggleTotp,
@@ -535,13 +560,15 @@ class _AccountScreenState extends State<AccountScreen> {
             child: SwitchListTile.adaptive(
               key: const ValueKey('app_lock_security_toggle'),
               secondary: const Icon(Icons.fingerprint_rounded),
-              title: const Text('App Lock / Passkey'),
+              title: Text(AppLocalizations.of(context).appLockPasskeyLabel),
               subtitle: Text(
                 AppLockService.instance.isEnabled
-                    ? 'Protected with biometric or device lock on launch & resume'
+                    ? AppLocalizations.of(context).appLockEnabledDescription
                     : (AppLockService.instance.isSupported
-                          ? 'Require fingerprint, Face ID, Touch ID, or device lock'
-                          : 'Supported on Android & macOS devices with screen lock'),
+                          ? AppLocalizations.of(context)
+                                .appLockEnableDescription
+                          : AppLocalizations.of(context)
+                                .appLockSupportedDescription),
               ),
               value: AppLockService.instance.isEnabled,
               onChanged: _appLockBusy ? null : _toggleAppLock,
@@ -560,9 +587,9 @@ class _AccountScreenState extends State<AccountScreen> {
             child: ListTile(
               key: const ValueKey('change_password_tile'),
               leading: const Icon(Icons.password_rounded),
-              title: const Text('Change Password'),
-              subtitle: const Text(
-                'Verify your current password and choose a new one',
+              title: Text(AppLocalizations.of(context).changePasswordLabel),
+              subtitle: Text(
+                AppLocalizations.of(context).changePasswordSubtitle,
               ),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () async {
@@ -593,7 +620,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'SWITCH SIGNED-IN ACCOUNT',
+                      AppLocalizations.of(context).switchAccountUpper,
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
@@ -628,7 +655,9 @@ class _AccountScreenState extends State<AccountScreen> {
                         subtitle: Text('@${item.username}'),
                         trailing: isCurrent
                             ? Chip(
-                                label: const Text('Active'),
+                                label: Text(
+                                  AppLocalizations.of(context).activeLabel,
+                                ),
                                 backgroundColor: palette.accent.withValues(
                                   alpha: 0.14,
                                 ),
@@ -686,26 +715,37 @@ class _AccountScreenState extends State<AccountScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Cloud Sync',
+                            Text(
+                              AppLocalizations.of(context).cloudSyncTitle,
                               style: TextStyle(fontWeight: FontWeight.w700),
                             ),
                             Text(
                               !AppRemoteConfig.instance.cloudSyncEnabled
-                                  ? 'Cloud Sync is disabled by admin. Your data remains saved on this device.'
+                                  ? AppLocalizations.of(context)
+                                        .cloudSyncDisabledByAdminDescription
                                   : CloudSyncService
                                             .instance
                                             .lastStatusMessage ??
                                         (!_syncConfig.hasSupabase
-                                            ? 'Saved locally on this device · Cloud sync standby'
+                                            ? AppLocalizations.of(context)
+                                                  .cloudSyncLocalStandby
                                             : (!account.emailVerified
-                                                  ? 'Verify your email above to sync across macOS, Android & Web'
+                                                  ? AppLocalizations.of(context)
+                                                        .verifyEmailForCloudSync
                                                   : (CloudSyncService
                                                                 .instance
                                                                 .pendingCount >
                                                             0
-                                                        ? '${CloudSyncService.instance.pendingCount} changes ready to sync across devices'
-                                                        : 'Ready to sync across macOS, Android & Web'))),
+                                                        ? AppLocalizations.of(
+                                                            context,
+                                                          ).cloudChangesReadyToSync(
+                                                            CloudSyncService
+                                                                .instance
+                                                                .pendingCount,
+                                                          )
+                                                        : AppLocalizations.of(
+                                                            context,
+                                                          ).cloudSyncReadyAcrossDevices))),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -736,7 +776,8 @@ class _AccountScreenState extends State<AccountScreen> {
                                     SnackBar(
                                       content: Text(
                                         result.success
-                                            ? 'Cloud sync complete'
+                                            ? AppLocalizations.of(context)
+                                                  .cloudSyncComplete
                                             : result.message,
                                       ),
                                     ),
@@ -758,10 +799,11 @@ class _AccountScreenState extends State<AccountScreen> {
                               : const Icon(Icons.sync_rounded, size: 17),
                           label: Text(
                             !AppRemoteConfig.instance.cloudSyncEnabled
-                                ? 'Disabled by admin'
+                                ? AppLocalizations.of(context)
+                                      .disabledByAdminLabel
                                 : CloudSyncService.instance.isSyncing
-                                ? 'Syncing...'
-                                : 'Sync Now',
+                                ? AppLocalizations.of(context).syncingLabel
+                                : AppLocalizations.of(context).syncNowLabel,
                           ),
                         ),
                       ),
@@ -779,8 +821,8 @@ class _AccountScreenState extends State<AccountScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : null,
-                    title: const Text(
-                      'Auto-sync when online',
+                    title: Text(
+                      AppLocalizations.of(context).autoSyncWhenOnline,
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
@@ -801,9 +843,10 @@ class _AccountScreenState extends State<AccountScreen> {
                             } catch (_) {
                               if (!mounted || !context.mounted) return;
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
+                                SnackBar(
                                   content: Text(
-                                    'Could not update auto-sync settings.',
+                                    AppLocalizations.of(context)
+                                        .couldNotUpdateAutoSync,
                                   ),
                                 ),
                               );
@@ -818,15 +861,15 @@ class _AccountScreenState extends State<AccountScreen> {
                     key: const ValueKey('account_profile_settings_sync_switch'),
                     contentPadding: EdgeInsets.zero,
                     dense: true,
-                    title: const Text(
-                      'Sync profile settings',
+                    title: Text(
+                      AppLocalizations.of(context).syncProfileSettingsLabel,
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    subtitle: const Text(
-                      'Share feature preferences across signed-in devices',
+                    subtitle: Text(
+                      AppLocalizations.of(context).syncProfileSettingsSubtitle,
                     ),
                     value: _syncConfig.profileSettingsSyncEnabled,
                     onChanged: _profileSettingsSyncSaving
@@ -841,7 +884,7 @@ class _AccountScreenState extends State<AccountScreen> {
           const SizedBox(height: 14),
 
           Text(
-            'SETTINGS · FEATURES',
+            AppLocalizations.of(context).settingsFeaturesUpper,
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w800,
@@ -862,9 +905,9 @@ class _AccountScreenState extends State<AccountScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.newspaper_rounded),
-              title: const Text('Finance News Feed'),
-              subtitle: const Text(
-                'Show Indian finance headlines and safety alerts',
+              title: Text(AppLocalizations.of(context).financeNewsFeedLabel),
+              subtitle: Text(
+                AppLocalizations.of(context).financeNewsFeedSubtitle,
               ),
               value: _newsEnabled,
               onChanged: _newsPreferenceSaving ? null : _setNewsEnabled,
@@ -875,7 +918,7 @@ class _AccountScreenState extends State<AccountScreen> {
 
           ...[
             Text(
-              'HELP & LEGAL',
+              AppLocalizations.of(context).helpLegalUpper,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
@@ -889,8 +932,12 @@ class _AccountScreenState extends State<AccountScreen> {
               child: ListTile(
                 key: const ValueKey('account_feedback_tile'),
                 leading: const Icon(Icons.feedback_outlined),
-                title: const Text('Feedback & Feature Requests'),
-                subtitle: const Text('Send a private note to the developer'),
+                title: Text(
+                  AppLocalizations.of(context).feedbackFeatureRequests,
+                ),
+                subtitle: Text(
+                  AppLocalizations.of(context).feedbackFeatureRequestsSubtitle,
+                ),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => _openFeedback(account),
               ),
@@ -900,8 +947,10 @@ class _AccountScreenState extends State<AccountScreen> {
               child: ListTile(
                 key: const ValueKey('account_terms_tile'),
                 leading: const Icon(Icons.policy_outlined),
-                title: const Text('Terms & Risk Disclosure'),
-                subtitle: const Text('Beta notice, risks, and terms of use'),
+                title: Text(AppLocalizations.of(context).termsRiskDisclosure),
+                subtitle: Text(
+                  AppLocalizations.of(context).termsRiskDisclosureSubtitle,
+                ),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: _openTerms,
               ),
@@ -924,12 +973,12 @@ class _AccountScreenState extends State<AccountScreen> {
                 backgroundColor: palette.accent.withValues(alpha: 0.14),
                 child: Icon(Icons.group_add_rounded, color: palette.accent),
               ),
-              title: const Text(
-                'Add another account',
+              title: Text(
+                AppLocalizations.of(context).addAnotherAccount,
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
-              subtitle: const Text(
-                'Add existing account or create a new isolated profile',
+              subtitle: Text(
+                AppLocalizations.of(context).addAnotherAccountSubtitle,
               ),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () async {
@@ -962,16 +1011,14 @@ class _AccountScreenState extends State<AccountScreen> {
                 backgroundColor: Color(0xFFFEE2E2),
                 child: Icon(Icons.logout_rounded, color: Color(0xFFB91C1C)),
               ),
-              title: const Text(
-                'Log out',
+              title: Text(
+                AppLocalizations.of(context).logOutLabel,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: Color(0xFFB91C1C),
                 ),
               ),
-              subtitle: const Text(
-                'Sign out safely while preserving your account vault on disk',
-              ),
+              subtitle: Text(AppLocalizations.of(context).logOutSubtitle),
               onTap: () async {
                 final loggedOut = await confirmAndLogOut(
                   context: context,
@@ -1004,15 +1051,15 @@ class _AccountScreenState extends State<AccountScreen> {
                   color: Color(0xFF991B1B),
                 ),
               ),
-              title: const Text(
-                'Delete Account',
+              title: Text(
+                AppLocalizations.of(context).deleteAccountLabel,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: Color(0xFF991B1B),
                 ),
               ),
-              subtitle: const Text(
-                'Permanently delete this profile, credentials & account vault folder',
+              subtitle: Text(
+                AppLocalizations.of(context).deleteAccountSubtitle,
               ),
               onTap: () async {
                 try {
@@ -1046,9 +1093,9 @@ class _AccountScreenState extends State<AccountScreen> {
                 } catch (_) {
                   if (!mounted || !context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
+                    SnackBar(
                       content: Text(
-                        'Could not delete this account. Please try again.',
+                        AppLocalizations.of(context).couldNotDeleteAccount,
                       ),
                     ),
                   );
@@ -1222,7 +1269,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
     final dob = _dateOfBirth;
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      title: const Text('Edit Profile'),
+      title: Text(AppLocalizations.of(context).editProfileLabel),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1230,7 +1277,9 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
             TextField(
               key: const ValueKey('profile_full_name_field'),
               controller: _fullNameCtrl,
-              decoration: const InputDecoration(labelText: 'Full Name'),
+              decoration: InputDecoration(
+                labelText: AppLocalizations.of(context).fullNameLabel,
+              ),
             ),
             const SizedBox(height: 10),
             Row(
@@ -1242,10 +1291,11 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                     controller: _ageCtrl,
                     readOnly: true,
                     enableInteractiveSelection: false,
-                    decoration: const InputDecoration(
-                      labelText: 'Age',
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context).ageLabel,
                       hintText: '—',
-                      helperText: 'Auto-calculated from DOB',
+                      helperText: AppLocalizations.of(context)
+                          .ageAutoCalculatedFromDob,
                     ),
                   ),
                 ),
@@ -1257,7 +1307,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                     icon: const Icon(Icons.cake_outlined, size: 16),
                     label: Text(
                       dob == null
-                          ? 'Set DOB'
+                          ? AppLocalizations.of(context).setDateOfBirth
                           : '${dob.day.toString().padLeft(2, '0')}/${dob.month.toString().padLeft(2, '0')}/${dob.year}',
                     ),
                   ),
@@ -1267,29 +1317,33 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
             const SizedBox(height: 10),
             TextField(
               controller: _occupationCtrl,
-              decoration: const InputDecoration(labelText: 'Occupation'),
+              decoration: InputDecoration(
+                labelText: AppLocalizations.of(context).occupationLabel,
+              ),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: _emailCtrl,
               keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(labelText: 'Email ID'),
+              decoration: InputDecoration(
+                labelText: AppLocalizations.of(context).emailIdLabel,
+              ),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: _phoneCtrl,
               keyboardType: TextInputType.phone,
               decoration: InputDecoration(
-                labelText:
-                    'Phone Number (optional, ${account.phoneCountryCode ?? '+91'})',
+                labelText: AppLocalizations.of(context)
+                    .phoneNumberWithCountry(account.phoneCountryCode ?? '+91'),
               ),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: _bioCtrl,
               maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Goal / Notes (Optional)',
+              decoration: InputDecoration(
+                labelText: AppLocalizations.of(context).goalNotesOptional,
               ),
             ),
           ],
@@ -1298,12 +1352,12 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(AppLocalizations.of(context).cancel),
         ),
         FilledButton(
           key: const ValueKey('profile_save_button'),
           onPressed: _save,
-          child: const Text('Save'),
+          child: Text(AppLocalizations.of(context).save),
         ),
       ],
     );

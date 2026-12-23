@@ -4,6 +4,7 @@ import 'package:excel/excel.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/finance_transaction.dart';
@@ -628,6 +629,8 @@ This is a system generated statement
 
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: StatementAutoFeedReviewScreen(
               parsed: parsed,
               accounts: accounts,
@@ -692,6 +695,8 @@ This is a system generated statement
 
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Builder(
               builder: (context) => Scaffold(
                 body: Column(
@@ -778,6 +783,8 @@ This is a system generated statement
 
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: StatementAnalysisScreen(
               report: report,
               parsedSource: parsed,

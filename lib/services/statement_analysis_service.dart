@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/services/bank_statement_parser_service.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -16,6 +17,32 @@ enum StatementReportSection {
 enum StatementPeriodGranularity { auto, daily, weekly, monthly }
 
 extension StatementReportSectionMeta on StatementReportSection {
+  String localizedTitle(AppLocalizations localizations) => switch (this) {
+    StatementReportSection.incomeExpenseBar =>
+      localizations.statementSectionIncomeExpenseTitle,
+    StatementReportSection.cumulativeCashflowLine =>
+      localizations.statementSectionCashflowTitle,
+    StatementReportSection.categoryDonutPie =>
+      localizations.statementSectionCategoryTitle,
+    StatementReportSection.amountHistogram =>
+      localizations.statementSectionHistogramTitle,
+    StatementReportSection.topMerchantsTable =>
+      localizations.statementSectionMerchantsTitle,
+  };
+
+  String localizedSubtitle(AppLocalizations localizations) => switch (this) {
+    StatementReportSection.incomeExpenseBar =>
+      localizations.statementSectionIncomeExpenseSubtitle,
+    StatementReportSection.cumulativeCashflowLine =>
+      localizations.statementSectionCashflowSubtitle,
+    StatementReportSection.categoryDonutPie =>
+      localizations.statementSectionCategorySubtitle,
+    StatementReportSection.amountHistogram =>
+      localizations.statementSectionHistogramSubtitle,
+    StatementReportSection.topMerchantsTable =>
+      localizations.statementSectionMerchantsSubtitle,
+  };
+
   String get title => switch (this) {
     StatementReportSection.incomeExpenseBar => 'Income vs. Expense Bar Chart',
     StatementReportSection.cumulativeCashflowLine =>
@@ -205,6 +232,8 @@ class StatementAnalysisReport {
   final List<ParsedStatementTransaction> largestTransactions;
   final List<WeekdaySpendBucket> weekdaySpend;
   final List<String> insights;
+  final List<String>? pdfInsightsOverride;
+  List<String> get pdfInsightLines => pdfInsightsOverride ?? insights;
 
   const StatementAnalysisReport({
     required this.fileName,
@@ -232,11 +261,13 @@ class StatementAnalysisReport {
     required this.largestTransactions,
     this.weekdaySpend = const [],
     this.insights = const [],
+    this.pdfInsightsOverride,
   });
 
   factory StatementAnalysisReport.fromParsed(
     ParsedStatementResult parsed, {
     StatementAnalysisConfig config = const StatementAnalysisConfig(),
+    AppLocalizations? localizations,
   }) {
     final sorted = [...parsed.transactions]
       ..sort((a, b) => a.date.compareTo(b.date));
@@ -447,36 +478,75 @@ class StatementAnalysisReport {
 
     // Automated financial insights
     final insights = <String>[];
+    final englishInsights = <String>[];
     if (categoryBreakdown.isNotEmpty) {
       final topCat = categoryBreakdown.first;
-      insights.add(
+      englishInsights.add(
         'Top expense category: ${topCat.category} (${topCat.sharePercent.toStringAsFixed(1)}% of spending across ${topCat.count} txns).',
+      );
+      insights.add(
+        localizations?.statementInsightTopCategory(
+              topCat.category,
+              topCat.sharePercent.toStringAsFixed(1),
+              topCat.count,
+            ) ??
+            englishInsights.last,
       );
     }
     if (topMerchants.isNotEmpty && !topMerchants.first.isIncome) {
       final m = topMerchants.first;
-      insights.add(
+      englishInsights.add(
         'Highest spend payee: ${m.merchant} (${m.count}x, total Rs. ${m.totalAmount.toStringAsFixed(0)}).',
+      );
+      insights.add(
+        localizations?.statementInsightHighestPayee(
+              m.merchant,
+              m.count,
+              m.totalAmount.toStringAsFixed(0),
+            ) ??
+            englishInsights.last,
       );
     }
     if (periodBuckets.isNotEmpty) {
       final highestOut = [...periodBuckets]
         ..sort((a, b) => b.expense.compareTo(a.expense));
-      insights.add(
+      englishInsights.add(
         'Peak outflow period: ${highestOut.first.label} (Rs. ${highestOut.first.expense.toStringAsFixed(0)} spent).',
+      );
+      insights.add(
+        localizations?.statementInsightPeakOutflow(
+              highestOut.first.label,
+              highestOut.first.expense.toStringAsFixed(0),
+            ) ??
+            englishInsights.last,
       );
     }
     if (expense > 0) {
       final weekdayTotal = daySums.take(5).fold<double>(0, (a, b) => a + b);
       final weekendTotal = daySums[5] + daySums[6];
       final weekendPct = (weekendTotal / expense) * 100.0;
-      insights.add(
+      englishInsights.add(
         'Weekday vs Weekend spend: Rs. ${weekdayTotal.toStringAsFixed(0)} weekday vs Rs. ${weekendTotal.toStringAsFixed(0)} weekend (${weekendPct.toStringAsFixed(1)}%).',
+      );
+      insights.add(
+        localizations?.statementInsightWeekdayWeekend(
+              weekdayTotal.toStringAsFixed(0),
+              weekendTotal.toStringAsFixed(0),
+              weekendPct.toStringAsFixed(1),
+            ) ??
+            englishInsights.last,
       );
     }
     if (income > 0 && expense > 0) {
-      insights.add(
+      englishInsights.add(
         'Cashflow coverage ratio: ${(income / expense).toStringAsFixed(2)}x inflows over outflows over $spanDays day(s).',
+      );
+      insights.add(
+        localizations?.statementInsightCoverage(
+              (income / expense).toStringAsFixed(2),
+              spanDays,
+            ) ??
+            englishInsights.last,
       );
     }
 
@@ -506,6 +576,7 @@ class StatementAnalysisReport {
       largestTransactions: largestTransactions.take(10).toList(),
       weekdaySpend: weekdaySpend,
       insights: insights,
+      pdfInsightsOverride: englishInsights,
     );
   }
 
@@ -823,7 +894,7 @@ class StatementPdfExporter {
           ),
           pw.SizedBox(height: 14),
 
-          if (cfg.includeExecutiveInsights && report.insights.isNotEmpty)
+          if (cfg.includeExecutiveInsights && report.pdfInsightLines.isNotEmpty)
             pw.Container(
               width: double.infinity,
               margin: const pw.EdgeInsets.only(bottom: 14),
@@ -845,7 +916,7 @@ class StatementPdfExporter {
                     ),
                   ),
                   pw.SizedBox(height: 6),
-                  for (final line in report.insights)
+                  for (final line in report.pdfInsightLines)
                     pw.Padding(
                       padding: const pw.EdgeInsets.only(bottom: 3),
                       child: pw.Row(

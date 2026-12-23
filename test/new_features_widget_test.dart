@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/models/refund_record.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/repositories/refund_repository.dart';
 import 'package:mymoney/screens/refund_tracker_screen.dart';
@@ -69,6 +70,8 @@ void main() {
     double? sentAmount;
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: SmartCalculatorScreen(
           palette: palette,
           onUseInTransaction: ({required double amount, String? title}) {
@@ -122,6 +125,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: RefundTrackerScreen(
             palette: palette,
             repository: repo,
@@ -161,6 +166,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: TransactionsScreen(
               palette: palette,
@@ -202,10 +209,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(
-        find.textContaining('Possible duplicate charge:'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Possible duplicate charge:'), findsOneWidget);
       expect(find.text('Track Refund'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

@@ -3,12 +3,36 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/repositories/budget_repository.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
 import 'package:mymoney/widgets/charts/chart_zoom_controller.dart';
 import 'package:mymoney/widgets/charts/interactive_chart_viewport.dart';
 import 'package:mymoney/widgets/undo_delete_toast.dart';
+
+String _budgetCategoryLabel(AppLocalizations l10n, String category) =>
+    switch (category) {
+      'Food' => l10n.budgetCategoryFood,
+      'Travel' => l10n.budgetCategoryTravel,
+      'Personal' => l10n.budgetCategoryPersonal,
+      'Work' => l10n.budgetCategoryWork,
+      'Bills' => l10n.budgetCategoryBills,
+      'Shopping' => l10n.budgetCategoryShopping,
+      'Health' => l10n.budgetCategoryHealth,
+      'Education' => l10n.budgetCategoryEducation,
+      'Other' => l10n.budgetCategoryOther,
+      _ => category,
+    };
+
+String _budgetPeriodLabel(AppLocalizations l10n, String period) =>
+    switch (period) {
+      'Weekly' => l10n.budgetPeriodWeekly,
+      'Monthly' => l10n.budgetPeriodMonthly,
+      'Yearly' => l10n.budgetPeriodYearly,
+      'Custom' => l10n.budgetPeriodCustom,
+      _ => period,
+    };
 
 class BudgetScreen extends StatefulWidget {
   final bool embedded;
@@ -106,9 +130,13 @@ class _BudgetScreenState extends State<BudgetScreen> {
       widget.onChanged?.call();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Could not delete budget: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context).budgetDeleteFailed('$e'),
+            ),
+          ),
+        );
       }
     }
   }
@@ -142,7 +170,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
         ? Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Text('Could not load budgets: $_error'),
+              child: Text(
+                AppLocalizations.of(context).budgetLoadFailed(_error!),
+              ),
             ),
           )
         : RefreshIndicator(
@@ -170,14 +200,15 @@ class _BudgetScreenState extends State<BudgetScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Plan your spending',
+                              AppLocalizations.of(context)
+                                  .planYourSpendingTitle,
                               style: theme.textTheme.titleLarge?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                             const SizedBox(height: 6),
-                            const Text(
-                              'Track overall and category limits. Emergency payments are excluded.',
+                            Text(
+                              AppLocalizations.of(context).budgetDescription,
                             ),
                           ],
                         ),
@@ -187,7 +218,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
                         FilledButton.icon(
                           onPressed: () => _openForm(),
                           icon: const Icon(Icons.add),
-                          label: const Text('Add Budget'),
+                          label: Text(
+                            AppLocalizations.of(context).addBudgetBtn,
+                          ),
                         ),
                       ],
                     ],
@@ -211,13 +244,13 @@ class _BudgetScreenState extends State<BudgetScreen> {
                           size: 36,
                         ),
                         const SizedBox(height: 12),
-                        const Text(
-                          'No budgets created yet',
+                        Text(
+                          AppLocalizations.of(context).noBudgetsYet,
                           style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 6),
-                        const Text(
-                          'Tap Add Budget to set your first spending limit.',
+                        Text(
+                          AppLocalizations.of(context).budgetEmptyHint,
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -256,7 +289,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 child: UndoDeleteBanner(
                   key: ValueKey('budget_undo_$_undoToken'),
                   duration: const Duration(seconds: 4),
-                  message: '"${_pendingDelete!.name}" deleted',
+                  message: AppLocalizations.of(context)
+                      .budgetDeletedUndoMessage(_pendingDelete!.name),
                   accentColor: theme.colorScheme.primary,
                   onUndo: _undoPendingDelete,
                   onTimeout: () {
@@ -277,11 +311,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Budget'),
+        title: Text(AppLocalizations.of(context).budgetLabel),
         actions: [
           IconButton(
             onPressed: _load,
-            tooltip: 'Refresh',
+            tooltip: AppLocalizations.of(context).budgetRefreshTooltip,
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -289,7 +323,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openForm(),
         icon: const Icon(Icons.add),
-        label: const Text('Add Budget'),
+        label: Text(AppLocalizations.of(context).addBudgetBtn),
       ),
       body: withUndoOverlay,
     );
@@ -314,14 +348,15 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Budget Analytics',
+                    AppLocalizations.of(context).budgetAnalyticsTitle,
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    'Last $_monthsLookback months • Budget-eligible spending only',
+                    AppLocalizations.of(context)
+                        .budgetLookbackDescription(_monthsLookback),
                     style: theme.textTheme.bodySmall,
                   ),
                 ],
@@ -329,9 +364,17 @@ class _BudgetScreenState extends State<BudgetScreen> {
             ),
             SegmentedButton<int>(
               showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: 6, label: Text('6M')),
-                ButtonSegment(value: 12, label: Text('1Y')),
+              segments: [
+                ButtonSegment(
+                  value: 6,
+                  label: Text(
+                    AppLocalizations.of(context).budgetSixMonthsLabel,
+                  ),
+                ),
+                ButtonSegment(
+                  value: 12,
+                  label: Text(AppLocalizations.of(context).budgetOneYearLabel),
+                ),
               ],
               selected: {_monthsLookback},
               onSelectionChanged: (selection) {
@@ -350,7 +393,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Total eligible spending',
+                  AppLocalizations.of(context).budgetTotalEligibleSpending,
                   style: theme.textTheme.titleSmall,
                 ),
                 const SizedBox(height: 4),
@@ -373,8 +416,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
                     height: 195,
                     leftPlotInset: 48,
                     rightPlotInset: 10,
-                    title: 'Monthly spending trend',
-                    subtitle: 'Pinch, wheel or use + / − to zoom across months',
+                    title: AppLocalizations.of(context)
+                        .budgetMonthlySpendingTrend,
+                    subtitle: AppLocalizations.of(context).budgetChartZoomHint,
                     tooltipBuilder: (context, window, visIdx, anchorX) {
                       final visible = months.sublist(
                         window.startIndex,
@@ -386,7 +430,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
                         anchorFractionX: anchorX,
                         rows: [
                           (
-                            label: 'Spent',
+                            label: AppLocalizations.of(context)
+                                .budgetSpentLabel,
                             value: _money(item.value),
                             color: theme.colorScheme.primary,
                           ),
@@ -424,19 +469,20 @@ class _BudgetScreenState extends State<BudgetScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Category-wise spending',
+                  AppLocalizations.of(context).budgetCategoryWiseSpending,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Top ${categories.length} categories in this period',
+                  AppLocalizations.of(context)
+                      .budgetTopCategories(categories.length),
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 14),
                 if (categories.isEmpty)
-                  const Text('No eligible spending recorded in this period.')
+                  Text(AppLocalizations.of(context).budgetNoEligibleSpending)
                 else
                   ...categories.map((entry) {
                     final ratio = maxCategory <= 0
@@ -451,7 +497,10 @@ class _BudgetScreenState extends State<BudgetScreen> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  entry.key,
+                                  _budgetCategoryLabel(
+                                    AppLocalizations.of(context),
+                                    entry.key,
+                                  ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -482,7 +531,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
         ),
         const SizedBox(height: 6),
         Text(
-          'Emergency transactions, income and deleted transactions are excluded. This view does not change your existing budget alerts.',
+          AppLocalizations.of(context).budgetAnalyticsExclusionNote,
           style: theme.textTheme.bodySmall,
         ),
       ],
@@ -491,19 +540,20 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
   List<_MonthValue> _recentMonths(Map<String, double> totals, int count) {
     final now = DateTime.now();
-    const labels = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
+    final l10n = AppLocalizations.of(context);
+    final labels = [
+      l10n.transactionMonthJan,
+      l10n.transactionMonthFeb,
+      l10n.transactionMonthMar,
+      l10n.transactionMonthApr,
+      l10n.transactionMonthMay,
+      l10n.transactionMonthJun,
+      l10n.transactionMonthJul,
+      l10n.transactionMonthAug,
+      l10n.transactionMonthSep,
+      l10n.transactionMonthOct,
+      l10n.transactionMonthNov,
+      l10n.transactionMonthDec,
     ];
     return List.generate(count, (index) {
       final month = DateTime(now.year, now.month - (count - 1) + index, 1);
@@ -520,9 +570,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
     final theme = Theme.of(context);
     final ratio = item.amount <= 0 ? 0.0 : item.spent / item.amount;
     final warning = ratio >= 1
-        ? 'Budget exceeded'
+        ? AppLocalizations.of(context).budgetExceededWarning
         : ratio >= 0.8
-        ? 'You have used 80%+ of this budget'
+        ? AppLocalizations.of(context).budgetUsedWarning
         : null;
     final progressColor = ratio >= 1
         ? theme.colorScheme.error
@@ -554,7 +604,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '${item.categoryName ?? 'Overall budget'} • ${_date(item.startDate)} – ${_date(item.endDate)}',
+                          '${item.categoryName == null ? AppLocalizations.of(context).budgetOverallType : _budgetCategoryLabel(AppLocalizations.of(context), item.categoryName!)} • ${_date(item.startDate)} – ${_date(item.endDate)}',
                           style: theme.textTheme.bodySmall,
                         ),
                       ],
@@ -563,9 +613,19 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   PopupMenuButton<String>(
                     onSelected: (v) =>
                         v == 'edit' ? _openForm(budget: item) : _delete(item),
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'edit', child: Text('Edit')),
-                      PopupMenuItem(value: 'delete', child: Text('Delete')),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: 'edit',
+                        child: Text(
+                          AppLocalizations.of(context).budgetEditLabel,
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(
+                          AppLocalizations.of(context).budgetDeleteLabel,
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -575,11 +635,13 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Spent  ${_money(item.spent)}',
+                    AppLocalizations.of(context)
+                        .budgetSpentAmount(_money(item.spent)),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   Text(
-                    'Limit  ${_money(item.amount)}',
+                    AppLocalizations.of(context)
+                        .budgetLimitAmount(_money(item.amount)),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ],
@@ -597,8 +659,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 children: [
                   Text(
                     item.remaining >= 0
-                        ? '${_money(item.remaining)} remaining'
-                        : '${_money(item.remaining.abs())} over limit',
+                        ? AppLocalizations.of(context)
+                              .budgetRemainingAmount(_money(item.remaining))
+                        : AppLocalizations.of(
+                            context,
+                          ).budgetOverLimitAmount(_money(item.remaining.abs())),
                     style: TextStyle(
                       color: item.remaining < 0
                           ? theme.colorScheme.error
@@ -855,7 +920,14 @@ class _BudgetFormState extends State<_BudgetForm> {
       await _repository.saveBudget(
         id: widget.budget?.id,
         name: _name.text.trim().isEmpty
-            ? (_category == null ? 'Overall Budget' : '$_category Budget')
+            ? (_category == null
+                  ? AppLocalizations.of(context).budgetOverallType
+                  : AppLocalizations.of(context).budgetCategoryDefaultName(
+                      _budgetCategoryLabel(
+                        AppLocalizations.of(context),
+                        _category!,
+                      ),
+                    ))
             : _name.text.trim(),
         amount: double.parse(_amount.text.trim()),
         startDate: _start,
@@ -866,8 +938,11 @@ class _BudgetFormState extends State<_BudgetForm> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Could not save budget: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).budgetSaveFailed('$e')),
+        ),
+      );
     }
   }
 
@@ -891,16 +966,18 @@ class _BudgetFormState extends State<_BudgetForm> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                widget.budget == null ? 'Create Budget' : 'Edit Budget',
+                widget.budget == null
+                    ? AppLocalizations.of(context).budgetCreateTitle
+                    : AppLocalizations.of(context).budgetEditTitle,
                 style: Theme.of(context).textTheme.titleLarge
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 18),
               TextFormField(
                 controller: _name,
-                decoration: const InputDecoration(
-                  labelText: 'Budget name (optional)',
-                  hintText: 'e.g. Monthly spending',
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context).budgetNameOptional,
+                  hintText: AppLocalizations.of(context).budgetNameExample,
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -910,34 +987,38 @@ class _BudgetFormState extends State<_BudgetForm> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                decoration: const InputDecoration(
-                  labelText: 'Budget amount',
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context).budgetAmountLabel,
                   prefixText: '₹ ',
                   border: OutlineInputBorder(),
                 ),
                 validator: (v) {
                   final n = double.tryParse((v ?? '').trim());
                   return n == null || n <= 0
-                      ? 'Enter an amount greater than zero'
+                      ? AppLocalizations.of(context).budgetAmountValidation
                       : null;
                 },
               ),
               const SizedBox(height: 13),
               DropdownButtonFormField<String?>(
                 initialValue: _category,
-                decoration: const InputDecoration(
-                  labelText: 'Budget type',
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context).budgetTypeLabel,
                   border: OutlineInputBorder(),
                 ),
                 items: [
-                  const DropdownMenuItem<String?>(
+                  DropdownMenuItem<String?>(
                     value: null,
-                    child: Text('Overall budget'),
+                    child: Text(AppLocalizations.of(context).budgetOverallType),
                   ),
                   ..._categories.map(
                     (c) => DropdownMenuItem<String?>(
                       value: c,
-                      child: Text('$c category'),
+                      child: Text(
+                        AppLocalizations.of(context).budgetCategoryOption(
+                          _budgetCategoryLabel(AppLocalizations.of(context), c),
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -946,12 +1027,19 @@ class _BudgetFormState extends State<_BudgetForm> {
               const SizedBox(height: 13),
               DropdownButtonFormField<String>(
                 initialValue: _period,
-                decoration: const InputDecoration(
-                  labelText: 'Budget period',
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context).budgetPeriodLabel,
                   border: OutlineInputBorder(),
                 ),
                 items: const ['Weekly', 'Monthly', 'Yearly', 'Custom']
-                    .map((p) => DropdownMenuItem(value: p, child: Text(p)))
+                    .map(
+                      (p) => DropdownMenuItem(
+                        value: p,
+                        child: Text(
+                          _budgetPeriodLabel(AppLocalizations.of(context), p),
+                        ),
+                      ),
+                    )
                     .toList(),
                 onChanged: (v) {
                   if (v != null) _setPeriod(v);
@@ -964,7 +1052,10 @@ class _BudgetFormState extends State<_BudgetForm> {
                     child: OutlinedButton.icon(
                       onPressed: () => _pickDate(true),
                       icon: const Icon(Icons.calendar_today),
-                      label: Text('Start: ${_date(_start)}'),
+                      label: Text(
+                        AppLocalizations.of(context)
+                            .budgetStartDate(_date(_start)),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -972,14 +1063,16 @@ class _BudgetFormState extends State<_BudgetForm> {
                     child: OutlinedButton.icon(
                       onPressed: () => _pickDate(false),
                       icon: const Icon(Icons.event),
-                      label: Text('End: ${_date(_end)}'),
+                      label: Text(
+                        AppLocalizations.of(context).budgetEndDate(_date(_end)),
+                      ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
-              const Text(
-                'Emergency transactions are automatically excluded from budget calculations.',
+              Text(
+                AppLocalizations.of(context).budgetEmergencyExcludedNote,
                 style: TextStyle(fontSize: 12),
               ),
               const SizedBox(height: 18),
@@ -987,7 +1080,11 @@ class _BudgetFormState extends State<_BudgetForm> {
                 width: double.infinity,
                 child: FilledButton(
                   onPressed: _saving ? null : _save,
-                  child: Text(_saving ? 'Saving…' : 'Save Budget'),
+                  child: Text(
+                    _saving
+                        ? AppLocalizations.of(context).transactionSaving
+                        : AppLocalizations.of(context).budgetSaveLabel,
+                  ),
                 ),
               ),
             ],

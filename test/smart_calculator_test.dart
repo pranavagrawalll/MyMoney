@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -316,6 +317,8 @@ void main() {
         );
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: SmartCalculatorScreen(
               initialTabIndex: 4,
               exchangeService: mockFx,
@@ -360,6 +363,8 @@ void main() {
           tester.view.devicePixelRatio = 1.0;
           await tester.pumpWidget(
             MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
               home: SmartCalculatorScreen(
                 initialTabIndex: 1,
                 exchangeService: mockFx,
@@ -390,6 +395,8 @@ void main() {
         // Disabled mode (Android / iOS)
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: SmartCalculatorScreen(
               initialTabIndex: 0,
               exchangeService: mockFx,
@@ -406,6 +413,8 @@ void main() {
         // Enabled mode (Desktop / Web)
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: SmartCalculatorScreen(
               initialTabIndex: 0,
               exchangeService: mockFx,
@@ -446,6 +455,8 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: SmartCalculatorScreen(
               initialTabIndex: 1,
               exchangeService: mockFx,
