@@ -170,8 +170,8 @@ class _AccountShareDonutCard extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(
-            width: 84,
-            height: 84,
+            width: 104,
+            height: 104,
             child: AnimatedChartReveal(
               revealKey: slices.map((s) => s.value.round()).join('_'),
               builder: (context, progress) => CustomPaint(
@@ -182,7 +182,7 @@ class _AccountShareDonutCard extends StatelessWidget {
                 ),
                 child: Center(
                   child: Text(
-                    'Mix',
+                    AppLocalizations.of(context).mixLabel,
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -199,7 +199,7 @@ class _AccountShareDonutCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Cashflow & Portfolio Mix',
+                  AppLocalizations.of(context).cashflowPortfolioMix,
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 14.5,
@@ -208,7 +208,7 @@ class _AccountShareDonutCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 _HorizBar(
-                  label: 'Income',
+                  label: AppLocalizations.of(context).incomeLabel,
                   value: data.monthlyIncome,
                   max: maxBar,
                   color: incomeColor,
@@ -216,7 +216,7 @@ class _AccountShareDonutCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 7),
                 _HorizBar(
-                  label: 'Expense',
+                  label: AppLocalizations.of(context).expenseLabel,
                   value: data.monthlyExpense,
                   max: maxBar,
                   color: expenseColor,
@@ -224,7 +224,7 @@ class _AccountShareDonutCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 7),
                 _HorizBar(
-                  label: 'Invested',
+                  label: AppLocalizations.of(context).investedLabel,
                   value: data.totalInvestedAmount,
                   max: maxBar,
                   color: palette.chart,

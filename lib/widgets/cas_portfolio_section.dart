@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/cas_holding.dart';
 import 'package:mymoney/repositories/cas_repository.dart';
 import 'package:mymoney/services/cas_pdf_parser_service.dart';
@@ -151,15 +152,15 @@ class _CasPortfolioSectionState extends State<CasPortfolioSection> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Mutual Funds / CAS Holdings',
-                        style: TextStyle(
+                      Text(
+                        AppLocalizations.of(context).casHoldingsTitle,
+                        style: const TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 15,
                         ),
                       ),
                       Text(
-                        'Separate from Cash + Card + UPI Total Balance',
+                        AppLocalizations.of(context).casSeparateSubtitle,
                         style: theme.textTheme.labelSmall,
                       ),
                     ],
@@ -174,7 +175,7 @@ class _CasPortfolioSectionState extends State<CasPortfolioSection> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.upload_file_rounded, size: 16),
-                  label: const Text('Import CAS'),
+                  label: Text(AppLocalizations.of(context).importCasLabel),
                 ),
               ],
             ),
@@ -186,7 +187,7 @@ class _CasPortfolioSectionState extends State<CasPortfolioSection> {
             else if (_holdings.isEmpty) ...[
               const SizedBox(height: 10),
               Text(
-                'Import a CAMS / KFintech CAS PDF to extract folios, units, NAV, invested vs current value, and automatic XIRR locally.',
+                AppLocalizations.of(context).casDescriptionText,
                 style: theme.textTheme.bodySmall,
               ),
             ] else ...[

@@ -15,7 +15,7 @@
   "tabLoanCalculator": "Loan Calculator",
   "tabPortfolio": "Portfolio",
   "tabMarketWatch": "Market Watch",
-  "tabAnalyticalGraphs": "Analytical Graphs",
+  "tabAnalyticalGraphs": "Graphs",
   "importCasPdf": "Import CAS PDF (CAMS / KFintech)",
   "exportDataTitle": "Export Data & Reports",
   "smartRulesTitle": "Smart Rules & AI Engine",
@@ -160,5 +160,39 @@
   "emergencyTitle": "Emergency",
   "refundsShortTitle": "Refunds",
   "autopayShortTitle": "Autopay",
-  "transferBetweenAccountsTooltip": "Transfer between accounts"
+  "transferBetweenAccountsTooltip": "Transfer between accounts",
+  "cashflowPortfolioMix": "Cashflow & Portfolio Mix",
+  "investedLabel": "Invested",
+  "mixLabel": "Mix",
+  "budgetCreateMonthlyLimit": "Create a monthly limit (excludes emergencies).",
+  "myAccountsAndCards": "My Accounts & Cards",
+  "manageLabel": "Manage",
+  "searchInvestmentsHint": "Search investments (Gold, Silver, Stocks, Mutual Funds)...",
+  "totalInvestedUpper": "TOTAL INVESTED",
+  "activeHoldingsLabel": "{count, plural, =1{1 active holding} other{{count} active holdings}}",
+  "@activeHoldingsLabel": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "currentMarketValueWaiting": "Current market value: Waiting for a supported quote",
+  "currentMarketValuePriced": "Current market value (priced holdings): {value}",
+  "@currentMarketValuePriced": {
+    "placeholders": {
+      "value": { "type": "String" }
+    }
+  },
+  "buyLabel": "Buy",
+  "sellLabel": "Sell",
+  "myHoldingsTitle": "My Holdings",
+  "assetsCountLabel": "{count} assets",
+  "@assetsCountLabel": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "casHoldingsTitle": "Mutual Funds / CAS Holdings",
+  "importCasLabel": "Import CAS",
+  "casSeparateSubtitle": "Separate from Cash + Card + UPI Total Balance",
+  "casDescriptionText": "Import a CAMS / KFintech CAS PDF to extract folios, units, NAV, invested vs current value, and automatic XIRR locally."
 }

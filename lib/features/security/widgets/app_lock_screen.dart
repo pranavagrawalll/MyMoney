@@ -6,11 +6,13 @@ import 'package:mymoney/l10n/app_localizations.dart';
 class AppLockScreen extends StatefulWidget {
   final AppLockService service;
   final VoidCallback onUsePasswordFallback;
+  final Future<bool> Function(String password)? onVerifyPassword;
 
   const AppLockScreen({
     super.key,
     required this.service,
     required this.onUsePasswordFallback,
+    this.onVerifyPassword,
   });
 
   @override
@@ -28,14 +30,18 @@ class _AppLockScreenState extends State<AppLockScreen>
     duration: const Duration(milliseconds: 1600),
   )..repeat(reverse: true);
   final TextEditingController _pinController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
   bool _verifying = false;
   bool _showPinEntry = false;
+  bool _showPasswordEntry = false;
+  bool _obscurePassword = true;
   String? _error;
 
   @override
   void dispose() {
     _pulseController.dispose();
     _pinController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
@@ -70,6 +76,38 @@ class _AppLockScreenState extends State<AppLockScreen>
         _error = 'Incorrect PIN. Please try again.';
         _pinController.clear();
       }
+    });
+  }
+
+  Future<void> _unlockWithPassword() async {
+    final password = _passwordController.text;
+    if (password.isEmpty || _verifying) return;
+    final verifier = widget.onVerifyPassword;
+    if (verifier == null) {
+      widget.onUsePasswordFallback();
+      return;
+    }
+    setState(() {
+      _verifying = true;
+      _error = null;
+    });
+    bool ok = false;
+    try {
+      ok = await verifier(password);
+    } catch (_) {
+      ok = false;
+    }
+    if (!mounted) return;
+    if (ok) {
+      _passwordController.clear();
+      setState(() => _verifying = false);
+      widget.service.unlockAfterPasswordAuth();
+      return;
+    }
+    setState(() {
+      _verifying = false;
+      _error = 'Incorrect password. Please try again.';
+      _passwordController.clear();
     });
   }
 
@@ -170,9 +208,11 @@ class _AppLockScreenState extends State<AppLockScreen>
                                 ],
                               ),
                               child: Icon(
-                                _showPinEntry
-                                    ? Icons.pin_rounded
-                                    : Icons.fingerprint_rounded,
+                                _showPasswordEntry
+                                    ? Icons.password_rounded
+                                    : (_showPinEntry
+                                          ? Icons.pin_rounded
+                                          : Icons.fingerprint_rounded),
                                 size: 44,
                                 color: Colors.white,
                               ),
@@ -190,8 +230,10 @@ class _AppLockScreenState extends State<AppLockScreen>
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            l10n?.appLockSubtitle ??
-                                'Verify with Face ID, Touch ID, Fingerprint, or Passkey to continue.',
+                            _showPasswordEntry
+                                ? 'Enter your account password to unlock MyMoney.'
+                                : (l10n?.appLockSubtitle ??
+                                      'Verify with Face ID, Touch ID, Fingerprint, or Passkey to continue.'),
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 13.5,
@@ -199,7 +241,7 @@ class _AppLockScreenState extends State<AppLockScreen>
                               height: 1.4,
                             ),
                           ),
-                          if (_showPinEntry) ...[
+                          if (_showPinEntry && !_showPasswordEntry) ...[
                             const SizedBox(height: 20),
                             TextField(
                               key: const ValueKey('app_lock_pin_field'),
@@ -237,6 +279,54 @@ class _AppLockScreenState extends State<AppLockScreen>
                               onSubmitted: (_) => _unlockWithPin(),
                             ),
                           ],
+                          if (_showPasswordEntry) ...[
+                            const SizedBox(height: 20),
+                            TextField(
+                              key: const ValueKey('app_lock_password_field'),
+                              controller: _passwordController,
+                              obscureText: _obscurePassword,
+                              autofocus: true,
+                              enableSuggestions: false,
+                              autocorrect: false,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: _emeraldDeep,
+                              ),
+                              decoration: InputDecoration(
+                                hintText: 'Account password',
+                                prefixIcon: const Icon(
+                                  Icons.lock_outline_rounded,
+                                  color: _emeraldDeep,
+                                ),
+                                suffixIcon: IconButton(
+                                  onPressed: () => setState(
+                                    () => _obscurePassword = !_obscurePassword,
+                                  ),
+                                  icon: Icon(
+                                    _obscurePassword
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
+                                    color: Colors.grey.shade600,
+                                  ),
+                                ),
+                                filled: true,
+                                fillColor: const Color(0xFFF2F7F5),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide.none,
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: const BorderSide(
+                                    color: _emeraldDeep,
+                                    width: 1.5,
+                                  ),
+                                ),
+                              ),
+                              onSubmitted: (_) => _unlockWithPassword(),
+                            ),
+                          ],
                           if (_error != null) ...[
                             const SizedBox(height: 14),
                             Container(
@@ -266,9 +356,11 @@ class _AppLockScreenState extends State<AppLockScreen>
                               key: const ValueKey('app_lock_unlock_btn'),
                               onPressed: _verifying
                                   ? null
-                                  : (_showPinEntry
-                                        ? _unlockWithPin
-                                        : _unlockBiometric),
+                                  : (_showPasswordEntry
+                                        ? _unlockWithPassword
+                                        : (_showPinEntry
+                                              ? _unlockWithPin
+                                              : _unlockBiometric)),
                               style: FilledButton.styleFrom(
                                 backgroundColor: _emeraldDeep,
                                 foregroundColor: Colors.white,
@@ -289,18 +381,20 @@ class _AppLockScreenState extends State<AppLockScreen>
                                       ),
                                     )
                                   : Icon(
-                                      _showPinEntry
+                                      (_showPinEntry || _showPasswordEntry)
                                           ? Icons.lock_open_rounded
                                           : Icons.fingerprint_rounded,
                                     ),
                               label: Text(
                                 _verifying
                                     ? (l10n?.appLockVerifying ?? 'Verifying…')
-                                    : (_showPinEntry
-                                          ? (l10n?.appLockUnlockWithPin ??
-                                                'Unlock with PIN')
-                                          : (l10n?.appLockUnlockBiometrics ??
-                                                'Unlock with Biometrics / Passkey')),
+                                    : (_showPasswordEntry
+                                          ? 'Unlock with Password'
+                                          : (_showPinEntry
+                                                ? (l10n?.appLockUnlockWithPin ??
+                                                      'Unlock with PIN')
+                                                : (l10n?.appLockUnlockBiometrics ??
+                                                      'Unlock with Biometrics / Passkey'))),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -313,9 +407,11 @@ class _AppLockScreenState extends State<AppLockScreen>
                               key: const ValueKey('app_lock_toggle_pin_btn'),
                               onPressed: () {
                                 setState(() {
+                                  _showPasswordEntry = false;
                                   _showPinEntry = !_showPinEntry;
                                   _error = null;
                                   _pinController.clear();
+                                  _passwordController.clear();
                                 });
                               },
                               icon: Icon(
@@ -341,15 +437,32 @@ class _AppLockScreenState extends State<AppLockScreen>
                             key: const ValueKey(
                               'app_lock_password_fallback_btn',
                             ),
-                            onPressed: widget.onUsePasswordFallback,
+                            onPressed: () {
+                              if (widget.onVerifyPassword == null) {
+                                widget.onUsePasswordFallback();
+                                return;
+                              }
+                              setState(() {
+                                _showPasswordEntry = !_showPasswordEntry;
+                                _showPinEntry = false;
+                                _error = null;
+                                _pinController.clear();
+                                _passwordController.clear();
+                              });
+                            },
                             icon: Icon(
-                              Icons.password_rounded,
+                              _showPasswordEntry
+                                  ? Icons.fingerprint_rounded
+                                  : Icons.password_rounded,
                               size: 18,
                               color: Colors.grey.shade700,
                             ),
                             label: Text(
-                              l10n?.appLockSignInPassword ??
-                                  'Sign in with Password',
+                              _showPasswordEntry
+                                  ? (l10n?.appLockUnlockBiometrics ??
+                                        'Use Biometrics / Passkey')
+                                  : (l10n?.appLockSignInPassword ??
+                                        'Sign in with Password'),
                               style: TextStyle(color: Colors.grey.shade700),
                             ),
                           ),

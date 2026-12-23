@@ -193,7 +193,7 @@ abstract class AppLocalizations {
   /// No description provided for @tabAnalyticalGraphs.
   ///
   /// In en, this message translates to:
-  /// **'Analytical Graphs'**
+  /// **'Graphs'**
   String get tabAnalyticalGraphs;
 
   /// No description provided for @importCasPdf.
@@ -1065,6 +1065,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Transfer between accounts'**
   String get transferBetweenAccountsTooltip;
+
+  /// No description provided for @cashflowPortfolioMix.
+  ///
+  /// In en, this message translates to:
+  /// **'Cashflow & Portfolio Mix'**
+  String get cashflowPortfolioMix;
+
+  /// No description provided for @investedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Invested'**
+  String get investedLabel;
+
+  /// No description provided for @mixLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Mix'**
+  String get mixLabel;
+
+  /// No description provided for @budgetCreateMonthlyLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a monthly limit (excludes emergencies).'**
+  String get budgetCreateMonthlyLimit;
+
+  /// No description provided for @myAccountsAndCards.
+  ///
+  /// In en, this message translates to:
+  /// **'My Accounts & Cards'**
+  String get myAccountsAndCards;
+
+  /// No description provided for @manageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage'**
+  String get manageLabel;
+
+  /// No description provided for @searchInvestmentsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search investments (Gold, Silver, Stocks, Mutual Funds)...'**
+  String get searchInvestmentsHint;
+
+  /// No description provided for @totalInvestedUpper.
+  ///
+  /// In en, this message translates to:
+  /// **'TOTAL INVESTED'**
+  String get totalInvestedUpper;
+
+  /// No description provided for @activeHoldingsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 active holding} other{{count} active holdings}}'**
+  String activeHoldingsLabel(int count);
+
+  /// No description provided for @currentMarketValueWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Current market value: Waiting for a supported quote'**
+  String get currentMarketValueWaiting;
+
+  /// No description provided for @currentMarketValuePriced.
+  ///
+  /// In en, this message translates to:
+  /// **'Current market value (priced holdings): {value}'**
+  String currentMarketValuePriced(String value);
+
+  /// No description provided for @buyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Buy'**
+  String get buyLabel;
+
+  /// No description provided for @sellLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sell'**
+  String get sellLabel;
+
+  /// No description provided for @myHoldingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My Holdings'**
+  String get myHoldingsTitle;
+
+  /// No description provided for @assetsCountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} assets'**
+  String assetsCountLabel(int count);
+
+  /// No description provided for @casHoldingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Mutual Funds / CAS Holdings'**
+  String get casHoldingsTitle;
+
+  /// No description provided for @importCasLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Import CAS'**
+  String get importCasLabel;
+
+  /// No description provided for @casSeparateSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate from Cash + Card + UPI Total Balance'**
+  String get casSeparateSubtitle;
+
+  /// No description provided for @casDescriptionText.
+  ///
+  /// In en, this message translates to:
+  /// **'Import a CAMS / KFintech CAS PDF to extract folios, units, NAV, invested vs current value, and automatic XIRR locally.'**
+  String get casDescriptionText;
 }
 
 class _AppLocalizationsDelegate

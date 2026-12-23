@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/account/widgets/account_actions.dart';
 import 'package:mymoney/features/auth/models/age_calculator.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
-import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/features/auth/services/auth_service.dart';
 import 'package:mymoney/features/auth/services/otp_delivery_service.dart';
 import 'package:mymoney/features/auth/widgets/phone_link_dialog.dart';
@@ -45,7 +44,6 @@ class AccountScreen extends StatefulWidget {
 }
 
 class _AccountScreenState extends State<AccountScreen> {
-  String? _vaultPath;
   CloudSyncConfig _syncConfig = const CloudSyncConfig();
   TotpFactor? _totpFactor;
   bool _totpLoading = true;
@@ -63,7 +61,6 @@ class _AccountScreenState extends State<AccountScreen> {
     AppRemoteConfig.instance.addListener(_onSyncChanged);
     FinanceNewsPreferences.instance.addListener(_onNewsPreferenceChanged);
     AppLockService.instance.addListener(_onSyncChanged);
-    _loadVaultPath();
     _loadSyncConfig();
     _loadNewsPreference();
     _loadTotp();
@@ -240,16 +237,7 @@ class _AccountScreenState extends State<AccountScreen> {
   void _onAuthChanged() {
     if (mounted) {
       setState(() {});
-      _loadVaultPath();
     }
-  }
-
-  Future<void> _loadVaultPath() async {
-    final acc = widget.authService.currentAccount;
-    if (acc == null) return;
-    final dir = await AccountStorageService.instance.accountDirectory(acc.id);
-    if (!mounted || widget.authService.currentAccount?.id != acc.id) return;
-    setState(() => _vaultPath = dir.path);
   }
 
   Future<void> _openEditProfile(UserAccount account) async {
@@ -505,12 +493,6 @@ class _AccountScreenState extends State<AccountScreen> {
                     Icons.notes_rounded,
                     'Goal / Notes',
                     account.bioOrNotes!,
-                  ),
-                if (_vaultPath != null)
-                  _detailRow(
-                    Icons.folder_special_outlined,
-                    'Isolated Vault Folder',
-                    _vaultPath!,
                   ),
               ],
             ),
