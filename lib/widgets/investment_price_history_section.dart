@@ -1818,13 +1818,31 @@ class _InvestmentPriceHistorySectionState
                 AnimatedChartReveal(
                   revealKey:
                       'main_${_asset}_${_selectedEtfSymbol}_${_selectedStockSymbol}_${_purity}_${_range}_$_chartType',
-                  builder: (context, progress) => InteractiveChartViewport(
-                    controller: _mainZoom,
-                    itemCount: fullPoints.length,
-                    minVisibleItems: math.min(5, fullPoints.length),
-                    height: MediaQuery.sizeOf(context).width < 600 ? 360 : 400,
-                    leftPlotInset: 6,
-                    rightPlotInset: 64,
+                  builder: (context, progress) => Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 520),
+                      child: AspectRatio(
+                        aspectRatio: 1.0,
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final squareSide = constraints.maxWidth;
+                            final scrollCanvasWidth = math.max(
+                              squareSide * 1.6,
+                              fullPoints.length * 14.0,
+                            );
+                            return SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              physics: const BouncingScrollPhysics(),
+                              child: SizedBox(
+                                width: scrollCanvasWidth,
+                                height: squareSide,
+                                child: InteractiveChartViewport(
+                                  controller: _mainZoom,
+                                  itemCount: fullPoints.length,
+                                  minVisibleItems: math.min(5, fullPoints.length),
+                                  height: squareSide,
+                                  leftPlotInset: 6,
+                                  rightPlotInset: 64,
                     onGlobalIndexChanged: (globalIdx) {
                       if (globalIdx != _selectedIndex) {
                         setState(() => _selectedIndex = globalIdx);
@@ -1932,6 +1950,13 @@ class _InvestmentPriceHistorySectionState
                         child: const SizedBox.expand(),
                       );
                     },
+                  ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ],

@@ -438,4 +438,82 @@ class AppLocalizationsMr extends AppLocalizations {
 
   @override
   String get settingsTitle => 'सेटिंग्ज';
+
+  @override
+  String get goodDayGreeting => 'शुभ दिवस! 👋';
+
+  @override
+  String get financialOverviewSubtitle => 'हे आहे तुमचे आर्थिक अवलोकन.';
+
+  @override
+  String get totalBalanceUpper => 'एकूण शिल्लक';
+
+  @override
+  String get quickAddTitle => 'जलद जोडा';
+
+  @override
+  String get manageQuickAdd => 'जलद जोडा व्यवस्थापित करा';
+
+  @override
+  String get monthlyExpensesTitle => 'मासिक खर्च';
+
+  @override
+  String get monthlySavingsTitle => 'मासिक बचत';
+
+  @override
+  String get monthlySavingsSubtitle => 'चालू महिन्याचा निव्वळ रोकड प्रवाह';
+
+  @override
+  String get overallSavingsTitle => 'एकूण बचत';
+
+  @override
+  String get overallSavingsSubtitle => 'आतापर्यंतची एकूण रक्कम';
+
+  @override
+  String get investedAmountSeparateTitle => 'गुंतवलेली रक्कम (बचतीपासून वेगळी)';
+
+  @override
+  String get investedAmountSeparateSubtitle =>
+      'सक्रिय होल्डिंग्जमधील निव्वळ मुद्दल';
+
+  @override
+  String get monthlyIncomeVsExpensesTitle => 'मासिक उत्पन्न विरुद्ध खर्च';
+
+  @override
+  String get monthlyExpensesInclBuy => 'मासिक खर्च (खरेदीसह)';
+
+  @override
+  String get scanBillLabel => 'बिल स्कॅन';
+
+  @override
+  String get searchTransactionsLongHint =>
+      'शीर्षक, श्रेणी, कार्ड किंवा रकमेनुसार व्यवहार शोधा...';
+
+  @override
+  String get noTransactionsFilterEmpty =>
+      'सक्रिय फिल्टरशी जुळणारे कोणतेही व्यवहार नाहीत.';
+
+  @override
+  String get listViewLabel => 'यादी';
+
+  @override
+  String get calendarViewLabel => 'कॅलेंडर';
+
+  @override
+  String get analyticsTitle => 'विश्लेषण';
+
+  @override
+  String get budgetsTitle => 'बजेट';
+
+  @override
+  String get emergencyTitle => 'आपत्कालीन';
+
+  @override
+  String get refundsShortTitle => 'परतावा';
+
+  @override
+  String get autopayShortTitle => 'ऑटोपे';
+
+  @override
+  String get transferBetweenAccountsTooltip => 'खात्यांमध्ये ट्रान्सफर';
 }

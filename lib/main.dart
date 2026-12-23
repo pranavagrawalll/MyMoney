@@ -373,6 +373,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   bool _showingBudgetAlert = false;
   bool _showingAutopayAlert = false;
   bool _showingDetectedTxPrompt = false;
+  bool _widgetQuickAddPopupActive = false;
   Transaction? _pendingDeleteTx;
   List<String>? _pendingBulkDeleteIds;
   int _undoToastToken = 0;
@@ -1894,11 +1895,29 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       if (!mounted) return;
       switch (link.target) {
         case WidgetDeepLinkTarget.addExpense:
+          setState(() => _widgetQuickAddPopupActive = true);
           showAddTransaction(isIncome: false);
+          if (mounted) {
+            Future.delayed(const Duration(milliseconds: 250), () {
+              if (mounted) setState(() => _widgetQuickAddPopupActive = false);
+            });
+          }
         case WidgetDeepLinkTarget.addIncome:
+          setState(() => _widgetQuickAddPopupActive = true);
           showAddTransaction(isIncome: true);
+          if (mounted) {
+            Future.delayed(const Duration(milliseconds: 250), () {
+              if (mounted) setState(() => _widgetQuickAddPopupActive = false);
+            });
+          }
         case WidgetDeepLinkTarget.addTransfer:
+          setState(() => _widgetQuickAddPopupActive = true);
           showTransferSheet();
+          if (mounted) {
+            Future.delayed(const Duration(milliseconds: 250), () {
+              if (mounted) setState(() => _widgetQuickAddPopupActive = false);
+            });
+          }
         case WidgetDeepLinkTarget.markets:
           _openLiveMarketsFromHome();
         case WidgetDeepLinkTarget.analytics:
@@ -2683,6 +2702,33 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                               unawaited(_commitPendingBulkDelete(bulk));
                             }
                           },
+                        ),
+                      ),
+                    ),
+                  if (_widgetQuickAddPopupActive)
+                    Positioned.fill(
+                      child: ColoredBox(
+                        color: const Color(0xFF064635).withValues(alpha: 0.92),
+                        child: const Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.bolt_rounded,
+                                color: Colors.white,
+                                size: 36,
+                              ),
+                              SizedBox(height: 8),
+                              Text(
+                                'MyMoney Quick Add',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

@@ -442,4 +442,82 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get settingsTitle => 'सेटिंग्स';
+
+  @override
+  String get goodDayGreeting => 'शुभ दिन! 👋';
+
+  @override
+  String get financialOverviewSubtitle => 'यह रहा आपका वित्तीय अवलोकन।';
+
+  @override
+  String get totalBalanceUpper => 'कुल शेष राशि';
+
+  @override
+  String get quickAddTitle => 'त्वरित जोड़ें';
+
+  @override
+  String get manageQuickAdd => 'त्वरित जोड़ें प्रबंधित करें';
+
+  @override
+  String get monthlyExpensesTitle => 'मासिक खर्च';
+
+  @override
+  String get monthlySavingsTitle => 'मासिक बचत';
+
+  @override
+  String get monthlySavingsSubtitle => 'चालू माह का शुद्ध नकदी प्रवाह';
+
+  @override
+  String get overallSavingsTitle => 'कुल बचत';
+
+  @override
+  String get overallSavingsSubtitle => 'अब तक का संचयी योग';
+
+  @override
+  String get investedAmountSeparateTitle => 'निवेश राशि (बचत से अलग)';
+
+  @override
+  String get investedAmountSeparateSubtitle =>
+      'सक्रिय होल्डिंग्स में शुद्ध मूलधन';
+
+  @override
+  String get monthlyIncomeVsExpensesTitle => 'मासिक आय बनाम खर्च';
+
+  @override
+  String get monthlyExpensesInclBuy => 'मासिक खर्च (खरीद सहित)';
+
+  @override
+  String get scanBillLabel => 'बिल स्कैन';
+
+  @override
+  String get searchTransactionsLongHint =>
+      'शीर्षक, श्रेणी, कार्ड या राशि से लेन-देन खोजें...';
+
+  @override
+  String get noTransactionsFilterEmpty =>
+      'सक्रिय फ़िल्टर से कोई लेन-देन मेल नहीं खाता।';
+
+  @override
+  String get listViewLabel => 'सूची';
+
+  @override
+  String get calendarViewLabel => 'कैलेंडर';
+
+  @override
+  String get analyticsTitle => 'एनालिटिक्स';
+
+  @override
+  String get budgetsTitle => 'बजट';
+
+  @override
+  String get emergencyTitle => 'आपातकाल';
+
+  @override
+  String get refundsShortTitle => 'रिफ़ंड';
+
+  @override
+  String get autopayShortTitle => 'ऑटोपे';
+
+  @override
+  String get transferBetweenAccountsTooltip => 'खातों के बीच ट्रांसफ़र';
 }

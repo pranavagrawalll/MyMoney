@@ -456,6 +456,8 @@ class WidgetSyncService {
 
   final ValueNotifier<WidgetSnapshot?> latestSnapshot =
       ValueNotifier<WidgetSnapshot?>(null);
+  final ValueNotifier<WidgetDeepLink?> pendingDeepLinkNotifier =
+      ValueNotifier<WidgetDeepLink?>(null);
 
   bool _isInitialized = false;
   StreamSubscription<Uri?>? _widgetClickSub;
@@ -464,12 +466,14 @@ class WidgetSyncService {
   /// Saves a deep link received before auth restoration completes.
   void setPendingDeepLink(WidgetDeepLink link) {
     _pendingDeepLink = link;
+    pendingDeepLinkNotifier.value = link;
   }
 
   /// Returns and clears any queued widget deep link.
   WidgetDeepLink? consumePendingDeepLink() {
     final next = _pendingDeepLink;
     _pendingDeepLink = null;
+    pendingDeepLinkNotifier.value = null;
     return next;
   }
 

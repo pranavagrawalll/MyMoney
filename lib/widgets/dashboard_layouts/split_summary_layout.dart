@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/dashboard_layouts/dashboard_shared_widgets.dart';
@@ -112,7 +113,7 @@ class SplitSummaryDashboardLayout extends StatelessWidget {
           children: [
             Expanded(
               child: DashboardSummaryKpiCard(
-                title: 'Monthly Income',
+                title: AppLocalizations.of(context).monthlyIncome,
                 amount: data.monthlyIncome,
                 currency: data.currency,
                 icon: Icons.trending_up_rounded,
@@ -123,7 +124,7 @@ class SplitSummaryDashboardLayout extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: DashboardSummaryKpiCard(
-                title: 'Monthly Expenses',
+                title: AppLocalizations.of(context).monthlyExpensesTitle,
                 amount: data.monthlyExpense,
                 currency: data.currency,
                 icon: Icons.trending_down_rounded,

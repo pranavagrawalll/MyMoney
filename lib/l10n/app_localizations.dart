@@ -915,6 +915,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Settings'**
   String get settingsTitle;
+
+  /// No description provided for @goodDayGreeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Good day! 👋'**
+  String get goodDayGreeting;
+
+  /// No description provided for @financialOverviewSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Here is your financial overview.'**
+  String get financialOverviewSubtitle;
+
+  /// No description provided for @totalBalanceUpper.
+  ///
+  /// In en, this message translates to:
+  /// **'TOTAL BALANCE'**
+  String get totalBalanceUpper;
+
+  /// No description provided for @quickAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick add'**
+  String get quickAddTitle;
+
+  /// No description provided for @manageQuickAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Quick add'**
+  String get manageQuickAdd;
+
+  /// No description provided for @monthlyExpensesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly Expenses'**
+  String get monthlyExpensesTitle;
+
+  /// No description provided for @monthlySavingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly Savings'**
+  String get monthlySavingsTitle;
+
+  /// No description provided for @monthlySavingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Current month net cashflow'**
+  String get monthlySavingsSubtitle;
+
+  /// No description provided for @overallSavingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Overall Savings'**
+  String get overallSavingsTitle;
+
+  /// No description provided for @overallSavingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cumulative across history'**
+  String get overallSavingsSubtitle;
+
+  /// No description provided for @investedAmountSeparateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Invested Amount (Separate from Savings)'**
+  String get investedAmountSeparateTitle;
+
+  /// No description provided for @investedAmountSeparateSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Net principal across active holdings'**
+  String get investedAmountSeparateSubtitle;
+
+  /// No description provided for @monthlyIncomeVsExpensesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly Income vs Expenses'**
+  String get monthlyIncomeVsExpensesTitle;
+
+  /// No description provided for @monthlyExpensesInclBuy.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly Expenses (incl. Buy)'**
+  String get monthlyExpensesInclBuy;
+
+  /// No description provided for @scanBillLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan Bill'**
+  String get scanBillLabel;
+
+  /// No description provided for @searchTransactionsLongHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search transactions by title, category, card, or amount...'**
+  String get searchTransactionsLongHint;
+
+  /// No description provided for @noTransactionsFilterEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No transactions match the active filter.'**
+  String get noTransactionsFilterEmpty;
+
+  /// No description provided for @listViewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'List'**
+  String get listViewLabel;
+
+  /// No description provided for @calendarViewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar'**
+  String get calendarViewLabel;
+
+  /// No description provided for @analyticsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Analytics'**
+  String get analyticsTitle;
+
+  /// No description provided for @budgetsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Budgets'**
+  String get budgetsTitle;
+
+  /// No description provided for @emergencyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency'**
+  String get emergencyTitle;
+
+  /// No description provided for @refundsShortTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Refunds'**
+  String get refundsShortTitle;
+
+  /// No description provided for @autopayShortTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Autopay'**
+  String get autopayShortTitle;
+
+  /// No description provided for @transferBetweenAccountsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer between accounts'**
+  String get transferBetweenAccountsTooltip;
 }
 
 class _AppLocalizationsDelegate
