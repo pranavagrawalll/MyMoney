@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/models/household_group.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -13,9 +14,12 @@ class HouseholdSyncService {
   static final HouseholdSyncService instance = HouseholdSyncService._();
   static const String _localKey = 'mymoney_household_groups_v1';
 
+  String get _scopedKey =>
+      AccountStorageService.instance.scopedPrefKey(_localKey);
+
   Future<List<HouseholdGroup>> loadGroups() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_localKey);
+    final raw = prefs.getString(_scopedKey);
     if (raw == null || raw.isEmpty) return const [];
     try {
       final decoded = jsonDecode(raw) as List<dynamic>;
@@ -30,7 +34,7 @@ class HouseholdSyncService {
   Future<void> saveGroups(List<HouseholdGroup> groups) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
-      _localKey,
+      _scopedKey,
       jsonEncode(groups.map((g) => g.toJson()).toList()),
     );
     await _syncToSupabaseIfAvailable(groups);

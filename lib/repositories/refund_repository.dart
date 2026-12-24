@@ -8,7 +8,17 @@ class RefundRepository {
   RefundRepository({AppDatabase? appDatabase})
     : _appDatabase = appDatabase ?? AppDatabase.instance;
 
+  void _validate(RefundRecord record) {
+    if (record.source.trim().isEmpty) {
+      throw ArgumentError('Refund source cannot be empty.');
+    }
+    if (!record.expectedAmount.isFinite || record.expectedAmount <= 0) {
+      throw ArgumentError('Expected refund amount must be greater than zero.');
+    }
+  }
+
   Future<void> addRefund(RefundRecord record) async {
+    _validate(record);
     final db = await _appDatabase.database;
     await db.insert('refund_trackers', record.toMap());
     CloudSyncService.instance.notifyLocalChange();
@@ -25,6 +35,7 @@ class RefundRepository {
   }
 
   Future<void> updateRefund(RefundRecord record) async {
+    _validate(record);
     final db = await _appDatabase.database;
     final map = record.toMap()..remove('created_at');
     await db.update(

@@ -110,17 +110,25 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
       ),
     );
     if (ok != true) return;
-    final members = membersCtrl.text
-        .split(',')
-        .map((m) => m.trim())
-        .where((m) => m.isNotEmpty)
-        .toList();
+    final seenMembers = <String>{};
+    final members = <String>[];
+    for (final raw in membersCtrl.text.split(',')) {
+      final trimmed = raw.trim();
+      if (trimmed.isNotEmpty && seenMembers.add(trimmed)) {
+        members.add(trimmed);
+      }
+    }
     if (members.isEmpty) members.add('Me');
+    final parsedBudget = double.tryParse(budgetCtrl.text.trim());
+    final cleanBudget =
+        parsedBudget != null && parsedBudget.isFinite && parsedBudget > 0
+            ? parsedBudget
+            : 0.0;
 
     final updatedGroup = HouseholdGroup(
       id: existing?.id ?? 'grp_${DateTime.now().microsecondsSinceEpoch}',
       name: nameCtrl.text.trim(),
-      monthlyBudget: double.tryParse(budgetCtrl.text.trim()) ?? 0,
+      monthlyBudget: cleanBudget,
       members: members,
       expenses: existing?.expenses ?? const [],
       createdAt: existing?.createdAt ?? DateTime.now(),
@@ -283,8 +291,11 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
                 backgroundColor: widget.accentColor,
               ),
               onPressed: () {
+                final amt = double.tryParse(amtCtrl.text.trim());
                 if (descCtrl.text.trim().isEmpty ||
-                    (double.tryParse(amtCtrl.text.trim()) ?? 0) <= 0) {
+                    amt == null ||
+                    !amt.isFinite ||
+                    amt <= 0) {
                   return;
                 }
                 Navigator.of(ctx).pop(true);

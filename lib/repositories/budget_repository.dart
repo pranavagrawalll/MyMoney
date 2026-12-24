@@ -174,7 +174,7 @@ class BudgetRepository {
     if (name.trim().isEmpty) {
       throw ArgumentError('Budget name cannot be empty.');
     }
-    if (amount <= 0) {
+    if (!amount.isFinite || amount <= 0) {
       throw ArgumentError('Budget amount must be greater than zero.');
     }
     if (endDate.isBefore(startDate)) {

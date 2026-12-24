@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/transaction_split.dart';
 import 'package:mymoney/repositories/split_repository.dart';
 import 'package:mymoney/services/smart_rules_engine.dart';
@@ -319,13 +320,13 @@ class _SplitTransactionSheetState extends State<SplitTransactionSheet> {
                   _rows.add(_DraftSplitRow());
                 }),
                 icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Add Line'),
+                label: Text(AppLocalizations.of(context).splitAddLine),
               ),
               const Spacer(),
               FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: widget.accentColor),
                 onPressed: _save,
-                child: const Text('Save Splits'),
+                child: Text(AppLocalizations.of(context).splitSaveSplits),
               ),
             ],
           ),

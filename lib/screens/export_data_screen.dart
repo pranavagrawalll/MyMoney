@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/repositories/cas_repository.dart';
 import 'package:mymoney/repositories/category_rule_repository.dart';
 import 'package:mymoney/repositories/investment_repository.dart';
@@ -120,8 +121,9 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
       );
     } catch (e) {
       if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Export failed: $e')),
+        SnackBar(content: Text(l10n.exportFailedError(e.toString()))),
       );
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -131,22 +133,23 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Export Data & Reports')),
+      appBar: AppBar(title: Text(l10n.exportDataTitle)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           SegmentedButton<String>(
-            segments: const [
+            segments: [
               ButtonSegment(
                 value: 'analysis',
-                label: Text('Analysis Report'),
-                icon: Icon(Icons.bar_chart_rounded, size: 18),
+                label: Text(l10n.exportAnalysisReport),
+                icon: const Icon(Icons.bar_chart_rounded, size: 18),
               ),
               ButtonSegment(
                 value: 'complete',
-                label: Text('Complete Export'),
-                icon: Icon(Icons.inventory_2_outlined, size: 18),
+                label: Text(l10n.exportCompleteExport),
+                icon: const Icon(Icons.inventory_2_outlined, size: 18),
               ),
             ],
             selected: {_mode},
@@ -157,11 +160,11 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             child: ListTile(
               leading: Icon(Icons.date_range_rounded, color: widget.accentColor),
-              title: const Text('Date Range'),
+              title: Text(l10n.exportDateRange),
               subtitle: Text(
                 '${_startDate.toIso8601String().split('T').first}  →  ${_endDate.toIso8601String().split('T').first}',
               ),
-              trailing: const Text('Change'),
+              trailing: Text(l10n.exportChangeLabel),
               onTap: _pickDateRange,
             ),
           ),

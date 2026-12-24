@@ -385,8 +385,18 @@ class _LendingScreenState extends State<LendingScreen>
                 ),
                 onPressed: () {
                   final name = nameCtrl.text.trim();
-                  final amt = double.tryParse(amountCtrl.text.trim()) ?? 0;
-                  if (name.isEmpty || amt <= 0) return;
+                  final amt = double.tryParse(amountCtrl.text.trim());
+                  final rate = interestType == LendingInterestType.none
+                      ? 0.0
+                      : (double.tryParse(rateCtrl.text.trim()) ?? 0.0);
+                  if (name.isEmpty ||
+                      amt == null ||
+                      !amt.isFinite ||
+                      amt <= 0 ||
+                      !rate.isFinite ||
+                      rate < 0) {
+                    return;
+                  }
                   Navigator.of(ctx).pop(true);
                 },
                 child: Text(l10n.save),
@@ -398,9 +408,12 @@ class _LendingScreenState extends State<LendingScreen>
     );
 
     if (saved != true) return;
-    final parsedRate = interestType == LendingInterestType.none
+    final rawRate = double.tryParse(rateCtrl.text.trim()) ?? 0;
+    final parsedRate = interestType == LendingInterestType.none ||
+            !rawRate.isFinite ||
+            rawRate < 0
         ? 0.0
-        : (double.tryParse(rateCtrl.text.trim()) ?? 0);
+        : rawRate;
     final entry = LendingEntry(
       id: existing?.id ?? 'lend_${DateTime.now().microsecondsSinceEpoch}',
       counterparty: nameCtrl.text.trim(),
@@ -432,15 +445,18 @@ class _LendingScreenState extends State<LendingScreen>
     final rem = entry.remainingBalance();
     final amtCtrl = TextEditingController(text: rem.toStringAsFixed(0));
     final noteCtrl = TextEditingController();
+    final l10n = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Log Repayment • ${entry.counterparty}'),
+        title: Text(l10n.lendingLogRepaymentTitle(entry.counterparty)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Remaining balance: ${CurrencyFormatter.format(rem, decimals: 2)}',
+              l10n.lendingRemainingBalanceLabel(
+                CurrencyFormatter.format(rem, decimals: 2),
+              ),
               style: Theme.of(ctx).textTheme.bodyMedium,
             ),
             const SizedBox(height: 12),
@@ -472,8 +488,8 @@ class _LendingScreenState extends State<LendingScreen>
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: widget.accentColor),
             onPressed: () {
-              final amt = double.tryParse(amtCtrl.text.trim()) ?? 0;
-              if (amt <= 0) return;
+              final amt = double.tryParse(amtCtrl.text.trim());
+              if (amt == null || !amt.isFinite || amt <= 0) return;
               Navigator.of(ctx).pop(true);
             },
             child: Text(AppLocalizations.of(context).recordLabel),

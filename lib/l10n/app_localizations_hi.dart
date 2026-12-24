@@ -8539,4 +8539,77 @@ class AppLocalizationsHi extends AppLocalizations {
   String gstUserEnteredTag(String value) {
     return '$value (आपके द्वारा दर्ज)';
   }
+
+  @override
+  String get overviewLoadError => 'आपका वित्तीय डेटा लोड नहीं हो सका।';
+
+  @override
+  String lendingLogRepaymentTitle(String name) {
+    return 'भुगतान दर्ज करें • $name';
+  }
+
+  @override
+  String lendingRemainingBalanceLabel(String amount) {
+    return 'शेष राशि: $amount';
+  }
+
+  @override
+  String get billAttachedTitle => 'संलग्न बिल';
+
+  @override
+  String get billClosePreviewTooltip => 'पूर्वावलोकन बंद करें';
+
+  @override
+  String billPdfSavedSize(String size) {
+    return 'PDF बिल सुरक्षित रूप से सहेजा गया ($size KB)।';
+  }
+
+  @override
+  String get billPdfAttached => 'इस लेनदेन से PDF बिल संलग्न है।';
+
+  @override
+  String get billImageUnavailable => 'बिल छवि पूर्वावलोकन उपलब्ध नहीं है।';
+
+  @override
+  String get billEnterMerchantOrTitle => 'कृपया व्यापारी या शीर्षक दर्ज करें।';
+
+  @override
+  String get billEnterValidTotal => 'मान्य कुल राशि (₹) दर्ज करें।';
+
+  @override
+  String billSaveFailed(String error) {
+    return 'बिल सहेजा नहीं जा सका: $error';
+  }
+
+  @override
+  String get exportAnalysisReport => 'विश्लेषण रिपोर्ट';
+
+  @override
+  String get exportCompleteExport => 'पूर्ण निर्यात';
+
+  @override
+  String get exportDateRange => 'दिनांक सीमा';
+
+  @override
+  String get exportChangeLabel => 'बदलें';
+
+  @override
+  String exportFailedError(String error) {
+    return 'निर्यात विफल: $error';
+  }
+
+  @override
+  String get splitAddLine => 'पंक्ति जोड़ें';
+
+  @override
+  String get splitSaveSplits => 'विभाजन सहेजें';
+
+  @override
+  String get casPasswordTitle => 'CAS PDF पासवर्ड (वैकल्पिक)';
+
+  @override
+  String get casPasswordLabel => 'यदि एन्क्रिप्टेड है तो PDF पासवर्ड दर्ज करें';
+
+  @override
+  String get casSkipLabel => 'छोड़ें';
 }

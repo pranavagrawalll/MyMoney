@@ -4,7 +4,9 @@
   "mainDisabledFeatureMessage": "{feature} प्रशासकाने बंद केले आहे.",
   "@mainDisabledFeatureMessage": {
     "placeholders": {
-      "feature": { "type": "String" }
+      "feature": {
+        "type": "String"
+      }
     }
   },
   "mainDisabledFeatureUnavailable": "हे फीचर तात्पुरते उपलब्ध नाही.",
@@ -12,7 +14,9 @@
   "mainFeatureDisabledByAdmin": "{feature} प्रशासकाने बंद केले आहे.",
   "@mainFeatureDisabledByAdmin": {
     "placeholders": {
-      "feature": { "type": "String" }
+      "feature": {
+        "type": "String"
+      }
     }
   },
   "mainFeatureBankImport": "बँक स्टेटमेंट आयात",
@@ -21,13 +25,17 @@
   "mainAccountMethodNotFound": "{method} साठी सक्रिय खाते सापडले नाही.",
   "@mainAccountMethodNotFound": {
     "placeholders": {
-      "method": { "type": "String" }
+      "method": {
+        "type": "String"
+      }
     }
   },
   "mainTransferSuccess": "{amount} ट्रान्सफर केले. एकूण शिल्लक बदललेली नाही.",
   "@mainTransferSuccess": {
     "placeholders": {
-      "amount": { "type": "String" }
+      "amount": {
+        "type": "String"
+      }
     }
   },
   "mainTransferAccountsRequired": "ट्रान्सफरसाठी किमान दोन सक्रिय खाती तयार करा.",
@@ -35,25 +43,33 @@
   "mainEditEmergencyFailed": "आपत्कालीन पेमेंट संपादित करता आले नाही: {error}",
   "@mainEditEmergencyFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "mainDeleteTransactionFailed": "व्यवहार हटवता आला नाही: {error}",
   "@mainDeleteTransactionFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "mainMoveTransactionsFailed": "निवडलेले व्यवहार हलवता आले नाहीत: {error}",
   "@mainMoveTransactionsFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "mainStatementImporterFailed": "स्टेटमेंट आयातक उघडता आला नाही: {error}",
   "@mainStatementImporterFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "mainBudgetExceededTitle": "बजेट मर्यादा ओलांडली",
@@ -61,19 +77,25 @@
   "mainAlertSpent": "खर्च: {amount}",
   "@mainAlertSpent": {
     "placeholders": {
-      "amount": { "type": "String" }
+      "amount": {
+        "type": "String"
+      }
     }
   },
   "mainAlertLimit": "बजेट मर्यादा: {amount}",
   "@mainAlertLimit": {
     "placeholders": {
-      "amount": { "type": "String" }
+      "amount": {
+        "type": "String"
+      }
     }
   },
   "mainAlertRemaining": "शिल्लक: {amount}",
   "@mainAlertRemaining": {
     "placeholders": {
-      "amount": { "type": "String" }
+      "amount": {
+        "type": "String"
+      }
     }
   },
   "mainBudgetExceededBody": "तुम्ही या बजेटची मर्यादा ओलांडली आहे. उर्वरित खर्चाचा आढावा घ्या.",
@@ -85,24 +107,38 @@
   "mainAutopayDueItem": "{name} ({amount}) {when} देय आहे. {account} मध्ये किमान शिल्लक ठेवा.",
   "@mainAutopayDueItem": {
     "placeholders": {
-      "name": { "type": "String" },
-      "amount": { "type": "String" },
-      "when": { "type": "String" },
-      "account": { "type": "String" }
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      }
     }
   },
   "mainAutopayLowBalance": "सध्याची शिल्लक: {balance} — कमी!",
   "@mainAutopayLowBalance": {
     "placeholders": {
-      "balance": { "type": "String" }
+      "balance": {
+        "type": "String"
+      }
     }
   },
   "mainViewAutopay": "ऑटो-डेबिट पहा",
   "mainTransferTitle": "ट्रान्सफर: {from} → {to}",
   "@mainTransferTitle": {
     "placeholders": {
-      "from": { "type": "String" },
-      "to": { "type": "String" }
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
     }
   },
   "mainExitTitle": "MyMoney बंद करायचे?",
@@ -116,13 +152,17 @@
   "dashboardBalanceIncludedAccounts": "एकूण शिल्लकीत समाविष्ट: {accounts}",
   "@dashboardBalanceIncludedAccounts": {
     "placeholders": {
-      "accounts": { "type": "String" }
+      "accounts": {
+        "type": "String"
+      }
     }
   },
   "dashboardActiveAccounts": "{count} सक्रिय खाती",
   "@dashboardActiveAccounts": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "dashboardWeekdayMondayShort": "सोम",
@@ -157,8 +197,12 @@
   "dashboardSpentOf": "{limit} पैकी {spent} खर्च",
   "@dashboardSpentOf": {
     "placeholders": {
-      "spent": { "type": "String" },
-      "limit": { "type": "String" }
+      "spent": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
     }
   },
   "dashboardOverBudgetLimit": "या मर्यादेपेक्षा जास्त",
@@ -178,7 +222,9 @@
   "dashboardStreakDays": "{count} दिवस",
   "@dashboardStreakDays": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "dashboardStreakBest": "सर्वोत्तम",
@@ -190,20 +236,26 @@
   "dashboardStreakPill": "{count} दिवसांची सलग मालिका",
   "@dashboardStreakPill": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "dashboardTopCategory": "या आठवड्यात सर्वाधिक खर्च {category} वर झाला.",
   "@dashboardTopCategory": {
     "placeholders": {
-      "category": { "type": "String" }
+      "category": {
+        "type": "String"
+      }
     }
   },
   "accountsManagerRecalculated": "लेजरवरून खात्यांची शिल्लक पुन्हा मोजली.",
   "accountsManagerRecalculateFailed": "खात्यांची शिल्लक पुन्हा मोजता आली नाही: {error}",
   "@accountsManagerRecalculateFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "accountsManagerAddTitle": "खाते / कार्ड जोडा",
@@ -217,7 +269,9 @@
   "accountsManagerRemoveFailed": "खाते काढता आले नाही: {error}",
   "@accountsManagerRemoveFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "accountsManagerKeepOneAccount": "किमान एक सक्रिय मनी खाते ठेवणे आवश्यक आहे.",
@@ -226,9 +280,15 @@
   "accountsManagerTotalBalance": "{count} खात्यांमधील एकूण शिल्लक: {amount} ({currency})",
   "@accountsManagerTotalBalance": {
     "placeholders": {
-      "count": { "type": "int" },
-      "amount": { "type": "String" },
-      "currency": { "type": "String" }
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      }
     }
   },
   "accountsManagerRecalculate": "पुन्हा मोजा",
@@ -237,7 +297,9 @@
   "accountsManagerDeleted": "“{name}” हटवले",
   "@accountsManagerDeleted": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "navHome": "होम",
@@ -302,7 +364,7 @@
   "suggestionsGrowSubtitle": "वैयक्तिक बचत कल्पना, नियोजन व गुंतवणूक मार्गदर्शन",
   "financeNewsTitle": "आर्थिक बातम्या",
   "financeNewsSubtitle": "भारतीय बाजार, धोरण अद्यतने व फसवणूक सूचना",
-  "cardOffersTitle": "कार्ड ऑफर्स व पॉइंट्स",
+  "cardOffersTitle": "कार्ड ऑफर्स आणि पॉइंट्स",
   "cardOffersSubtitle": "सवलती, लाउंज प्रवेश आणि रिवॉर्ड रिडेम्पशन",
   "studentOffersTitle": "विद्यार्थी ऑफर्स",
   "studentOffersSubtitle": "सॉफ्टवेअर, AI टूल्स व क्लाउडवर 79+ निवडक सवलती",
@@ -695,7 +757,7 @@
   "addAnotherAccount": "आणखी एक खाते जोडा",
   "addAnotherAccountSubtitle": "विद्यमान खाते जोडा किंवा नवीन स्वतंत्र प्रोफाइल तयार करा",
   "logOutLabel": "लॉग आउट",
-  "logOutSubtitle": "डिस्कवर तुमचा डेटा सुरक्षित ठेवून साइन आउट करा",
+  "logOutSubtitle": "डिस्कवरील खाते व्हॉल्ट सुरक्षित ठेवून साइन आउट करा",
   "deleteAccountLabel": "खाते हटवा",
   "deleteAccountSubtitle": "हे प्रोफाइल, क्रेडेंशियल आणि व्हॉल्ट फोल्डर कायमचे हटवा",
   "couldNotDeleteAccount": "हे खाते हटवता आले नाही. कृपया पुन्हा प्रयत्न करा.",
@@ -736,7 +798,13 @@
   "sidebarNoLocalMatches": "स्थानिक जुळणी नाही",
   "sidebarFullSearch": "पूर्ण शोध",
   "sidebarResultsCount": "निकाल ({count})",
-  "@sidebarResultsCount": { "placeholders": { "count": { "type": "int" } } },
+  "@sidebarResultsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "sidebarExpand": "विस्तृत करा",
   "sidebarMenu": "मेनू",
   "sidebarWorkspaceTools": "कार्यक्षेत्र साधने",
@@ -761,59 +829,176 @@
   "calcErrorMathError": "गणितातील त्रुटी",
   "calcErrorInvalidNumber": "अवैध संख्या",
   "calcErrorUnknownToken": "अज्ञात टोकन: {token}",
-  "@calcErrorUnknownToken": { "placeholders": { "token": { "type": "String" } } },
+  "@calcErrorUnknownToken": {
+    "placeholders": {
+      "token": {
+        "type": "String"
+      }
+    }
+  },
   "calcErrorUnsupportedSymbol": "असमर्थित चिन्ह: {symbol}",
-  "@calcErrorUnsupportedSymbol": { "placeholders": { "symbol": { "type": "String" } } },
+  "@calcErrorUnsupportedSymbol": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
   "calcErrorDivisionByZero": "शून्याने भागाकार करता येत नाही",
   "calcErrorIncompleteExpression": "अपूर्ण अभिव्यक्ती",
   "calcErrorMissingBracket": "बंद कंस नाही",
   "calcErrorUnexpectedToken": "अनपेक्षित टोकन: {token}",
-  "@calcErrorUnexpectedToken": { "placeholders": { "token": { "type": "String" } } },
+  "@calcErrorUnexpectedToken": {
+    "placeholders": {
+      "token": {
+        "type": "String"
+      }
+    }
+  },
   "calcErrorUndefined": "अपरिभाषित",
   "calcErrorInvalidDomain": "अवैध डोमेन",
   "calcErrorUnknownFunction": "अज्ञात फंक्शन: {name}",
-  "@calcErrorUnknownFunction": { "placeholders": { "name": { "type": "String" } } },
+  "@calcErrorUnknownFunction": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "calcErrorFactorialWholeNumber": "फॅक्टोरियलसाठी पूर्ण संख्या आवश्यक",
   "calcErrorOverflow": "मर्यादेपेक्षा जास्त",
   "calcCopiedToClipboard": "{amount} क्लिपबोर्डवर कॉपी केले.",
-  "@calcCopiedToClipboard": { "placeholders": { "amount": { "type": "String" } } },
+  "@calcCopiedToClipboard": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "calcScientificMode": "वैज्ञानिक",
   "calcBasicMode": "मूलभूत",
   "calcAmountCurrency": "रक्कम ({currency})",
-  "@calcAmountCurrency": { "placeholders": { "currency": { "type": "String" } } },
+  "@calcAmountCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
   "calcRatesUnavailable": "दर उपलब्ध नाहीत (इंटरनेट किंवा कॅश केलेला आधार तपासा).",
   "calcExchangeRate": "1 {from} = {rate} {to}",
-  "@calcExchangeRate": { "placeholders": { "from": { "type": "String" }, "rate": { "type": "String" }, "to": { "type": "String" } } },
+  "@calcExchangeRate": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
   "calcCurrencyRateDelta": "{percent}% ({absolute} {currency}) · {days}D",
-  "@calcCurrencyRateDelta": { "placeholders": { "percent": { "type": "String" }, "absolute": { "type": "String" }, "currency": { "type": "String" }, "days": { "type": "int" } } },
+  "@calcCurrencyRateDelta": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "absolute": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "calcLastUpdated": "शेवटचे अपडेट: {date} · {source}",
-  "@calcLastUpdated": { "placeholders": { "date": { "type": "String" }, "source": { "type": "String" } } },
+  "@calcLastUpdated": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "calcOfflineCache": "ऑफलाइन कॅश",
   "calcLiveViaFrankfurter": "Frankfurter द्वारे थेट",
   "calcConvertedTitle": "{amount} {currency} मध्ये रूपांतरित",
-  "@calcConvertedTitle": { "placeholders": { "amount": { "type": "String" }, "currency": { "type": "String" } } },
+  "@calcConvertedTitle": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
   "calcDailyPayment": "दैनिक भरणा",
   "calcWeeklyPayment": "साप्ताहिक भरणा",
   "calcMonthlyEmi": "मासिक EMI",
   "calcYearlyPayment": "वार्षिक भरणा",
   "calcEmiLoanCalculator": "EMI / कर्ज कॅल्क्युलेटर",
   "calcLoanPrincipal": "कर्जाची मूळ रक्कम ({currency})",
-  "@calcLoanPrincipal": { "placeholders": { "currency": { "type": "String" } } },
+  "@calcLoanPrincipal": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
   "calcAnnualInterestRate": "वार्षिक व्याजदर (%)",
   "calcTenure": "कालावधी ({unit})",
-  "@calcTenure": { "placeholders": { "unit": { "type": "String" } } },
+  "@calcTenure": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
   "calcTotalInterest": "एकूण व्याज",
   "calcTotalPayment": "एकूण भरणा",
   "calcUseInTransaction": "व्यवहारात {label} वापरा",
-  "@calcUseInTransaction": { "placeholders": { "label": { "type": "String" } } },
+  "@calcUseInTransaction": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "calcLoanTitle": "कर्ज {label}",
-  "@calcLoanTitle": { "placeholders": { "label": { "type": "String" } } },
+  "@calcLoanTitle": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "calcSipCompoundCalculator": "SIP / चक्रवाढ कॅल्क्युलेटर",
   "calcMonthlyInvestment": "मासिक गुंतवणूक ({currency})",
-  "@calcMonthlyInvestment": { "placeholders": { "currency": { "type": "String" } } },
+  "@calcMonthlyInvestment": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
   "calcExpectedAnnualReturn": "अपेक्षित वार्षिक परतावा (%)",
   "calcTimePeriod": "कालावधी ({unit})",
-  "@calcTimePeriod": { "placeholders": { "unit": { "type": "String" } } },
+  "@calcTimePeriod": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
   "calcTotalInvested": "एकूण गुंतवले",
   "calcEstimatedReturns": "अंदाजित परतावा",
   "calcEstimatedValue": "अंदाजित मूल्य",
@@ -822,10 +1007,22 @@
   "calcGstStackedDiscount": "GST आणि क्रमिक सवलत",
   "calcGstRateExamples": "उदा., 0.25, 2.5, 3, 7.5",
   "calcDiscountNumber": "सवलत {count} (%)",
-  "@calcDiscountNumber": { "placeholders": { "count": { "type": "int" } } },
+  "@calcDiscountNumber": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "calcTaxableValue": "करपात्र मूल्य",
   "calcGstAtRate": "GST ({rate}%)",
-  "@calcGstAtRate": { "placeholders": { "rate": { "type": "String" } } },
+  "@calcGstAtRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
   "calcFinalTotal": "अंतिम एकूण",
   "calcUseTotalInTransaction": "व्यवहारात एकूण रक्कम वापरा",
   "calcPurchaseIncludingGst": "खरेदी (GST सहित)",
@@ -833,9 +1030,21 @@
   "calcPeopleLabel": "लोक: ",
   "calcNoTip": "टिप नाही",
   "calcTipPercent": "+{percent}% टिप",
-  "@calcTipPercent": { "placeholders": { "percent": { "type": "int" } } },
+  "@calcTipPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "calcTotalBill": "एकूण बिल ({currency})",
-  "@calcTotalBill": { "placeholders": { "currency": { "type": "String" } } },
+  "@calcTotalBill": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
   "calcTipAmount": "टिपची रक्कम",
   "calcGrandTotal": "एकूण बेरीज",
   "calcPerPerson": "प्रति व्यक्ती",
@@ -844,7 +1053,13 @@
   "calcValueLabel": "मूल्य",
   "calcHistoryEmptyState": "तुमची जतन केलेली गणिते येथे दिसतील. नोंद जतन करण्यासाठी कॅल्क्युलेटर टॅबमध्ये = दाबा; हवे असल्यास लेबल जोडा.",
   "calcHistoryTapeCount": "गणित इतिहास ({count})",
-  "@calcHistoryTapeCount": { "placeholders": { "count": { "type": "int" } } },
+  "@calcHistoryTapeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "calcUnitCategoryLength": "लांबी",
   "calcUnitCategoryWeight": "वजन",
   "calcUnitCategoryArea": "क्षेत्रफळ",
@@ -892,25 +1107,61 @@
   "accountCreateNewTitle": "नवीन खाते तयार करा",
   "accountCreateNewDescription": "खाजगी डेटा आणि ईमेल पडताळणीसह नवीन प्रोफाइल तयार करा",
   "accountLogoutQuestion": "@{username} मधून लॉग आउट करायचे?",
-  "@accountLogoutQuestion": { "placeholders": { "username": { "type": "String" } } },
+  "@accountLogoutQuestion": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
   "accountLogoutDescription": "तुमच्या आर्थिक नोंदी, गुंतवणूक, शिल्लक आणि सानुकूल थीम तुमच्या वैयक्तिक खाते फोल्डरमध्ये सुरक्षित राहतील. पुन्हा साइन इन करून जिथे थांबले होते तिथून सुरू करा.",
   "accountSwitchTo": "@{username} वर स्विच करा",
-  "@accountSwitchTo": { "placeholders": { "username": { "type": "String" } } },
+  "@accountSwitchTo": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
   "accountUnlockTitle": "@{username} अनलॉक करा",
-  "@accountUnlockTitle": { "placeholders": { "username": { "type": "String" } } },
+  "@accountUnlockTitle": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
   "accountUnlockDescription": "सुरक्षितपणे स्विच करण्यासाठी या खात्याचा पासवर्ड टाका.",
   "accountPasswordLabel": "पासवर्ड",
   "accountShowPassword": "पासवर्ड दाखवा",
   "accountHidePassword": "पासवर्ड लपवा",
   "accountSwitchFailed": "खाती स्विच करता आली नाहीत: {error}",
-  "@accountSwitchFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@accountSwitchFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "accountUnlocking": "अनलॉक होत आहे...",
   "accountUnlockButton": "खाते अनलॉक करा",
   "accountDeleteQuestion": "@{username} हटवायचे?",
-  "@accountDeleteQuestion": { "placeholders": { "username": { "type": "String" } } },
+  "@accountDeleteQuestion": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
   "accountDeleteDescription": "यामुळे फक्त हे वापरकर्ता प्रोफाइल, जतन केलेली प्राधान्ये आणि खाते व्हॉल्ट फोल्डर कायमचे हटेल. या डिव्हाइसवरील इतर खात्यांवर परिणाम होणार नाही. ही कृती पूर्ववत करता येणार नाही.",
   "accountDeleteConfirmationHint": "DELETE किंवा {username} टाइप करा",
-  "@accountDeleteConfirmationHint": { "placeholders": { "username": { "type": "String" } } },
+  "@accountDeleteConfirmationHint": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
   "accountReenterPassword": "तुमचा पासवर्ड पुन्हा टाका",
   "accountDeletePermanently": "कायमचे हटवा",
   "noExactMatchesMyMoney": "MyMoney मध्ये कोणतेही अचूक परिणाम नाहीत.",
@@ -2865,7 +3116,9 @@
   "couldNotRefreshWidgets": "विजेट रिफ्रेश करता आले नाहीत: {error}",
   "@couldNotRefreshWidgets": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "widgetDirectPinUnsupported": "तुमचा लाँचर थेट विजेट पिन करण्यास समर्थन देत नाही. होम स्क्रीनवर दीर्घकाळ दाबा आणि विजेट्समध्ये MyMoney निवडा.",
@@ -2874,7 +3127,9 @@
   "widgetPinFailed": "विजेट पिन करता आले नाही: {error}",
   "@widgetPinFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "iosWidgetGuideStepOne": "iOS होम स्क्रीनवरील रिकाम्या जागेवर आयकॉन्स हलवेपर्यंत दीर्घकाळ दाबा.",
@@ -2899,8 +3154,12 @@
   "widgetSyncedAt": "{date} रोजी {time} वाजता",
   "@widgetSyncedAt": {
     "placeholders": {
-      "date": { "type": "String" },
-      "time": { "type": "String" }
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
     }
   },
   "syncingLabel": "सिंक होत आहे…",
@@ -2925,7 +3184,9 @@
   "accountAgeYears": "{age, plural, one{{age} वर्ष} other{{age} वर्षे}}",
   "@accountAgeYears": {
     "placeholders": {
-      "age": { "type": "int" }
+      "age": {
+        "type": "int"
+      }
     }
   },
   "phoneNumberOptional": "फोन नंबर (पर्यायी)",
@@ -2942,34 +3203,42 @@
   "cloudChangesReadyToSync": "{count, plural, one{{count} बदल डिव्हाइसेसवर सिंकसाठी सज्ज} other{{count} बदल डिव्हाइसेसवर सिंकसाठी सज्ज}}",
   "@cloudChangesReadyToSync": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "cloudSyncReadyAcrossDevices": "macOS, Android आणि Web वर सिंकसाठी सज्ज",
   "cloudSyncComplete": "क्लाउड सिंक पूर्ण झाले",
   "disabledByAdminLabel": "अॅडमिनने बंद केले",
   "syncNowLabel": "आता सिंक करा",
-  "helpLegalUpper": "मदत आणि कायदेशीर",
-  "logOutSubtitle": "डिस्कवरील खाते व्हॉल्ट सुरक्षित ठेवून साइन आउट करा",
   "ageAutoCalculatedFromDob": "जन्मतारखेवरून आपोआप मोजले",
   "setDateOfBirth": "जन्मतारीख सेट करा",
   "phoneNumberWithCountry": "फोन नंबर (पर्यायी, {countryCode})",
   "@phoneNumberWithCountry": {
     "placeholders": {
-      "countryCode": { "type": "String" }
+      "countryCode": {
+        "type": "String"
+      }
     }
   },
   "couldNotSaveProfile": "प्रोफाइल जतन करता आले नाही: {error}",
   "@couldNotSaveProfile": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "marketDateAtTime": "{date}, {time} वाजता",
   "@marketDateAtTime": {
     "placeholders": {
-      "date": { "type": "String" },
-      "time": { "type": "String" }
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
     }
   },
   "marketYahooCopperSource": "Yahoo Finance HG=F कॉपर फ्युचर्स",
@@ -2992,28 +3261,40 @@
   "marketMovementSummary": "सरासरी {average} • सर्वोत्तम {best} • सर्वात कमी {worst}",
   "@marketMovementSummary": {
     "placeholders": {
-      "average": { "type": "String" },
-      "best": { "type": "String" },
-      "worst": { "type": "String" }
+      "average": {
+        "type": "String"
+      },
+      "best": {
+        "type": "String"
+      },
+      "worst": {
+        "type": "String"
+      }
     }
   },
   "marketMoveLabel": "बदल",
   "marketOverallWeeklyAverage": "एकूण साप्ताहिक सरासरी ₹{value}",
   "@marketOverallWeeklyAverage": {
     "placeholders": {
-      "value": { "type": "String" }
+      "value": {
+        "type": "String"
+      }
     }
   },
   "marketHistogramRecordCount": "किंमत पट्ट्यांमधील एकूण {count} नोंदी",
   "@marketHistogramRecordCount": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "marketBandLabel": "पट्टा {index}",
   "@marketBandLabel": {
     "placeholders": {
-      "index": { "type": "int" }
+      "index": {
+        "type": "int"
+      }
     }
   },
   "marketFrequencyLabel": "वारंवारता",
@@ -3022,26 +3303,34 @@
   "marketCopperSource": "तांब्याचा स्रोत: {source}",
   "@marketCopperSource": {
     "placeholders": {
-      "source": { "type": "String" }
+      "source": {
+        "type": "String"
+      }
     }
   },
   "marketAlignedPoint": "संरेखित बिंदू {index}",
   "@marketAlignedPoint": {
     "placeholders": {
-      "index": { "type": "int" }
+      "index": {
+        "type": "int"
+      }
     }
   },
   "marketGoldPurityLabel": "सोने {purity}",
   "@marketGoldPurityLabel": {
     "placeholders": {
-      "purity": { "type": "String" }
+      "purity": {
+        "type": "String"
+      }
     }
   },
   "marketCopperLmeLabel": "कॉपर LME",
   "marketStockSymbolLabel": "शेअर {symbol}",
   "@marketStockSymbolLabel": {
     "placeholders": {
-      "symbol": { "type": "String" }
+      "symbol": {
+        "type": "String"
+      }
     }
   },
   "authWelcomeHeroTitle": "MyMoney मध्ये आपले स्वागत आहे",
@@ -4163,18 +4452,45 @@
   "themeAllTabsGlobalLabel": "सर्व टॅब (जागतिक)",
   "themeGlobalPreviewLabel": "जागतिक पूर्वदृश्य",
   "themeTabPreviewLabel": "{tab} टॅबचे पूर्वदृश्य",
-  "@themeTabPreviewLabel": { "placeholders": { "tab": { "type": "String" } } },
+  "@themeTabPreviewLabel": {
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      }
+    }
+  },
   "themePreviewContrastDescription": "पृष्ठभाग, कार्ड आणि चार्टचा थेट कॉन्ट्रास्ट",
   "themeColorPalettesLabel": "रंग पॅलेट",
   "themeSaveCurrentPalettePreset": "सध्याचे रंग प्रीसेट म्हणून जतन करा",
   "themeCustomColorPickerAllTabs": "कस्टम रंग निवडकर्ता (सर्व टॅब)",
   "themeCustomColorPickerTab": "कस्टम रंग निवडकर्ता ({tab} टॅब)",
-  "@themeCustomColorPickerTab": { "placeholders": { "tab": { "type": "String" } } },
+  "@themeCustomColorPickerTab": {
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      }
+    }
+  },
   "themeColorPickerHelp": "HSV स्पेक्ट्रम आणि हेक्स रंग निवडण्यासाठी कोणतीही भूमिका टॅप करा.",
   "themeColorRoleLabel": "{role} रंग",
-  "@themeColorRoleLabel": { "placeholders": { "role": { "type": "String" } } },
+  "@themeColorRoleLabel": {
+    "placeholders": {
+      "role": {
+        "type": "String"
+      }
+    }
+  },
   "themeColorValueDescription": "{description} • {value}",
-  "@themeColorValueDescription": { "placeholders": { "description": { "type": "String" }, "value": { "type": "String" } } },
+  "@themeColorValueDescription": {
+    "placeholders": {
+      "description": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "themeAccentColorRole": "अॅक्सेंट",
   "themeAccentColorDescription": "बटणे, हायलाइट आणि सक्रिय बॅज",
   "themeBackgroundColorRole": "पार्श्वभूमी",
@@ -4184,7 +4500,13 @@
   "themeChartColorRole": "चार्ट",
   "themeChartColorDescription": "आलेख आणि दुय्यम अॅक्सेंट",
   "themeResetTabToGlobalPalette": "{tab} टॅब जागतिक पॅलेटवर रीसेट करा",
-  "@themeResetTabToGlobalPalette": { "placeholders": { "tab": { "type": "String" } } },
+  "@themeResetTabToGlobalPalette": {
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      }
+    }
+  },
   "themePresetEmeraldGreen": "पाचू हिरवा",
   "themePresetCoralDarkGlass": "कोरल डार्क ग्लास",
   "themePresetRoseLatte": "रोज लॅटे",
@@ -4204,7 +4526,13 @@
   "themeSidebarFloatingPillAccordionLabel": "फ्लोटिंग पिल अकॉर्डियन",
   "themeSidebarFloatingPillAccordionSubtitle": "फ्लोटिंग ग्लास रेल, सरकणारा हायलाइट आणि इनलाइन ड्रॉपडाउन",
   "themeColorPickerTitle": "{component} रंग निवडा",
-  "@themeColorPickerTitle": { "placeholders": { "component": { "type": "String" } } },
+  "@themeColorPickerTitle": {
+    "placeholders": {
+      "component": {
+        "type": "String"
+      }
+    }
+  },
   "themeColorPickerHexLabel": "हेक्स कोड",
   "themeColorPickerSample": "नमुना Aa",
   "themeColorPickerQuickPalette": "जलद रंग पॅलेट",
@@ -4231,10 +4559,22 @@
   "txDetectorSampleBodyLabel": "नमुना SMS / सूचना संदेश",
   "txDetectorParsePromptButton": "पार्स करा आणि 3-पर्याय पॉपअप दाखवा",
   "txDetectorRecentHistory": "अलीकडील शोध इतिहास ({count})",
-  "@txDetectorRecentHistory": { "placeholders": { "count": { "type": "int" } } },
+  "@txDetectorRecentHistory": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "txDetectorNoHistory": "अद्याप कोणतेही SMS किंवा सूचना अलर्ट नोंदलेले नाहीत.",
   "txDetectorHistoryStatus": "स्थिती: {status}",
-  "@txDetectorHistoryStatus": { "placeholders": { "status": { "type": "String" } } },
+  "@txDetectorHistoryStatus": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
   "txDetectorStatusPending": "प्रलंबित",
   "txDetectorStatusAutoFed": "आपोआप जोडले",
   "txDetectorStatusEditedSaved": "संपादनानंतर जतन केले",
@@ -4246,37 +4586,106 @@
   "analysisCardsAccountsBreakdown": "कार्ड आणि खात्यांचा तपशील",
   "analysisCardsAccountsSubtitle": "कार्ड/खात्यानुसार शिल्लक, उत्पन्न, खर्च आणि ट्रान्सफर (ट्रान्सफरमुळे एकूण शिल्लक बदलत नाही).",
   "analysisIncomeAmount": "उत्पन्न: {value}",
-  "@analysisIncomeAmount": { "placeholders": { "value": { "type": "String" } } },
+  "@analysisIncomeAmount": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "analysisSpentAmount": "खर्च: {value}",
-  "@analysisSpentAmount": { "placeholders": { "value": { "type": "String" } } },
+  "@analysisSpentAmount": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "analysisTransferOutAmount": "बाहेर ट्रान्सफर: {value}",
-  "@analysisTransferOutAmount": { "placeholders": { "value": { "type": "String" } } },
+  "@analysisTransferOutAmount": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "analysisNoExpenseCategories": "अजून खर्चाच्या श्रेणी नाहीत. तपशील पाहण्यासाठी व्यवहार जोडा.",
   "analysisNoAccountActivity": "कार्ड किंवा खात्याची कोणतीही हालचाल नोंदलेली नाही.",
   "analysisCategoryBreakdown": "श्रेणीनुसार तपशील",
   "chartHistogramTitle": "हिस्टोग्राम • खर्चाच्या रकमेचे वितरण ({scope})",
-  "@chartHistogramTitle": { "placeholders": { "scope": { "type": "String" } } },
+  "@chartHistogramTitle": {
+    "placeholders": {
+      "scope": {
+        "type": "String"
+      }
+    }
+  },
   "chartHistogramSubtitle": "व्यवहाराच्या रकमेचे {count} गटांमध्ये अचूक संख्येसह वितरण",
-  "@chartHistogramSubtitle": { "placeholders": { "count": { "type": "int" } } },
+  "@chartHistogramSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chartHistogramEmpty": "हिस्टोग्रामसाठी खर्चाचे व्यवहार नाहीत.",
   "chartWeekdayTitle": "आठवड्याच्या दिवसांचा नमुना • दिवसानुसार खर्च ({scope})",
-  "@chartWeekdayTitle": { "placeholders": { "scope": { "type": "String" } } },
+  "@chartWeekdayTitle": {
+    "placeholders": {
+      "scope": {
+        "type": "String"
+      }
+    }
+  },
   "chartWeekdaySubtitle": "सोमवार–शुक्रवार विरुद्ध सप्ताहांत (शनिवार–रविवार), सक्रिय दिवसांतील खर्चाची तीव्रता",
   "chartInteractiveLabel": "परस्परसंवादी चार्ट",
   "chartTitleLabel": "{title} चार्ट",
-  "@chartTitleLabel": { "placeholders": { "title": { "type": "String" } } },
+  "@chartTitleLabel": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "chartBandLabel": "गट {index}",
-  "@chartBandLabel": { "placeholders": { "index": { "type": "int" } } },
+  "@chartBandLabel": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "chartRangeLabel": "श्रेणी",
   "chartTransactionsLabel": "व्यवहार",
   "chartDebitCount": "{count} डेबिट",
-  "@chartDebitCount": { "placeholders": { "count": { "type": "int" } } },
+  "@chartDebitCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chartSpendLabel": "खर्च",
   "chartCountLabel": "संख्या",
   "chartDataPointCount": "{count} डेटा बिंदू",
-  "@chartDataPointCount": { "placeholders": { "count": { "type": "int" } } },
+  "@chartDataPointCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chartSelectedDataPoint": "डेटा बिंदू {index} / {total}",
-  "@chartSelectedDataPoint": { "placeholders": { "index": { "type": "int" }, "total": { "type": "int" } } },
+  "@chartSelectedDataPoint": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "chartPointNavigationHint": "चार्ट तपासण्यासाठी मागील आणि पुढील डेटा बिंदूची प्रवेशयोग्य कृती वापरा.",
   "chartSelectPreviousPoint": "मागील डेटा बिंदू निवडा",
   "chartSelectNextPoint": "पुढील डेटा बिंदू निवडा",
@@ -4285,43 +4694,106 @@
   "marketSearchRatesHint": "स्टॉक, ETF, सोने, चांदी किंवा तांब्याचे थेट दर शोधा...",
   "marketClearSearch": "शोध साफ करा",
   "marketViewGraph": "{asset} • ग्राफ पहा",
-  "@marketViewGraph": { "placeholders": { "asset": { "type": "String" } } },
+  "@marketViewGraph": {
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      }
+    }
+  },
   "marketLoadChart": "\"{symbol}\" चार्ट लोड करा",
-  "@marketLoadChart": { "placeholders": { "symbol": { "type": "String" } } },
+  "@marketLoadChart": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
   "marketRefreshPrices": "दर रीफ्रेश करा",
   "marketAutoRefresh": "स्वयंचलित रीफ्रेश",
   "marketRefreshAutomatic": "स्वयंचलित (6 तास)",
   "marketRefreshEveryHours": "दर {hours} तासांनी",
-  "@marketRefreshEveryHours": { "placeholders": { "hours": { "type": "int" } } },
+  "@marketRefreshEveryHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
   "marketCheckingLatestPrices": "नवीनतम दर तपासत आहे…",
   "marketManualRefreshAvailable": "मॅन्युअल रीफ्रेश उपलब्ध आहे",
   "marketNextManualRefresh": "पुढील मॅन्युअल रीफ्रेश {seconds} सेकंदांत",
-  "@marketNextManualRefresh": { "placeholders": { "seconds": { "type": "int" } } },
+  "@marketNextManualRefresh": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "marketLastUpdatedUnavailable": "शेवटचे अपडेट: अद्याप उपलब्ध नाही",
   "marketLastUpdated": "शेवटचे अपडेट: {date}",
-  "@marketLastUpdated": { "placeholders": { "date": { "type": "String" } } },
+  "@marketLastUpdated": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "marketNextAutomaticCheck": "पुढील स्वयंचलित तपासणी: {date}",
-  "@marketNextAutomaticCheck": { "placeholders": { "date": { "type": "String" } } },
+  "@marketNextAutomaticCheck": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "marketSourceDisclaimer": "स्रोत: OroPocket सार्वजनिक किंमत फीड. दर INR प्रति ग्रॅम असून खरेदी दरांवर GST पूर्वीचे आहेत. हे प्रकाशित व्यवहारयोग्य दर आहेत; शहरानुसार किरकोळ दर किंवा जागतिक स्पॉट बेंचमार्क नाहीत. स्रोत उपलब्ध नसला तरी जतन केलेल्या किंमती दिसतील.",
   "marketSavedQuote": "जतन केलेला दर",
   "marketNoSavedQuote": "जतन केलेला दर नाही",
   "marketStaleQuote": "कालबाह्य दर",
   "marketNoSavedQuoteYet": "अद्याप दर जतन केलेला नाही",
   "marketLastSavedPrice": "शेवटचा जतन केलेला दर: {date}",
-  "@marketLastSavedPrice": { "placeholders": { "date": { "type": "String" } } },
+  "@marketLastSavedPrice": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "marketPhysicalCopperTitle": "भौतिक तांबे — LME कॅथोड बेंचमार्क",
   "marketCopperGradeSourceLine": "ग्रेड-A तांबे कॅश • सूचक INR/kg • Westmetall LME + Frankfurter FX",
   "marketRefreshCopperBenchmark": "तांबे बेंचमार्क रीफ्रेश करा",
   "marketLmePublicationDate": "LME प्रकाशन तारीख: {date}",
-  "@marketLmePublicationDate": { "placeholders": { "date": { "type": "String" } } },
+  "@marketLmePublicationDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "marketCopperBenchmarkDisclaimer": "जागतिक LME कॅश-सेटलमेंट बेंचमार्कचे Frankfurter USD/INR वापरून रूपांतर केले आहे. हा स्थानिक तांबे स्क्रॅप दरांपेक्षा वेगळा आहे; भारत प्रीमियम, GST आणि वाहतूक समाविष्ट नाही.",
   "marketDailyBenchmarkHistory": "दैनिक बेंचमार्क इतिहास",
   "marketSavedRecords": "{count} नोंदी जतन केल्या",
-  "@marketSavedRecords": { "placeholders": { "count": { "type": "int" } } },
+  "@marketSavedRecords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "marketCopperHistoryEmpty": "अद्याप इतिहास नाही. पहिली नोंद जतन करण्यासाठी रीफ्रेश करा.",
   "marketCopperNoSavedBenchmark": "अद्याप बेंचमार्क जतन केलेला नाही",
   "marketCopperBenchmarkUpdated": "{count} दैनिक नोंदी अपडेट केल्या. नवीनतम LME तारीख: {date}",
-  "@marketCopperBenchmarkUpdated": { "placeholders": { "count": { "type": "int" }, "date": { "type": "String" } } },
+  "@marketCopperBenchmarkUpdated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "marketCopperBenchmarkUnavailable": "स्रोत तात्पुरता अनुपलब्ध; शेवटची जतन केलेली किंमत आणि तारीख कायम ठेवली आहे.",
   "marketCopperBenchmarkLoadError": "जतन केलेला तांबे बेंचमार्क लोड करता आला नाही.",
   "marketCopperRefreshError": "तांबे बेंचमार्क रीफ्रेश करता आला नाही.",
@@ -4331,7 +4803,13 @@
   "marketSelectMarketCity": "बाजाराचे शहर निवडा",
   "marketSearchIndianCity": "भारतीय शहर शोधा",
   "marketUpdatedMaterialRates": "{count} सामग्रीचे दर अपडेट केले; स्थानिक दर आणि भारतव्यापी स्टेनलेस बेंचमार्क स्रोतासह दाखवले आहेत.",
-  "@marketUpdatedMaterialRates": { "placeholders": { "count": { "type": "int" } } },
+  "@marketUpdatedMaterialRates": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "marketNoSupportedMetalQuotes": "स्रोताने समर्थित धातूंचे दर दिले नाहीत.",
   "marketSourceUnavailableSavedQuotes": "बाजार स्रोत तात्पुरता अनुपलब्ध; शेवटचे जतन केलेले दर दाखवले आहेत.",
   "marketCopperScrap": "तांबे स्क्रॅप",
@@ -4348,16 +4826,46 @@
   "marketDelayed": "विलंबित",
   "marketStale": "जुना",
   "marketFreshnessWithDate": "{status} • {date}",
-  "@marketFreshnessWithDate": { "placeholders": { "status": { "type": "String" }, "date": { "type": "String" } } },
+  "@marketFreshnessWithDate": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "marketNoVerifiedQuoteSaved": "कोणताही सत्यापित दर जतन केलेला नाही",
   "marketNoQuote": "दर नाही",
   "marketRatePerUnit": "दर / {unit}",
-  "@marketRatePerUnit": { "placeholders": { "unit": { "type": "String" } } },
+  "@marketRatePerUnit": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
   "marketSourcePrefix": "स्रोत: {source}",
-  "@marketSourcePrefix": { "placeholders": { "source": { "type": "String" } } },
+  "@marketSourcePrefix": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "marketNationalRecyclingSource": "National Recycling (प्रकाशित रिसायकलर खरेदी दर)",
   "marketPublishedRange": "प्रकाशित श्रेणी: ₹{low}–₹{high} / kg",
-  "@marketPublishedRange": { "placeholders": { "low": { "type": "String" }, "high": { "type": "String" } } },
+  "@marketPublishedRange": {
+    "placeholders": {
+      "low": {
+        "type": "String"
+      },
+      "high": {
+        "type": "String"
+      }
+    }
+  },
   "marketIronSteelRateDisclaimer": "दाखवलेला दर सूचक मध्य दर आहे. अंतिम दर ग्रेड, प्रमाण आणि तपासणीवर अवलंबून असतो.",
   "marketStainlessBenchmarkDisclaimer": "भारतव्यापी सूचक बेंचमार्क; शहर-विशिष्ट रिसायकलर ऑफर नाही.",
   "marketMoreScrapCategoriesHistory": "अधिक स्क्रॅप श्रेणी आणि इतिहास",
@@ -4377,7 +4885,25 @@
   "syncStatusOfflineQueued": "ऑफलाइन — रांगेत",
   "syncStatusPaused": "सिंक थांबले आहे",
   "marketCopperSourceDetails": "{source}; कॅश {cash} USD/t{threeMonth}; USD/INR {fx}; FX तारीख {date}. हा केवळ सूचक बेंचमार्क आहे; भारत प्रीमियम, GST आणि वाहतूक समाविष्ट नाही.",
-  "@marketCopperSourceDetails": { "placeholders": { "source": { "type": "String" }, "cash": { "type": "String" }, "threeMonth": { "type": "String" }, "fx": { "type": "String" }, "date": { "type": "String" } } },
+  "@marketCopperSourceDetails": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "cash": {
+        "type": "String"
+      },
+      "threeMonth": {
+        "type": "String"
+      },
+      "fx": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "marketHistoricalAnalysis": "ऐतिहासिक बाजार विश्लेषण",
   "marketHistoricalAnalysisSubtitle": "चार्ट, तुलना आणि किंमत इतिहास",
   "marketSearchGoldSubtitle": "भारतीय बुलियनचा थेट दर आणि चार्ट",
@@ -4386,9 +4912,21 @@
   "marketSearchPhysicalCopperSubtitle": "LME/INR तांबे बेंचमार्क आणि चार्ट",
   "marketSearchEtfSubtitle": "Groww ETF चा थेट दर आणि कँडल चार्ट",
   "analysisInvestmentCategory": "गुंतवणूक • {category}",
-  "@analysisInvestmentCategory": { "placeholders": { "category": { "type": "String" } } },
+  "@analysisInvestmentCategory": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "analysisTransferInAmount": "आत ट्रान्सफर: {value}",
-  "@analysisTransferInAmount": { "placeholders": { "value": { "type": "String" } } },
+  "@analysisTransferInAmount": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "syncErrorAuthentication": "सिंक थांबले आहे: सुरक्षितपणे पुन्हा जोडण्यासाठी साइन आउट करून पुन्हा साइन इन करा.",
   "syncErrorRateLimit": "सिंक थांबले आहे: खूप विनंत्या झाल्या. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.",
   "syncErrorGeneric": "सिंक थांबले आहे: या डिव्हाइसवरील तुमचा डेटा सुरक्षित आहे. थोड्या वेळाने पुन्हा प्रयत्न करा.",
@@ -4406,7 +4944,13 @@
   "calendarNetMovement": "निव्वळ हालचाल",
   "calendarOneTransaction": "1 व्यवहार",
   "calendarTransactionCount": "{count} व्यवहार",
-  "@calendarTransactionCount": { "placeholders": { "count": { "type": "int" } } },
+  "@calendarTransactionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "calendarNoTransactions": "या तारखेला कोणतेही व्यवहार नाहीत.",
   "termsVersion": "आवृत्ती 1.0 · 21 डिसेंबर 2026 पासून लागू",
   "termsScreenTitle": "अटी आणि जोखीम प्रकटीकरण",
@@ -4437,7 +4981,16 @@
   "permissionLocationTitle": "स्थान (प्रादेशिक डीफॉल्ट)",
   "permissionLocationRationale": "फक्त तुमची पसंतीची प्रादेशिक भाषा (इंग्रजी, हिंदी, मराठी) आणि डीफॉल्ट चलन सुचवण्यासाठी वापरले जाते. कधीही शेअर केले जात नाही.",
   "permissionStepProgress": "टप्पा {step} / {total}",
-  "@permissionStepProgress": { "placeholders": { "step": { "type": "int" }, "total": { "type": "int" } } },
+  "@permissionStepProgress": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "permissionDontAskAgain": "पुन्हा विचारू नका",
   "permissionNotNow": "आत्ता नको",
   "permissionAllow": "परवानगी द्या",
@@ -4454,13 +5007,37 @@
   "newsCouldNotOpenArticle": "हा लेख उघडता आला नाही.",
   "newsJustNow": "आत्ताच",
   "newsMinutesAgo": "{count} मिनिटांपूर्वी",
-  "@newsMinutesAgo": { "placeholders": { "count": { "type": "int" } } },
+  "@newsMinutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "newsHoursAgo": "{count} तासांपूर्वी",
-  "@newsHoursAgo": { "placeholders": { "count": { "type": "int" } } },
+  "@newsHoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "newsDaysAgo": "{count} दिवसांपूर्वी",
-  "@newsDaysAgo": { "placeholders": { "count": { "type": "int" } } },
+  "@newsDaysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "newsMonthsAgo": "{count} महिन्यांपूर्वी",
-  "@newsMonthsAgo": { "placeholders": { "count": { "type": "int" } } },
+  "@newsMonthsAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "newsCategoryAll": "सर्व",
   "newsCategoryScamAlerts": "फसवणूक सूचना",
   "newsCategoryCyberCrime": "सायबर गुन्हे",
@@ -4469,24 +5046,60 @@
   "newsBadgeScamAlert": "फसवणूक सूचना",
   "newsBadgeCyber": "सायबर",
   "newsUpdatedAt": "अपडेट: {time}",
-  "@newsUpdatedAt": { "placeholders": { "time": { "type": "String" } } },
+  "@newsUpdatedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "newsLoadingHeadlines": "नवीनतम बातम्या लोड होत आहेत…",
   "newsNoSavedHeadlines": "अद्याप बातम्या जतन केलेल्या नाहीत. ऑनलाइन असताना रीफ्रेश करा.",
   "newsNoCategoryHeadlines": "या श्रेणीत अद्याप बातम्या नाहीत.",
   "newsDisclaimer": "बातमीच्या लिंक प्रकाशकाची साइट उघडतात. मथळे केवळ माहितीसाठी आहेत; गुंतवणूक सल्ला नाही.",
   "coinsWalletTooltip": "MyMoney कॉइन्स वॉलेट ({count} कॉइन)",
-  "@coinsWalletTooltip": { "placeholders": { "count": { "type": "int" } } },
+  "@coinsWalletTooltip": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "coinsWalletEarnDescription": "प्रत्येक वेगळे बिल स्कॅन केल्यावर +{count} कॉइन मिळवा",
-  "@coinsWalletEarnDescription": { "placeholders": { "count": { "type": "int" } } },
+  "@coinsWalletEarnDescription": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "coinsWalletBalanceLabel": "सध्याची शिल्लक",
   "coinsWalletBalance": "{count} कॉइन",
-  "@coinsWalletBalance": { "placeholders": { "count": { "type": "int" } } },
+  "@coinsWalletBalance": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "coinsWalletRewardRate": "+{count} / बिल",
-  "@coinsWalletRewardRate": { "placeholders": { "count": { "type": "int" } } },
+  "@coinsWalletRewardRate": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "coinsWalletFutureRewardsNotice": "रिवॉर्ड आणि रिडेम्प्शन पुढील अपडेट्समध्ये येतील — बिले स्कॅन करून कॉइन्स गोळा करत राहा!",
   "coinsWalletHistoryTitle": "कॉइन इतिहास",
   "coinsWalletNoCoinsYet": "अद्याप कॉइन्स नाहीत. पहिले +{count} कॉइन मिळवण्यासाठी बिल स्कॅन करा!",
-  "@coinsWalletNoCoinsYet": { "placeholders": { "count": { "type": "int" } } },
+  "@coinsWalletNoCoinsYet": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "assistantClearChat": "चॅट साफ करा",
   "assistantInformationalNotice": "ही माहिती केवळ मार्गदर्शनासाठी आहे—तुमच्या नोंदी पुन्हा तपासा. संक्षिप्त वित्त सारांश आणि तुमचा प्रश्न फक्त सर्व्हर सहाय्यक कॉन्फिगर असल्यास पाठवला जातो; अन्यथा उत्तरे स्थानिक विश्लेषक देतो.",
   "assistantInputHint": "तुमच्या जतन केलेल्या वित्ताबद्दल विचारा…",
@@ -4498,7 +5111,13 @@
   "assistantLocalStatus": "स्थानिक विश्लेषक",
   "assistantLiveConnected": "लाइव्ह AI शी जोडले आहे",
   "assistantLiveConnectedModel": "लाइव्ह AI शी जोडले आहे ({model})",
-  "@assistantLiveConnectedModel": { "placeholders": { "model": { "type": "String" } } },
+  "@assistantLiveConnectedModel": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
   "assistantLocalAnalyzerTooltip": "डिव्हाइसवरील स्थानिक विश्लेषक वापरत आहे",
   "assistantCopyReply": "उत्तर कॉपी करा",
   "assistantReplyCopied": "उत्तर कॉपी केले",
@@ -4513,7 +5132,6 @@
   "assistantPromptSaveMore": "मी अधिक बचत कशी करू?",
   "assistantPromptPlanAmount": "माझ्या ₹10 लाखांचे नियोजन करा",
   "assistantThinking": "विचार करत आहे",
-  "cardOffersTitle": "कार्ड ऑफर्स आणि पॉइंट्स",
   "cardOffersHeading": "कार्ड ऑफर्स आणि पॉइंट्स ऑप्टिमायझर",
   "cardOffersDescription": "सवलती, लाउंज सुविधा, शुल्कमाफी आणि रिवॉर्ड पॉइंट्ससाठी सर्वोत्तम रिडेम्प्शन पर्याय तपासा.",
   "cardOffersCardLabel": "तुमच्याकडे कोणते कार्ड आहे?",
@@ -4530,17 +5148,37 @@
   "cardOffersHowToAvail": "लाभ कसा घ्यावा",
   "cardOffersSources": "स्रोत",
   "cardOffersInvalidCard": "कार्डचे वैध नाव भरा.",
-  "studentOffersTitle": "विद्यार्थी ऑफर्स",
   "studentOffersOpenSource": "studentoffers.co उघडा",
   "studentOffersHeading": "निवडक विद्यार्थी सवलती",
   "studentOffersResultCount": "{shown} पैकी {total}",
-  "@studentOffersResultCount": { "placeholders": { "shown": { "type": "int" }, "total": { "type": "int" } } },
+  "@studentOffersResultCount": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "studentOffersSnapshotNotice": "studentoffers.co वरील ऑफलाइन स्नॅपशॉट ({date}). .edu / कॉलेज ईमेलने पात्रता तपासा.",
-  "@studentOffersSnapshotNotice": { "placeholders": { "date": { "type": "String" } } },
+  "@studentOffersSnapshotNotice": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "studentOffersSearchHint": "GitHub, Notion, AI साधने, क्लाउड शोधा…",
   "studentOffersClearSearch": "शोध साफ करा",
   "studentOffersNoMatches": "“{query}” शी जुळणाऱ्या ऑफर्स नाहीत.",
-  "@studentOffersNoMatches": { "placeholders": { "query": { "type": "String" } } },
+  "@studentOffersNoMatches": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "studentOffersAllCategory": "सर्व",
   "studentOffersCategoryAi": "AI आणि मशीन लर्निंग",
   "studentOffersCategoryDeveloperTools": "डेव्हलपर साधने",
@@ -4568,29 +5206,77 @@
   "studentOffersEligibilityIndia": "भारताचा रहिवासी किंवा मान्यताप्राप्त भारतीय विद्यापीठ/कॉलेजमधील विद्यार्थी. कॉलेज ओळखपत्र किंवा .edu/.ac.in ईमेल तयार ठेवा.",
   "studentOffersEligibilitySheerId": "कॉलेजचे नाव, ईमेल किंवा प्रवेशपुरावा वापरून SheerID द्वारे पडताळलेला नोंदणीकृत विद्यार्थी.",
   "studentOffersEligibilityLocation": "{location} येथे राहणारे पात्र विद्यार्थी, ज्यांच्याकडे वैध शाळा/विद्यापीठ ईमेल किंवा विद्यार्थी ओळखपत्र आहे.",
-  "@studentOffersEligibilityLocation": { "placeholders": { "location": { "type": "String" } } },
+  "@studentOffersEligibilityLocation": {
+    "placeholders": {
+      "location": {
+        "type": "String"
+      }
+    }
+  },
   "studentOffersEligibilityGeneral": "वैध .edu/संस्थात्मक ईमेल किंवा मान्य विद्यार्थी पडताळणी (कॉलेज ओळखपत्र/प्रवेशपत्र) असलेला नोंदणीकृत विद्यार्थी.",
   "studentOffersGithubStep": "GitHub Education मध्ये साइन इन करून तुमचा GitHub Student Developer Pack सक्रिय असल्याची खात्री करा.",
   "studentOffersOpenLinkStep": "{name} चे विद्यार्थी ऑफर पेज उघडण्यासाठी खालील “अधिकृत ऑफर लिंक उघडा” वर टॅप करा.",
-  "@studentOffersOpenLinkStep": { "placeholders": { "name": { "type": "String" } } },
+  "@studentOffersOpenLinkStep": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "studentOffersJioStep": "MyJio ॲपमध्ये तुमच्या Jio क्रमांकाने लॉग इन करा आणि {name} चा लाभ बॅनर शोधा.",
-  "@studentOffersJioStep": { "placeholders": { "name": { "type": "String" } } },
+  "@studentOffersJioStep": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "studentOffersCreateAccountStep": "तुमच्या संस्थात्मक (.edu/कॉलेज) ईमेलने खाते तयार करा किंवा साइन इन करा.",
   "studentOffersGithubUnlockStep": "{name} वर तुमचे GitHub खाते अधिकृत करून हा लाभ आपोआप मिळवा: {benefit}.",
-  "@studentOffersGithubUnlockStep": { "placeholders": { "name": { "type": "String" }, "benefit": { "type": "String" } } },
+  "@studentOffersGithubUnlockStep": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "benefit": {
+        "type": "String"
+      }
+    }
+  },
   "studentOffersVerifyStep": "विचारल्यास विद्यार्थी पडताळणी पूर्ण करा (ईमेल OTP, SheerID किंवा विद्यार्थी ओळखपत्र अपलोड).",
   "studentOffersConfirmBenefitStep": "पेमेंट पद्धत जोडण्यापूर्वी बिलिंग/खाते पेजवर सवलत किंवा क्रेडिट दिसत असल्याची खात्री करा.",
   "studentOffersRenewalTip": "नूतनीकरण आणि ऑटोपेचे नियम तपासा: प्रचार कालावधी संपण्यापूर्वी कॅलेंडर स्मरणपत्र ठेवा, जेणेकरून पूर्ण किंमत आपोआप आकारली जाणार नाही.",
   "studentOffersRegionTip": "हा लाभ काही प्रदेशांपुरता मर्यादित आहे ({location}). दुसऱ्या देशातून किंवा VPN द्वारे पाहिल्यास उपलब्धता आणि किंमत बदलू शकते.",
-  "@studentOffersRegionTip": { "placeholders": { "location": { "type": "String" } } },
+  "@studentOffersRegionTip": {
+    "placeholders": {
+      "location": {
+        "type": "String"
+      }
+    }
+  },
   "studentOffersGeneralTip": "कॉलेज डोमेन आपोआप ओळखले नाही तर विद्यार्थी ओळखपत्राची PDF/फोटो जवळ ठेवा. सूचना न देता ऑफर्स बदलू शकतात.",
   "cardOffersSavedCardPoints": "{name} • {points} पॉइंट्स",
-  "@cardOffersSavedCardPoints": { "placeholders": { "name": { "type": "String" }, "points": { "type": "int" } } },
+  "@cardOffersSavedCardPoints": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "points": {
+        "type": "int"
+      }
+    }
+  },
   "cardOffersEligibilityTitle": "1. पात्रता आणि मर्यादा",
   "cardOffersRedemptionSteps": "2. रिडेम्प्शनच्या पायऱ्या",
   "cardOffersSearchOfficialBankPage": "बँकेचे अधिकृत ऑफर पेज शोधा",
   "cardOffersOpenOfficialSource": "अधिकृत लिंक उघडा ({title})",
-  "@cardOffersOpenOfficialSource": { "placeholders": { "title": { "type": "String" } } },
+  "@cardOffersOpenOfficialSource": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "importBankStatementTitle": "बँक स्टेटमेंट आयात करा",
   "importBankStatementDescription": ".pdf, .xlsx किंवा .csv बँक / UPI स्टेटमेंट निवडा.",
   "importUploaded": "अपलोड झाले",
@@ -4636,7 +5322,16 @@
   "gstinIssueCheckDigit": "GSTIN चा तपासणी अंक जुळत नाही.",
   "gstinFormatValid": "रचना आणि तपासणी अंक वैध आहेत",
   "gstinStateCodeDetails": "राज्य कोड {code}: {state}. ही केवळ रचनेची तपासणी आहे—नोंदणीची स्थिती प्रमाणित होत नाही.",
-  "@gstinStateCodeDetails": { "placeholders": { "code": { "type": "String" }, "state": { "type": "String" } } },
+  "@gstinStateCodeDetails": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
   "gstinNoRegistrationLookup": "रचना वैध असली तरी GST नोंदणी सक्रिय असल्याची खात्री होत नाही.",
   "gstTaxpayerTypeLabel": "करदाता प्रकार (GST प्रमाणपत्रावरून खात्री करा)",
   "gstTypeUnknown": "प्रमाणपत्रावरून निवडा",
@@ -4854,5 +5549,26 @@
   "gstScannedBillNoGstin": "बिल स्कॅन झाले ({merchant}), पण वैध 15-अक्षरी GSTIN सापडले नाही. तपासण्यासाठी खाली प्रविष्ट करा.",
   "gstFieldInvoiceNumber": "चलन / बिल क्रमांक",
   "gstFromScannedBillTag": "{value} (स्कॅन केलेल्या बिलातून)",
-  "gstUserEnteredTag": "{value} (आपण प्रविष्ट केलेले)"
+  "gstUserEnteredTag": "{value} (आपण प्रविष्ट केलेले)",
+  "overviewLoadError": "तुमचा आर्थिक डेटा लोड करता आला नाही.",
+  "lendingLogRepaymentTitle": "परतफेड नोंदवा • {name}",
+  "lendingRemainingBalanceLabel": "शिल्लक रक्कम: {amount}",
+  "billAttachedTitle": "जोडलेले बिल",
+  "billClosePreviewTooltip": "पूर्वावलोकन बंद करा",
+  "billPdfSavedSize": "PDF बिल सुरक्षितपणे जतन केले ({size} KB).",
+  "billPdfAttached": "या व्यवहाराशी PDF बिल जोडलेले आहे.",
+  "billImageUnavailable": "बिल प्रतिमा पूर्वावलोकन उपलब्ध नाही.",
+  "billEnterMerchantOrTitle": "कृपया व्यापारी किंवा शीर्षक प्रविष्ट करा.",
+  "billEnterValidTotal": "वैध एकूण रक्कम (₹) प्रविष्ट करा.",
+  "billSaveFailed": "बिल जतन करता आले नाही: {error}",
+  "exportAnalysisReport": "विश्लेषण अहवाल",
+  "exportCompleteExport": "संपूर्ण निर्यात",
+  "exportDateRange": "तारीख श्रेणी",
+  "exportChangeLabel": "बदला",
+  "exportFailedError": "निर्यात अयशस्वी: {error}",
+  "splitAddLine": "ओळ जोडा",
+  "splitSaveSplits": "विभाजन जतन करा",
+  "casPasswordTitle": "CAS PDF पासवर्ड (ऐच्छिक)",
+  "casPasswordLabel": "एनक्रिप्ट केलेले असल्यास PDF पासवर्ड प्रविष्ट करा",
+  "casSkipLabel": "वगळा"
 }

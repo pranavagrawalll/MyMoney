@@ -124,6 +124,7 @@ class OverviewScreen extends StatelessWidget {
       );
     }
     if (loadError != null) {
+      final l10n = AppLocalizations.of(context);
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -132,11 +133,11 @@ class OverviewScreen extends StatelessWidget {
             children: [
               const Icon(Icons.error_outline, size: 42),
               const SizedBox(height: 12),
-              const Text('Could not load your financial data.'),
+              Text(l10n.overviewLoadError),
               const SizedBox(height: 8),
               Text(loadError!, textAlign: TextAlign.center),
               const SizedBox(height: 16),
-              FilledButton(onPressed: onRetry, child: const Text('Retry')),
+              FilledButton(onPressed: onRetry, child: Text(l10n.autopayRetry)),
             ],
           ),
         ),

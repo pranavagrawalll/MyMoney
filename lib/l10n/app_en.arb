@@ -4,7 +4,9 @@
   "mainDisabledFeatureMessage": "{feature} is disabled by an administrator.",
   "@mainDisabledFeatureMessage": {
     "placeholders": {
-      "feature": { "type": "String" }
+      "feature": {
+        "type": "String"
+      }
     }
   },
   "mainDisabledFeatureUnavailable": "This feature is temporarily unavailable.",
@@ -12,7 +14,9 @@
   "mainFeatureDisabledByAdmin": "{feature} is disabled by an administrator.",
   "@mainFeatureDisabledByAdmin": {
     "placeholders": {
-      "feature": { "type": "String" }
+      "feature": {
+        "type": "String"
+      }
     }
   },
   "mainFeatureBankImport": "Bank Statement Import",
@@ -21,13 +25,17 @@
   "mainAccountMethodNotFound": "Could not find an active account for {method}.",
   "@mainAccountMethodNotFound": {
     "placeholders": {
-      "method": { "type": "String" }
+      "method": {
+        "type": "String"
+      }
     }
   },
   "mainTransferSuccess": "Transferred {amount} cleanly. Total Balance unchanged.",
   "@mainTransferSuccess": {
     "placeholders": {
-      "amount": { "type": "String" }
+      "amount": {
+        "type": "String"
+      }
     }
   },
   "mainTransferAccountsRequired": "Create at least two active accounts to transfer.",
@@ -35,25 +43,33 @@
   "mainEditEmergencyFailed": "Could not edit emergency payment: {error}",
   "@mainEditEmergencyFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "mainDeleteTransactionFailed": "Could not delete transaction: {error}",
   "@mainDeleteTransactionFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "mainMoveTransactionsFailed": "Could not move selected transactions: {error}",
   "@mainMoveTransactionsFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "mainStatementImporterFailed": "Could not open statement importer: {error}",
   "@mainStatementImporterFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "mainBudgetExceededTitle": "Budget limit exceeded",
@@ -61,19 +77,25 @@
   "mainAlertSpent": "Spent: {amount}",
   "@mainAlertSpent": {
     "placeholders": {
-      "amount": { "type": "String" }
+      "amount": {
+        "type": "String"
+      }
     }
   },
   "mainAlertLimit": "Budget limit: {amount}",
   "@mainAlertLimit": {
     "placeholders": {
-      "amount": { "type": "String" }
+      "amount": {
+        "type": "String"
+      }
     }
   },
   "mainAlertRemaining": "Remaining: {amount}",
   "@mainAlertRemaining": {
     "placeholders": {
-      "amount": { "type": "String" }
+      "amount": {
+        "type": "String"
+      }
     }
   },
   "mainBudgetExceededBody": "You have crossed this budget. Review your remaining spending.",
@@ -85,24 +107,38 @@
   "mainAutopayDueItem": "{name} ({amount}) is due {when}. Keep the minimum balance in {account}.",
   "@mainAutopayDueItem": {
     "placeholders": {
-      "name": { "type": "String" },
-      "amount": { "type": "String" },
-      "when": { "type": "String" },
-      "account": { "type": "String" }
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      }
     }
   },
   "mainAutopayLowBalance": "Current balance: {balance} — SHORT!",
   "@mainAutopayLowBalance": {
     "placeholders": {
-      "balance": { "type": "String" }
+      "balance": {
+        "type": "String"
+      }
     }
   },
   "mainViewAutopay": "View Auto-Debits",
   "mainTransferTitle": "Transfer: {from} → {to}",
   "@mainTransferTitle": {
     "placeholders": {
-      "from": { "type": "String" },
-      "to": { "type": "String" }
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
     }
   },
   "mainExitTitle": "Exit MyMoney?",
@@ -116,13 +152,17 @@
   "dashboardBalanceIncludedAccounts": "Included in Total Balance: {accounts}",
   "@dashboardBalanceIncludedAccounts": {
     "placeholders": {
-      "accounts": { "type": "String" }
+      "accounts": {
+        "type": "String"
+      }
     }
   },
   "dashboardActiveAccounts": "{count, plural, one{{count} active account} other{{count} active accounts}}",
   "@dashboardActiveAccounts": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "dashboardWeekdayMondayShort": "Mon",
@@ -157,8 +197,12 @@
   "dashboardSpentOf": "Spent {spent} of {limit}",
   "@dashboardSpentOf": {
     "placeholders": {
-      "spent": { "type": "String" },
-      "limit": { "type": "String" }
+      "spent": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
     }
   },
   "dashboardOverBudgetLimit": "Over this limit",
@@ -178,7 +222,9 @@
   "dashboardStreakDays": "{count, plural, one{# day} other{# days}}",
   "@dashboardStreakDays": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "dashboardStreakBest": "Best",
@@ -190,20 +236,26 @@
   "dashboardStreakPill": "{count, plural, one{# day streak} other{# day streak}}",
   "@dashboardStreakPill": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "dashboardTopCategory": "Your top category was {category}.",
   "@dashboardTopCategory": {
     "placeholders": {
-      "category": { "type": "String" }
+      "category": {
+        "type": "String"
+      }
     }
   },
   "accountsManagerRecalculated": "Account balances recalculated from ledger.",
   "accountsManagerRecalculateFailed": "Could not recalculate balances: {error}",
   "@accountsManagerRecalculateFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "accountsManagerAddTitle": "Add Account / Card",
@@ -217,7 +269,9 @@
   "accountsManagerRemoveFailed": "Could not remove account: {error}",
   "@accountsManagerRemoveFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "accountsManagerKeepOneAccount": "At least one money account must remain active.",
@@ -226,9 +280,15 @@
   "accountsManagerTotalBalance": "Total Balance across {count, plural, one{# account} other{# accounts}}: {amount} ({currency})",
   "@accountsManagerTotalBalance": {
     "placeholders": {
-      "count": { "type": "int" },
-      "amount": { "type": "String" },
-      "currency": { "type": "String" }
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      }
     }
   },
   "accountsManagerRecalculate": "Recalculate",
@@ -237,7 +297,9 @@
   "accountsManagerDeleted": "“{name}” deleted",
   "@accountsManagerDeleted": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "navHome": "Home",
@@ -411,14 +473,18 @@
   "activeHoldingsLabel": "{count, plural, =1{1 active holding} other{{count} active holdings}}",
   "@activeHoldingsLabel": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "currentMarketValueWaiting": "Current market value: Waiting for a supported quote",
   "currentMarketValuePriced": "Current market value (priced holdings): {value}",
   "@currentMarketValuePriced": {
     "placeholders": {
-      "value": { "type": "String" }
+      "value": {
+        "type": "String"
+      }
     }
   },
   "buyLabel": "Buy",
@@ -427,7 +493,9 @@
   "assetsCountLabel": "{count} assets",
   "@assetsCountLabel": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "casHoldingsTitle": "Mutual Funds / CAS Holdings",
@@ -449,7 +517,9 @@
   "barGraphIncomeVsExpenses": "Bar Graph • {granularity} Income vs Expenses",
   "@barGraphIncomeVsExpenses": {
     "placeholders": {
-      "granularity": { "type": "String" }
+      "granularity": {
+        "type": "String"
+      }
     }
   },
   "barGraphLegend": "Green = Income • Coral = Expenses",
@@ -460,7 +530,9 @@
   "lineGraphPerPeriodSubtitle": "Net cashflow per {granularity} bucket",
   "@lineGraphPerPeriodSubtitle": {
     "placeholders": {
-      "granularity": { "type": "String" }
+      "granularity": {
+        "type": "String"
+      }
     }
   },
   "cumulativeLabel": "Cumulative",
@@ -469,19 +541,25 @@
   "pieChartExpenseDistribution": "Pie Chart • Expense Distribution ({scope})",
   "@pieChartExpenseDistribution": {
     "placeholders": {
-      "scope": { "type": "String" }
+      "scope": {
+        "type": "String"
+      }
     }
   },
   "pieChartOutflowTypes": "Pie Chart • Outflow Types ({scope})",
   "@pieChartOutflowTypes": {
     "placeholders": {
-      "scope": { "type": "String" }
+      "scope": {
+        "type": "String"
+      }
     }
   },
   "pieChartIncomeSources": "Pie Chart • Income Sources ({scope})",
   "@pieChartIncomeSources": {
     "placeholders": {
-      "scope": { "type": "String" }
+      "scope": {
+        "type": "String"
+      }
     }
   },
   "pieChartSubtitle": "Pinch/scroll/tap slices to zoom or inspect share & ticket averages",
@@ -609,7 +687,7 @@
   "marketChartsLiveCandles": "Market Charts & Live Candles",
   "visibleGraphsSeries": "Visible Graphs & Series",
   "addEtfLabel": "Add ETF",
-  "selectStockLabel": "Select stock",
+  "selectStockLabel": "Select a stock",
   "addStockLabel": "Add stock",
   "range1Day": "1 day",
   "range30Days": "30 days",
@@ -778,7 +856,9 @@
   "sidebarResultsCount": "RESULTS ({count})",
   "@sidebarResultsCount": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "sidebarExpand": "Expand",
@@ -805,24 +885,50 @@
   "calcErrorMathError": "Math error",
   "calcErrorInvalidNumber": "Invalid number",
   "calcErrorUnknownToken": "Unknown token: {token}",
-  "@calcErrorUnknownToken": { "placeholders": { "token": { "type": "String" } } },
+  "@calcErrorUnknownToken": {
+    "placeholders": {
+      "token": {
+        "type": "String"
+      }
+    }
+  },
   "calcErrorUnsupportedSymbol": "Unsupported symbol: {symbol}",
-  "@calcErrorUnsupportedSymbol": { "placeholders": { "symbol": { "type": "String" } } },
+  "@calcErrorUnsupportedSymbol": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
   "calcErrorDivisionByZero": "Cannot divide by zero",
   "calcErrorIncompleteExpression": "Incomplete expression",
   "calcErrorMissingBracket": "Missing closing bracket",
   "calcErrorUnexpectedToken": "Unexpected token: {token}",
-  "@calcErrorUnexpectedToken": { "placeholders": { "token": { "type": "String" } } },
+  "@calcErrorUnexpectedToken": {
+    "placeholders": {
+      "token": {
+        "type": "String"
+      }
+    }
+  },
   "calcErrorUndefined": "Undefined",
   "calcErrorInvalidDomain": "Invalid domain",
   "calcErrorUnknownFunction": "Unknown function: {name}",
-  "@calcErrorUnknownFunction": { "placeholders": { "name": { "type": "String" } } },
+  "@calcErrorUnknownFunction": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "calcErrorFactorialWholeNumber": "Factorial needs a whole number",
   "calcErrorOverflow": "Overflow",
   "calcCopiedToClipboard": "Copied {amount} to clipboard.",
   "@calcCopiedToClipboard": {
     "placeholders": {
-      "amount": { "type": "String" }
+      "amount": {
+        "type": "String"
+      }
     }
   },
   "calcScientificMode": "Scientific",
@@ -830,32 +936,52 @@
   "calcAmountCurrency": "Amount ({currency})",
   "@calcAmountCurrency": {
     "placeholders": {
-      "currency": { "type": "String" }
+      "currency": {
+        "type": "String"
+      }
     }
   },
   "calcRatesUnavailable": "Rates unavailable (check internet or cached base).",
   "calcExchangeRate": "1 {from} = {rate} {to}",
   "@calcExchangeRate": {
     "placeholders": {
-      "from": { "type": "String" },
-      "rate": { "type": "String" },
-      "to": { "type": "String" }
+      "from": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
     }
   },
   "calcCurrencyRateDelta": "{percent}% ({absolute} {currency}) · {days}D",
   "@calcCurrencyRateDelta": {
     "placeholders": {
-      "percent": { "type": "String" },
-      "absolute": { "type": "String" },
-      "currency": { "type": "String" },
-      "days": { "type": "int" }
+      "percent": {
+        "type": "String"
+      },
+      "absolute": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
     }
   },
   "calcLastUpdated": "Last updated: {date} · {source}",
   "@calcLastUpdated": {
     "placeholders": {
-      "date": { "type": "String" },
-      "source": { "type": "String" }
+      "date": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
     }
   },
   "calcOfflineCache": "Offline cache",
@@ -863,8 +989,12 @@
   "calcConvertedTitle": "Converted {amount} {currency}",
   "@calcConvertedTitle": {
     "placeholders": {
-      "amount": { "type": "String" },
-      "currency": { "type": "String" }
+      "amount": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      }
     }
   },
   "calcDailyPayment": "Daily Payment",
@@ -875,14 +1005,18 @@
   "calcLoanPrincipal": "Loan Principal ({currency})",
   "@calcLoanPrincipal": {
     "placeholders": {
-      "currency": { "type": "String" }
+      "currency": {
+        "type": "String"
+      }
     }
   },
   "calcAnnualInterestRate": "Annual Interest Rate (%)",
   "calcTenure": "Tenure ({unit})",
   "@calcTenure": {
     "placeholders": {
-      "unit": { "type": "String" }
+      "unit": {
+        "type": "String"
+      }
     }
   },
   "calcTotalInterest": "Total Interest",
@@ -890,27 +1024,35 @@
   "calcUseInTransaction": "Use {label} in Transaction",
   "@calcUseInTransaction": {
     "placeholders": {
-      "label": { "type": "String" }
+      "label": {
+        "type": "String"
+      }
     }
   },
   "calcLoanTitle": "Loan {label}",
   "@calcLoanTitle": {
     "placeholders": {
-      "label": { "type": "String" }
+      "label": {
+        "type": "String"
+      }
     }
   },
   "calcSipCompoundCalculator": "SIP / Compound Calculator",
   "calcMonthlyInvestment": "Monthly Investment ({currency})",
   "@calcMonthlyInvestment": {
     "placeholders": {
-      "currency": { "type": "String" }
+      "currency": {
+        "type": "String"
+      }
     }
   },
   "calcExpectedAnnualReturn": "Expected Annual Return (%)",
   "calcTimePeriod": "Time Period ({unit})",
   "@calcTimePeriod": {
     "placeholders": {
-      "unit": { "type": "String" }
+      "unit": {
+        "type": "String"
+      }
     }
   },
   "calcTotalInvested": "Total Invested",
@@ -923,14 +1065,18 @@
   "calcDiscountNumber": "Discount {count} (%)",
   "@calcDiscountNumber": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "calcTaxableValue": "Taxable Value",
   "calcGstAtRate": "GST ({rate}%)",
   "@calcGstAtRate": {
     "placeholders": {
-      "rate": { "type": "String" }
+      "rate": {
+        "type": "String"
+      }
     }
   },
   "calcFinalTotal": "Final Total",
@@ -942,13 +1088,17 @@
   "calcTipPercent": "+{percent}% tip",
   "@calcTipPercent": {
     "placeholders": {
-      "percent": { "type": "int" }
+      "percent": {
+        "type": "int"
+      }
     }
   },
   "calcTotalBill": "Total Bill ({currency})",
   "@calcTotalBill": {
     "placeholders": {
-      "currency": { "type": "String" }
+      "currency": {
+        "type": "String"
+      }
     }
   },
   "calcTipAmount": "Tip Amount",
@@ -961,7 +1111,9 @@
   "calcHistoryTapeCount": "Smart History Tape ({count})",
   "@calcHistoryTapeCount": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "calcUnitCategoryLength": "Length",
@@ -1013,20 +1165,26 @@
   "accountLogoutQuestion": "Log out of @{username}?",
   "@accountLogoutQuestion": {
     "placeholders": {
-      "username": { "type": "String" }
+      "username": {
+        "type": "String"
+      }
     }
   },
   "accountLogoutDescription": "Your financial records, investments, balances, and custom theme will stay safely saved in your personal account folder. You can sign back in anytime to resume right where you left off.",
   "accountSwitchTo": "Switch to @{username}",
   "@accountSwitchTo": {
     "placeholders": {
-      "username": { "type": "String" }
+      "username": {
+        "type": "String"
+      }
     }
   },
   "accountUnlockTitle": "Unlock @{username}",
   "@accountUnlockTitle": {
     "placeholders": {
-      "username": { "type": "String" }
+      "username": {
+        "type": "String"
+      }
     }
   },
   "accountUnlockDescription": "Enter the password for this account to switch safely.",
@@ -1036,7 +1194,9 @@
   "accountSwitchFailed": "Could not switch accounts: {error}",
   "@accountSwitchFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "accountUnlocking": "Unlocking...",
@@ -1044,14 +1204,18 @@
   "accountDeleteQuestion": "Delete @{username}?",
   "@accountDeleteQuestion": {
     "placeholders": {
-      "username": { "type": "String" }
+      "username": {
+        "type": "String"
+      }
     }
   },
   "accountDeleteDescription": "This permanently deletes ONLY this user profile, saved preferences, and dedicated account vault folder. Other accounts on this device will not be affected. This cannot be undone.",
   "accountDeleteConfirmationHint": "Type DELETE or {username}",
   "@accountDeleteConfirmationHint": {
     "placeholders": {
-      "username": { "type": "String" }
+      "username": {
+        "type": "String"
+      }
     }
   },
   "accountReenterPassword": "Re-enter your Password",
@@ -1109,58 +1273,220 @@
   "includedAcrossPlatforms": "Included Across Platforms",
   "widgetTypeLabel": "Widget Type",
   "chartCacheReadError": "Could not read saved chart data: {error}",
-  "@chartCacheReadError": { "placeholders": { "error": { "type": "String" } } },
+  "@chartCacheReadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "marketTickerAlreadyTracked": "{ticker} is already in your list.",
-  "@marketTickerAlreadyTracked": { "placeholders": { "ticker": { "type": "String" } } },
+  "@marketTickerAlreadyTracked": {
+    "placeholders": {
+      "ticker": {
+        "type": "String"
+      }
+    }
+  },
   "marketAddInstrumentError": "Could not add {instrument}: {error}",
-  "@marketAddInstrumentError": { "placeholders": { "instrument": { "type": "String" }, "error": { "type": "String" } } },
+  "@marketAddInstrumentError": {
+    "placeholders": {
+      "instrument": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "marketProviderServerError": "Data provider returned HTTP 500. Showing saved data; try refresh later.",
   "marketProviderUnavailable": "Data provider temporarily unavailable. Showing saved data; try again later.",
   "marketProviderRefreshError": "Could not refresh the provider. Showing saved data where available. {error}",
-  "@marketProviderRefreshError": { "placeholders": { "error": { "type": "String" } } },
+  "@marketProviderRefreshError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "marketAllInRange": "All in range",
   "marketLastBars": "Last {count}",
-  "@marketLastBars": { "placeholders": { "count": { "type": "int" } } },
+  "@marketLastBars": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "refundPreviewDaysBlocked": "Live Opportunity Cost Preview ({count} days blocked)",
-  "@refundPreviewDaysBlocked": { "placeholders": { "count": { "type": "int" } } },
+  "@refundPreviewDaysBlocked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "refundPreviewInterestAndExpected": "Est. bank interest: {interest} • Final expected: {expected}",
-  "@refundPreviewInterestAndExpected": { "placeholders": { "interest": { "type": "String" }, "expected": { "type": "String" } } },
+  "@refundPreviewInterestAndExpected": {
+    "placeholders": {
+      "interest": {
+        "type": "String"
+      },
+      "expected": {
+        "type": "String"
+      }
+    }
+  },
   "refundDeleteError": "Could not delete refund entry: {error}",
-  "@refundDeleteError": { "placeholders": { "error": { "type": "String" } } },
+  "@refundDeleteError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "refundRestoreError": "Could not restore refund entry: {error}",
-  "@refundRestoreError": { "placeholders": { "error": { "type": "String" } } },
+  "@refundRestoreError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "refundFilterAllCount": "All ({count})",
-  "@refundFilterAllCount": { "placeholders": { "count": { "type": "int" } } },
+  "@refundFilterAllCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "refundFilterDuplicatesCount": "Duplicates ({count})",
-  "@refundFilterDuplicatesCount": { "placeholders": { "count": { "type": "int" } } },
+  "@refundFilterDuplicatesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "refundFilterPendingCount": "Pending ({count})",
-  "@refundFilterPendingCount": { "placeholders": { "count": { "type": "int" } } },
+  "@refundFilterPendingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "refundFilterReceivedCount": "Received ({count})",
-  "@refundFilterReceivedCount": { "placeholders": { "count": { "type": "int" } } },
+  "@refundFilterReceivedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "refundFilterOverdueCount": "Overdue ({count})",
-  "@refundFilterOverdueCount": { "placeholders": { "count": { "type": "int" } } },
+  "@refundFilterOverdueCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "refundUndoDeleted": "\"{source}\" deleted",
-  "@refundUndoDeleted": { "placeholders": { "source": { "type": "String" } } },
+  "@refundUndoDeleted": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "statementHistogramBins": "{count} bins",
-  "@statementHistogramBins": { "placeholders": { "count": { "type": "int" } } },
+  "@statementHistogramBins": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statementTopMerchants": "Top {count}",
-  "@statementTopMerchants": { "placeholders": { "count": { "type": "int" } } },
+  "@statementTopMerchants": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statementPdfOpened": "Opened {name} in system PDF viewer",
-  "@statementPdfOpened": { "placeholders": { "name": { "type": "String" } } },
+  "@statementPdfOpened": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "statementPdfSaved": "PDF report saved: {location}",
-  "@statementPdfSaved": { "placeholders": { "location": { "type": "String" } } },
+  "@statementPdfSaved": {
+    "placeholders": {
+      "location": {
+        "type": "String"
+      }
+    }
+  },
   "statementPdfExportError": "Could not export PDF: {error}",
-  "@statementPdfExportError": { "placeholders": { "error": { "type": "String" } } },
+  "@statementPdfExportError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "transactionSaveError": "Could not save transaction: {error}",
-  "@transactionSaveError": { "placeholders": { "error": { "type": "String" } } },
+  "@transactionSaveError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "transferSaveError": "Could not save transfer: {error}",
-  "@transferSaveError": { "placeholders": { "error": { "type": "String" } } },
+  "@transferSaveError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "emergencyPaymentSaveError": "Could not save emergency payment: {error}",
-  "@emergencyPaymentSaveError": { "placeholders": { "error": { "type": "String" } } },
+  "@emergencyPaymentSaveError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "transferCompleteError": "Could not complete transfer: {error}",
-  "@transferCompleteError": { "placeholders": { "error": { "type": "String" } } },
+  "@transferCompleteError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "emergencyConfirmDetails": "{action} ₹{amount} as an emergency payment?\n\nReason: {reason}",
-  "@emergencyConfirmDetails": { "placeholders": { "action": { "type": "String" }, "amount": { "type": "String" }, "reason": { "type": "String" } } },
+  "@emergencyConfirmDetails": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "investmentNoActiveAccount": "No active money account was found.",
   "investmentCouldNotLoad": "Could not load investment data.",
   "clearInvestmentSearchTooltip": "Clear investment search",
@@ -1199,13 +1525,37 @@
   "autopayRetry": "Retry",
   "feedbackNoExactMatches": "No exact matches in MyMoney.",
   "refundLoadError": "Failed to load refund records: {error}",
-  "@refundLoadError": { "placeholders": { "error": { "type": "String" } } },
+  "@refundLoadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "marketStocksSubtitle": "Groww Live Stocks (NSE/BSE) • {symbol}",
-  "@marketStocksSubtitle": { "placeholders": { "symbol": { "type": "String" } } },
+  "@marketStocksSubtitle": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
   "marketEtfsSubtitle": "Groww Live ETFs • {symbol} • ₹/unit",
-  "@marketEtfsSubtitle": { "placeholders": { "symbol": { "type": "String" } } },
+  "@marketEtfsSubtitle": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
   "marketCopperSubtitle": "{source} + Frankfurter USD/INR • ₹/kg",
-  "@marketCopperSubtitle": { "placeholders": { "source": { "type": "String" } } },
+  "@marketCopperSubtitle": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "marketDefaultSubtitle": "TrackLivePrice + Dharun IBJA daily benchmark • ₹/gram",
   "searchHomeTitle": "Home Overview",
   "searchHomeSubtitle": "Total balance, monthly income/expense, and quick actions",
@@ -1258,14 +1608,31 @@
   "statementWeekdayPatternTitle": "Day-of-Week Outflow Pattern",
   "statementWeekdayPatternSubtitle": "Weekday vs weekend spending distribution (Mon – Sun) • Zoomable",
   "statementBracketTooltip": "Bracket ₹{value}",
-  "@statementBracketTooltip": { "placeholders": { "value": { "type": "String" } } },
+  "@statementBracketTooltip": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "statementLargestTransactionsTitle": "Top {count} Largest Transactions",
-  "@statementLargestTransactionsTitle": { "placeholders": { "count": { "type": "int" } } },
+  "@statementLargestTransactionsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statementLargestTransactionsSubtitle": "Highest single-ticket inflows & outflows in statement",
   "statementTopMerchantsTitle": "Top merchants & payees",
   "statementTopMerchantsSubtitle": "Top merchants & payees ranked by total amount ({count} shown)",
-  "@statementTopMerchantsSubtitle": { "placeholders": { "count": { "type": "int" } } },
-  "selectStockLabel": "Select a stock",
+  "@statementTopMerchantsSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statementSectionIncomeExpenseTitle": "Income vs. Expense Bar Chart",
   "statementSectionIncomeExpenseSubtitle": "Compare credits vs debits across customizable days, weeks, or months",
   "statementSectionCashflowTitle": "Cumulative Net Cashflow / Savings Line Graph",
@@ -1277,17 +1644,92 @@
   "statementSectionMerchantsTitle": "Top Merchants / Transactions Summary Table",
   "statementSectionMerchantsSubtitle": "Ranked merchants, largest transactions & cashflow insights",
   "statementInsightTopCategory": "Top expense category: {category} ({percent}% of spending across {count} txns).",
-  "@statementInsightTopCategory": { "placeholders": { "category": { "type": "String" }, "percent": { "type": "String" }, "count": { "type": "int" } } },
+  "@statementInsightTopCategory": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statementInsightHighestPayee": "Highest spend payee: {merchant} ({count}x, total Rs. {amount}).",
-  "@statementInsightHighestPayee": { "placeholders": { "merchant": { "type": "String" }, "count": { "type": "int" }, "amount": { "type": "String" } } },
+  "@statementInsightHighestPayee": {
+    "placeholders": {
+      "merchant": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "statementInsightPeakOutflow": "Peak outflow period: {period} (Rs. {amount} spent).",
-  "@statementInsightPeakOutflow": { "placeholders": { "period": { "type": "String" }, "amount": { "type": "String" } } },
+  "@statementInsightPeakOutflow": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "statementInsightWeekdayWeekend": "Weekday vs Weekend spend: Rs. {weekday} weekday vs Rs. {weekend} weekend ({percent}%).",
-  "@statementInsightWeekdayWeekend": { "placeholders": { "weekday": { "type": "String" }, "weekend": { "type": "String" }, "percent": { "type": "String" } } },
+  "@statementInsightWeekdayWeekend": {
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "weekend": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
   "statementInsightCoverage": "Cashflow coverage ratio: {ratio}x inflows over outflows over {days} day(s).",
-  "@statementInsightCoverage": { "placeholders": { "ratio": { "type": "String" }, "days": { "type": "int" } } },
+  "@statementInsightCoverage": {
+    "placeholders": {
+      "ratio": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "statementPeriodSummary": "Period: {start} – {end} • {transactions} transactions ({incomeCount} credits, {expenseCount} debits) • {fileType}",
-  "@statementPeriodSummary": { "placeholders": { "start": { "type": "String" }, "end": { "type": "String" }, "transactions": { "type": "int" }, "incomeCount": { "type": "int" }, "expenseCount": { "type": "int" }, "fileType": { "type": "String" } } },
+  "@statementPeriodSummary": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      },
+      "transactions": {
+        "type": "int"
+      },
+      "incomeCount": {
+        "type": "int"
+      },
+      "expenseCount": {
+        "type": "int"
+      },
+      "fileType": {
+        "type": "String"
+      }
+    }
+  },
   "statementTotalIncome": "Total Income",
   "statementTotalExpense": "Total Expense",
   "statementNetCashflow": "Net Cashflow",
@@ -1296,9 +1738,24 @@
   "statementMedianAverageDebit": "Median / Avg Debit",
   "statementIncomeExpenseChartHint": "Pinch, scroll wheel or use + / − to zoom; hover or tap any bar for exact breakdown",
   "statementCashflowPeakLow": "Peak {peak} • Low {low}",
-  "@statementCashflowPeakLow": { "placeholders": { "peak": { "type": "String" }, "low": { "type": "String" } } },
+  "@statementCashflowPeakLow": {
+    "placeholders": {
+      "peak": {
+        "type": "String"
+      },
+      "low": {
+        "type": "String"
+      }
+    }
+  },
   "statementHistogramDistribution": "{count}-bracket transaction size distribution • Zoomable",
-  "@statementHistogramDistribution": { "placeholders": { "count": { "type": "int" } } },
+  "@statementHistogramDistribution": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statementExportReady": "Your customized standalone executive report (KPI grid, insights, Y-axis vector graphs, and merchant tables) is ready:",
   "statementSaveDialogTitle": "Save Statement Analysis Report",
   "statementIncomeLegend": "Income",
@@ -1307,19 +1764,58 @@
   "statementMarginLabel": "margin",
   "statementCumulativeLabel": "Cumulative",
   "statementCategoryChartSummary": "Pinch/scroll/tap slices • {total} total spending across {count} categories",
-  "@statementCategoryChartSummary": { "placeholders": { "total": { "type": "String" }, "count": { "type": "int" } } },
+  "@statementCategoryChartSummary": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statementCategorySelectionSummary": "{category}: {amount} ({percent}% • {count} txns • avg {average})",
-  "@statementCategorySelectionSummary": { "placeholders": { "category": { "type": "String" }, "amount": { "type": "String" }, "percent": { "type": "String" }, "count": { "type": "int" }, "average": { "type": "String" } } },
+  "@statementCategorySelectionSummary": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "average": {
+        "type": "String"
+      }
+    }
+  },
   "statementAllLabel": "All",
   "autopayLoadError": "Failed to load auto-debit mandates: {error}",
-  "@autopayLoadError": { "placeholders": { "error": { "type": "String" } } },
+  "@autopayLoadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "autopayFormAddTitle": "Add Auto-Debit Mandate",
   "autopayFormEditTitle": "Edit Auto-Debit Mandate",
   "autopayFormHint": "Get reminded ahead of recurring debits so your linked card or account keeps enough balance.",
   "autopayServiceName": "Service / Mandate Name",
   "autopayServiceNameHint": "e.g. Netflix, SIP, Home WiFi, Credit Bill",
   "autopayAmountCurrency": "Amount ({currency})",
-  "@autopayAmountCurrency": { "placeholders": { "currency": { "type": "String" } } },
+  "@autopayAmountCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
   "autopayBillingCycle": "Billing Cycle",
   "autopayWeekly": "Weekly",
   "autopayMonthly": "Monthly",
@@ -1341,9 +1837,21 @@
   "autopaySaveAlert": "Save Auto-Debit Alert",
   "autopayUpdateMandate": "Update Mandate",
   "autopayDeleteError": "Could not delete auto-debit: {error}",
-  "@autopayDeleteError": { "placeholders": { "error": { "type": "String" } } },
+  "@autopayDeleteError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "autopayUndoDeleted": "\"{name}\" deleted",
-  "@autopayUndoDeleted": { "placeholders": { "name": { "type": "String" } } },
+  "@autopayUndoDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "autopayActiveMandates": "Active Mandates",
   "autopayScheduledTotal": "Scheduled Total",
   "autopayDueAlertWindow": "Due in Alert Window",
@@ -1352,16 +1860,55 @@
   "autopayDueTomorrow": "Due tomorrow",
   "autopayPaused": "Paused",
   "autopayInDays": "In {days} days",
-  "@autopayInDays": { "placeholders": { "days": { "type": "int" } } },
+  "@autopayInDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "autopayOverdueDays": "{days}d overdue",
-  "@autopayOverdueDays": { "placeholders": { "days": { "type": "int" } } },
+  "@autopayOverdueDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "autopayAlertDaysBefore": "Alert: {days} days before",
-  "@autopayAlertDaysBefore": { "placeholders": { "days": { "type": "int" } } },
+  "@autopayAlertDaysBefore": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "autopayAlertDaysBeforeSingular": "Alert: 1 day before",
   "autopayNextDebitSummary": "{cycle} • Next debit {date}",
-  "@autopayNextDebitSummary": { "placeholders": { "cycle": { "type": "String" }, "date": { "type": "String" } } },
+  "@autopayNextDebitSummary": {
+    "placeholders": {
+      "cycle": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "autopayAccountBalance": "{name} ({type} • Bal {balance})",
-  "@autopayAccountBalance": { "placeholders": { "name": { "type": "String" }, "type": { "type": "String" }, "balance": { "type": "String" } } },
+  "@autopayAccountBalance": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
   "autopayActive": "Active",
   "autopayNextCycle": "Next Cycle",
   "autopayEdit": "Edit",
@@ -1369,11 +1916,44 @@
   "autopayToday": "today",
   "autopayTomorrow": "tomorrow",
   "autopayInDaysLower": "in {days} days",
-  "@autopayInDaysLower": { "placeholders": { "days": { "type": "int" } } },
+  "@autopayInDaysLower": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "autopayAlertReminder": "• {name} ({amount}) debits {when} — maintain at least {required} in {account}.",
-  "@autopayAlertReminder": { "placeholders": { "name": { "type": "String" }, "amount": { "type": "String" }, "when": { "type": "String" }, "required": { "type": "String" }, "account": { "type": "String" } } },
+  "@autopayAlertReminder": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      },
+      "required": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      }
+    }
+  },
   "autopayShortBalanceWarning": " Current balance {balance} is short by {shortfall}!",
-  "@autopayShortBalanceWarning": { "placeholders": { "balance": { "type": "String" }, "shortfall": { "type": "String" } } },
+  "@autopayShortBalanceWarning": {
+    "placeholders": {
+      "balance": {
+        "type": "String"
+      },
+      "shortfall": {
+        "type": "String"
+      }
+    }
+  },
   "autopayAddTooltip": "Add Autopay",
   "statementCreditType": "Credit",
   "statementDebitType": "Debit",
@@ -1400,7 +1980,13 @@
   "feedbackOptionalRating": "Optional rating",
   "feedbackOneStar": "1 star",
   "feedbackStarCount": "{count} stars",
-  "@feedbackStarCount": { "placeholders": { "count": { "type": "int" } } },
+  "@feedbackStarCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "feedbackClear": "Clear",
   "feedbackTitleLabel": "Title",
   "feedbackShortTitleValidation": "Enter a short descriptive title.",
@@ -1416,14 +2002,32 @@
   "feedbackSubmitButton": "Submit feedback",
   "feedbackThankYouSnack": "Thanks—your feedback was submitted.",
   "feedbackMaxIssuePoints": "You can add up to {count} issue points per ticket.",
-  "@feedbackMaxIssuePoints": { "placeholders": { "count": { "type": "int" } } },
+  "@feedbackMaxIssuePoints": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "feedbackImageTooLarge": "Choose an image that is {size} or smaller.",
-  "@feedbackImageTooLarge": { "placeholders": { "size": { "type": "String" } } },
+  "@feedbackImageTooLarge": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "feedbackImageReadError": "The selected image could not be read.",
   "feedbackImagePickerError": "Could not open the image picker.",
   "feedbackNeedHelpHeading": "Need help with MyMoney?",
   "feedbackSupportIntro": "List your issue in quick bullet points. We save your ticket securely and route it to {email}.",
-  "@feedbackSupportIntro": { "placeholders": { "email": { "type": "String" } } },
+  "@feedbackSupportIntro": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
   "feedbackIssueCategory": "Issue category",
   "feedbackShortSubject": "Short subject",
   "feedbackSubjectHint": "e.g., Balance mismatch after UPI transfer",
@@ -1437,42 +2041,129 @@
   "feedbackNoSecretDiagnostics": "Diagnostics attached automatically (no secrets)",
   "feedbackLocalProfile": "Local profile",
   "feedbackAccountVersionPlatform": "Account: {account} • Version: {version} • Platform: {platform}",
-  "@feedbackAccountVersionPlatform": { "placeholders": { "account": { "type": "String" }, "version": { "type": "String" }, "platform": { "type": "String" } } },
+  "@feedbackAccountVersionPlatform": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "version": {
+        "type": "String"
+      },
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
   "feedbackSendingTicket": "Sending ticket…",
   "feedbackSendSupportQuery": "Send Help & Support Query",
   "feedbackAttachScreenshot": "Attach optional screenshot (max {size})",
-  "@feedbackAttachScreenshot": { "placeholders": { "size": { "type": "String" } } },
+  "@feedbackAttachScreenshot": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "feedbackRemoveImage": "Remove image",
   "feedbackSupportRequestLogged": "Support Request Logged",
   "feedbackReferenceId": "Ref: {reference}",
-  "@feedbackReferenceId": { "placeholders": { "reference": { "type": "String" } } },
+  "@feedbackReferenceId": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
   "feedbackOpenEmailApp": "Open Email App",
   "feedbackCopyQuery": "Copy Query",
   "feedbackDone": "Done",
   "feedbackConfirmationThankYou": "Thank you for helping MyMoney improve.",
   "feedbackConfirmationSent": "Your submission was securely sent to the development team.",
   "feedbackSupportReady": "Support request {reference} ready.",
-  "@feedbackSupportReady": { "placeholders": { "reference": { "type": "String" } } },
+  "@feedbackSupportReady": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
   "feedbackEmailAppUnavailable": "Could not open email app. Copy the query or email {email}.",
-  "@feedbackEmailAppUnavailable": { "placeholders": { "email": { "type": "String" } } },
+  "@feedbackEmailAppUnavailable": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
   "feedbackEmailDirect": "Could not open email app. Email {email} directly.",
-  "@feedbackEmailDirect": { "placeholders": { "email": { "type": "String" } } },
+  "@feedbackEmailDirect": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
   "feedbackCopiedToClipboard": "Support details copied to clipboard.",
   "feedbackSupportEmailSent": "Support ticket {reference} was saved and emailed to {email}.",
-  "@feedbackSupportEmailSent": { "placeholders": { "reference": { "type": "String" }, "email": { "type": "String" } } },
+  "@feedbackSupportEmailSent": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      },
+      "email": {
+        "type": "String"
+      }
+    }
+  },
   "feedbackSupportSaved": "Support ticket {reference} was saved. Contact {email} if you need more help.",
-  "@feedbackSupportSaved": { "placeholders": { "reference": { "type": "String" }, "email": { "type": "String" } } },
+  "@feedbackSupportSaved": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      },
+      "email": {
+        "type": "String"
+      }
+    }
+  },
   "feedbackSupportNeedsEmail": "Ticket {reference} is ready to send to {email} using your email app.",
-  "@feedbackSupportNeedsEmail": { "placeholders": { "reference": { "type": "String" }, "email": { "type": "String" } } },
+  "@feedbackSupportNeedsEmail": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      },
+      "email": {
+        "type": "String"
+      }
+    }
+  },
   "statementImportNoRead": "Could not read the selected file.",
   "statementNoTransactions": "No Transactions Found",
   "statementNoValidRows": "No valid date and amount rows were detected in {fileName}.",
-  "@statementNoValidRows": { "placeholders": { "fileName": { "type": "String" } } },
+  "@statementNoValidRows": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
   "statementImportFileTooLarge": "Statement file must be 20 MB or smaller.",
   "statementImportError": "Could not import statement. Check that the file is a supported PDF, Excel, or CSV statement and try again.",
   "statementChooseMode": "Choose Statement Mode",
   "statementImportStats": "{count} transactions parsed • +₹{income} in • −₹{expense} out",
-  "@statementImportStats": { "placeholders": { "count": { "type": "int" }, "income": { "type": "String" }, "expense": { "type": "String" } } },
+  "@statementImportStats": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "income": {
+        "type": "String"
+      },
+      "expense": {
+        "type": "String"
+      }
+    }
+  },
   "statementAutoFeedMode": "Auto feed",
   "statementAutoFeedModeDescription": "Smart-sort categories, review duplicates, pick Cash / Card / UPI, and import directly into MyMoney.",
   "statementAnalyseMode": "Analyse",
@@ -1481,47 +2172,149 @@
   "statementDoNothingModeDescription": "Close this file without importing transactions or running analysis.",
   "statementReviewSmartCategories": "Review Smart Categories",
   "statementAutoSortedCount": "{count} Auto-sorted",
-  "@statementAutoSortedCount": { "placeholders": { "count": { "type": "int" } } },
+  "@statementAutoSortedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statementOtherCount": "{count} Other",
-  "@statementOtherCount": { "placeholders": { "count": { "type": "int" } } },
+  "@statementOtherCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statementShowOnlyOther": "Show Only 'Other'",
   "statementAllCategoriesAssigned": "Every transaction has a specific category!",
   "statementTransactionsReadyForAnalysis": "{count} transactions ready for analysis",
-  "@statementTransactionsReadyForAnalysis": { "placeholders": { "count": { "type": "int" } } },
+  "@statementTransactionsReadyForAnalysis": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statementContinueAnalyse": "Continue to Analyse",
   "statementReviewImport": "Review Statement Import",
   "statementDefaultAccount": "Default account:",
   "statementParsedCount": "{count} Parsed",
-  "@statementParsedCount": { "placeholders": { "count": { "type": "int" } } },
+  "@statementParsedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statementReviewOtherCount": "Review 'Other' ({count})",
-  "@statementReviewOtherCount": { "placeholders": { "count": { "type": "int" } } },
+  "@statementReviewOtherCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statementNewCount": "{count} New",
-  "@statementNewCount": { "placeholders": { "count": { "type": "int" } } },
+  "@statementNewCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statementFlaggedDuplicatesCount": "{count} Flagged Duplicates",
-  "@statementFlaggedDuplicatesCount": { "placeholders": { "count": { "type": "int" } } },
+  "@statementFlaggedDuplicatesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statementReplaceCount": "{count} Replace",
-  "@statementReplaceCount": { "placeholders": { "count": { "type": "int" } } },
+  "@statementReplaceCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statementSkippedCount": "{count} Skipped",
-  "@statementSkippedCount": { "placeholders": { "count": { "type": "int" } } },
+  "@statementSkippedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statementSkipAllDuplicates": "Skip all duplicates",
   "statementReplaceAllDuplicates": "Replace all duplicates",
   "statementPossibleDuplicate": "Possible duplicate ({match}): \"{title}\" on {date} (₹{amount})",
-  "@statementPossibleDuplicate": { "placeholders": { "match": { "type": "String" }, "title": { "type": "String" }, "date": { "type": "String" }, "amount": { "type": "String" } } },
+  "@statementPossibleDuplicate": {
+    "placeholders": {
+      "match": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "statementExactDateMatch": "exact date",
   "statementOneDayMatch": "±1 day match",
   "statementSkip": "Skip",
   "statementImportAnyway": "Import Anyway",
   "statementReplaceExisting": "Replace Existing",
   "statementSelectedToApply": "{count} selected to apply",
-  "@statementSelectedToApply": { "placeholders": { "count": { "type": "int" } } },
+  "@statementSelectedToApply": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statementNetBalanceEffect": "Net balance effect: {amount}",
-  "@statementNetBalanceEffect": { "placeholders": { "amount": { "type": "String" } } },
+  "@statementNetBalanceEffect": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "statementImportButton": "Import ({count})",
-  "@statementImportButton": { "placeholders": { "count": { "type": "int" } } },
+  "@statementImportButton": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statementImportedSummary": "Imported {inserted} new & replaced {replaced} duplicate transaction(s).",
-  "@statementImportedSummary": { "placeholders": { "inserted": { "type": "int" }, "replaced": { "type": "int" } } },
+  "@statementImportedSummary": {
+    "placeholders": {
+      "inserted": {
+        "type": "int"
+      },
+      "replaced": {
+        "type": "int"
+      }
+    }
+  },
   "statementImportRolledBack": "Import failed and rolled back: {error}",
-  "@statementImportRolledBack": { "placeholders": { "error": { "type": "String" } } },
+  "@statementImportRolledBack": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "statementEditTransactionTitle": "Edit Transaction Title",
   "statementTitleMerchant": "Title / Merchant",
   "statementCategoryFood": "Food",
@@ -1543,11 +2336,50 @@
   "statementCategoryOther": "Other",
   "statementOk": "OK",
   "marketSelectedOhlcSummary": "{date} • O ₹{open} H ₹{high} L ₹{low} C ₹{close}{volume}",
-  "@marketSelectedOhlcSummary": { "placeholders": { "date": { "type": "String" }, "open": { "type": "String" }, "high": { "type": "String" }, "low": { "type": "String" }, "close": { "type": "String" }, "volume": { "type": "String" } } },
+  "@marketSelectedOhlcSummary": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "open": {
+        "type": "String"
+      },
+      "high": {
+        "type": "String"
+      },
+      "low": {
+        "type": "String"
+      },
+      "close": {
+        "type": "String"
+      },
+      "volume": {
+        "type": "String"
+      }
+    }
+  },
   "marketSelectedPriceSummary": "{date} • ₹{price} / {unit}",
-  "@marketSelectedPriceSummary": { "placeholders": { "date": { "type": "String" }, "price": { "type": "String" }, "unit": { "type": "String" } } },
+  "@marketSelectedPriceSummary": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
   "marketVolume": " • Vol {volume}",
-  "@marketVolume": { "placeholders": { "volume": { "type": "String" } } },
+  "@marketVolume": {
+    "placeholders": {
+      "volume": {
+        "type": "String"
+      }
+    }
+  },
   "marketUnitGram": "gram",
   "marketUnitKilogram": "kg",
   "marketUnitShare": "share",
@@ -1555,10 +2387,22 @@
   "marketNoCopperSource": "Copper benchmark source unavailable",
   "marketCustomize": "Customize",
   "marketLastCandles": "Last {count}",
-  "@marketLastCandles": { "placeholders": { "count": { "type": "int" } } },
+  "@marketLastCandles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "marketIndicators": "Indicators",
   "marketIndicatorsCount": "Indicators ({count})",
-  "@marketIndicatorsCount": { "placeholders": { "count": { "type": "int" } } },
+  "@marketIndicatorsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "marketAssetGold": "Gold (IBJA)",
   "marketAssetSilver": "Silver (IBJA)",
   "marketAssetCopper": "Physical Copper (LME)",
@@ -1566,27 +2410,78 @@
   "marketAssetStocks": "Custom Stocks (Groww Live)",
   "marketLoadingHistorical": "Loading historical prices from the free data sources…",
   "marketNoSavedHistory": "No saved {asset} history is available for this range yet.",
-  "@marketNoSavedHistory": { "placeholders": { "asset": { "type": "String" } } },
+  "@marketNoSavedHistory": {
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      }
+    }
+  },
   "marketFeedUnavailable": "Feed unavailable and no saved records were found. {error}",
-  "@marketFeedUnavailable": { "placeholders": { "error": { "type": "String" } } },
+  "@marketFeedUnavailable": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "marketNotEnoughGoldPurity": "Not enough aligned Gold purity data.",
   "marketPurityIndex": "Purity Index ({index})",
-  "@marketPurityIndex": { "placeholders": { "index": { "type": "int" } } },
+  "@marketPurityIndex": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "marketDatedPriceHistory": "Dated price history ({count} records)",
-  "@marketDatedPriceHistory": { "placeholders": { "count": { "type": "int" } } },
+  "@marketDatedPriceHistory": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "investmentSearchRates": "Search \"{query}\" rates & graph in Market Watch",
-  "@investmentSearchRates": { "placeholders": { "query": { "type": "String" } } },
+  "@investmentSearchRates": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "investmentMatchingHoldings": "{matching} of {total} matching",
-  "@investmentMatchingHoldings": { "placeholders": { "matching": { "type": "int" }, "total": { "type": "int" } } },
+  "@investmentMatchingHoldings": {
+    "placeholders": {
+      "matching": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "investmentPortfolioEmpty": "Your portfolio is empty",
   "investmentNoMatchingHoldings": "No matching holdings",
   "investmentAddFirst": "Add your first investment using the Buy button.",
   "investmentTryAnotherSearch": "Try another search term or check Market Watch.",
   "investmentActivityTitle": "Investment Activity",
   "investmentEntriesCount": "{count} entries",
-  "@investmentEntriesCount": { "placeholders": { "count": { "type": "int" } } },
+  "@investmentEntriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "investmentMatchingCount": "{count} matching",
-  "@investmentMatchingCount": { "placeholders": { "count": { "type": "int" } } },
+  "@investmentMatchingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "investmentNoActivity": "No investment activity yet",
   "investmentNoMatchingActivity": "No matching investment activity",
   "investmentPurchasesAndSales": "Your purchases and sales will appear here.",
@@ -1599,11 +2494,32 @@
   "investmentSavedStaleQuote": "Saved quote • Stale",
   "investmentPriceUnavailable": "Price unavailable",
   "investmentBuyUnit": "Buy / {unit}",
-  "@investmentBuyUnit": { "placeholders": { "unit": { "type": "String" } } },
+  "@investmentBuyUnit": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
   "investmentSellUnit": "Sell / {unit}",
-  "@investmentSellUnit": { "placeholders": { "unit": { "type": "String" } } },
+  "@investmentSellUnit": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
   "investmentSourceUpdated": "Source: {source} • Updated {date}",
-  "@investmentSourceUpdated": { "placeholders": { "source": { "type": "String" }, "date": { "type": "String" } } },
+  "@investmentSourceUpdated": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "investmentNoSavedQuote": "No saved market quote yet. Open Market Watch to check the latest available rate.",
   "investmentPortfolioSubtitle": "Holdings, Mutual Funds / CAS & XIRR (separate from Total Balance).",
   "investmentMarketWatchSubtitle": "Current prices & 24h deltas — crisp minimalist quotes.",
@@ -1617,7 +2533,13 @@
   "investmentUnvaluedLabel": "Unvalued",
   "investmentGainLossLabel": "Gain / Loss",
   "investmentUndoDeleted": "\"{asset}\" deleted",
-  "@investmentUndoDeleted": { "placeholders": { "asset": { "type": "String" } } },
+  "@investmentUndoDeleted": {
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      }
+    }
+  },
   "investmentStocksAssetType": "Stocks",
   "investmentMutualFundsAssetType": "Mutual Funds",
   "investmentOtherAssetType": "Others",
@@ -1632,9 +2554,24 @@
   "investmentEnterAssetName": "Enter asset name",
   "investmentFetchRate": "Fetch rate",
   "investmentAmfiSchemeCode": "AMFI Scheme Code: {code}",
-  "@investmentAmfiSchemeCode": { "placeholders": { "code": { "type": "String" } } },
+  "@investmentAmfiSchemeCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "investmentAvailableQuantity": "Available: {quantity} {unit}",
-  "@investmentAvailableQuantity": { "placeholders": { "quantity": { "type": "String" }, "unit": { "type": "String" } } },
+  "@investmentAvailableQuantity": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
   "investmentEnterTotalInvested": "Enter total ₹ invested directly",
   "investmentAmountBasedEntry": "Amount-based entry: enter total ₹ invested. Rate defaults to ₹1.",
   "investmentValidInvestedAmount": "Enter a valid invested amount",
@@ -1642,59 +2579,308 @@
   "investmentSilverBenchmark": "Silver benchmark: 999 purity (per gram).",
   "investmentAmountUnit": "Amt. (₹ invested)",
   "investmentSavedSideQuote": "Saved {side} quote • {date} • {source}.",
-  "@investmentSavedSideQuote": { "placeholders": { "side": { "type": "String" }, "date": { "type": "String" }, "source": { "type": "String" } } },
+  "@investmentSavedSideQuote": {
+    "placeholders": {
+      "side": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "investmentLiveSideQuoteNoDate": "Live {side} quote • {source}.",
-  "@investmentLiveSideQuoteNoDate": { "placeholders": { "side": { "type": "String" }, "source": { "type": "String" } } },
+  "@investmentLiveSideQuoteNoDate": {
+    "placeholders": {
+      "side": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "investmentLiveSideQuote": "Live {side} quote • {date} • {source} • {status}.",
-  "@investmentLiveSideQuote": { "placeholders": { "side": { "type": "String" }, "date": { "type": "String" }, "source": { "type": "String" }, "status": { "type": "String" } } },
+  "@investmentLiveSideQuote": {
+    "placeholders": {
+      "side": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
   "investmentMarketClosedRate": "Market closed on {requested}; using latest published IBJA {purity} rate ({date} • {source}).",
-  "@investmentMarketClosedRate": { "placeholders": { "requested": { "type": "String" }, "purity": { "type": "String" }, "date": { "type": "String" }, "source": { "type": "String" } } },
+  "@investmentMarketClosedRate": {
+    "placeholders": {
+      "requested": {
+        "type": "String"
+      },
+      "purity": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "investmentAutoFetchedBenchmark": "Auto-fetched IBJA {purity} rate • {date} • {source}.",
-  "@investmentAutoFetchedBenchmark": { "placeholders": { "purity": { "type": "String" }, "date": { "type": "String" }, "source": { "type": "String" } } },
+  "@investmentAutoFetchedBenchmark": {
+    "placeholders": {
+      "purity": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "investmentNoIbjaNearby": "No IBJA rate published near {date}. Enter the actual transaction rate manually.",
-  "@investmentNoIbjaNearby": { "placeholders": { "date": { "type": "String" } } },
+  "@investmentNoIbjaNearby": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "investmentRateLookupUnavailable": "Rate auto-fetch unavailable. Enter the transaction rate manually. ({error})",
-  "@investmentRateLookupUnavailable": { "placeholders": { "error": { "type": "String" } } },
+  "@investmentRateLookupUnavailable": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "investmentFetchingHistoricalRate": "Fetching {side} rate for {date}…",
-  "@investmentFetchingHistoricalRate": { "placeholders": { "side": { "type": "String" }, "date": { "type": "String" } } },
+  "@investmentFetchingHistoricalRate": {
+    "placeholders": {
+      "side": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "investmentFetchingGrowwRate": "Fetching Groww rate for \"{symbol}\" on {date}…",
-  "@investmentFetchingGrowwRate": { "placeholders": { "symbol": { "type": "String" }, "date": { "type": "String" } } },
+  "@investmentFetchingGrowwRate": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "investmentNoStockCloseNearby": "No stock close found near {date} for \"{symbol}\". Enter rate manually.",
-  "@investmentNoStockCloseNearby": { "placeholders": { "date": { "type": "String" }, "symbol": { "type": "String" } } },
+  "@investmentNoStockCloseNearby": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
   "investmentEnterStockOrName": "Enter a stock symbol or name (e.g. RELIANCE, TCS, Tata Motors) to auto-fetch its date-wise rate.",
   "investmentMarketClosedStockRate": "Market closed on {requested}; using latest trading close ({date} • {source}).",
-  "@investmentMarketClosedStockRate": { "placeholders": { "requested": { "type": "String" }, "date": { "type": "String" }, "source": { "type": "String" } } },
+  "@investmentMarketClosedStockRate": {
+    "placeholders": {
+      "requested": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "investmentAutoFetchedStockRate": "Auto-fetched {symbol} • {date} • {source}.",
-  "@investmentAutoFetchedStockRate": { "placeholders": { "symbol": { "type": "String" }, "date": { "type": "String" }, "source": { "type": "String" } } },
+  "@investmentAutoFetchedStockRate": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "investmentStockFetchError": "Could not fetch stock rate for \"{symbol}\": {error}",
-  "@investmentStockFetchError": { "placeholders": { "symbol": { "type": "String" }, "error": { "type": "String" } } },
+  "@investmentStockFetchError": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "investmentFetchingAmfiNav": "Fetching AMFI NAV for \"{fund}\" on {date}…",
-  "@investmentFetchingAmfiNav": { "placeholders": { "fund": { "type": "String" }, "date": { "type": "String" } } },
+  "@investmentFetchingAmfiNav": {
+    "placeholders": {
+      "fund": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "investmentNoNavNearby": "No NAV found near {date} for \"{fund}\". Enter NAV or switch unit to Amt.",
-  "@investmentNoNavNearby": { "placeholders": { "date": { "type": "String" }, "fund": { "type": "String" } } },
+  "@investmentNoNavNearby": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "fund": {
+        "type": "String"
+      }
+    }
+  },
   "investmentSearchMutualFundOrCode": "Search a Mutual Fund scheme name or AMFI code to auto-fetch its date-wise NAV.",
   "investmentMarketClosedNav": "No NAV published on {requested}; using latest NAV ({date} • {source}).",
-  "@investmentMarketClosedNav": { "placeholders": { "requested": { "type": "String" }, "date": { "type": "String" }, "source": { "type": "String" } } },
+  "@investmentMarketClosedNav": {
+    "placeholders": {
+      "requested": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "investmentAutoFetchedNav": "Auto-fetched AMFI NAV • {date} • {source}.",
-  "@investmentAutoFetchedNav": { "placeholders": { "date": { "type": "String" }, "source": { "type": "String" } } },
+  "@investmentAutoFetchedNav": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "investmentFundNavError": "Could not fetch mutual fund NAV: {error}",
-  "@investmentFundNavError": { "placeholders": { "error": { "type": "String" } } },
+  "@investmentFundNavError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "searchAccountBalance": "Account balance: {currency}{balance}",
-  "@searchAccountBalance": { "placeholders": { "currency": { "type": "String" }, "balance": { "type": "String" } } },
+  "@searchAccountBalance": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
   "searchHoldingDetails": "Holding ({assetType}) • Qty {quantity} • Invested {currency}{amount}",
-  "@searchHoldingDetails": { "placeholders": { "assetType": { "type": "String" }, "quantity": { "type": "String" }, "currency": { "type": "String" }, "amount": { "type": "String" } } },
+  "@searchHoldingDetails": {
+    "placeholders": {
+      "assetType": {
+        "type": "String"
+      },
+      "quantity": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "marketCopperFetchError": "Copper LME: {error}",
-  "@marketCopperFetchError": { "placeholders": { "error": { "type": "String" } } },
+  "@marketCopperFetchError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "marketHistogramFrequencyCount": "{count} bar(s)",
-  "@marketHistogramFrequencyCount": { "placeholders": { "count": { "type": "int" } } },
+  "@marketHistogramFrequencyCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "marketRemovedStockWatchlist": "Removed {symbol} from watchlist",
-  "@marketRemovedStockWatchlist": { "placeholders": { "symbol": { "type": "String" } } },
+  "@marketRemovedStockWatchlist": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
   "transactionSaveTransaction": "Save Transaction",
   "transactionSaving": "Saving…",
   "transactionAccountChoice": "{name} ({type} • {currency}{balance})",
-  "@transactionAccountChoice": { "placeholders": { "name": { "type": "String" }, "type": { "type": "String" }, "currency": { "type": "String" }, "balance": { "type": "String" } } },
+  "@transactionAccountChoice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      },
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
   "transactionAccountBalance": "{name} ({currency}{balance})",
-  "@transactionAccountBalance": { "placeholders": { "name": { "type": "String" }, "currency": { "type": "String" }, "balance": { "type": "String" } } },
+  "@transactionAccountBalance": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      },
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
   "transactionBankType": "Bank",
   "statementNoTransactionsSelected": "No transactions selected to import.",
   "transactionChooseDifferentAccounts": "Choose two different accounts or cards for transfer.",
@@ -1724,50 +2910,188 @@
   "transferInProgress": "Transferring...",
   "transferConfirm": "Confirm Transfer",
   "refundUpdatedRate": "Updated reference rate: {rate}% p.a. ({source})",
-  "@refundUpdatedRate": { "placeholders": { "rate": { "type": "String" }, "source": { "type": "String" } } },
+  "@refundUpdatedRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "refundUsingRateFallback": "Public sources unavailable; using {rate}% p.a. ({source})",
-  "@refundUsingRateFallback": { "placeholders": { "rate": { "type": "String" }, "source": { "type": "String" } } },
+  "@refundUsingRateFallback": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "refundExpectedAmountCurrency": "Expected Refund ({currency})",
-  "@refundExpectedAmountCurrency": { "placeholders": { "currency": { "type": "String" } } },
+  "@refundExpectedAmountCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
   "refundActualReceivedCurrency": "Actual Received ({currency})",
-  "@refundActualReceivedCurrency": { "placeholders": { "currency": { "type": "String" } } },
+  "@refundActualReceivedCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
   "refundAccountOption": "{name} ({type})",
-  "@refundAccountOption": { "placeholders": { "name": { "type": "String" }, "type": { "type": "String" } } },
+  "@refundAccountOption": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "refundEtaDate": "ETA: {date}",
-  "@refundEtaDate": { "placeholders": { "date": { "type": "String" } } },
+  "@refundEtaDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "refundDefaultEtaDays": "Default ETA: {days} days",
-  "@refundDefaultEtaDays": { "placeholders": { "days": { "type": "int" } } },
+  "@refundDefaultEtaDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "refundOverdueCount": "{count} Overdue",
-  "@refundOverdueCount": { "placeholders": { "count": { "type": "int" } } },
+  "@refundOverdueCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "refundNoDuplicatesMonth": "No duplicate deductions tracked in {month}. Same-UTR PhonePe/GPay + Bank SMS alerts auto-merge silently; real double deductions appear here.",
-  "@refundNoDuplicatesMonth": { "placeholders": { "month": { "type": "String" } } },
+  "@refundNoDuplicatesMonth": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
   "refundDuplicateEvents": "Duplicate Events",
   "refundExtraChargeCount": "{count} extra charge(s)",
-  "@refundExtraChargeCount": { "placeholders": { "count": { "type": "int" } } },
+  "@refundExtraChargeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "refundExtraDeducted": "Extra Deducted",
   "refundThisMonth": "This month",
   "refundRefundReceived": "Refund Received",
   "refundSettledCount": "{count} settled",
-  "@refundSettledCount": { "placeholders": { "count": { "type": "int" } } },
+  "@refundSettledCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "refundPendingRefund": "Pending Refund",
   "refundPendingCountEta": "{count} pending • {eta}",
-  "@refundPendingCountEta": { "placeholders": { "count": { "type": "int" }, "eta": { "type": "String" } } },
+  "@refundPendingCountEta": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "eta": {
+        "type": "String"
+      }
+    }
+  },
   "refundReferenceRate": "Reference Interest Rate: {rate}% p.a.",
-  "@refundReferenceRate": { "placeholders": { "rate": { "type": "String" } } },
+  "@refundReferenceRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
   "refundDefaultBenchmarkAsOf": "Indicative default benchmark (6.00% p.a., editable) • As of {date}",
-  "@refundDefaultBenchmarkAsOf": { "placeholders": { "date": { "type": "String" } } },
+  "@refundDefaultBenchmarkAsOf": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "refundSourceAsOf": "{source} • As of {date}",
-  "@refundSourceAsOf": { "placeholders": { "source": { "type": "String" }, "date": { "type": "String" } } },
+  "@refundSourceAsOf": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "refundStatusExpectedBy": "Expected by {date} ({days}d overdue)",
-  "@refundStatusExpectedBy": { "placeholders": { "date": { "type": "String" }, "days": { "type": "int" } } },
+  "@refundStatusExpectedBy": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "refundExpectedEta": "Expected ETA: {date}",
-  "@refundExpectedEta": { "placeholders": { "date": { "type": "String" } } },
+  "@refundExpectedEta": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "refundUtr": "UTR: {reference}",
-  "@refundUtr": { "placeholders": { "reference": { "type": "String" } } },
+  "@refundUtr": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
   "refundDaysBlocked": "{days} days",
-  "@refundDaysBlocked": { "placeholders": { "days": { "type": "int" } } },
+  "@refundDaysBlocked": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "refundInterestAtRate": "Est. Interest ({rate}%)",
-  "@refundInterestAtRate": { "placeholders": { "rate": { "type": "String" } } },
+  "@refundInterestAtRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
   "refundRateExplanation": "Used only to estimate opportunity interest while funds are blocked. Informational only.",
   "refundReceivedStatus": "Received",
   "refundPendingStatus": "Pending",
@@ -1782,9 +3106,21 @@
   "refundActualReceivedLabel": "Actual Received",
   "refundDifferenceLabel": "Difference",
   "refundRateBasis": "Rate basis: {source}",
-  "@refundRateBasis": { "placeholders": { "source": { "type": "String" } } },
+  "@refundRateBasis": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "refundNote": "Note: {note}",
-  "@refundNote": { "placeholders": { "note": { "type": "String" } } },
+  "@refundNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
   "marketChartsLiveCandlesTitle": "Market Charts & Live Candles",
   "marketVisibleGraphSeries": "Visible Graphs & Series",
   "marketLiveBadge": "LIVE",
@@ -1800,9 +3136,24 @@
   "refundTotalEstimatedInterest": "Total Est. Interest",
   "refundNetDifference": "Net Difference",
   "refundPendingSettled": "{pending} pending • {received} settled",
-  "@refundPendingSettled": { "placeholders": { "pending": { "type": "int" }, "received": { "type": "int" } } },
+  "@refundPendingSettled": {
+    "placeholders": {
+      "pending": {
+        "type": "int"
+      },
+      "received": {
+        "type": "int"
+      }
+    }
+  },
   "refundAcrossTrackerEntries": "Across {count} tracker entries",
-  "@refundAcrossTrackerEntries": { "placeholders": { "count": { "type": "int" } } },
+  "@refundAcrossTrackerEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "refundInformationalUnlessLogged": "Informational unless logged",
   "refundInstitutionOpportunityCost": "Institution opportunity cost",
   "refundActualVsExpectedInterest": "Actual vs expected + interest",
@@ -1819,12 +3170,24 @@
   "widgetPresetMinimalSlate": "Minimal Slate",
   "widgetPresetNightHorizon": "Night Horizon",
   "couldNotRefreshWidgets": "Could not refresh widgets: {error}",
-  "@couldNotRefreshWidgets": { "placeholders": { "error": { "type": "String" } } },
+  "@couldNotRefreshWidgets": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "widgetDirectPinUnsupported": "Your launcher does not support direct pinning. Long-press the Home Screen and pick MyMoney under Widgets.",
   "confirmWidgetPinPrompt": "Confirm the widget prompt on your Android Home Screen.",
   "couldNotOpenWidgetPinPrompt": "Could not open the widget pin prompt. Try adding MyMoney from the launcher widget picker.",
   "widgetPinFailed": "Widget pin failed: {error}",
-  "@widgetPinFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@widgetPinFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "iosWidgetGuideStepOne": "Long-press an empty area on your iOS Home Screen until icons jiggle.",
   "iosWidgetGuideStepTwo": "Tap Edit (or the + button in the top-left corner), then choose Add Widget.",
   "iosWidgetGuideStepThree": "Search for MyMoney, pick your preferred widget size, and tap Add Widget.",
@@ -1845,7 +3208,16 @@
   "showBalanceLabel": "Show balance",
   "hideBalanceLabel": "Hide balance",
   "widgetSyncedAt": "{date} at {time}",
-  "@widgetSyncedAt": { "placeholders": { "date": { "type": "String" }, "time": { "type": "String" } } },
+  "@widgetSyncedAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "syncingLabel": "Syncing…",
   "refreshLabel": "Refresh",
   "transferLabel": "Transfer",
@@ -1866,7 +3238,13 @@
   "verifyEmail": "Verify email",
   "dateOfBirthLabel": "Date of Birth",
   "accountAgeYears": "{age, plural, one{{age} year} other{{age} years}}",
-  "@accountAgeYears": { "placeholders": { "age": { "type": "int" } } },
+  "@accountAgeYears": {
+    "placeholders": {
+      "age": {
+        "type": "int"
+      }
+    }
+  },
   "phoneNumberOptional": "Phone Number (optional)",
   "notLinkedLabel": "Not linked",
   "checkingSecuritySettings": "Checking security settings…",
@@ -1879,21 +3257,46 @@
   "cloudSyncLocalStandby": "Saved locally on this device · Cloud sync standby",
   "verifyEmailForCloudSync": "Verify your email above to sync across macOS, Android & Web",
   "cloudChangesReadyToSync": "{count, plural, one{{count} change ready to sync across devices} other{{count} changes ready to sync across devices}}",
-  "@cloudChangesReadyToSync": { "placeholders": { "count": { "type": "int" } } },
+  "@cloudChangesReadyToSync": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "cloudSyncReadyAcrossDevices": "Ready to sync across macOS, Android & Web",
   "cloudSyncComplete": "Cloud sync complete",
   "disabledByAdminLabel": "Disabled by admin",
   "syncNowLabel": "Sync Now",
-  "helpLegalUpper": "HELP & LEGAL",
-  "logOutSubtitle": "Sign out safely while preserving your account vault on disk",
   "ageAutoCalculatedFromDob": "Auto-calculated from DOB",
   "setDateOfBirth": "Set DOB",
   "phoneNumberWithCountry": "Phone Number (optional, {countryCode})",
-  "@phoneNumberWithCountry": { "placeholders": { "countryCode": { "type": "String" } } },
+  "@phoneNumberWithCountry": {
+    "placeholders": {
+      "countryCode": {
+        "type": "String"
+      }
+    }
+  },
   "couldNotSaveProfile": "Could not save profile: {error}",
-  "@couldNotSaveProfile": { "placeholders": { "error": { "type": "String" } } },
+  "@couldNotSaveProfile": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "marketDateAtTime": "{date} at {time}",
-  "@marketDateAtTime": { "placeholders": { "date": { "type": "String" }, "time": { "type": "String" } } },
+  "@marketDateAtTime": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "marketYahooCopperSource": "Yahoo Finance HG=F copper futures",
   "marketWestmetallCopperSource": "Westmetall LME Copper cash",
   "indicatorSmaDescription": "20-period Simple Moving Average",
@@ -1912,26 +3315,80 @@
   "marketIntradayMovementTitle": "Intraday / step percentage movement",
   "marketDailyMovementTitle": "Daily percentage movement",
   "marketMovementSummary": "Avg {average} • Best {best} • Worst {worst}",
-  "@marketMovementSummary": { "placeholders": { "average": { "type": "String" }, "best": { "type": "String" }, "worst": { "type": "String" } } },
+  "@marketMovementSummary": {
+    "placeholders": {
+      "average": {
+        "type": "String"
+      },
+      "best": {
+        "type": "String"
+      },
+      "worst": {
+        "type": "String"
+      }
+    }
+  },
   "marketMoveLabel": "Move",
   "marketOverallWeeklyAverage": "Overall weekly avg ₹{value}",
-  "@marketOverallWeeklyAverage": { "placeholders": { "value": { "type": "String" } } },
+  "@marketOverallWeeklyAverage": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "marketHistogramRecordCount": "{count} total records across price bands",
-  "@marketHistogramRecordCount": { "placeholders": { "count": { "type": "int" } } },
+  "@marketHistogramRecordCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "marketBandLabel": "Band {index}",
-  "@marketBandLabel": { "placeholders": { "index": { "type": "int" } } },
+  "@marketBandLabel": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "marketFrequencyLabel": "Frequency",
   "marketStockComparisonTitle": "Stock vs Gold/Silver/Copper performance (indexed to 100)",
   "marketAssetComparisonTitle": "Gold vs Silver vs Copper performance (indexed to 100)",
   "marketCopperSource": "Copper source: {source}",
-  "@marketCopperSource": { "placeholders": { "source": { "type": "String" } } },
+  "@marketCopperSource": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "marketAlignedPoint": "Aligned Point {index}",
-  "@marketAlignedPoint": { "placeholders": { "index": { "type": "int" } } },
+  "@marketAlignedPoint": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "marketGoldPurityLabel": "Gold {purity}",
-  "@marketGoldPurityLabel": { "placeholders": { "purity": { "type": "String" } } },
+  "@marketGoldPurityLabel": {
+    "placeholders": {
+      "purity": {
+        "type": "String"
+      }
+    }
+  },
   "marketCopperLmeLabel": "Copper LME",
   "marketStockSymbolLabel": "Stock {symbol}",
-  "@marketStockSymbolLabel": { "placeholders": { "symbol": { "type": "String" } } },
+  "@marketStockSymbolLabel": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
   "authWelcomeHeroTitle": "Welcome to\nMyMoney",
   "authWelcomeHeroDescription": "Track every rupee, plan smarter, and stay in control of your money — all in one calm, clear place.",
   "authCashCardUpi": "Cash + Card + UPI",
@@ -1941,15 +3398,33 @@
   "authChooseHowToEnter": "Choose how to enter",
   "authChooseHowToEnterDescription": "Sign in to pick up where you left off, or create a separate encrypted profile.",
   "authUnlockRememberedAccount": "Unlock @{username} with Password",
-  "@authUnlockRememberedAccount": { "placeholders": { "username": { "type": "String" } } },
+  "@authUnlockRememberedAccount": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
   "authSwitchAccountAnotherUser": "Switch account / Sign in as another user",
   "authLoginExistingAccount": "Log in to an existing account",
   "authCreateNewAccount": "Create a new account",
   "authLocalProfilesDevice": "LOCAL PROFILES ON THIS DEVICE",
   "authLastSignedIn": "Last signed in · {name}",
-  "@authLastSignedIn": { "placeholders": { "name": { "type": "String" } } },
+  "@authLastSignedIn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "authPasswordRequiredOnLaunch": "@{username} · Password required on launch",
-  "@authPasswordRequiredOnLaunch": { "placeholders": { "username": { "type": "String" } } },
+  "@authPasswordRequiredOnLaunch": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
   "authMoneyMadeClear": "MONEY, MADE CLEAR",
   "authWelcomeBack": "Welcome\nBack!",
   "authWelcomeBackDescription": "Sign in to pick up where you left off and see what your money is doing.",
@@ -1987,11 +3462,29 @@
   "authPasswordsDoNotMatch": "Passwords do not match.",
   "authValidDateOfBirthError": "Please enter a valid date of birth.",
   "authSignInFailure": "Sign-in failed: {error}",
-  "@authSignInFailure": { "placeholders": { "error": { "type": "String" } } },
+  "@authSignInFailure": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "authPasskeySignInFailure": "Passkey sign-in failed: {error}",
-  "@authPasskeySignInFailure": { "placeholders": { "error": { "type": "String" } } },
+  "@authPasskeySignInFailure": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "authAccountCreationFailure": "Account creation failed: {error}",
-  "@authAccountCreationFailure": { "placeholders": { "error": { "type": "String" } } },
+  "@authAccountCreationFailure": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "householdCreateGroupDialogTitle": "Create Household / Group",
   "householdCreate": "Create",
   "householdGroupNameLabel": "Group Name",
@@ -1999,7 +3492,13 @@
   "householdMembersLabel": "Members (comma-separated)",
   "householdMonthlyBudgetLabel": "Monthly Budget (₹, optional)",
   "householdAddExpenseTitle": "Add Expense • {name}",
-  "@householdAddExpenseTitle": { "placeholders": { "name": { "type": "String" } } },
+  "@householdAddExpenseTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "householdExpenseDescriptionLabel": "Description",
   "householdExpenseDescriptionHint": "e.g. Groceries, Electricity",
   "householdPaidByLabel": "Paid By",
@@ -2009,12 +3508,36 @@
   "householdEmptyTitle": "No groups yet",
   "householdEmptyMessage": "Create a shared family budget or trip group to split bills and settle up cleanly.",
   "householdGroupExpenseCount": "{count} expenses",
-  "@householdGroupExpenseCount": { "placeholders": { "count": { "type": "int" } } },
+  "@householdGroupExpenseCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "householdSpentOf": "{spent} of {budget} spent",
-  "@householdSpentOf": { "placeholders": { "spent": { "type": "String" }, "budget": { "type": "String" } } },
+  "@householdSpentOf": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      }
+    }
+  },
   "householdSettleUpBalances": "Settle-Up Balances",
   "householdSettlementOwes": "{from} owes {to}",
-  "@householdSettlementOwes": { "placeholders": { "from": { "type": "String" }, "to": { "type": "String" } } },
+  "@householdSettlementOwes": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
   "smartRuleAddDialogTitle": "Add Custom Rule",
   "smartRuleMatchPatternLabel": "Match Pattern (e.g. SWIGGY* or ^UBER)",
   "smartRuleMatchTypeLabel": "Match Type",
@@ -2026,29 +3549,77 @@
   "smartRuleSave": "Save Rule",
   "smartRuleNoChanges": "All transactions already look clean and categorized!",
   "smartRulePreviewUpdates": "Preview {count} Smart Updates",
-  "@smartRulePreviewUpdates": { "placeholders": { "count": { "type": "int" } } },
+  "@smartRulePreviewUpdates": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "smartRuleApplyAll": "Apply All",
   "smartRuleUpdatedTransactions": "Updated {count} transactions.",
-  "@smartRuleUpdatedTransactions": { "placeholders": { "count": { "type": "int" } } },
+  "@smartRuleUpdatedTransactions": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "smartRuleUndo": "Undo",
   "smartRuleRevertedChanges": "Reverted batch changes.",
   "smartRuleAddButton": "Add Rule",
   "smartRuleLivePayeeTitle": "Live Payee Cleanup & AI Tester",
   "smartRuleTestRawTextLabel": "Test raw UPI / Bank text",
   "smartRuleCleanedPayee": "Cleaned Payee: {payee}",
-  "@smartRuleCleanedPayee": { "placeholders": { "payee": { "type": "String" } } },
+  "@smartRuleCleanedPayee": {
+    "placeholders": {
+      "payee": {
+        "type": "String"
+      }
+    }
+  },
   "smartRuleSuggestedCategory": "Suggested: {category}",
-  "@smartRuleSuggestedCategory": { "placeholders": { "category": { "type": "String" } } },
+  "@smartRuleSuggestedCategory": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "smartRuleTagsSummary": "Tags: {tags}",
-  "@smartRuleTagsSummary": { "placeholders": { "tags": { "type": "String" } } },
+  "@smartRuleTagsSummary": {
+    "placeholders": {
+      "tags": {
+        "type": "String"
+      }
+    }
+  },
   "smartRuleReasonSummary": "Reason: {reason}",
-  "@smartRuleReasonSummary": { "placeholders": { "reason": { "type": "String" } } },
+  "@smartRuleReasonSummary": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "smartRuleAnalyzePastTransactions": "Analyze & Re-categorize Past Transactions",
   "smartRuleCustomRulesCount": "Custom Rules ({count})",
-  "@smartRuleCustomRulesCount": { "placeholders": { "count": { "type": "int" } } },
+  "@smartRuleCustomRulesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "smartRuleEmptyHint": "No custom rules yet. Example: Pattern \"SWIGGY*\" → Category \"Food\".",
   "smartRuleMatchTypeSummary": "Match type: {type}",
-  "@smartRuleMatchTypeSummary": { "placeholders": { "type": { "type": "String" } } },
+  "@smartRuleMatchTypeSummary": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "suggestionsScreenTitle": "Suggestions",
   "suggestionsReadTermsAndRiskDisclosure": "Read Terms & Risk Disclosure",
   "suggestionsIntro": "Ideas grounded in the records saved in this account.",
@@ -2058,18 +3629,51 @@
   "suggestionsEducationOnly": "Educational insights based on your logged data — not licensed financial advice.",
   "suggestionsMonthSoFar": "This month, so far",
   "suggestionsMonthSummary": "Tracked income {income} · tracked spending {spending}.",
-  "@suggestionsMonthSummary": { "placeholders": { "income": { "type": "String" }, "spending": { "type": "String" } } },
+  "@suggestionsMonthSummary": {
+    "placeholders": {
+      "income": {
+        "type": "String"
+      },
+      "spending": {
+        "type": "String"
+      }
+    }
+  },
   "suggestionsAddIncomeForRate": "Add income records to calculate a personal savings rate.",
   "suggestionsRecordedSavingsRate": "Recorded savings rate: {rate}% (income less recorded spending).",
-  "@suggestionsRecordedSavingsRate": { "placeholders": { "rate": { "type": "String" } } },
+  "@suggestionsRecordedSavingsRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
   "suggestionsSavingsRateUncapped": "Scale shown from 0% to 100%; recorded rate is not capped.",
   "suggestionsSavingsRateLabel": "Recorded savings rate",
   "suggestionsNoCategoryTitle": "Category insights will appear here",
   "suggestionsNoCategoryBody": "Add a few non-emergency expense records this month to get category-specific ideas.",
   "suggestionsReviewCategoryTitle": "Review {category}",
-  "@suggestionsReviewCategoryTitle": { "placeholders": { "category": { "type": "String" } } },
+  "@suggestionsReviewCategoryTitle": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "suggestionsCategoryCut": "Recorded {spent} this month. If it suits you, a {percent}% cut would be about {cut}—a simple estimate, not a promised saving.",
-  "@suggestionsCategoryCut": { "placeholders": { "spent": { "type": "String" }, "percent": { "type": "int" }, "cut": { "type": "String" } } },
+  "@suggestionsCategoryCut": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      },
+      "cut": {
+        "type": "String"
+      }
+    }
+  },
   "suggestionsWhatIf": "What-if:",
   "suggestionsMarkDone": "Mark done",
   "suggestionsDismiss": "Dismiss",
@@ -2078,34 +3682,91 @@
   "suggestionsBudgetBufferTitle": "Budget buffer",
   "suggestionsCreateBudgetBody": "Create a budget to compare this month’s spending with a limit you choose.",
   "suggestionsBudgetRemainingBody": "{name} has {remaining} remaining of {amount}. Review the planner before discretionary spending.",
-  "@suggestionsBudgetRemainingBody": { "placeholders": { "name": { "type": "String" }, "remaining": { "type": "String" }, "amount": { "type": "String" } } },
+  "@suggestionsBudgetRemainingBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "suggestionsOpenBudget": "Open Budget Planner",
   "suggestionsMindfulHabitTitle": "Build a mindful-spending habit",
   "suggestionsNoRegularExpenses": "No regular expenses are recorded for this month yet. Log purchases as they happen, then choose a low-spend day to work toward.",
   "suggestionsSpendingDays": "You recorded regular expenses on {days} day(s) this month. Try planning one lower-spend day and log purchases as they happen.",
-  "@suggestionsSpendingDays": { "placeholders": { "days": { "type": "int" } } },
+  "@suggestionsSpendingDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "suggestionsSpendingDaysFootnote": "This counts recorded spending days only; a day without an entry is not proof that no spending occurred.",
   "suggestionsReviewTransactions": "Review transactions",
   "suggestionsUpcomingDebitsTitle": "Upcoming recurring debits",
   "suggestionsNoUpcomingDebits": "No active autopay debit is recorded for the next 30 days. Confirm that your recurring bills are up to date.",
   "suggestionsUpcomingDebitCount": "{count} active debit(s) are due in 30 days, totalling {total} based on your saved mandates.",
-  "@suggestionsUpcomingDebitCount": { "placeholders": { "count": { "type": "int" }, "total": { "type": "String" } } },
+  "@suggestionsUpcomingDebitCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "suggestionsReviewAutopay": "Review Autopay",
   "suggestionsEmergencyBufferTitle": "Emergency buffer reference",
   "suggestionsEmergencyBufferBody": "Three times this month’s tracked spending is {reference}. Treat this as a planning reference—not a personalized target—and adjust it for your needs.",
-  "@suggestionsEmergencyBufferBody": { "placeholders": { "reference": { "type": "String" } } },
+  "@suggestionsEmergencyBufferBody": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
   "suggestionsCurrentLedgerBalance": "Current ledger balance: {balance}. It may already be needed for bills or obligations.",
-  "@suggestionsCurrentLedgerBalance": { "placeholders": { "balance": { "type": "String" } } },
+  "@suggestionsCurrentLedgerBalance": {
+    "placeholders": {
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
   "suggestionsAddBalances": "Add or review account balances to see the current ledger balance.",
   "suggestionsPlanBufferAction": "Plan a buffer in Budget Planner",
   "suggestionsSurplusReferenceTitle": "Surplus reference, not an investable amount",
   "suggestionsSurplusReferenceBody": "Current ledger balance: {balance}. A simple monthly surplus reference is {surplus} (the lower of positive monthly net and ledger balance). Keep near-term bills and an emergency buffer aside first.",
-  "@suggestionsSurplusReferenceBody": { "placeholders": { "balance": { "type": "String" }, "surplus": { "type": "String" } } },
+  "@suggestionsSurplusReferenceBody": {
+    "placeholders": {
+      "balance": {
+        "type": "String"
+      },
+      "surplus": {
+        "type": "String"
+      }
+    }
+  },
   "suggestionsSurplusFootnote": "This arithmetic does not consider your goals, debts, dependants, tax position, or risk capacity.",
   "suggestionsPortfolioTitle": "Portfolio recorded in MyMoney",
   "suggestionsNoActiveHoldings": "No active holdings are recorded yet.",
   "suggestionsHoldingsRecorded": "{count} holding(s) with recorded purchase cost of {cost}. This is cost-basis data, not a live valuation.",
-  "@suggestionsHoldingsRecorded": { "placeholders": { "count": { "type": "int" }, "cost": { "type": "String" } } },
+  "@suggestionsHoldingsRecorded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "cost": {
+        "type": "String"
+      }
+    }
+  },
   "suggestionsPortfolioFootnote": "No live market valuation or return estimate is used in these suggestions.",
   "suggestionsLearnAssetCategories": "Learn about broad asset categories",
   "suggestionsHowItWorks": "How it works",
@@ -2127,36 +3788,123 @@
   "suggestionsRefreshing": "Refreshing…",
   "suggestionsStoredPriceChanges": "Stored historical price changes",
   "suggestionsHistoricalTrend": "{asset}: {change}% from {start} to {end}",
-  "@suggestionsHistoricalTrend": { "placeholders": { "asset": { "type": "String" }, "change": { "type": "String" }, "start": { "type": "String" }, "end": { "type": "String" } } },
+  "@suggestionsHistoricalTrend": {
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      },
+      "change": {
+        "type": "String"
+      },
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
   "suggestionsSource": "Source: {source}",
-  "@suggestionsSource": { "placeholders": { "source": { "type": "String" } } },
+  "@suggestionsSource": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "suggestionsStoredOnlyDisclaimer": "Calculated from stored historical observations only. Past price changes are not forecasts, expected returns, or a recommendation.",
   "suggestionsHistoricalPricesUnavailable": "No historical prices are available yet. Check your connection; saved records remain unchanged.",
   "suggestionsHistoricalPricesChecked": "Historical prices checked. Showing {count} saved series.",
-  "@suggestionsHistoricalPricesChecked": { "placeholders": { "count": { "type": "int" } } },
+  "@suggestionsHistoricalPricesChecked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "suggestionsRefreshError": "Could not refresh historical prices. Please try again.",
   "suggestionsSavingsRatePending": "Savings rate appears after income is recorded.",
   "suggestionsBudgetProgressUnavailable": "A progress comparison is unavailable for this budget amount.",
   "suggestionsBudgetProgress": "{spent} recorded of {amount} budgeted",
-  "@suggestionsBudgetProgress": { "placeholders": { "spent": { "type": "String" }, "amount": { "type": "String" } } },
+  "@suggestionsBudgetProgress": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "suggestionsLedgerBufferDisclaimer": "Ledger balance compared with the reference only; bills and obligations are not deducted.",
   "suggestionsRiskDisclaimer": "Investments are subject to market risk. All suggestions in MyMoney are for informational and educational purposes only—they do not constitute financial advice or guarantee any returns. Please do your own research or consult a SEBI-registered / qualified financial advisor before investing.",
   "personalizedMonthlySurplus": "Your recorded monthly surplus is ₹{surplus} ({rate}% of logged income). Consider first directing a manageable part of it toward an emergency fund; only consider a small, affordable SIP or RD after near-term bills and buffer needs are covered.",
-  "@personalizedMonthlySurplus": { "placeholders": { "surplus": { "type": "String" }, "rate": { "type": "String" } } },
+  "@personalizedMonthlySurplus": {
+    "placeholders": {
+      "surplus": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
   "personalizedIncomeAtLimit": "Your logged expenses currently meet or exceed monthly income. Review the largest flexible expense first before committing to a recurring investment.",
   "personalizedAddIncome": "Add income records to estimate a monthly savings rate and surplus from your logged data.",
   "personalizedTopCategory": "{category} is your largest logged category at {share}% of categorized spending. A trial monthly cap near ₹{cap} (about 10% below its current logged amount) may be a practical review point.",
-  "@personalizedTopCategory": { "placeholders": { "category": { "type": "String" }, "share": { "type": "String" }, "cap": { "type": "String" } } },
+  "@personalizedTopCategory": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "share": {
+        "type": "String"
+      },
+      "cap": {
+        "type": "String"
+      }
+    }
+  },
   "personalizedEmergencyBuffer": "Your ledger balance is about {months} month(s) of this month’s tracked expenses; a 3–6 month emergency fund reference is ₹{low}–₹{high}. Check bills and obligations before treating any balance as available.",
-  "@personalizedEmergencyBuffer": { "placeholders": { "months": { "type": "String" }, "low": { "type": "String" }, "high": { "type": "String" } } },
+  "@personalizedEmergencyBuffer": {
+    "placeholders": {
+      "months": {
+        "type": "String"
+      },
+      "low": {
+        "type": "String"
+      },
+      "high": {
+        "type": "String"
+      }
+    }
+  },
   "personalizedNoExpenseHistory": "Once you have a month of expense records, MyMoney can compare your ledger balance with a 3–6 month emergency fund reference.",
   "personalizedNoInvestedCapital": "No invested capital is recorded yet. A beginner checklist: learn account and product fees, define when you may need the money, review risk and liquidity, and start only when your budget allows.",
   "personalizedConcentratedPortfolio": "Recorded purchase cost is concentrated in {asset}. Learn how diversification across asset types can change risk; MyMoney does not infer a target allocation or predict returns.",
-  "@personalizedConcentratedPortfolio": { "placeholders": { "asset": { "type": "String" } } },
+  "@personalizedConcentratedPortfolio": {
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      }
+    }
+  },
   "personalizedPortfolioMix": "Your recorded purchase costs span {count} asset type(s). Review whether that mix matches your time horizon, liquidity needs, and comfort with loss.",
-  "@personalizedPortfolioMix": { "placeholders": { "count": { "type": "int" } } },
+  "@personalizedPortfolioMix": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "personalizedAgeContext": "Your profile age is recorded as {age}. Revisit time horizon, near-term needs, and risk comfort as your circumstances change; age alone does not determine a suitable investment.",
-  "@personalizedAgeContext": { "placeholders": { "age": { "type": "int" } } },
+  "@personalizedAgeContext": {
+    "placeholders": {
+      "age": {
+        "type": "int"
+      }
+    }
+  },
   "deselectAllLabel": "Deselect all",
   "trashRestoreAllLabel": "Restore all",
   "trashTransactionsTab": "Transactions",
@@ -2164,91 +3912,304 @@
   "trashInvestmentsTab": "Investments",
   "trashTransactionRestored": "Transaction restored. Return to Transactions to see it.",
   "trashRestoreTransactionFailed": "Could not restore transaction: {error}",
-  "@trashRestoreTransactionFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@trashRestoreTransactionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "trashDeleteTransactionConfirmTitle": "Permanently delete transaction?",
   "trashDeleteTransactionConfirmMessage": "\"{title}\" will be permanently deleted. This cannot be undone.",
-  "@trashDeleteTransactionConfirmMessage": { "placeholders": { "title": { "type": "String" } } },
+  "@trashDeleteTransactionConfirmMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "trashTransactionDeleted": "Transaction permanently deleted.",
   "trashDeleteTransactionFailed": "Could not delete transaction: {error}",
-  "@trashDeleteTransactionFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@trashDeleteTransactionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "trashRestoreTransactionsConfirmTitle": "Restore {count} transactions?",
-  "@trashRestoreTransactionsConfirmTitle": { "placeholders": { "count": { "type": "int" } } },
+  "@trashRestoreTransactionsConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "trashRestoreTransactionsConfirmMessage": "All selected transactions will be restored to your transaction history and account balances.",
   "trashTransactionsRestored": "{count} transactions restored.",
-  "@trashTransactionsRestored": { "placeholders": { "count": { "type": "int" } } },
+  "@trashTransactionsRestored": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "trashRestoreSelectedFailed": "Could not restore selected transactions: {error}",
-  "@trashRestoreSelectedFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@trashRestoreSelectedFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "trashDeleteTransactionsConfirmTitle": "Permanently delete {count} transactions?",
-  "@trashDeleteTransactionsConfirmTitle": { "placeholders": { "count": { "type": "int" } } },
+  "@trashDeleteTransactionsConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "trashDeleteTransactionsConfirmMessage": "This action cannot be undone. Selected transactions will be erased permanently.",
   "trashTransactionsDeleted": "{count} transactions permanently deleted.",
-  "@trashTransactionsDeleted": { "placeholders": { "count": { "type": "int" } } },
+  "@trashTransactionsDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "trashDeleteSelectedFailed": "Could not permanently delete selected transactions: {error}",
-  "@trashDeleteSelectedFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@trashDeleteSelectedFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "trashAccountRestored": "Account restored.",
   "trashRestoreAccountFailed": "Could not restore account: {error}",
-  "@trashRestoreAccountFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@trashRestoreAccountFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "trashDeleteAccountConfirmTitle": "Permanently delete account?",
   "trashDeleteAccountConfirmMessage": "\"{name}\" can only be deleted if it has no transaction or transfer history.",
-  "@trashDeleteAccountConfirmMessage": { "placeholders": { "name": { "type": "String" } } },
+  "@trashDeleteAccountConfirmMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "trashAccountDeleted": "Account permanently deleted.",
   "trashAccountProtected": "Account protected: {error}",
-  "@trashAccountProtected": { "placeholders": { "error": { "type": "String" } } },
+  "@trashAccountProtected": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "trashInvestmentRestored": "Investment record restored.",
   "trashRestoreInvestmentFailed": "Could not restore investment record: {error}",
-  "@trashRestoreInvestmentFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@trashRestoreInvestmentFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "trashDeleteInvestmentConfirmTitle": "Permanently delete investment record?",
   "trashDeleteInvestmentConfirmMessage": "{type} • {asset} will be permanently deleted. This cannot be undone.",
-  "@trashDeleteInvestmentConfirmMessage": { "placeholders": { "type": { "type": "String" }, "asset": { "type": "String" } } },
+  "@trashDeleteInvestmentConfirmMessage": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "asset": {
+        "type": "String"
+      }
+    }
+  },
   "trashInvestmentDeleted": "Investment record permanently deleted.",
   "trashDeleteInvestmentFailed": "Could not permanently delete investment record: {error}",
-  "@trashDeleteInvestmentFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@trashDeleteInvestmentFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "trashRestoreInvestmentsConfirmTitle": "Restore {count} investments?",
-  "@trashRestoreInvestmentsConfirmTitle": { "placeholders": { "count": { "type": "int" } } },
+  "@trashRestoreInvestmentsConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "trashRestoreInvestmentsConfirmMessage": "Selected investment records will be restored.",
   "trashInvestmentsRestored": "{count} investment records restored.",
-  "@trashInvestmentsRestored": { "placeholders": { "count": { "type": "int" } } },
+  "@trashInvestmentsRestored": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "trashInvestmentsRestorePartial": "{restored} restored; {failed} could not be restored. {error}",
-  "@trashInvestmentsRestorePartial": { "placeholders": { "restored": { "type": "int" }, "failed": { "type": "int" }, "error": { "type": "String" } } },
+  "@trashInvestmentsRestorePartial": {
+    "placeholders": {
+      "restored": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "trashDeleteInvestmentsConfirmTitle": "Permanently delete {count} investments?",
-  "@trashDeleteInvestmentsConfirmTitle": { "placeholders": { "count": { "type": "int" } } },
+  "@trashDeleteInvestmentsConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "trashDeleteInvestmentsConfirmMessage": "This action cannot be undone.",
   "trashInvestmentsDeleted": "{count} investment records permanently deleted.",
-  "@trashInvestmentsDeleted": { "placeholders": { "count": { "type": "int" } } },
+  "@trashInvestmentsDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "trashInvestmentsDeletePartial": "{deleted} deleted; {failed} could not be deleted. {error}",
-  "@trashInvestmentsDeletePartial": { "placeholders": { "deleted": { "type": "int" }, "failed": { "type": "int" }, "error": { "type": "String" } } },
+  "@trashInvestmentsDeletePartial": {
+    "placeholders": {
+      "deleted": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "trashExpiresSoon": "Expires soon",
   "trashTimeRemainingDaysHours": "{days} days {hours} hours remaining",
-  "@trashTimeRemainingDaysHours": { "placeholders": { "days": { "type": "int" }, "hours": { "type": "int" } } },
+  "@trashTimeRemainingDaysHours": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
   "trashTimeRemainingHoursMinutes": "{hours}h {minutes}m remaining",
-  "@trashTimeRemainingHoursMinutes": { "placeholders": { "hours": { "type": "int" }, "minutes": { "type": "int" } } },
+  "@trashTimeRemainingHoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "trashNoInvestments": "No deleted investment records",
   "trashSelectedCount": "{count} selected",
-  "@trashSelectedCount": { "placeholders": { "count": { "type": "int" } } },
+  "@trashSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "trashDeletedAt": "Deleted: {date}",
-  "@trashDeletedAt": { "placeholders": { "date": { "type": "String" } } },
+  "@trashDeletedAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "trashCalculatingExpiry": "Calculating expiry…",
   "trashRetentionUpdated": "Trash retention updated to {days} days.",
-  "@trashRetentionUpdated": { "placeholders": { "days": { "type": "int" } } },
+  "@trashRetentionUpdated": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "trashRetentionUpdateFailed": "Could not update retention: {error}",
-  "@trashRetentionUpdateFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@trashRetentionUpdateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "trashDaysLabel": "{days} days",
-  "@trashDaysLabel": { "placeholders": { "days": { "type": "int" } } },
+  "@trashDaysLabel": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "trashNoTransactions": "No deleted transactions",
   "trashNoAccounts": "No deleted accounts",
   "trashRefreshTooltip": "Refresh",
   "trashDeletedItemsHint": "Deleted items are permanently removed after the selected period.",
   "budgetDeleteFailed": "Could not delete budget: {error}",
-  "@budgetDeleteFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@budgetDeleteFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "budgetLoadFailed": "Could not load budgets: {error}",
-  "@budgetLoadFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@budgetLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "budgetDescription": "Track overall and category limits. Emergency payments are excluded.",
   "budgetEmptyHint": "Tap Add Budget to set your first spending limit.",
   "budgetDeletedUndoMessage": "\"{name}\" deleted",
-  "@budgetDeletedUndoMessage": { "placeholders": { "name": { "type": "String" } } },
+  "@budgetDeletedUndoMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "budgetRefreshTooltip": "Refresh",
   "budgetLookbackDescription": "Last {months} months • Budget-eligible spending only",
-  "@budgetLookbackDescription": { "placeholders": { "months": { "type": "int" } } },
+  "@budgetLookbackDescription": {
+    "placeholders": {
+      "months": {
+        "type": "int"
+      }
+    }
+  },
   "budgetSixMonthsLabel": "6 months",
   "budgetOneYearLabel": "1 year",
   "budgetTotalEligibleSpending": "Total eligible spending",
@@ -2257,7 +4218,13 @@
   "budgetSpentLabel": "Spent",
   "budgetCategoryWiseSpending": "Category-wise spending",
   "budgetTopCategories": "Top {count} categories in this period",
-  "@budgetTopCategories": { "placeholders": { "count": { "type": "int" } } },
+  "@budgetTopCategories": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "budgetNoEligibleSpending": "No eligible spending recorded in this period.",
   "budgetAnalyticsExclusionNote": "Emergency transactions, income and deleted transactions are excluded. This view does not change your existing budget alerts.",
   "budgetExceededWarning": "Budget exceeded",
@@ -2265,13 +4232,37 @@
   "budgetEditLabel": "Edit",
   "budgetDeleteLabel": "Delete",
   "budgetSpentAmount": "Spent  {amount}",
-  "@budgetSpentAmount": { "placeholders": { "amount": { "type": "String" } } },
+  "@budgetSpentAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "budgetLimitAmount": "Limit  {amount}",
-  "@budgetLimitAmount": { "placeholders": { "amount": { "type": "String" } } },
+  "@budgetLimitAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "budgetRemainingAmount": "{amount} remaining",
-  "@budgetRemainingAmount": { "placeholders": { "amount": { "type": "String" } } },
+  "@budgetRemainingAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "budgetOverLimitAmount": "{amount} over limit",
-  "@budgetOverLimitAmount": { "placeholders": { "amount": { "type": "String" } } },
+  "@budgetOverLimitAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "budgetCreateTitle": "Create Budget",
   "budgetEditTitle": "Edit Budget",
   "budgetNameOptional": "Budget name (optional)",
@@ -2281,18 +4272,48 @@
   "budgetTypeLabel": "Budget type",
   "budgetOverallType": "Overall budget",
   "budgetCategoryOption": "{category} category",
-  "@budgetCategoryOption": { "placeholders": { "category": { "type": "String" } } },
+  "@budgetCategoryOption": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "budgetCategoryDefaultName": "{category} Budget",
-  "@budgetCategoryDefaultName": { "placeholders": { "category": { "type": "String" } } },
+  "@budgetCategoryDefaultName": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "budgetPeriodLabel": "Budget period",
   "budgetStartDate": "Start: {date}",
-  "@budgetStartDate": { "placeholders": { "date": { "type": "String" } } },
+  "@budgetStartDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "budgetEndDate": "End: {date}",
-  "@budgetEndDate": { "placeholders": { "date": { "type": "String" } } },
+  "@budgetEndDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "budgetEmergencyExcludedNote": "Emergency transactions are automatically excluded from budget calculations.",
   "budgetSaveLabel": "Save Budget",
   "budgetSaveFailed": "Could not save budget: {error}",
-  "@budgetSaveFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@budgetSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "budgetPeriodWeekly": "Weekly",
   "budgetPeriodMonthly": "Monthly",
   "budgetPeriodYearly": "Yearly",
@@ -2308,19 +4329,61 @@
   "budgetCategoryOther": "Other",
   "transactionViewRefunds": "View",
   "transactionTrackedDuplicateRefund": "Tracking {amount} duplicate refund (ETA 7 days).",
-  "@transactionTrackedDuplicateRefund": { "placeholders": { "amount": { "type": "String" } } },
+  "@transactionTrackedDuplicateRefund": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "transactionMarkedRefunded": "Marked {source} refund ({amount}) as Refunded.",
-  "@transactionMarkedRefunded": { "placeholders": { "source": { "type": "String" }, "amount": { "type": "String" } } },
+  "@transactionMarkedRefunded": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "transactionPendingDuplicateRefundArrived": "Looks like your pending {amount} duplicate refund arrived. Mark as Refunded?",
-  "@transactionPendingDuplicateRefundArrived": { "placeholders": { "amount": { "type": "String" } } },
+  "@transactionPendingDuplicateRefundArrived": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "transactionMarkRefunded": "Mark Refunded",
   "transactionDismiss": "Dismiss",
   "transactionPossibleDuplicateTwice": "Possible duplicate charge: {amount} deducted twice. Track extra charge as Refund Pending?",
-  "@transactionPossibleDuplicateTwice": { "placeholders": { "amount": { "type": "String" } } },
+  "@transactionPossibleDuplicateTwice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "transactionPossibleDuplicateMultiple": "Possible duplicate charge: {amount} deducted multiple times. Track extra charge as Refund Pending?",
-  "@transactionPossibleDuplicateMultiple": { "placeholders": { "amount": { "type": "String" } } },
+  "@transactionPossibleDuplicateMultiple": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "transactionDuplicateMerchantReason": "{merchant} · {reason}",
-  "@transactionDuplicateMerchantReason": { "placeholders": { "merchant": { "type": "String" }, "reason": { "type": "String" } } },
+  "@transactionDuplicateMerchantReason": {
+    "placeholders": {
+      "merchant": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "transactionChargedTwiceTrackRefund": "Charged twice (Track Refund)",
   "transactionTrackRefund": "Track Refund",
   "transactionSamePaymentMerge": "Same payment (Merge)",
@@ -2333,28 +4396,85 @@
   "transactionToDate": "To date",
   "transactionMinExceedsMax": "Minimum amount cannot exceed maximum amount.",
   "transactionSelectedCount": "{count} selected",
-  "@transactionSelectedCount": { "placeholders": { "count": { "type": "int" } } },
+  "@transactionSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "transactionMoveSelectedToTrash": "Move selected to Trash",
   "transactionImportStatementTooltip": "Import bank statement (PDF, Excel, CSV)",
   "transactionFilterTooltip": "Filter transactions",
   "transactionFilterActiveTooltip": "Filter transactions ({count} active)",
-  "@transactionFilterActiveTooltip": { "placeholders": { "count": { "type": "int" } } },
+  "@transactionFilterActiveTooltip": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "transactionClearSearchTooltip": "Clear transaction search",
   "transactionEntriesCount": "{count} entries",
-  "@transactionEntriesCount": { "placeholders": { "count": { "type": "int" } } },
+  "@transactionEntriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "transactionClearFilters": "Clear filters",
   "transactionAmountPrefix": "Amount: {amount}",
-  "@transactionAmountPrefix": { "placeholders": { "amount": { "type": "String" } } },
+  "@transactionAmountPrefix": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "transactionAmountRange": "₹{min}–₹{max}",
-  "@transactionAmountRange": { "placeholders": { "min": { "type": "String" }, "max": { "type": "String" } } },
+  "@transactionAmountRange": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
   "transactionAmountMinimum": "≥ ₹{amount}",
-  "@transactionAmountMinimum": { "placeholders": { "amount": { "type": "String" } } },
+  "@transactionAmountMinimum": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "transactionAmountMaximum": "≤ ₹{amount}",
-  "@transactionAmountMaximum": { "placeholders": { "amount": { "type": "String" } } },
+  "@transactionAmountMaximum": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "transactionUnderAmount": "Under ₹{amount}",
-  "@transactionUnderAmount": { "placeholders": { "amount": { "type": "String" } } },
+  "@transactionUnderAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "transactionAboveAmount": "Above ₹{amount}",
-  "@transactionAboveAmount": { "placeholders": { "amount": { "type": "String" } } },
+  "@transactionAboveAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "transactionAmount500To2000": "₹500 – ₹2,000",
   "transactionFilterEmergency": "Emergency",
   "transactionFilterInvestment": "Investment",
@@ -2388,18 +4508,45 @@
   "themeAllTabsGlobalLabel": "All Tabs (Global)",
   "themeGlobalPreviewLabel": "Global Preview",
   "themeTabPreviewLabel": "{tab} Tab Preview",
-  "@themeTabPreviewLabel": { "placeholders": { "tab": { "type": "String" } } },
+  "@themeTabPreviewLabel": {
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      }
+    }
+  },
   "themePreviewContrastDescription": "Live surface, card & chart contrast",
   "themeColorPalettesLabel": "Colour Palettes",
   "themeSaveCurrentPalettePreset": "Save current colours as preset",
   "themeCustomColorPickerAllTabs": "Custom Colour Picker (All Tabs)",
   "themeCustomColorPickerTab": "Custom Colour Picker ({tab} Tab)",
-  "@themeCustomColorPickerTab": { "placeholders": { "tab": { "type": "String" } } },
+  "@themeCustomColorPickerTab": {
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      }
+    }
+  },
   "themeColorPickerHelp": "Tap any role to open the HSV spectrum & hex colour picker.",
   "themeColorRoleLabel": "{role} Colour",
-  "@themeColorRoleLabel": { "placeholders": { "role": { "type": "String" } } },
+  "@themeColorRoleLabel": {
+    "placeholders": {
+      "role": {
+        "type": "String"
+      }
+    }
+  },
   "themeColorValueDescription": "{description} • {value}",
-  "@themeColorValueDescription": { "placeholders": { "description": { "type": "String" }, "value": { "type": "String" } } },
+  "@themeColorValueDescription": {
+    "placeholders": {
+      "description": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "themeAccentColorRole": "Accent",
   "themeAccentColorDescription": "Buttons, highlights & active badges",
   "themeBackgroundColorRole": "Background",
@@ -2409,7 +4556,13 @@
   "themeChartColorRole": "Chart",
   "themeChartColorDescription": "Graphs & secondary accents",
   "themeResetTabToGlobalPalette": "Reset {tab} tab to global palette",
-  "@themeResetTabToGlobalPalette": { "placeholders": { "tab": { "type": "String" } } },
+  "@themeResetTabToGlobalPalette": {
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      }
+    }
+  },
   "themePresetEmeraldGreen": "Emerald Green",
   "themePresetCoralDarkGlass": "Coral Dark Glass",
   "themePresetRoseLatte": "Rose Latte",
@@ -2429,7 +4582,13 @@
   "themeSidebarFloatingPillAccordionLabel": "Floating Pill Accordion",
   "themeSidebarFloatingPillAccordionSubtitle": "Floating glass rail, sliding highlight & inline dropdowns",
   "themeColorPickerTitle": "Pick {component} Colour",
-  "@themeColorPickerTitle": { "placeholders": { "component": { "type": "String" } } },
+  "@themeColorPickerTitle": {
+    "placeholders": {
+      "component": {
+        "type": "String"
+      }
+    }
+  },
   "themeColorPickerHexLabel": "Hex Code",
   "themeColorPickerSample": "Sample Aa",
   "themeColorPickerQuickPalette": "Quick Colour Palette",
@@ -2456,10 +4615,22 @@
   "txDetectorSampleBodyLabel": "Sample SMS / Notification Body",
   "txDetectorParsePromptButton": "Parse & Show 3-Option Popup",
   "txDetectorRecentHistory": "Recent Detection History ({count})",
-  "@txDetectorRecentHistory": { "placeholders": { "count": { "type": "int" } } },
+  "@txDetectorRecentHistory": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "txDetectorNoHistory": "No SMS or notification alerts recorded yet.",
   "txDetectorHistoryStatus": "Status: {status}",
-  "@txDetectorHistoryStatus": { "placeholders": { "status": { "type": "String" } } },
+  "@txDetectorHistoryStatus": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
   "txDetectorStatusPending": "Pending",
   "txDetectorStatusAutoFed": "Automatically added",
   "txDetectorStatusEditedSaved": "Saved after editing",
@@ -2471,37 +4642,106 @@
   "analysisCardsAccountsBreakdown": "Cards & Accounts Breakdown",
   "analysisCardsAccountsSubtitle": "Balances, income, spending, and transfers per card/account (transfers do not alter Total Balance).",
   "analysisIncomeAmount": "Income: {value}",
-  "@analysisIncomeAmount": { "placeholders": { "value": { "type": "String" } } },
+  "@analysisIncomeAmount": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "analysisSpentAmount": "Spent: {value}",
-  "@analysisSpentAmount": { "placeholders": { "value": { "type": "String" } } },
+  "@analysisSpentAmount": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "analysisTransferOutAmount": "Transfer Out: {value}",
-  "@analysisTransferOutAmount": { "placeholders": { "value": { "type": "String" } } },
+  "@analysisTransferOutAmount": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "analysisNoExpenseCategories": "No expense categories yet. Add a transaction to see your breakdown.",
   "analysisNoAccountActivity": "No card or account activity recorded yet.",
   "analysisCategoryBreakdown": "Category Breakdown",
   "chartHistogramTitle": "Histogram • Spend Size Distribution ({scope})",
-  "@chartHistogramTitle": { "placeholders": { "scope": { "type": "String" } } },
+  "@chartHistogramTitle": {
+    "placeholders": {
+      "scope": {
+        "type": "String"
+      }
+    }
+  },
   "chartHistogramSubtitle": "{count}-bracket transaction size distribution with exact counts",
-  "@chartHistogramSubtitle": { "placeholders": { "count": { "type": "int" } } },
+  "@chartHistogramSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chartHistogramEmpty": "No expense transactions for histogram.",
   "chartWeekdayTitle": "Weekday Pattern • Spending by Day ({scope})",
-  "@chartWeekdayTitle": { "placeholders": { "scope": { "type": "String" } } },
+  "@chartWeekdayTitle": {
+    "placeholders": {
+      "scope": {
+        "type": "String"
+      }
+    }
+  },
   "chartWeekdaySubtitle": "Mon–Fri vs weekend (Sat–Sun) outflow intensity across active days",
   "chartInteractiveLabel": "Interactive chart",
   "chartTitleLabel": "{title} chart",
-  "@chartTitleLabel": { "placeholders": { "title": { "type": "String" } } },
+  "@chartTitleLabel": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "chartBandLabel": "Band {index}",
-  "@chartBandLabel": { "placeholders": { "index": { "type": "int" } } },
+  "@chartBandLabel": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "chartRangeLabel": "Range",
   "chartTransactionsLabel": "Transactions",
   "chartDebitCount": "{count} debits",
-  "@chartDebitCount": { "placeholders": { "count": { "type": "int" } } },
+  "@chartDebitCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chartSpendLabel": "Spend",
   "chartCountLabel": "Count",
   "chartDataPointCount": "{count} data points",
-  "@chartDataPointCount": { "placeholders": { "count": { "type": "int" } } },
+  "@chartDataPointCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chartSelectedDataPoint": "Data point {index} of {total}",
-  "@chartSelectedDataPoint": { "placeholders": { "index": { "type": "int" }, "total": { "type": "int" } } },
+  "@chartSelectedDataPoint": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "chartPointNavigationHint": "Use the previous and next data point accessibility actions to inspect the chart.",
   "chartSelectPreviousPoint": "Select previous data point",
   "chartSelectNextPoint": "Select next data point",
@@ -2510,43 +4750,106 @@
   "marketSearchRatesHint": "Search stocks, ETFs, Gold, Silver, Copper live rates...",
   "marketClearSearch": "Clear search",
   "marketViewGraph": "{asset} • View Graph",
-  "@marketViewGraph": { "placeholders": { "asset": { "type": "String" } } },
+  "@marketViewGraph": {
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      }
+    }
+  },
   "marketLoadChart": "Load \"{symbol}\" chart",
-  "@marketLoadChart": { "placeholders": { "symbol": { "type": "String" } } },
+  "@marketLoadChart": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
   "marketRefreshPrices": "Refresh prices",
   "marketAutoRefresh": "Auto refresh",
   "marketRefreshAutomatic": "Automatic (6 hours)",
   "marketRefreshEveryHours": "Every {hours} hours",
-  "@marketRefreshEveryHours": { "placeholders": { "hours": { "type": "int" } } },
+  "@marketRefreshEveryHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
   "marketCheckingLatestPrices": "Checking latest prices…",
   "marketManualRefreshAvailable": "Manual refresh is available",
   "marketNextManualRefresh": "Next manual refresh in {seconds}s",
-  "@marketNextManualRefresh": { "placeholders": { "seconds": { "type": "int" } } },
+  "@marketNextManualRefresh": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "marketLastUpdatedUnavailable": "Last updated: Not yet available",
   "marketLastUpdated": "Last updated: {date}",
-  "@marketLastUpdated": { "placeholders": { "date": { "type": "String" } } },
+  "@marketLastUpdated": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "marketNextAutomaticCheck": "Next automatic check: {date}",
-  "@marketNextAutomaticCheck": { "placeholders": { "date": { "type": "String" } } },
+  "@marketNextAutomaticCheck": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "marketSourceDisclaimer": "Source: OroPocket public price feed. Rates are INR per gram, before GST on buy rates. These are published tradeable quotes, not city-specific retail rates or a global spot benchmark. Existing saved prices remain visible if the source is unavailable.",
   "marketSavedQuote": "Saved quote",
   "marketNoSavedQuote": "No saved quote",
   "marketStaleQuote": "Stale quote",
   "marketNoSavedQuoteYet": "No saved quote yet",
   "marketLastSavedPrice": "Last saved price from {date}",
-  "@marketLastSavedPrice": { "placeholders": { "date": { "type": "String" } } },
+  "@marketLastSavedPrice": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "marketPhysicalCopperTitle": "Physical Copper — LME Cathode Benchmark",
   "marketCopperGradeSourceLine": "Grade-A Copper cash • Indicative INR/kg • Westmetall LME + Frankfurter FX",
   "marketRefreshCopperBenchmark": "Refresh copper benchmark",
   "marketLmePublicationDate": "LME publication date: {date}",
-  "@marketLmePublicationDate": { "placeholders": { "date": { "type": "String" } } },
+  "@marketLmePublicationDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "marketCopperBenchmarkDisclaimer": "Global LME cash-settlement benchmark converted using Frankfurter USD/INR. Distinct from local Copper Scrap rates; excludes India premium, GST and freight.",
   "marketDailyBenchmarkHistory": "Daily benchmark history",
   "marketSavedRecords": "{count} saved records",
-  "@marketSavedRecords": { "placeholders": { "count": { "type": "int" } } },
+  "@marketSavedRecords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "marketCopperHistoryEmpty": "No history yet. Refresh to save the first record.",
   "marketCopperNoSavedBenchmark": "No saved benchmark yet",
   "marketCopperBenchmarkUpdated": "Updated {count} daily records. Latest LME date: {date}",
-  "@marketCopperBenchmarkUpdated": { "placeholders": { "count": { "type": "int" }, "date": { "type": "String" } } },
+  "@marketCopperBenchmarkUpdated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "marketCopperBenchmarkUnavailable": "Source temporarily unavailable; the last saved price and date are retained.",
   "marketCopperBenchmarkLoadError": "Could not load saved copper benchmark.",
   "marketCopperRefreshError": "Could not refresh the copper benchmark.",
@@ -2556,7 +4859,13 @@
   "marketSelectMarketCity": "Select market city",
   "marketSearchIndianCity": "Search Indian city",
   "marketUpdatedMaterialRates": "Updated {count} material rates; local quotes and the India-wide stainless benchmark are labelled by source.",
-  "@marketUpdatedMaterialRates": { "placeholders": { "count": { "type": "int" } } },
+  "@marketUpdatedMaterialRates": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "marketNoSupportedMetalQuotes": "Source returned no supported metal quotes.",
   "marketSourceUnavailableSavedQuotes": "Market source temporarily unavailable; last saved quotes are shown.",
   "marketCopperScrap": "Copper Scrap",
@@ -2573,16 +4882,46 @@
   "marketDelayed": "Delayed",
   "marketStale": "Stale",
   "marketFreshnessWithDate": "{status} • {date}",
-  "@marketFreshnessWithDate": { "placeholders": { "status": { "type": "String" }, "date": { "type": "String" } } },
+  "@marketFreshnessWithDate": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "marketNoVerifiedQuoteSaved": "No verified quote saved",
   "marketNoQuote": "No quote",
   "marketRatePerUnit": "Rate / {unit}",
-  "@marketRatePerUnit": { "placeholders": { "unit": { "type": "String" } } },
+  "@marketRatePerUnit": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
   "marketSourcePrefix": "Source: {source}",
-  "@marketSourcePrefix": { "placeholders": { "source": { "type": "String" } } },
+  "@marketSourcePrefix": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "marketNationalRecyclingSource": "National Recycling (published recycler buying rate)",
   "marketPublishedRange": "Published range: ₹{low}–₹{high} / kg",
-  "@marketPublishedRange": { "placeholders": { "low": { "type": "String" }, "high": { "type": "String" } } },
+  "@marketPublishedRange": {
+    "placeholders": {
+      "low": {
+        "type": "String"
+      },
+      "high": {
+        "type": "String"
+      }
+    }
+  },
   "marketIronSteelRateDisclaimer": "Displayed rate is the indicative midpoint. Final rate depends on grade, quantity and inspection.",
   "marketStainlessBenchmarkDisclaimer": "India-wide indicative benchmark; not a city-specific recycler offer.",
   "marketMoreScrapCategoriesHistory": "More scrap categories & history",
@@ -2602,7 +4941,25 @@
   "syncStatusOfflineQueued": "Offline — queued",
   "syncStatusPaused": "Sync paused",
   "marketCopperSourceDetails": "{source}; Cash {cash} USD/t{threeMonth}; USD/INR {fx}; FX date {date}. Indicative benchmark only; India premium, GST and freight excluded.",
-  "@marketCopperSourceDetails": { "placeholders": { "source": { "type": "String" }, "cash": { "type": "String" }, "threeMonth": { "type": "String" }, "fx": { "type": "String" }, "date": { "type": "String" } } },
+  "@marketCopperSourceDetails": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "cash": {
+        "type": "String"
+      },
+      "threeMonth": {
+        "type": "String"
+      },
+      "fx": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "marketHistoricalAnalysis": "Historical Market Analysis",
   "marketHistoricalAnalysisSubtitle": "Charts, comparisons and price history",
   "marketSearchGoldSubtitle": "Live Indian bullion rate & chart",
@@ -2611,9 +4968,21 @@
   "marketSearchPhysicalCopperSubtitle": "LME/INR copper benchmark & chart",
   "marketSearchEtfSubtitle": "Groww live ETF rate & candles",
   "analysisInvestmentCategory": "Investment • {category}",
-  "@analysisInvestmentCategory": { "placeholders": { "category": { "type": "String" } } },
+  "@analysisInvestmentCategory": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "analysisTransferInAmount": "Transfer In: {value}",
-  "@analysisTransferInAmount": { "placeholders": { "value": { "type": "String" } } },
+  "@analysisTransferInAmount": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "syncErrorAuthentication": "Sync paused: sign out and sign in again to reconnect securely.",
   "syncErrorRateLimit": "Sync paused: too many requests. Please try again shortly.",
   "syncErrorGeneric": "Sync paused: your data is safe on this device. Try again shortly.",
@@ -2631,7 +5000,13 @@
   "calendarNetMovement": "Net Movement",
   "calendarOneTransaction": "1 transaction",
   "calendarTransactionCount": "{count} transactions",
-  "@calendarTransactionCount": { "placeholders": { "count": { "type": "int" } } },
+  "@calendarTransactionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "calendarNoTransactions": "No transactions on this date.",
   "termsVersion": "Version 1.0 · Effective 21 December 2026",
   "termsScreenTitle": "Terms & Risk Disclosure",
@@ -2662,7 +5037,16 @@
   "permissionLocationTitle": "Location (Regional Defaults)",
   "permissionLocationRationale": "Used solely to suggest your preferred regional language (English, Hindi, Marathi) and default currency. Never shared.",
   "permissionStepProgress": "Step {step} of {total}",
-  "@permissionStepProgress": { "placeholders": { "step": { "type": "int" }, "total": { "type": "int" } } },
+  "@permissionStepProgress": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "permissionDontAskAgain": "Don't ask again",
   "permissionNotNow": "Not now",
   "permissionAllow": "Allow",
@@ -2679,13 +5063,37 @@
   "newsCouldNotOpenArticle": "Could not open this article.",
   "newsJustNow": "just now",
   "newsMinutesAgo": "{count}m ago",
-  "@newsMinutesAgo": { "placeholders": { "count": { "type": "int" } } },
+  "@newsMinutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "newsHoursAgo": "{count}h ago",
-  "@newsHoursAgo": { "placeholders": { "count": { "type": "int" } } },
+  "@newsHoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "newsDaysAgo": "{count}d ago",
-  "@newsDaysAgo": { "placeholders": { "count": { "type": "int" } } },
+  "@newsDaysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "newsMonthsAgo": "{count}mo ago",
-  "@newsMonthsAgo": { "placeholders": { "count": { "type": "int" } } },
+  "@newsMonthsAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "newsCategoryAll": "All",
   "newsCategoryScamAlerts": "Scam Alerts",
   "newsCategoryCyberCrime": "Cyber Crime",
@@ -2694,24 +5102,60 @@
   "newsBadgeScamAlert": "Scam Alert",
   "newsBadgeCyber": "Cyber",
   "newsUpdatedAt": "Updated {time}",
-  "@newsUpdatedAt": { "placeholders": { "time": { "type": "String" } } },
+  "@newsUpdatedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "newsLoadingHeadlines": "Loading the latest headlines…",
   "newsNoSavedHeadlines": "No saved headlines yet. Refresh when you are online.",
   "newsNoCategoryHeadlines": "No headlines in this category yet.",
   "newsDisclaimer": "News links open the publisher’s site. Headlines are informational and not investment advice.",
   "coinsWalletTooltip": "MyMoney Coins Wallet ({count} coins)",
-  "@coinsWalletTooltip": { "placeholders": { "count": { "type": "int" } } },
+  "@coinsWalletTooltip": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "coinsWalletEarnDescription": "Earn +{count} coins each time you scan a unique bill",
-  "@coinsWalletEarnDescription": { "placeholders": { "count": { "type": "int" } } },
+  "@coinsWalletEarnDescription": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "coinsWalletBalanceLabel": "CURRENT BALANCE",
   "coinsWalletBalance": "{count} Coins",
-  "@coinsWalletBalance": { "placeholders": { "count": { "type": "int" } } },
+  "@coinsWalletBalance": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "coinsWalletRewardRate": "+{count} / bill",
-  "@coinsWalletRewardRate": { "placeholders": { "count": { "type": "int" } } },
+  "@coinsWalletRewardRate": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "coinsWalletFutureRewardsNotice": "Rewards & redemptions are coming in future updates — keep scanning bills and collecting coins!",
   "coinsWalletHistoryTitle": "COIN HISTORY",
   "coinsWalletNoCoinsYet": "No coins yet. Scan a bill to earn your first +{count} Coins!",
-  "@coinsWalletNoCoinsYet": { "placeholders": { "count": { "type": "int" } } },
+  "@coinsWalletNoCoinsYet": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "assistantClearChat": "Clear chat",
   "assistantInformationalNotice": "Informational only—double-check your records. A compact finance summary and your question are sent only to the server-side assistant when configured; otherwise answers use the local analyzer.",
   "assistantInputHint": "Ask about your saved finances…",
@@ -2723,7 +5167,13 @@
   "assistantLocalStatus": "Local Analyzer",
   "assistantLiveConnected": "Connected to Live AI",
   "assistantLiveConnectedModel": "Connected to Live AI ({model})",
-  "@assistantLiveConnectedModel": { "placeholders": { "model": { "type": "String" } } },
+  "@assistantLiveConnectedModel": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
   "assistantLocalAnalyzerTooltip": "Using the on-device Local Analyzer",
   "assistantCopyReply": "Copy reply",
   "assistantReplyCopied": "Reply copied",
@@ -2738,7 +5188,6 @@
   "assistantPromptSaveMore": "How can I save more?",
   "assistantPromptPlanAmount": "Plan my ₹10L",
   "assistantThinking": "Thinking",
-  "cardOffersTitle": "Card Offers & Points",
   "cardOffersHeading": "Card Offers & Points Optimizer",
   "cardOffersDescription": "Check discounts, lounge access rules, fee waivers, and the best redemption paths for your reward points.",
   "cardOffersCardLabel": "Which card do you have?",
@@ -2755,17 +5204,37 @@
   "cardOffersHowToAvail": "How to Avail",
   "cardOffersSources": "Sources",
   "cardOffersInvalidCard": "Enter a valid card name.",
-  "studentOffersTitle": "Student Offers",
   "studentOffersOpenSource": "Open studentoffers.co",
   "studentOffersHeading": "Curated Student Discounts",
   "studentOffersResultCount": "{shown} of {total}",
-  "@studentOffersResultCount": { "placeholders": { "shown": { "type": "int" }, "total": { "type": "int" } } },
+  "@studentOffersResultCount": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "studentOffersSnapshotNotice": "Offline snapshot from studentoffers.co ({date}). Verify eligibility with your .edu / college email.",
-  "@studentOffersSnapshotNotice": { "placeholders": { "date": { "type": "String" } } },
+  "@studentOffersSnapshotNotice": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "studentOffersSearchHint": "Search GitHub, Notion, AI tools, cloud…",
   "studentOffersClearSearch": "Clear search",
   "studentOffersNoMatches": "No offers match “{query}”.",
-  "@studentOffersNoMatches": { "placeholders": { "query": { "type": "String" } } },
+  "@studentOffersNoMatches": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "studentOffersAllCategory": "All",
   "studentOffersCategoryAi": "AI & Machine Learning",
   "studentOffersCategoryDeveloperTools": "Developer Tools",
@@ -2793,29 +5262,77 @@
   "studentOffersEligibilityIndia": "Indian resident or student at an accredited Indian university/college. Keep your college ID or .edu/.ac.in email ready.",
   "studentOffersEligibilitySheerId": "Enrolled student verified via SheerID using your college name, email, or enrollment proof.",
   "studentOffersEligibilityLocation": "Eligible students located in {location} with a valid school/university email or student ID card.",
-  "@studentOffersEligibilityLocation": { "placeholders": { "location": { "type": "String" } } },
+  "@studentOffersEligibilityLocation": {
+    "placeholders": {
+      "location": {
+        "type": "String"
+      }
+    }
+  },
   "studentOffersEligibilityGeneral": "Enrolled student with a valid .edu / institutional email address or accepted student verification (college ID / enrollment letter).",
   "studentOffersGithubStep": "Sign in to GitHub Education and confirm your GitHub Student Developer Pack is active.",
   "studentOffersOpenLinkStep": "Tap “Open Official Offer Link” below to visit {name}'s student offer page.",
-  "@studentOffersOpenLinkStep": { "placeholders": { "name": { "type": "String" } } },
+  "@studentOffersOpenLinkStep": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "studentOffersJioStep": "Log in with your Jio number in the MyJio app and locate the {name} benefit banner.",
-  "@studentOffersJioStep": { "placeholders": { "name": { "type": "String" } } },
+  "@studentOffersJioStep": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "studentOffersCreateAccountStep": "Create an account or sign in using your institutional (.edu / college) email address.",
   "studentOffersGithubUnlockStep": "Authorize your GitHub account on {name} to automatically unlock: {benefit}.",
-  "@studentOffersGithubUnlockStep": { "placeholders": { "name": { "type": "String" }, "benefit": { "type": "String" } } },
+  "@studentOffersGithubUnlockStep": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "benefit": {
+        "type": "String"
+      }
+    }
+  },
   "studentOffersVerifyStep": "Complete student verification (email OTP, SheerID, or student ID upload) if prompted.",
   "studentOffersConfirmBenefitStep": "Confirm the discount or credits appear in your billing/account page before adding any payment method.",
   "studentOffersRenewalTip": "Check renewal and auto-pay rules: set a calendar reminder before the promotional period ends to avoid being charged the full price automatically.",
   "studentOffersRegionTip": "This perk is region-restricted ({location}). Availability and pricing can vary if accessed from another country or via VPN.",
-  "@studentOffersRegionTip": { "placeholders": { "location": { "type": "String" } } },
+  "@studentOffersRegionTip": {
+    "placeholders": {
+      "location": {
+        "type": "String"
+      }
+    }
+  },
   "studentOffersGeneralTip": "Keep a PDF/photo of your student ID handy in case your college domain is not auto-recognized. Offers may change without notice.",
   "cardOffersSavedCardPoints": "{name} • {points} pts",
-  "@cardOffersSavedCardPoints": { "placeholders": { "name": { "type": "String" }, "points": { "type": "int" } } },
+  "@cardOffersSavedCardPoints": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "points": {
+        "type": "int"
+      }
+    }
+  },
   "cardOffersEligibilityTitle": "1. Eligibility & Thresholds",
   "cardOffersRedemptionSteps": "2. Step-by-Step Redemption",
   "cardOffersSearchOfficialBankPage": "Search Official Bank Offer Page",
   "cardOffersOpenOfficialSource": "Open Official Link ({title})",
-  "@cardOffersOpenOfficialSource": { "placeholders": { "title": { "type": "String" } } },
+  "@cardOffersOpenOfficialSource": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "importBankStatementTitle": "Import Bank Statement",
   "importBankStatementDescription": "Select a .pdf, .xlsx, or .csv bank / UPI statement.",
   "importUploaded": "Uploaded",
@@ -2861,7 +5378,16 @@
   "gstinIssueCheckDigit": "The GSTIN check digit does not match.",
   "gstinFormatValid": "Format and check digit are valid",
   "gstinStateCodeDetails": "State code {code}: {state}. Format only—this does not confirm registration status.",
-  "@gstinStateCodeDetails": { "placeholders": { "code": { "type": "String" }, "state": { "type": "String" } } },
+  "@gstinStateCodeDetails": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
   "gstinNoRegistrationLookup": "A valid format cannot confirm that a GST registration is active.",
   "gstTaxpayerTypeLabel": "Taxpayer type (confirm from GST certificate)",
   "gstTypeUnknown": "Select from certificate",
@@ -3110,5 +5636,61 @@
         "type": "String"
       }
     }
-  }
+  },
+  "overviewLoadError": "Could not load your financial data.",
+  "lendingLogRepaymentTitle": "Log Repayment • {name}",
+  "@lendingLogRepaymentTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lendingRemainingBalanceLabel": "Remaining balance: {amount}",
+  "@lendingRemainingBalanceLabel": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "billAttachedTitle": "Attached Bill",
+  "billClosePreviewTooltip": "Close preview",
+  "billPdfSavedSize": "PDF bill saved safely ({size} KB).",
+  "@billPdfSavedSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "billPdfAttached": "PDF bill attached to this transaction.",
+  "billImageUnavailable": "Bill image preview unavailable.",
+  "billEnterMerchantOrTitle": "Please enter a merchant or title.",
+  "billEnterValidTotal": "Enter a valid total amount (₹).",
+  "billSaveFailed": "Could not save bill: {error}",
+  "@billSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "exportAnalysisReport": "Analysis Report",
+  "exportCompleteExport": "Complete Export",
+  "exportDateRange": "Date Range",
+  "exportChangeLabel": "Change",
+  "exportFailedError": "Export failed: {error}",
+  "@exportFailedError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "splitAddLine": "Add Line",
+  "splitSaveSplits": "Save Splits",
+  "casPasswordTitle": "CAS PDF Password (Optional)",
+  "casPasswordLabel": "Enter PDF password if encrypted",
+  "casSkipLabel": "Skip"
 }

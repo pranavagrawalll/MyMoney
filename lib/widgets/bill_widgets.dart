@@ -34,6 +34,7 @@ Future<void> showBillAttachmentPreview({
 }) {
   final isPdf = isBillPdfPath(path, fileName);
   final bytes = decodeBillDataUri(path);
+  final l10n = AppLocalizations.of(context);
   return showDialog<void>(
     context: context,
     builder: (dialogContext) => Dialog(
@@ -59,7 +60,7 @@ Future<void> showBillAttachmentPreview({
                     child: Text(
                       fileName?.isNotEmpty == true
                           ? fileName!
-                          : 'Attached Bill',
+                          : l10n.billAttachedTitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -69,7 +70,7 @@ Future<void> showBillAttachmentPreview({
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Close preview',
+                    tooltip: l10n.billClosePreviewTooltip,
                     onPressed: () => Navigator.of(dialogContext).pop(),
                     icon: const Icon(Icons.close_rounded),
                   ),
@@ -101,8 +102,10 @@ Future<void> showBillAttachmentPreview({
                           const SizedBox(height: 8),
                           Text(
                             bytes != null
-                                ? 'PDF bill saved safely (${(bytes.length / 1024).toStringAsFixed(1)} KB).'
-                                : 'PDF bill attached to this transaction.',
+                                ? l10n.billPdfSavedSize(
+                                    (bytes.length / 1024).toStringAsFixed(1),
+                                  )
+                                : l10n.billPdfAttached,
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: Theme.of(dialogContext)
@@ -122,9 +125,9 @@ Future<void> showBillAttachmentPreview({
                         child: Image.memory(bytes, fit: BoxFit.contain),
                       ),
                     )
-                  : const Padding(
-                      padding: EdgeInsets.all(32),
-                      child: Text('Bill image preview unavailable.'),
+                  : Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Text(l10n.billImageUnavailable),
                     ),
             ),
           ],
@@ -680,17 +683,18 @@ class _DetectedBillDialogState extends State<_DetectedBillDialog> {
   }
 
   Future<void> _save() async {
+    final l10n = AppLocalizations.of(context);
     final merchant = _merchantController.text.trim();
     final amount = double.tryParse(_amountController.text.trim());
     if (merchant.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a merchant or title.')),
+        SnackBar(content: Text(l10n.billEnterMerchantOrTitle)),
       );
       return;
     }
     if (amount == null || !amount.isFinite || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a valid total amount (₹).')),
+        SnackBar(content: Text(l10n.billEnterValidTotal)),
       );
       return;
     }
@@ -769,8 +773,9 @@ class _DetectedBillDialogState extends State<_DetectedBillDialog> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Could not save bill: $error')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.billSaveFailed(error.toString()))),
+      );
     }
   }
 
@@ -980,7 +985,7 @@ class _DetectedBillDialogState extends State<_DetectedBillDialog> {
       actions: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(AppLocalizations.of(context).cancel),
         ),
         FilledButton.icon(
           onPressed: _saving ? null : _save,
