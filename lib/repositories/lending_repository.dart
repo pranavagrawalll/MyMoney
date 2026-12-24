@@ -41,7 +41,20 @@ class LendingRepository {
         .toList();
   }
 
+  void _validateEntry(LendingEntry entry) {
+    if (entry.counterparty.trim().isEmpty) {
+      throw ArgumentError("Enter the person's name.");
+    }
+    if (!entry.principalAmount.isFinite || entry.principalAmount <= 0) {
+      throw ArgumentError('Principal amount must be greater than zero.');
+    }
+    if (!entry.interestRate.isFinite || entry.interestRate < 0) {
+      throw ArgumentError('Interest rate cannot be negative.');
+    }
+  }
+
   Future<void> addEntry(LendingEntry entry) async {
+    _validateEntry(entry);
     final db = await _appDatabase.database;
     await db.insert(
       'lending_entries',
@@ -51,6 +64,7 @@ class LendingRepository {
   }
 
   Future<void> updateEntry(LendingEntry entry) async {
+    _validateEntry(entry);
     final db = await _appDatabase.database;
     final map = entry.toMap()..remove('created_at');
     await db.update(
@@ -62,6 +76,9 @@ class LendingRepository {
   }
 
   Future<void> addRepayment(LendingRepayment repayment) async {
+    if (!repayment.amount.isFinite || repayment.amount <= 0) {
+      throw ArgumentError('Repayment amount must be greater than zero.');
+    }
     final db = await _appDatabase.database;
     await db.transaction((txn) async {
       await txn.insert('lending_repayments', repayment.toMap());

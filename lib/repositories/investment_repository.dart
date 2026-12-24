@@ -107,7 +107,10 @@ class InvestmentRepository {
     if (cleanType.isEmpty || cleanName.isEmpty || cleanUnit.isEmpty) {
       throw ArgumentError('Asset type, name and quantity unit are required.');
     }
-    if (quantity <= 0 || unitPrice < 0) {
+    if (!quantity.isFinite ||
+        quantity <= 0 ||
+        !unitPrice.isFinite ||
+        unitPrice < 0) {
       throw ArgumentError(
         'Quantity must be positive and price cannot be negative.',
       );

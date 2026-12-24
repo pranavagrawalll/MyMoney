@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
 
 class AddGrowwInstrumentDialog extends StatefulWidget {
@@ -136,7 +137,7 @@ class _AddGrowwInstrumentDialogState extends State<AddGrowwInstrumentDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(AppLocalizations.of(context).cancel),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(_controller.text),

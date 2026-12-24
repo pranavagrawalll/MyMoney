@@ -8,7 +8,17 @@ class AutopayRepository {
   AutopayRepository({AppDatabase? appDatabase})
     : _appDatabase = appDatabase ?? AppDatabase.instance;
 
+  void _validate(AutopayMandate mandate) {
+    if (mandate.name.trim().isEmpty) {
+      throw ArgumentError('Mandate name cannot be empty.');
+    }
+    if (!mandate.amount.isFinite || mandate.amount <= 0) {
+      throw ArgumentError('Mandate amount must be greater than zero.');
+    }
+  }
+
   Future<void> addMandate(AutopayMandate mandate) async {
+    _validate(mandate);
     final db = await _appDatabase.database;
     await db.insert('autopay_mandates', mandate.toMap());
     CloudSyncService.instance.notifyLocalChange();
@@ -25,6 +35,7 @@ class AutopayRepository {
   }
 
   Future<void> updateMandate(AutopayMandate mandate) async {
+    _validate(mandate);
     final db = await _appDatabase.database;
     final map = mandate.toMap()..remove('created_at');
     await db.update(

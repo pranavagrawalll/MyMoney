@@ -8561,4 +8561,77 @@ class AppLocalizationsEn extends AppLocalizations {
   String gstUserEnteredTag(String value) {
     return '$value (entered by you)';
   }
+
+  @override
+  String get overviewLoadError => 'Could not load your financial data.';
+
+  @override
+  String lendingLogRepaymentTitle(String name) {
+    return 'Log Repayment • $name';
+  }
+
+  @override
+  String lendingRemainingBalanceLabel(String amount) {
+    return 'Remaining balance: $amount';
+  }
+
+  @override
+  String get billAttachedTitle => 'Attached Bill';
+
+  @override
+  String get billClosePreviewTooltip => 'Close preview';
+
+  @override
+  String billPdfSavedSize(String size) {
+    return 'PDF bill saved safely ($size KB).';
+  }
+
+  @override
+  String get billPdfAttached => 'PDF bill attached to this transaction.';
+
+  @override
+  String get billImageUnavailable => 'Bill image preview unavailable.';
+
+  @override
+  String get billEnterMerchantOrTitle => 'Please enter a merchant or title.';
+
+  @override
+  String get billEnterValidTotal => 'Enter a valid total amount (₹).';
+
+  @override
+  String billSaveFailed(String error) {
+    return 'Could not save bill: $error';
+  }
+
+  @override
+  String get exportAnalysisReport => 'Analysis Report';
+
+  @override
+  String get exportCompleteExport => 'Complete Export';
+
+  @override
+  String get exportDateRange => 'Date Range';
+
+  @override
+  String get exportChangeLabel => 'Change';
+
+  @override
+  String exportFailedError(String error) {
+    return 'Export failed: $error';
+  }
+
+  @override
+  String get splitAddLine => 'Add Line';
+
+  @override
+  String get splitSaveSplits => 'Save Splits';
+
+  @override
+  String get casPasswordTitle => 'CAS PDF Password (Optional)';
+
+  @override
+  String get casPasswordLabel => 'Enter PDF password if encrypted';
+
+  @override
+  String get casSkipLabel => 'Skip';
 }

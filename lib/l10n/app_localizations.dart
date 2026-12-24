@@ -14491,6 +14491,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{value} (entered by you)'**
   String gstUserEnteredTag(String value);
+
+  /// No description provided for @overviewLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load your financial data.'**
+  String get overviewLoadError;
+
+  /// No description provided for @lendingLogRepaymentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Log Repayment • {name}'**
+  String lendingLogRepaymentTitle(String name);
+
+  /// No description provided for @lendingRemainingBalanceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining balance: {amount}'**
+  String lendingRemainingBalanceLabel(String amount);
+
+  /// No description provided for @billAttachedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Attached Bill'**
+  String get billAttachedTitle;
+
+  /// No description provided for @billClosePreviewTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Close preview'**
+  String get billClosePreviewTooltip;
+
+  /// No description provided for @billPdfSavedSize.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF bill saved safely ({size} KB).'**
+  String billPdfSavedSize(String size);
+
+  /// No description provided for @billPdfAttached.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF bill attached to this transaction.'**
+  String get billPdfAttached;
+
+  /// No description provided for @billImageUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill image preview unavailable.'**
+  String get billImageUnavailable;
+
+  /// No description provided for @billEnterMerchantOrTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a merchant or title.'**
+  String get billEnterMerchantOrTitle;
+
+  /// No description provided for @billEnterValidTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid total amount (₹).'**
+  String get billEnterValidTotal;
+
+  /// No description provided for @billSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save bill: {error}'**
+  String billSaveFailed(String error);
+
+  /// No description provided for @exportAnalysisReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Analysis Report'**
+  String get exportAnalysisReport;
+
+  /// No description provided for @exportCompleteExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete Export'**
+  String get exportCompleteExport;
+
+  /// No description provided for @exportDateRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Date Range'**
+  String get exportDateRange;
+
+  /// No description provided for @exportChangeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get exportChangeLabel;
+
+  /// No description provided for @exportFailedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Export failed: {error}'**
+  String exportFailedError(String error);
+
+  /// No description provided for @splitAddLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Line'**
+  String get splitAddLine;
+
+  /// No description provided for @splitSaveSplits.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Splits'**
+  String get splitSaveSplits;
+
+  /// No description provided for @casPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'CAS PDF Password (Optional)'**
+  String get casPasswordTitle;
+
+  /// No description provided for @casPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter PDF password if encrypted'**
+  String get casPasswordLabel;
+
+  /// No description provided for @casSkipLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get casSkipLabel;
 }
 
 class _AppLocalizationsDelegate

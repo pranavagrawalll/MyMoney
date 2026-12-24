@@ -58,26 +58,27 @@ class _CasPortfolioSectionState extends State<CasPortfolioSection> {
       );
       if (result.holdings.isEmpty && mounted) {
         final pwCtrl = TextEditingController();
+        final l10n = AppLocalizations.of(context);
         final password = await showDialog<String>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('CAS PDF Password (Optional)'),
+            title: Text(l10n.casPasswordTitle),
             content: TextField(
               controller: pwCtrl,
               obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Enter PDF password if encrypted',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: l10n.casPasswordLabel,
+                border: const OutlineInputBorder(),
               ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(null),
-                child: const Text('Skip'),
+                child: Text(l10n.casSkipLabel),
               ),
               FilledButton(
                 onPressed: () => Navigator.of(ctx).pop(pwCtrl.text.trim()),
-                child: const Text('Retry'),
+                child: Text(l10n.autopayRetry),
               ),
             ],
           ),
