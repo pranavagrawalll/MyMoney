@@ -4,6 +4,7 @@ import 'package:mymoney/features/auth/services/auth_service.dart';
 import 'package:mymoney/features/auth/widgets/auth_motion_header.dart';
 import 'package:mymoney/features/auth/widgets/welcome_auth_screen.dart';
 import 'package:mymoney/features/auth/widgets/welcome_splash_screen.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 
 void main() {
@@ -119,6 +120,8 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: WelcomeSplashScreen(authService: AuthService(), isReady: false),
       ),
     );

@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:excel/excel.dart';
+import 'package:flutter/foundation.dart';
 import 'package:mymoney/models/finance_transaction.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 
@@ -126,13 +126,13 @@ class BankStatementParserService {
     switch (ext) {
       case 'csv':
       case 'txt':
-        return parseCsvString(
-          utf8.decode(bytes, allowMalformed: true),
-          fileName: fileName,
-        );
       case 'xlsx':
       case 'xls':
-        return parseExcelBytes(bytes, fileName: fileName);
+        return compute(_parseTabularStatementInBackground, {
+          'bytes': bytes,
+          'fileName': fileName,
+          'extension': ext,
+        });
       case 'pdf':
         return parsePdfBytes(bytes, fileName: fileName);
       default:
@@ -1252,4 +1252,19 @@ class BankStatementParserService {
     }
     return null;
   }
+}
+
+ParsedStatementResult _parseTabularStatementInBackground(
+  Map<String, Object?> message,
+) {
+  final bytes = message['bytes']! as Uint8List;
+  final fileName = message['fileName']! as String;
+  final extension = message['extension']! as String;
+  if (extension == 'csv' || extension == 'txt') {
+    return BankStatementParserService.parseCsvString(
+      utf8.decode(bytes, allowMalformed: true),
+      fileName: fileName,
+    );
+  }
+  return BankStatementParserService.parseExcelBytes(bytes, fileName: fileName);
 }
