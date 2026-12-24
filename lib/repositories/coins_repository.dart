@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/features/gst/gstin_validator.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class CoinLedgerEntry {
@@ -38,6 +39,7 @@ class CoinLedgerEntry {
 class CoinsRepository {
   static const int billScanRewardCoins = 10;
   static const String reasonBillScan = 'bill_scan';
+  static const String reasonBillDuplicate = 'duplicate_bill';
   static const String reasonBillDeleted = 'bill_deleted';
   static const String reasonBillRestored = 'bill_restored';
 
@@ -53,11 +55,30 @@ class CoinsRepository {
     required String merchant,
     required double amount,
     required DateTime date,
+    String? gstin,
+    String? invoiceNumber,
   }) {
-    final normalizedMerchant = merchant
-        .trim()
-        .toLowerCase()
-        .replaceAll(RegExp(r'\s+'), ' ');
+    final normalizedGstin = gstin?.trim().toUpperCase().replaceAll(
+      RegExp(r'\s+'),
+      '',
+    );
+    final normalizedInvoice = invoiceNumber?.trim().toUpperCase().replaceAll(
+      RegExp(r'[^A-Z0-9]'),
+      '',
+    );
+    if (normalizedGstin != null &&
+        normalizedInvoice != null &&
+        normalizedInvoice.isNotEmpty &&
+        GstinValidator.validate(normalizedGstin).isValid) {
+      return sha256
+          .convert(utf8.encode('GST:$normalizedGstin|INV:$normalizedInvoice'))
+          .toString();
+    }
+
+    final normalizedMerchant = merchant.trim().toLowerCase().replaceAll(
+      RegExp(r'\s+'),
+      ' ',
+    );
     final normalizedAmount = amount.toStringAsFixed(2);
     final normalizedDate =
         '${date.year.toString().padLeft(4, '0')}-'
@@ -71,6 +92,9 @@ class CoinsRepository {
       ..add(metaBytes);
     return sha256.convert(combined.takeBytes()).toString();
   }
+
+  static String computeBillContentHash(Uint8List bytes) =>
+      sha256.convert(bytes).toString();
 
   Future<int> getBalance() async {
     final db = await _appDatabase.database;
@@ -91,20 +115,28 @@ class CoinsRepository {
     return rows.map(CoinLedgerEntry.fromMap).toList();
   }
 
-  Future<bool> isFingerprintUsed(String fingerprint) async {
+  Future<bool> isFingerprintUsed(
+    String fingerprint, {
+    String? contentHash,
+  }) async {
     final db = await _appDatabase.database;
-    return isFingerprintUsedInTxn(db, fingerprint);
+    return isFingerprintUsedInTxn(db, fingerprint, contentHash: contentHash);
   }
 
   static Future<bool> isFingerprintUsedInTxn(
     DatabaseExecutor txn,
-    String fingerprint,
-  ) async {
+    String fingerprint, {
+    String? contentHash,
+  }) async {
     final rows = await txn.query(
       'coins_ledger',
       columns: ['id'],
-      where: 'bill_fingerprint = ? AND reason = ?',
-      whereArgs: [fingerprint, reasonBillScan],
+      where: contentHash == null
+          ? 'bill_fingerprint = ? AND reason = ?'
+          : 'reason = ? AND (bill_fingerprint = ? OR bill_content_hash = ?)',
+      whereArgs: contentHash == null
+          ? [fingerprint, reasonBillScan]
+          : [reasonBillScan, fingerprint, contentHash],
       limit: 1,
     );
     return rows.isNotEmpty;
@@ -117,16 +149,37 @@ class CoinsRepository {
     required String transactionId,
     required String fingerprint,
     required String merchant,
+    String? contentHash,
     int amount = billScanRewardCoins,
   }) async {
-    final alreadyUsed = await isFingerprintUsedInTxn(txn, fingerprint);
-    if (alreadyUsed) return false;
-
+    final alreadyUsed = await isFingerprintUsedInTxn(
+      txn,
+      fingerprint,
+      contentHash: contentHash,
+    );
     final now = DateTime.now().toUtc().toIso8601String();
+    if (alreadyUsed) {
+      await txn.insert('coins_ledger', {
+        'id':
+            'coin_dup_${transactionId}_${DateTime.now().microsecondsSinceEpoch}',
+        'transaction_id': transactionId,
+        'bill_fingerprint': fingerprint,
+        'bill_content_hash': contentHash,
+        'delta': 0,
+        'reason': reasonBillDuplicate,
+        'description': merchant,
+        'created_at': now,
+        'updated_at': now,
+      });
+      return false;
+    }
+
     await txn.insert('coins_ledger', {
-      'id': 'coin_scan_${transactionId}_${DateTime.now().microsecondsSinceEpoch}',
+      'id':
+          'coin_scan_${transactionId}_${DateTime.now().microsecondsSinceEpoch}',
       'transaction_id': transactionId,
       'bill_fingerprint': fingerprint,
+      'bill_content_hash': contentHash,
       'delta': amount,
       'reason': reasonBillScan,
       'description': 'Scanned bill: $merchant',
@@ -143,7 +196,7 @@ class CoinsRepository {
     String transactionId,
   ) async {
     final rows = await txn.rawQuery(
-      'SELECT COALESCE(SUM(delta), 0) AS net, MAX(bill_fingerprint) AS fp, MAX(description) AS desc_text '
+      'SELECT COALESCE(SUM(delta), 0) AS net, MAX(bill_fingerprint) AS fp, MAX(bill_content_hash) AS content_hash '
       'FROM coins_ledger WHERE transaction_id = ?',
       [transactionId],
     );
@@ -151,11 +204,14 @@ class CoinsRepository {
     if (net <= 0) return 0;
 
     final fp = rows.first['fp'] as String?;
+    final contentHash = rows.first['content_hash'] as String?;
     final now = DateTime.now().toUtc().toIso8601String();
     await txn.insert('coins_ledger', {
-      'id': 'coin_del_${transactionId}_${DateTime.now().microsecondsSinceEpoch}',
+      'id':
+          'coin_del_${transactionId}_${DateTime.now().microsecondsSinceEpoch}',
       'transaction_id': transactionId,
       'bill_fingerprint': fp,
+      'bill_content_hash': contentHash,
       'delta': -net,
       'reason': reasonBillDeleted,
       'description': 'Transaction moved to Trash',
@@ -173,7 +229,7 @@ class CoinsRepository {
   ) async {
     final scanRows = await txn.query(
       'coins_ledger',
-      columns: ['delta', 'bill_fingerprint'],
+      columns: ['delta', 'bill_fingerprint', 'bill_content_hash'],
       where: 'transaction_id = ? AND reason = ?',
       whereArgs: [transactionId, reasonBillScan],
       limit: 1,
@@ -189,11 +245,14 @@ class CoinsRepository {
 
     final originalAward = (scanRows.first['delta'] as num).toInt();
     final fp = scanRows.first['bill_fingerprint'] as String?;
+    final contentHash = scanRows.first['bill_content_hash'] as String?;
     final now = DateTime.now().toUtc().toIso8601String();
     await txn.insert('coins_ledger', {
-      'id': 'coin_res_${transactionId}_${DateTime.now().microsecondsSinceEpoch}',
+      'id':
+          'coin_res_${transactionId}_${DateTime.now().microsecondsSinceEpoch}',
       'transaction_id': transactionId,
       'bill_fingerprint': fp,
+      'bill_content_hash': contentHash,
       'delta': originalAward,
       'reason': reasonBillRestored,
       'description': 'Restored bill-scanned transaction',

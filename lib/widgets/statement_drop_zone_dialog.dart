@@ -4,8 +4,10 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/core/motion/motion_graphics.dart';
 import 'package:mymoney/core/motion/motion_tokens.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 
-typedef StatementFilePickerFn = Future<({String name, Uint8List bytes})?> Function();
+typedef StatementFilePickerFn =
+    Future<({String name, Uint8List bytes})?> Function();
 
 enum _UploadStage { idle, hoverDrop, uploading, done }
 
@@ -90,19 +92,20 @@ class _AnimatedDropZoneDialogState extends State<_AnimatedDropZoneDialog>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context);
     final isDone = _stage == _UploadStage.done;
     final isUploading = _stage == _UploadStage.uploading;
     final isHover = _stage == _UploadStage.hoverDrop;
 
     return AlertDialog(
-      title: const Text('Import Bank Statement'),
+      title: Text(localizations.importBankStatementTitle),
       content: SizedBox(
         width: 400,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Select a .pdf, .xlsx, or .csv bank / UPI statement.',
+              localizations.importBankStatementDescription,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -137,9 +140,8 @@ class _AnimatedDropZoneDialogState extends State<_AnimatedDropZoneDialog>
                           ? const Color(0xFF159B70)
                           : isHover
                           ? widget.accentColor.withValues(alpha: 0.12)
-                          : theme.colorScheme.surfaceContainerHighest.withValues(
-                              alpha: 0.35,
-                            ),
+                          : theme.colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.35),
                       borderRadius: BorderRadius.circular(isDone ? 999 : 22),
                     ),
                     child: CustomPaint(
@@ -154,133 +156,145 @@ class _AnimatedDropZoneDialogState extends State<_AnimatedDropZoneDialog>
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 18),
                         child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 240),
-                      switchInCurve: Curves.easeOutBack,
-                      child: isDone
-                          ? TweenAnimationBuilder<double>(
-                              key: const ValueKey('upload_done'),
-                              tween: Tween<double>(begin: 0.72, end: 1.0),
-                              duration: const Duration(milliseconds: 300),
-                              curve: Curves.elasticOut,
-                              builder: (context, scale, child) =>
-                                  Transform.scale(scale: scale, child: child),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  AnimatedCheckmarkGraphic(
-                                    color: Colors.white,
-                                    size: 22,
-                                    strokeWidth: 2.3,
+                          duration: const Duration(milliseconds: 240),
+                          switchInCurve: Curves.easeOutBack,
+                          child: isDone
+                              ? TweenAnimationBuilder<double>(
+                                  key: const ValueKey('upload_done'),
+                                  tween: Tween<double>(begin: 0.72, end: 1.0),
+                                  duration: const Duration(milliseconds: 300),
+                                  curve: Curves.elasticOut,
+                                  builder: (context, scale, child) =>
+                                      Transform.scale(
+                                        scale: scale,
+                                        child: child,
+                                      ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const AnimatedCheckmarkGraphic(
+                                        color: Colors.white,
+                                        size: 22,
+                                        strokeWidth: 2.3,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        localizations.importUploaded,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    'Uploaded',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )
-                          : isUploading
-                          ? AnimatedBuilder(
-                              key: const ValueKey('uploading'),
-                              animation: _progressController,
-                              builder: (_, _) {
-                                final pct =
-                                    (_progressController.value * 100).round();
-                                return Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Row(
+                                )
+                              : isUploading
+                              ? AnimatedBuilder(
+                                  key: const ValueKey('uploading'),
+                                  animation: _progressController,
+                                  builder: (_, _) {
+                                    final pct =
+                                        (_progressController.value * 100)
+                                            .round();
+                                    return Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       children: [
-                                        Transform.translate(
-                                          offset: Offset(
-                                            0,
-                                            -2.5 *
-                                                (1.0 -
-                                                    ((_progressController.value *
-                                                                2) -
-                                                            1.0)
-                                                        .abs()),
-                                          ),
-                                          child: Icon(
-                                            Icons.cloud_upload_outlined,
-                                            size: 18,
-                                            color: widget.accentColor,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            _fileName ?? 'statement',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 13,
+                                        Row(
+                                          children: [
+                                            Transform.translate(
+                                              offset: Offset(
+                                                0,
+                                                -2.5 *
+                                                    (1.0 -
+                                                        ((_progressController
+                                                                        .value *
+                                                                    2) -
+                                                                1.0)
+                                                            .abs()),
+                                              ),
+                                              child: Icon(
+                                                Icons.cloud_upload_outlined,
+                                                size: 18,
+                                                color: widget.accentColor,
+                                              ),
                                             ),
-                                          ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                _fileName ??
+                                                    localizations
+                                                        .importDefaultStatementFilename,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 13,
+                                                ),
+                                              ),
+                                            ),
+                                            Text(
+                                              '$pct%',
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                color: widget.accentColor,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                        Text(
-                                          '$pct%',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.bold,
+                                        const SizedBox(height: 8),
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                          child: LinearProgressIndicator(
+                                            value: _progressController.value,
+                                            minHeight: 6,
                                             color: widget.accentColor,
                                           ),
                                         ),
                                       ],
-                                    ),
-                                    const SizedBox(height: 8),
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(999),
-                                      child: LinearProgressIndicator(
-                                        value: _progressController.value,
-                                        minHeight: 6,
+                                    );
+                                  },
+                                )
+                              : Row(
+                                  key: const ValueKey('upload_idle'),
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    AnimatedScale(
+                                      scale: isHover ? 1.14 : 1.0,
+                                      duration: const Duration(
+                                        milliseconds: 180,
+                                      ),
+                                      child: Icon(
+                                        Icons.upload_file_rounded,
                                         color: widget.accentColor,
+                                        size: 22,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Flexible(
+                                      child: Text(
+                                        isHover
+                                            ? localizations.importReleaseOrTap
+                                            : localizations.importDropOrBrowse,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          color: isHover
+                                              ? widget.accentColor
+                                              : theme.colorScheme.onSurface,
+                                        ),
                                       ),
                                     ),
                                   ],
-                                );
-                              },
-                            )
-                          : Row(
-                              key: const ValueKey('upload_idle'),
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                AnimatedScale(
-                                  scale: isHover ? 1.14 : 1.0,
-                                  duration: const Duration(milliseconds: 180),
-                                  child: Icon(
-                                    Icons.upload_file_rounded,
-                                    color: widget.accentColor,
-                                    size: 22,
-                                  ),
                                 ),
-                                const SizedBox(width: 10),
-                                Flexible(
-                                  child: Text(
-                                    isHover
-                                        ? 'Release or tap to upload'
-                                        : 'Drop file or tap to browse (.pdf, .xlsx, .csv)',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      color: isHover
-                                          ? widget.accentColor
-                                          : theme.colorScheme.onSurface,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                        ),
                       ),
                     ),
                   ),
-                ),
                 ),
               ),
             ),
@@ -290,7 +304,7 @@ class _AnimatedDropZoneDialogState extends State<_AnimatedDropZoneDialog>
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(localizations.importCancel),
         ),
       ],
     );

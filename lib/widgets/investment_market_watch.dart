@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/investment_market_price.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
 import 'package:mymoney/services/market_graph_preferences.dart';
@@ -14,6 +15,7 @@ import 'package:mymoney/widgets/physical_copper_benchmark_section.dart';
 
 class InvestmentMarketWatch extends StatefulWidget {
   final String? initialSearchQuery;
+
   /// `'all'` (default), `'prices_only'` (minimalist quotes & deltas),
   /// or `'charts_only'` (all historical graphs & comparative visuals).
   final String viewMode;
@@ -200,12 +202,42 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
     return null;
   }
 
-  String _statusLabel(String? status) => switch (status) {
-    'fresh' => 'Fresh quote',
-    'delayed' => 'Delayed quote',
-    'stale' => 'Stale quote',
-    _ => 'No saved quote yet',
-  };
+  String _statusLabel(BuildContext context, String? status) {
+    final l10n = AppLocalizations.of(context);
+    return switch (status) {
+      'fresh' => l10n.investmentFreshQuote,
+      'delayed' => l10n.investmentDelayedQuote,
+      'stale' => l10n.marketStaleQuote,
+      _ => l10n.marketNoSavedQuoteYet,
+    };
+  }
+
+  String _refreshIntervalLabel(
+    BuildContext context,
+    MarketRefreshInterval interval,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    return switch (interval) {
+      MarketRefreshInterval.automatic => l10n.marketRefreshAutomatic,
+      MarketRefreshInterval.threeHours => l10n.marketRefreshEveryHours(3),
+      MarketRefreshInterval.sixHours => l10n.marketRefreshEveryHours(6),
+      MarketRefreshInterval.twelveHours => l10n.marketRefreshEveryHours(12),
+      MarketRefreshInterval.twentyFourHours => l10n.marketRefreshEveryHours(24),
+    };
+  }
+
+  String _refreshAvailabilityLabel(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final cooldownUntil = _manager.cooldownUntil;
+    if (cooldownUntil != null && cooldownUntil.isAfter(DateTime.now())) {
+      return l10n.marketNextManualRefresh(
+        cooldownUntil.difference(DateTime.now()).inSeconds,
+      );
+    }
+    return _manager.isRefreshing
+        ? l10n.marketCheckingLatestPrices
+        : l10n.marketManualRefreshAvailable;
+  }
 
   Color _statusColor(BuildContext context, String? status) {
     final scheme = Theme.of(context).colorScheme;
@@ -241,6 +273,7 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
     final goldBuy = _find('Gold', 'BUY');
     final goldSell = _find('Gold', 'SELL');
     final silverBuy = _find('Silver', 'BUY');
@@ -252,29 +285,29 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
         <({String label, String sub, String asset, String? symbol})>[
           if (q.isEmpty || 'gold 24k 22k bullion'.contains(q))
             (
-              label: 'Gold (24K / 22K)',
-              sub: 'Live Indian bullion rate & chart',
+              label: '${l10n.investmentGoldAssetType} (24K / 22K)',
+              sub: l10n.marketSearchGoldSubtitle,
               asset: 'Gold',
               symbol: null,
             ),
           if (q.isEmpty || 'silver bullion'.contains(q))
             (
-              label: 'Silver',
-              sub: 'Live Indian silver rate & chart',
+              label: l10n.investmentSilverAssetType,
+              sub: l10n.marketSearchSilverSubtitle,
               asset: 'Silver',
               symbol: null,
             ),
           if (q.isEmpty || 'copper physical lme'.contains(q))
             (
-              label: 'Physical Copper',
-              sub: 'LME/INR copper benchmark & chart',
+              label: l10n.marketSearchPhysicalCopper,
+              sub: l10n.marketSearchPhysicalCopperSubtitle,
               asset: 'Copper',
               symbol: null,
             ),
           if (q.isEmpty || 'niftybees etf goldbees silverbees'.contains(q))
             (
               label: 'NIFTYBEES (ETF)',
-              sub: 'Groww live ETF rate & candles',
+              sub: l10n.marketSearchEtfSubtitle,
               asset: 'ETFs',
               symbol: 'NIFTYBEES.NS',
             ),
@@ -323,11 +356,11 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                       isDense: true,
                       prefixIcon: const Icon(Icons.search_rounded, size: 20),
                       hintText: widget.viewMode == 'charts_only'
-                          ? 'Search stocks, ETFs, Gold, Silver, Copper graphs...'
-                          : 'Search stocks, ETFs, Gold, Silver, Copper live rates...',
+                          ? l10n.marketSearchChartsHint
+                          : l10n.marketSearchRatesHint,
                       suffixIcon: _searchQuery.isNotEmpty
                           ? IconButton(
-                              tooltip: 'Clear search',
+                              tooltip: l10n.marketClearSearch,
                               onPressed: () {
                                 _searchController.clear();
                                 setState(() {
@@ -356,7 +389,7 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                         ...builtinHits.map(
                           (b) => ActionChip(
                             avatar: const Icon(Icons.show_chart, size: 16),
-                            label: Text('${b.label} • View Graph'),
+                            label: Text(l10n.marketViewGraph(b.label)),
                             onPressed: () =>
                                 _jumpToChart(b.asset, symbol: b.symbol),
                           ),
@@ -384,7 +417,9 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                               size: 16,
                             ),
                             label: Text(
-                              'Load "${_searchQuery.trim().toUpperCase()}" chart',
+                              l10n.marketLoadChart(
+                                _searchQuery.trim().toUpperCase(),
+                              ),
                             ),
                             onPressed: () => _jumpToChart(
                               'Stocks',
@@ -411,14 +446,14 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Market Watch',
+                            l10n.tabMarketWatch,
                             style: theme.textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Refresh prices',
+                          tooltip: l10n.marketRefreshPrices,
                           onPressed: _manager.isRefreshing
                               ? null
                               : () => _manager.refresh(manual: true),
@@ -440,27 +475,37 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                       ],
                     ),
                     Text(
-                      'Indian gold & silver • Indicative tradeable rates',
+                      l10n.marketWatchSubtitleLocalized,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: 12),
                     if (_visibleGraphItems.contains('gold24k'))
-                      _metalRow(context, 'Gold', goldBuy, goldSell),
+                      _metalRow(
+                        context,
+                        l10n.investmentGoldAssetType,
+                        goldBuy,
+                        goldSell,
+                      ),
                     if (_visibleGraphItems.contains('gold24k') &&
                         _visibleGraphItems.contains('silver'))
                       const Divider(height: 18),
                     if (_visibleGraphItems.contains('silver'))
-                      _metalRow(context, 'Silver', silverBuy, silverSell),
+                      _metalRow(
+                        context,
+                        l10n.investmentSilverAssetType,
+                        silverBuy,
+                        silverSell,
+                      ),
                     const SizedBox(height: 12),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        const Text(
-                          'Auto refresh',
+                        Text(
+                          l10n.marketAutoRefresh,
                           style: TextStyle(fontWeight: FontWeight.w600),
                         ),
                         ConstrainedBox(
@@ -475,7 +520,7 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                                   (item) => DropdownMenuItem(
                                     value: item,
                                     child: Text(
-                                      item.label,
+                                      _refreshIntervalLabel(context, item),
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
@@ -495,7 +540,7 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                         key: ValueKey(_manager.refreshAvailability),
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          _manager.refreshAvailability,
+                          _refreshAvailabilityLabel(context),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.primary,
                           ),
@@ -504,15 +549,17 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                     ),
                     Text(
                       latest == null
-                          ? 'Last updated: Not yet available'
-                          : 'Last updated: ${_formatDateTime(latest)}',
+                          ? l10n.marketLastUpdatedUnavailable
+                          : l10n.marketLastUpdated(_formatDateTime(latest)),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                     if (_manager.nextRefreshAt != null)
                       Text(
-                        'Next automatic check: ${_formatDateTime(_manager.nextRefreshAt!)}',
+                        l10n.marketNextAutomaticCheck(
+                          _formatDateTime(_manager.nextRefreshAt!),
+                        ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -538,9 +585,7 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                     ],
                     const SizedBox(height: 8),
                     Text(
-                      'Source: OroPocket public price feed. Rates are INR per gram, before GST on buy rates. '
-                      'These are published tradeable quotes, not city-specific retail rates or a global spot benchmark. '
-                      'Existing saved prices remain visible if the source is unavailable.',
+                      l10n.marketSourceDisclaimer,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -566,7 +611,10 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
               const ScrollReveal(index: 2, child: CopperScrapMarketSection()),
           ],
           if (showCharts) ...[
-            if (showQuotes) const SizedBox(height: 16) else const SizedBox(height: 12),
+            if (showQuotes)
+              const SizedBox(height: 16)
+            else
+              const SizedBox(height: 12),
             ScrollReveal(
               index: showQuotes ? 3 : 0,
               child: Card(
@@ -576,11 +624,11 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                   initiallyExpanded: true,
                   tilePadding: const EdgeInsets.symmetric(horizontal: 16),
                   childrenPadding: const EdgeInsets.only(bottom: 8),
-                  title: const Text(
-                    'Historical Market Analysis',
+                  title: Text(
+                    l10n.marketHistoricalAnalysis,
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  subtitle: const Text('Charts, comparisons and price history'),
+                  subtitle: Text(l10n.marketHistoricalAnalysisSubtitle),
                   children: [
                     InvestmentPriceHistorySection(
                       reloadToken: _historyReloadKey,
@@ -609,6 +657,7 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
     InvestmentMarketPrice? buy,
     InvestmentMarketPrice? sell,
   ) {
+    final l10n = AppLocalizations.of(context);
     final status = buy?.status ?? sell?.status;
     final lastSavedAt = buy?.fetchedAt ?? sell?.fetchedAt;
     final hasSavedQuote = buy != null || sell != null;
@@ -636,7 +685,9 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                 Icon(Icons.circle, size: 7, color: statusColor),
                 const SizedBox(width: 5),
                 Text(
-                  usingSavedQuote ? 'Saved quote' : _statusLabel(status),
+                  usingSavedQuote
+                      ? l10n.marketSavedQuote
+                      : _statusLabel(context, status),
                   style: TextStyle(
                     fontSize: 11,
                     color: statusColor,
@@ -652,15 +703,15 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
           children: [
             Expanded(
               child: _priceCell(
-                'Buy / gram',
-                buy?.formattedPrice ?? 'No saved quote',
+                l10n.investmentBuyUnit(l10n.marketUnitGram),
+                buy?.formattedPrice ?? l10n.marketNoSavedQuote,
                 numericPrice: buy?.price,
               ),
             ),
             Expanded(
               child: _priceCell(
-                'Sell / gram',
-                sell?.formattedPrice ?? 'No saved quote',
+                l10n.investmentSellUnit(l10n.marketUnitGram),
+                sell?.formattedPrice ?? l10n.marketNoSavedQuote,
                 numericPrice: sell?.price,
               ),
             ),
@@ -669,7 +720,7 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
         if (lastSavedAt != null) ...[
           const SizedBox(height: 5),
           Text(
-            'Last saved price from ${_formatDateTime(lastSavedAt)}',
+            l10n.marketLastSavedPrice(_formatDateTime(lastSavedAt)),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),

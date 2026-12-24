@@ -784,6 +784,7 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                             gridColor: theme.dividerColor,
                             labelColor: theme.colorScheme.onSurfaceVariant,
                             currency: widget.currency,
+                            showAverageLine: _showAverageLine,
                             showAreaFill: _showAreaFill,
                             selectedIndex: hoveredVisIdx,
                             revealProgress: progress,
@@ -1187,12 +1188,13 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
         if (_showHistogram) ...[
           _chartCard(
             context,
-            title: 'Histogram • Spend Size Distribution ($_scope)',
-            subtitle:
-                '${hist.length}-bracket transaction size distribution with exact counts',
+            title: AppLocalizations.of(context)
+                .chartHistogramTitle(_localizedScope(context)),
+            subtitle: AppLocalizations.of(context)
+                .chartHistogramSubtitle(hist.length),
             child: hist.isEmpty
-                ? const _EmptyChartNote(
-                    'No expense transactions for histogram.',
+                ? _EmptyChartNote(
+                    AppLocalizations.of(context).chartHistogramEmpty,
                   )
                 : AnimatedChartReveal(
                     revealKey: 'hist_${_scope}_$_histogramBinCount',
@@ -1210,20 +1212,20 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                         );
                         final b = visible[visIdx];
                         final globalIdx = window.startIndex + visIdx;
+                        final l10n = AppLocalizations.of(context);
                         return ChartFloatingTooltip(
-                          title: 'Band ${globalIdx + 1}',
+                          title: l10n.chartBandLabel(globalIdx + 1),
                           anchorFractionX: anchorX,
                           rows: [
                             (
-                              label: 'Range',
+                              label: l10n.chartRangeLabel,
                               value:
                                   '${widget.currency}${b.low.toStringAsFixed(0)} – ${widget.currency}${b.high.toStringAsFixed(0)}',
                               color: widget.chartColor,
                             ),
                             (
-                              label: 'Transactions',
-                              value:
-                                  '${b.count} debit${b.count == 1 ? '' : 's'}',
+                              label: l10n.chartTransactionsLabel,
+                              value: l10n.chartDebitCount(b.count),
                               color: null,
                             ),
                           ],
@@ -1257,8 +1259,9 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
         if (_showWeekday)
           _chartCard(
             context,
-            title: 'Weekday Pattern • Spending by Day ($_scope)',
-            subtitle: 'Mon–Fri vs weekend (Sat–Sun) outflow intensity across active days',
+            title: AppLocalizations.of(context)
+                .chartWeekdayTitle(_localizedScope(context)),
+            subtitle: AppLocalizations.of(context).chartWeekdaySubtitle,
             child: AnimatedChartReveal(
               revealKey: 'weekday_$_scope',
               builder: (context, progress) => InteractiveChartViewport(
@@ -1274,19 +1277,20 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
                     window.endIndex + 1,
                   );
                   final d = visible[visIdx];
+                  final l10n = AppLocalizations.of(context);
                   return ChartFloatingTooltip(
                     title: d.day,
                     anchorFractionX: anchorX,
                     rows: [
                       (
-                        label: 'Spend',
+                        label: l10n.chartSpendLabel,
                         value:
                             '${widget.currency}${d.total.toStringAsFixed(0)}',
                         color: widget.accentColor,
                       ),
                       (
-                        label: 'Count',
-                        value: '${d.count} debit${d.count == 1 ? '' : 's'}',
+                        label: l10n.chartCountLabel,
+                        value: l10n.chartDebitCount(d.count),
                         color: null,
                       ),
                     ],
@@ -1483,11 +1487,12 @@ class _GroupedBarPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (series.isEmpty) return;
     const leftAxis = 48.0;
+    const rightAxis = 6.0;
     const bottomPad = 20.0;
     final rect = Rect.fromLTWH(
       leftAxis,
       8,
-      math.max(1.0, size.width - leftAxis),
+      math.max(1.0, size.width - leftAxis - rightAxis),
       math.max(1.0, size.height - bottomPad - 8),
     );
 
@@ -1592,6 +1597,7 @@ class _SavingsLinePainter extends CustomPainter {
   final Color gridColor;
   final Color labelColor;
   final String currency;
+  final bool showAverageLine;
   final bool showAreaFill;
   final int? selectedIndex;
   final double revealProgress;
@@ -1603,6 +1609,7 @@ class _SavingsLinePainter extends CustomPainter {
     required this.gridColor,
     required this.labelColor,
     required this.currency,
+    this.showAverageLine = true,
     this.showAreaFill = true,
     this.selectedIndex,
     this.revealProgress = 1.0,
@@ -1650,6 +1657,35 @@ class _SavingsLinePainter extends CustomPainter {
         ..strokeWidth = 1.2,
     );
 
+    final isDark = labelColor.computeLuminance() > 0.5;
+    final upTone = isDark ? const Color(0xFF4CD995) : const Color(0xFF159B70);
+    final downTone = isDark ? const Color(0xFFFF7A6B) : const Color(0xFFE16D55);
+    final avgVal = values.reduce((a, b) => a + b) / values.length;
+    final avgY = yFor(avgVal).clamp(rect.top, rect.bottom);
+    final baselineY = showAverageLine ? avgY : zeroY;
+
+    if (showAverageLine && avgVal.isFinite) {
+      final avgColor = isDark
+          ? const Color(0xFFCBD5E1)
+          : const Color(0xFF475569);
+      for (double x = rect.left; x < rect.right; x += 6) {
+        canvas.drawLine(
+          Offset(x, avgY),
+          Offset(math.min(x + 3.5, rect.right), avgY),
+          Paint()
+            ..color = avgColor.withValues(alpha: 0.72)
+            ..strokeWidth = 1.2,
+        );
+      }
+      _paintAxisLabel(
+        canvas,
+        'Avg ${_compactMoney(currency, avgVal)}',
+        Offset(rect.left + 4, (avgY - 13).clamp(rect.top, rect.bottom - 14)),
+        avgColor,
+        bold: true,
+      );
+    }
+
     final slot = rect.width / values.length;
     Offset at(int i) =>
         Offset(rect.left + slot * i + slot / 2, yFor(values[i]));
@@ -1663,30 +1699,85 @@ class _SavingsLinePainter extends CustomPainter {
         );
       }
       if (showAreaFill) {
-        final fill = Path()..moveTo(at(0).dx, zeroY);
+        final fill = Path()..moveTo(at(0).dx, baselineY);
         for (var i = 0; i < values.length; i++) {
           fill.lineTo(at(i).dx, at(i).dy);
         }
-        fill.lineTo(at(values.length - 1).dx, zeroY);
+        fill.lineTo(at(values.length - 1).dx, baselineY);
         fill.close();
-        canvas.drawPath(
-          fill,
-          Paint()..color = lineColor.withValues(alpha: 0.14),
-        );
+
+        if (baselineY > rect.top + 0.5) {
+          canvas.save();
+          canvas.clipRect(
+            Rect.fromLTRB(rect.left, rect.top, rect.right, baselineY),
+          );
+          canvas.drawPath(
+            fill,
+            Paint()
+              ..shader = LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  upTone.withValues(alpha: 0.25),
+                  upTone.withValues(alpha: 0.03),
+                ],
+              ).createShader(
+                Rect.fromLTRB(rect.left, rect.top, rect.right, baselineY),
+              ),
+          );
+          canvas.restore();
+        }
+        if (rect.bottom > baselineY + 0.5) {
+          canvas.save();
+          canvas.clipRect(
+            Rect.fromLTRB(rect.left, baselineY, rect.right, rect.bottom),
+          );
+          canvas.drawPath(
+            fill,
+            Paint()
+              ..shader = LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  downTone.withValues(alpha: 0.03),
+                  downTone.withValues(alpha: 0.25),
+                ],
+              ).createShader(
+                Rect.fromLTRB(rect.left, baselineY, rect.right, rect.bottom),
+              ),
+          );
+          canvas.restore();
+        }
       }
 
       final path = Path()..moveTo(at(0).dx, at(0).dy);
       for (var i = 1; i < values.length; i++) {
         path.lineTo(at(i).dx, at(i).dy);
       }
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = lineColor
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.6
-          ..strokeCap = StrokeCap.round,
+      final strokePaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.6
+        ..strokeCap = StrokeCap.round;
+
+      canvas.save();
+      canvas.clipRect(
+        Rect.fromLTRB(rect.left - 2, rect.top - 2, rect.right + 2, baselineY),
       );
+      canvas.drawPath(path, strokePaint..color = upTone);
+      canvas.restore();
+
+      canvas.save();
+      canvas.clipRect(
+        Rect.fromLTRB(
+          rect.left - 2,
+          baselineY,
+          rect.right + 2,
+          rect.bottom + 2,
+        ),
+      );
+      canvas.drawPath(path, strokePaint..color = downTone);
+      canvas.restore();
+
       canvas.restore();
     }
 
@@ -1709,9 +1800,9 @@ class _SavingsLinePainter extends CustomPainter {
         pt,
         isSel ? 5.5 : 3.5,
         Paint()
-          ..color = values[i] >= 0
-              ? const Color(0xFF159B70)
-              : const Color(0xFFE16D55),
+          ..color = values[i] >= (showAverageLine ? avgVal : 0)
+              ? upTone
+              : downTone,
       );
       if (lineTicks.contains(i)) {
         final raw = i < labels.length ? labels[i] : '';
@@ -1736,6 +1827,7 @@ class _SavingsLinePainter extends CustomPainter {
       oldDelegate.values != values ||
       oldDelegate.selectedIndex != selectedIndex ||
       oldDelegate.lineColor != lineColor ||
+      oldDelegate.showAverageLine != showAverageLine ||
       oldDelegate.showAreaFill != showAreaFill ||
       oldDelegate.revealProgress != revealProgress;
 }
@@ -1908,12 +2000,13 @@ class _HistogramPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (buckets.isEmpty) return;
     const leftAxis = 34.0;
+    const rightAxis = 6.0;
     const padTop = 16.0;
     const padBottom = 20.0;
     final rect = Rect.fromLTWH(
       leftAxis,
       padTop,
-      math.max(1.0, size.width - leftAxis),
+      math.max(1.0, size.width - leftAxis - rightAxis),
       math.max(1.0, size.height - padTop - padBottom),
     );
     final maxCount = buckets.map((b) => b.count).reduce(math.max);
@@ -2027,12 +2120,13 @@ class _AnalysisWeekdayPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (days.isEmpty) return;
     const leftAxis = 48.0;
+    const rightAxis = 6.0;
     const padTop = 10.0;
     const padBottom = 20.0;
     final rect = Rect.fromLTWH(
       leftAxis,
       padTop,
-      math.max(1.0, size.width - leftAxis),
+      math.max(1.0, size.width - leftAxis - rightAxis),
       math.max(1.0, size.height - padTop - padBottom),
     );
     final maxExp = math.max(1.0, days.map((d) => d.total).reduce(math.max));

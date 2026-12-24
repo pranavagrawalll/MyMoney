@@ -45,6 +45,7 @@ class _TestFinanceAssistant extends FinanceAssistantService {
     required List<Transaction> transactions,
     required UserAccount account,
     List<Map<String, String>> conversationHistory = const [],
+    String responseLanguage = 'en',
   }) async => '**Saved summary**\n\n- Review the next action.';
 }
 
@@ -277,6 +278,11 @@ void main() {
       Future<void> showAssistant(Brightness brightness) async {
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
             theme: buildAppTheme(palette, brightness),
             home: FinanceAssistantScreen(
               account: account,
@@ -688,7 +694,11 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(home: TermsAndConditionsScreen()),
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const TermsAndConditionsScreen(),
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Terms & Risk Disclosure'), findsOneWidget);

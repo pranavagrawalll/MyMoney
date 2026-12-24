@@ -1,9 +1,61 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/account/widgets/account_actions.dart';
 import 'package:mymoney/features/account/widgets/account_screen.dart';
+import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/auth/services/auth_service.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/app_animations.dart';
+
+/// Shared circular avatar that renders [account.avatarBytes] when available,
+/// falling back cleanly to the account's initials.
+class UserAccountAvatar extends StatelessWidget {
+  final UserAccount account;
+  final double radius;
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final double? fontSize;
+  final Uint8List? overrideBytes;
+  final bool forceInitials;
+
+  const UserAccountAvatar({
+    super.key,
+    required this.account,
+    this.radius = 16,
+    required this.backgroundColor,
+    required this.foregroundColor,
+    this.fontSize,
+    this.overrideBytes,
+    this.forceInitials = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = forceInitials ? null : (overrideBytes ?? account.avatarBytes);
+    if (bytes != null) {
+      return CircleAvatar(
+        radius: radius,
+        backgroundColor: backgroundColor,
+        backgroundImage: MemoryImage(bytes),
+        onBackgroundImageError: (_, _) {},
+      );
+    }
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: backgroundColor,
+      child: Text(
+        account.initials,
+        style: TextStyle(
+          fontSize: fontSize ?? (radius * 0.72),
+          fontWeight: FontWeight.w800,
+          color: foregroundColor,
+        ),
+      ),
+    );
+  }
+}
 
 /// Persistent top-right Account avatar button visible across all 5 main tabs.
 /// Tapping opens a clean account popover for quick profile access, multi-account
@@ -24,10 +76,11 @@ class GlobalAccountAvatar extends StatelessWidget {
     if (account == null) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
     final signedIn = authService.signedInAccounts;
 
     return Tooltip(
-      message: 'Account (@${account.username})',
+      message: '${l10n.accountTitle} (@${account.username})',
       child: PopupMenuButton<String>(
         key: const ValueKey('global_account_avatar_btn'),
         offset: const Offset(0, 44),
@@ -78,17 +131,12 @@ class GlobalAccountAvatar extends StatelessWidget {
               enabled: false,
               child: Row(
                 children: [
-                  CircleAvatar(
+                  UserAccountAvatar(
+                    account: account,
                     radius: 17,
                     backgroundColor: palette.accent,
-                    child: Text(
-                      account.initials,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: theme.colorScheme.onPrimary,
-                      ),
-                    ),
+                    foregroundColor: theme.colorScheme.onPrimary,
+                    fontSize: 12,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -121,22 +169,22 @@ class GlobalAccountAvatar extends StatelessWidget {
               ),
             ),
             const PopupMenuDivider(),
-            const PopupMenuItem<String>(
+            PopupMenuItem<String>(
               value: 'open_account',
               child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.manage_accounts_outlined, size: 20),
-                title: Text('Account & Profile'),
+                leading: const Icon(Icons.manage_accounts_outlined, size: 20),
+                title: Text(l10n.accountSecurityTitle),
               ),
             ),
-            const PopupMenuItem<String>(
+            PopupMenuItem<String>(
               value: 'add_account',
               child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.group_add_outlined, size: 20),
-                title: Text('Add another account'),
+                leading: const Icon(Icons.group_add_outlined, size: 20),
+                title: Text(l10n.addAnotherAccount),
               ),
             ),
           ];
@@ -151,19 +199,14 @@ class GlobalAccountAvatar extends StatelessWidget {
                   child: ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    leading: CircleAvatar(
+                    leading: UserAccountAvatar(
+                      account: other,
                       radius: 13,
                       backgroundColor: palette.accent.withValues(alpha: 0.14),
-                      child: Text(
-                        other.initials,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: palette.accent,
-                        ),
-                      ),
+                      foregroundColor: palette.accent,
+                      fontSize: 10,
                     ),
-                    title: Text('Switch to @${other.username}'),
+                    title: Text(l10n.accountSwitchTo(other.username)),
                   ),
                 ),
               );
@@ -172,19 +215,19 @@ class GlobalAccountAvatar extends StatelessWidget {
 
           items.add(const PopupMenuDivider());
           items.add(
-            const PopupMenuItem<String>(
+            PopupMenuItem<String>(
               value: 'logout',
               child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(
+                leading: const Icon(
                   Icons.logout_rounded,
                   size: 20,
                   color: Color(0xFFB91C1C),
                 ),
                 title: Text(
-                  'Log out',
-                  style: TextStyle(
+                  l10n.logOutLabel,
+                  style: const TextStyle(
                     color: Color(0xFFB91C1C),
                     fontWeight: FontWeight.w600,
                   ),
@@ -193,19 +236,19 @@ class GlobalAccountAvatar extends StatelessWidget {
             ),
           );
           items.add(
-            const PopupMenuItem<String>(
+            PopupMenuItem<String>(
               value: 'delete_account',
               child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(
+                leading: const Icon(
                   Icons.delete_forever_rounded,
                   size: 20,
                   color: Color(0xFF991B1B),
                 ),
                 title: Text(
-                  'Delete Account',
-                  style: TextStyle(
+                  l10n.deleteAccountLabel,
+                  style: const TextStyle(
                     color: Color(0xFF991B1B),
                     fontWeight: FontWeight.w600,
                   ),
@@ -225,17 +268,12 @@ class GlobalAccountAvatar extends StatelessWidget {
               width: 1.4,
             ),
           ),
-          child: CircleAvatar(
+          child: UserAccountAvatar(
+            account: account,
             radius: 15,
             backgroundColor: palette.accent.withValues(alpha: 0.16),
-            child: Text(
-              account.initials,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-                color: palette.accent,
-              ),
-            ),
+            foregroundColor: palette.accent,
+            fontSize: 11.5,
           ),
         ),
       ),

@@ -244,15 +244,21 @@ class _SmartRulesScreenState extends State<SmartRulesScreen> {
     }
     widget.onTransactionsUpdated?.call();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(l10n.smartRuleUpdatedTransactions(suggestions.length)),
-        action: SnackBarAction(
-          label: l10n.smartRuleUndo,
-          onPressed: _undoLastBatch,
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          duration: const Duration(seconds: 4),
+          behavior: SnackBarBehavior.floating,
+          showCloseIcon: true,
+          content: Text(l10n.smartRuleUpdatedTransactions(suggestions.length)),
+          action: SnackBarAction(
+            label: l10n.smartRuleUndo,
+            onPressed: _undoLastBatch,
+          ),
         ),
-      ),
-    );
+      );
   }
 
   Future<void> _undoLastBatch() async {

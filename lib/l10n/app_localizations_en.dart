@@ -6836,4 +6836,1692 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txDetectorStatusMerged => 'Merged';
+
+  @override
+  String get analysisOverallIncomeVsExpenses => 'Overall Income vs Expenses';
+
+  @override
+  String get analysisOverallIncome => 'Overall Income';
+
+  @override
+  String get analysisOverallExpensesInclBuy => 'Overall Expenses (incl. Buy)';
+
+  @override
+  String get analysisCardsAccountsBreakdown => 'Cards & Accounts Breakdown';
+
+  @override
+  String get analysisCardsAccountsSubtitle =>
+      'Balances, income, spending, and transfers per card/account (transfers do not alter Total Balance).';
+
+  @override
+  String analysisIncomeAmount(String value) {
+    return 'Income: $value';
+  }
+
+  @override
+  String analysisSpentAmount(String value) {
+    return 'Spent: $value';
+  }
+
+  @override
+  String analysisTransferOutAmount(String value) {
+    return 'Transfer Out: $value';
+  }
+
+  @override
+  String get analysisNoExpenseCategories =>
+      'No expense categories yet. Add a transaction to see your breakdown.';
+
+  @override
+  String get analysisNoAccountActivity =>
+      'No card or account activity recorded yet.';
+
+  @override
+  String get analysisCategoryBreakdown => 'Category Breakdown';
+
+  @override
+  String chartHistogramTitle(String scope) {
+    return 'Histogram • Spend Size Distribution ($scope)';
+  }
+
+  @override
+  String chartHistogramSubtitle(int count) {
+    return '$count-bracket transaction size distribution with exact counts';
+  }
+
+  @override
+  String get chartHistogramEmpty => 'No expense transactions for histogram.';
+
+  @override
+  String chartWeekdayTitle(String scope) {
+    return 'Weekday Pattern • Spending by Day ($scope)';
+  }
+
+  @override
+  String get chartWeekdaySubtitle =>
+      'Mon–Fri vs weekend (Sat–Sun) outflow intensity across active days';
+
+  @override
+  String get chartInteractiveLabel => 'Interactive chart';
+
+  @override
+  String chartTitleLabel(String title) {
+    return '$title chart';
+  }
+
+  @override
+  String chartBandLabel(int index) {
+    return 'Band $index';
+  }
+
+  @override
+  String get chartRangeLabel => 'Range';
+
+  @override
+  String get chartTransactionsLabel => 'Transactions';
+
+  @override
+  String chartDebitCount(int count) {
+    return '$count debits';
+  }
+
+  @override
+  String get chartSpendLabel => 'Spend';
+
+  @override
+  String get chartCountLabel => 'Count';
+
+  @override
+  String chartDataPointCount(int count) {
+    return '$count data points';
+  }
+
+  @override
+  String chartSelectedDataPoint(int index, int total) {
+    return 'Data point $index of $total';
+  }
+
+  @override
+  String get chartPointNavigationHint =>
+      'Use the previous and next data point accessibility actions to inspect the chart.';
+
+  @override
+  String get chartSelectPreviousPoint => 'Select previous data point';
+
+  @override
+  String get chartSelectNextPoint => 'Select next data point';
+
+  @override
+  String get marketWatchSubtitleLocalized =>
+      'Indian gold & silver • Indicative tradeable rates';
+
+  @override
+  String get marketSearchChartsHint =>
+      'Search stocks, ETFs, Gold, Silver, Copper graphs...';
+
+  @override
+  String get marketSearchRatesHint =>
+      'Search stocks, ETFs, Gold, Silver, Copper live rates...';
+
+  @override
+  String get marketClearSearch => 'Clear search';
+
+  @override
+  String marketViewGraph(String asset) {
+    return '$asset • View Graph';
+  }
+
+  @override
+  String marketLoadChart(String symbol) {
+    return 'Load \"$symbol\" chart';
+  }
+
+  @override
+  String get marketRefreshPrices => 'Refresh prices';
+
+  @override
+  String get marketAutoRefresh => 'Auto refresh';
+
+  @override
+  String get marketRefreshAutomatic => 'Automatic (6 hours)';
+
+  @override
+  String marketRefreshEveryHours(int hours) {
+    return 'Every $hours hours';
+  }
+
+  @override
+  String get marketCheckingLatestPrices => 'Checking latest prices…';
+
+  @override
+  String get marketManualRefreshAvailable => 'Manual refresh is available';
+
+  @override
+  String marketNextManualRefresh(int seconds) {
+    return 'Next manual refresh in ${seconds}s';
+  }
+
+  @override
+  String get marketLastUpdatedUnavailable => 'Last updated: Not yet available';
+
+  @override
+  String marketLastUpdated(String date) {
+    return 'Last updated: $date';
+  }
+
+  @override
+  String marketNextAutomaticCheck(String date) {
+    return 'Next automatic check: $date';
+  }
+
+  @override
+  String get marketSourceDisclaimer =>
+      'Source: OroPocket public price feed. Rates are INR per gram, before GST on buy rates. These are published tradeable quotes, not city-specific retail rates or a global spot benchmark. Existing saved prices remain visible if the source is unavailable.';
+
+  @override
+  String get marketSavedQuote => 'Saved quote';
+
+  @override
+  String get marketNoSavedQuote => 'No saved quote';
+
+  @override
+  String get marketStaleQuote => 'Stale quote';
+
+  @override
+  String get marketNoSavedQuoteYet => 'No saved quote yet';
+
+  @override
+  String marketLastSavedPrice(String date) {
+    return 'Last saved price from $date';
+  }
+
+  @override
+  String get marketPhysicalCopperTitle =>
+      'Physical Copper — LME Cathode Benchmark';
+
+  @override
+  String get marketCopperGradeSourceLine =>
+      'Grade-A Copper cash • Indicative INR/kg • Westmetall LME + Frankfurter FX';
+
+  @override
+  String get marketRefreshCopperBenchmark => 'Refresh copper benchmark';
+
+  @override
+  String marketLmePublicationDate(String date) {
+    return 'LME publication date: $date';
+  }
+
+  @override
+  String get marketCopperBenchmarkDisclaimer =>
+      'Global LME cash-settlement benchmark converted using Frankfurter USD/INR. Distinct from local Copper Scrap rates; excludes India premium, GST and freight.';
+
+  @override
+  String get marketDailyBenchmarkHistory => 'Daily benchmark history';
+
+  @override
+  String marketSavedRecords(int count) {
+    return '$count saved records';
+  }
+
+  @override
+  String get marketCopperHistoryEmpty =>
+      'No history yet. Refresh to save the first record.';
+
+  @override
+  String get marketCopperNoSavedBenchmark => 'No saved benchmark yet';
+
+  @override
+  String marketCopperBenchmarkUpdated(int count, String date) {
+    return 'Updated $count daily records. Latest LME date: $date';
+  }
+
+  @override
+  String get marketCopperBenchmarkUnavailable =>
+      'Source temporarily unavailable; the last saved price and date are retained.';
+
+  @override
+  String get marketCopperBenchmarkLoadError =>
+      'Could not load saved copper benchmark.';
+
+  @override
+  String get marketCopperRefreshError =>
+      'Could not refresh the copper benchmark.';
+
+  @override
+  String get marketScrapTitle => 'Copper & Scrap Market';
+
+  @override
+  String get marketReloadSavedRates => 'Reload saved rates';
+
+  @override
+  String get marketSelectCity => 'Select city';
+
+  @override
+  String get marketSelectMarketCity => 'Select market city';
+
+  @override
+  String get marketSearchIndianCity => 'Search Indian city';
+
+  @override
+  String marketUpdatedMaterialRates(int count) {
+    return 'Updated $count material rates; local quotes and the India-wide stainless benchmark are labelled by source.';
+  }
+
+  @override
+  String get marketNoSupportedMetalQuotes =>
+      'Source returned no supported metal quotes.';
+
+  @override
+  String get marketSourceUnavailableSavedQuotes =>
+      'Market source temporarily unavailable; last saved quotes are shown.';
+
+  @override
+  String get marketCopperScrap => 'Copper Scrap';
+
+  @override
+  String get marketIronScrap => 'Iron Scrap';
+
+  @override
+  String get marketSteelScrap => 'Steel Scrap';
+
+  @override
+  String get marketIronSteelScrap => 'Iron / Steel Scrap';
+
+  @override
+  String get marketAluminiumScrap => 'Aluminium Scrap';
+
+  @override
+  String get marketBrassScrap => 'Brass Scrap';
+
+  @override
+  String get marketZincScrap => 'Zinc Scrap';
+
+  @override
+  String get marketLeadScrap => 'Lead Scrap';
+
+  @override
+  String get marketNickelScrap => 'Nickel Scrap';
+
+  @override
+  String get marketStainlessSteelScrap => 'Stainless Steel Scrap';
+
+  @override
+  String get marketFresh => 'Fresh';
+
+  @override
+  String get marketDelayed => 'Delayed';
+
+  @override
+  String get marketStale => 'Stale';
+
+  @override
+  String marketFreshnessWithDate(String status, String date) {
+    return '$status • $date';
+  }
+
+  @override
+  String get marketNoVerifiedQuoteSaved => 'No verified quote saved';
+
+  @override
+  String get marketNoQuote => 'No quote';
+
+  @override
+  String marketRatePerUnit(String unit) {
+    return 'Rate / $unit';
+  }
+
+  @override
+  String marketSourcePrefix(String source) {
+    return 'Source: $source';
+  }
+
+  @override
+  String get marketNationalRecyclingSource =>
+      'National Recycling (published recycler buying rate)';
+
+  @override
+  String marketPublishedRange(String low, String high) {
+    return 'Published range: ₹$low–₹$high / kg';
+  }
+
+  @override
+  String get marketIronSteelRateDisclaimer =>
+      'Displayed rate is the indicative midpoint. Final rate depends on grade, quantity and inspection.';
+
+  @override
+  String get marketStainlessBenchmarkDisclaimer =>
+      'India-wide indicative benchmark; not a city-specific recycler offer.';
+
+  @override
+  String get marketMoreScrapCategoriesHistory =>
+      'More scrap categories & history';
+
+  @override
+  String get marketScrapCategoriesSubtitle =>
+      'Brass, Aluminium, Zinc, Lead, Nickel, Iron/Steel & saved history';
+
+  @override
+  String get marketScrapRates => 'Scrap rates';
+
+  @override
+  String get marketScrapRatesSubtitle =>
+      'Category and grade-wise recycler rates • INR/kg';
+
+  @override
+  String get marketSavedHistory => 'Saved history';
+
+  @override
+  String get marketUnknownDate => 'Unknown date';
+
+  @override
+  String get marketUnknownSource => 'Unknown source';
+
+  @override
+  String get marketNoScrapQuoteDisclaimer =>
+      'No verified Copper/Scrap quote is saved for this service area. Only published source rates are displayed; unsupported prices are not estimated.';
+
+  @override
+  String get marketNoSavedScrapRate =>
+      'No verified quote saved for this service area.';
+
+  @override
+  String get marketNoHistoryYet => 'No saved price history is available yet.';
+
+  @override
+  String get marketCopperNoQuote => 'No saved Copper/Scrap price yet.';
+
+  @override
+  String get marketSourceUpdated =>
+      'Source: National Recycling (published recycler buying rate)';
+
+  @override
+  String get syncStatusSyncing => 'Syncing…';
+
+  @override
+  String get syncStatusSynced => 'Synced';
+
+  @override
+  String get syncStatusOfflineQueued => 'Offline — queued';
+
+  @override
+  String get syncStatusPaused => 'Sync paused';
+
+  @override
+  String marketCopperSourceDetails(
+    String source,
+    String cash,
+    String threeMonth,
+    String fx,
+    String date,
+  ) {
+    return '$source; Cash $cash USD/t$threeMonth; USD/INR $fx; FX date $date. Indicative benchmark only; India premium, GST and freight excluded.';
+  }
+
+  @override
+  String get marketHistoricalAnalysis => 'Historical Market Analysis';
+
+  @override
+  String get marketHistoricalAnalysisSubtitle =>
+      'Charts, comparisons and price history';
+
+  @override
+  String get marketSearchGoldSubtitle => 'Live Indian bullion rate & chart';
+
+  @override
+  String get marketSearchSilverSubtitle => 'Live Indian silver rate & chart';
+
+  @override
+  String get marketSearchPhysicalCopper => 'Physical Copper';
+
+  @override
+  String get marketSearchPhysicalCopperSubtitle =>
+      'LME/INR copper benchmark & chart';
+
+  @override
+  String get marketSearchEtfSubtitle => 'Groww live ETF rate & candles';
+
+  @override
+  String analysisInvestmentCategory(String category) {
+    return 'Investment • $category';
+  }
+
+  @override
+  String analysisTransferInAmount(String value) {
+    return 'Transfer In: $value';
+  }
+
+  @override
+  String get syncErrorAuthentication =>
+      'Sync paused: sign out and sign in again to reconnect securely.';
+
+  @override
+  String get syncErrorRateLimit =>
+      'Sync paused: too many requests. Please try again shortly.';
+
+  @override
+  String get syncErrorGeneric =>
+      'Sync paused: your data is safe on this device. Try again shortly.';
+
+  @override
+  String get lendingLoadError =>
+      'Could not load lending records. Please try again.';
+
+  @override
+  String get calendarTitle => 'Calendar';
+
+  @override
+  String get calendarDescription =>
+      'Tap any date to inspect cashflow and investment flows.';
+
+  @override
+  String get calendarToday => 'Today';
+
+  @override
+  String get calendarPreviousMonth => 'Previous month';
+
+  @override
+  String get calendarNextMonth => 'Next month';
+
+  @override
+  String get calendarMonthSummary => 'MONTH SUMMARY';
+
+  @override
+  String get calendarIncome => 'Income';
+
+  @override
+  String get calendarExpenses => 'Expenses';
+
+  @override
+  String get calendarInvestmentBuy => 'Investment BUY';
+
+  @override
+  String get calendarInvestmentSell => 'Investment SELL';
+
+  @override
+  String get calendarNetMovement => 'Net Movement';
+
+  @override
+  String get calendarOneTransaction => '1 transaction';
+
+  @override
+  String calendarTransactionCount(int count) {
+    return '$count transactions';
+  }
+
+  @override
+  String get calendarNoTransactions => 'No transactions on this date.';
+
+  @override
+  String get termsVersion => 'Version 1.0 · Effective 21 December 2026';
+
+  @override
+  String get termsScreenTitle => 'Terms & Risk Disclosure';
+
+  @override
+  String get termsIntro =>
+      'Please read these terms carefully before using MyMoney.';
+
+  @override
+  String get termsSection1Title => '1. Development and beta notice';
+
+  @override
+  String get termsSection1Body =>
+      'MyMoney is in active development and beta testing. The app is provided “as is” and “as available”, without warranties of any kind, express or implied. We do not warrant uninterrupted availability, error-free operation, or that every feature will meet every user’s requirements. Features, data formats, and availability may change as development continues.';
+
+  @override
+  String get termsSection2Title =>
+      '2. Not financial, investment, tax, or banking advice';
+
+  @override
+  String get termsSection2Body =>
+      'MyMoney is a personal finance tracking and educational tool. It is not a SEBI-registered investment adviser, broker, bank, or tax consultant. Suggestions, historical statistics, calculations, and AI assistant responses are informational only, may be incomplete or inaccurate, and are not personalized professional advice. No statement in the app guarantees accuracy, profit, or future performance.';
+
+  @override
+  String get termsSection3Title => '3. Market risk and your responsibility';
+
+  @override
+  String get termsSection3Body =>
+      'Investments—including stocks, IPOs, gold, silver, mutual funds, index funds, fixed deposits, and recurring deposits—carry risks that vary by product and provider. Market-linked investments can lose value; past performance is not a reliable indicator of future results. You are responsible for independent research and due diligence and should consult a SEBI-registered or otherwise qualified financial professional before making decisions.';
+
+  @override
+  String get termsSection4Title => '4. Data accuracy and user decisions';
+
+  @override
+  String get termsSection4Body =>
+      'You are responsible for entering, reviewing, and maintaining accurate records and for independently verifying balances, imports, budgets, calculations, and third-party data. Do not rely on the app as the only copy of important financial or tax records. Decisions and actions taken using MyMoney are your responsibility.';
+
+  @override
+  String get termsSection5Title =>
+      '5. Limitation of liability and indemnification';
+
+  @override
+  String get termsSection5Body =>
+      'To the maximum extent permitted by applicable law, MyMoney, its creator/developer, and contributors are not liable for direct, indirect, incidental, special, consequential, or other loss or damage—including financial loss, missed gains, data discrepancies or loss, tax issues, or mishaps—arising from use of or inability to use the app, reliance on suggestions or AI outputs, or third-party integrations. To the extent allowed by applicable law, you agree to indemnify, defend, and hold harmless MyMoney, its creator/developer, and contributors against third-party claims, liabilities, damages, and reasonable costs arising from your unlawful use or misuse of the app or your violation of these terms.';
+
+  @override
+  String get termsSection6Title => '6. Third-party services and privacy';
+
+  @override
+  String get termsSection6Body =>
+      'Authentication, messaging, cloud sync, file handling, and external information may rely on third-party services, including Supabase, WhatsApp/Twilio, app stores, and market-data providers. Those services are governed by their own terms, availability, and privacy practices. MyMoney does not control their operation. Review the applicable provider terms and avoid sharing information you do not want processed by a connected service.';
+
+  @override
+  String get termsSection7Title => '7. Updates to these terms';
+
+  @override
+  String get termsSection7Body =>
+      'We may revise these terms as MyMoney evolves. The current version and effective date will be shown in the app. Continued use after an update means you acknowledge the updated terms; where required, we will request renewed acceptance.';
+
+  @override
+  String get termsLegalReviewNotice =>
+      'Before full commercial launch, the developer should have this wording reviewed by a qualified lawyer for the applicable jurisdictions.';
+
+  @override
+  String get permissionNotificationsTitle => 'Notifications';
+
+  @override
+  String get permissionNotificationsRationale =>
+      'Get timely alerts for budget limits, autopay debits, and Lent/Borrowed due-date reminders.';
+
+  @override
+  String get permissionSmsTitle => 'SMS / Notification Listener';
+
+  @override
+  String get permissionSmsRationale =>
+      'Automatically detect UPI and bank transaction alerts on Android so you never miss logging an expense. Strictly on-device.';
+
+  @override
+  String get permissionOverlayTitle => 'Display Over Other Apps';
+
+  @override
+  String get permissionOverlayRationale =>
+      'Show a lightweight quick-add prompt right after completing a payment on Android.';
+
+  @override
+  String get permissionCameraTitle => 'Camera (Bill Scan OCR)';
+
+  @override
+  String get permissionCameraRationale =>
+      'Scan paper receipts and invoices directly to extract merchant, total, and line items.';
+
+  @override
+  String get permissionLocationTitle => 'Location (Regional Defaults)';
+
+  @override
+  String get permissionLocationRationale =>
+      'Used solely to suggest your preferred regional language (English, Hindi, Marathi) and default currency. Never shared.';
+
+  @override
+  String permissionStepProgress(int step, int total) {
+    return 'Step $step of $total';
+  }
+
+  @override
+  String get permissionDontAskAgain => 'Don\'t ask again';
+
+  @override
+  String get permissionNotNow => 'Not now';
+
+  @override
+  String get permissionAllow => 'Allow';
+
+  @override
+  String get newsBackTooltip => 'Back';
+
+  @override
+  String get newsRefreshingTooltip => 'Refreshing news';
+
+  @override
+  String get newsRefreshTooltip => 'Refresh news';
+
+  @override
+  String get newsFeedEnabledDescription =>
+      'Cyber fraud alerts, scams, daily finance & RBI updates';
+
+  @override
+  String get newsFeedDisabledDescription =>
+      'Off · no news is fetched in the background';
+
+  @override
+  String get newsFeedTurnedOff => 'Finance News is turned off';
+
+  @override
+  String get newsFeedTurnedOffDescription =>
+      'Turn it on whenever you want a concise Indian finance news feed.';
+
+  @override
+  String get newsTurnOnFeed => 'Turn on Finance News';
+
+  @override
+  String get newsUnavailable =>
+      'News is temporarily unavailable. Check your connection and try again.';
+
+  @override
+  String get newsRefreshShowingSaved =>
+      'Could not refresh. Showing the last saved headlines.';
+
+  @override
+  String get newsCouldNotOpenArticle => 'Could not open this article.';
+
+  @override
+  String get newsJustNow => 'just now';
+
+  @override
+  String newsMinutesAgo(int count) {
+    return '${count}m ago';
+  }
+
+  @override
+  String newsHoursAgo(int count) {
+    return '${count}h ago';
+  }
+
+  @override
+  String newsDaysAgo(int count) {
+    return '${count}d ago';
+  }
+
+  @override
+  String newsMonthsAgo(int count) {
+    return '${count}mo ago';
+  }
+
+  @override
+  String get newsCategoryAll => 'All';
+
+  @override
+  String get newsCategoryScamAlerts => 'Scam Alerts';
+
+  @override
+  String get newsCategoryCyberCrime => 'Cyber Crime';
+
+  @override
+  String get newsCategoryFinance => 'Finance';
+
+  @override
+  String get newsCategoryRbiPolicy => 'RBI & Policy';
+
+  @override
+  String get newsBadgeScamAlert => 'Scam Alert';
+
+  @override
+  String get newsBadgeCyber => 'Cyber';
+
+  @override
+  String newsUpdatedAt(String time) {
+    return 'Updated $time';
+  }
+
+  @override
+  String get newsLoadingHeadlines => 'Loading the latest headlines…';
+
+  @override
+  String get newsNoSavedHeadlines =>
+      'No saved headlines yet. Refresh when you are online.';
+
+  @override
+  String get newsNoCategoryHeadlines => 'No headlines in this category yet.';
+
+  @override
+  String get newsDisclaimer =>
+      'News links open the publisher’s site. Headlines are informational and not investment advice.';
+
+  @override
+  String coinsWalletTooltip(int count) {
+    return 'MyMoney Coins Wallet ($count coins)';
+  }
+
+  @override
+  String coinsWalletEarnDescription(int count) {
+    return 'Earn +$count coins each time you scan a unique bill';
+  }
+
+  @override
+  String get coinsWalletBalanceLabel => 'CURRENT BALANCE';
+
+  @override
+  String coinsWalletBalance(int count) {
+    return '$count Coins';
+  }
+
+  @override
+  String coinsWalletRewardRate(int count) {
+    return '+$count / bill';
+  }
+
+  @override
+  String get coinsWalletFutureRewardsNotice =>
+      'Rewards & redemptions are coming in future updates — keep scanning bills and collecting coins!';
+
+  @override
+  String get coinsWalletHistoryTitle => 'COIN HISTORY';
+
+  @override
+  String coinsWalletNoCoinsYet(int count) {
+    return 'No coins yet. Scan a bill to earn your first +$count Coins!';
+  }
+
+  @override
+  String get assistantClearChat => 'Clear chat';
+
+  @override
+  String get assistantInformationalNotice =>
+      'Informational only—double-check your records. A compact finance summary and your question are sent only to the server-side assistant when configured; otherwise answers use the local analyzer.';
+
+  @override
+  String get assistantInputHint => 'Ask about your saved finances…';
+
+  @override
+  String get assistantSendMessage => 'Send message';
+
+  @override
+  String get assistantTermsAndRisk => 'Terms & Risk Disclosure';
+
+  @override
+  String get assistantWelcomeTitle => 'How can I help?';
+
+  @override
+  String get assistantWelcomeDescription =>
+      'Ask about your recent expenses, monthly totals, budget, balance, or portfolio.';
+
+  @override
+  String get assistantLiveStatus => 'Live AI';
+
+  @override
+  String get assistantLocalStatus => 'Local Analyzer';
+
+  @override
+  String get assistantLiveConnected => 'Connected to Live AI';
+
+  @override
+  String assistantLiveConnectedModel(String model) {
+    return 'Connected to Live AI ($model)';
+  }
+
+  @override
+  String get assistantLocalAnalyzerTooltip =>
+      'Using the on-device Local Analyzer';
+
+  @override
+  String get assistantCopyReply => 'Copy reply';
+
+  @override
+  String get assistantReplyCopied => 'Reply copied';
+
+  @override
+  String get assistantPromptSpending => 'Analyze my spending';
+
+  @override
+  String get assistantPromptMonthlyBreakdown => 'Show my monthly breakdown';
+
+  @override
+  String get assistantPromptSavingsRate => 'Check my savings rate';
+
+  @override
+  String get assistantPromptBudgetComparison => 'Compare budget vs actual';
+
+  @override
+  String get assistantPromptEmergencyRunway => 'Estimate emergency runway';
+
+  @override
+  String get assistantPromptUpcomingAutopays => 'Review upcoming autopays';
+
+  @override
+  String get assistantPromptRefunds => 'Check refunds';
+
+  @override
+  String get assistantPromptMetalPrices => 'Gold, Silver & Copper prices';
+
+  @override
+  String get assistantPromptSaveMore => 'How can I save more?';
+
+  @override
+  String get assistantPromptPlanAmount => 'Plan my ₹10L';
+
+  @override
+  String get assistantThinking => 'Thinking';
+
+  @override
+  String get cardOffersHeading => 'Card Offers & Points Optimizer';
+
+  @override
+  String get cardOffersDescription =>
+      'Check discounts, lounge access rules, fee waivers, and the best redemption paths for your reward points.';
+
+  @override
+  String get cardOffersCardLabel => 'Which card do you have?';
+
+  @override
+  String get cardOffersCardHint => 'e.g., HDFC Regalia Gold, SBI Cashback';
+
+  @override
+  String get cardOffersPointsLabel => 'Current reward points (optional)';
+
+  @override
+  String get cardOffersPointsHint => 'e.g., 12500';
+
+  @override
+  String get cardOffersLookupLoading => 'Checking live benefits…';
+
+  @override
+  String get cardOffersLookup => 'Find Offers & Best Redemption';
+
+  @override
+  String get cardOffersSavedCards => 'Your Saved Cards';
+
+  @override
+  String get cardOffersDisclaimer =>
+      'Offers and redemption policies can change — verify with your issuing bank before transacting.';
+
+  @override
+  String get cardOffersWebGrounded => 'Web-grounded';
+
+  @override
+  String get cardOffersLiveAi => 'Live AI';
+
+  @override
+  String get cardOffersOfflineGuide => 'Offline Guide';
+
+  @override
+  String get cardOffersHowToAvail => 'How to Avail';
+
+  @override
+  String get cardOffersSources => 'Sources';
+
+  @override
+  String get cardOffersInvalidCard => 'Enter a valid card name.';
+
+  @override
+  String get studentOffersOpenSource => 'Open studentoffers.co';
+
+  @override
+  String get studentOffersHeading => 'Curated Student Discounts';
+
+  @override
+  String studentOffersResultCount(int shown, int total) {
+    return '$shown of $total';
+  }
+
+  @override
+  String studentOffersSnapshotNotice(String date) {
+    return 'Offline snapshot from studentoffers.co ($date). Verify eligibility with your .edu / college email.';
+  }
+
+  @override
+  String get studentOffersSearchHint =>
+      'Search GitHub, Notion, AI tools, cloud…';
+
+  @override
+  String get studentOffersClearSearch => 'Clear search';
+
+  @override
+  String studentOffersNoMatches(String query) {
+    return 'No offers match “$query”.';
+  }
+
+  @override
+  String get studentOffersAllCategory => 'All';
+
+  @override
+  String get studentOffersCategoryAi => 'AI & Machine Learning';
+
+  @override
+  String get studentOffersCategoryDeveloperTools => 'Developer Tools';
+
+  @override
+  String get studentOffersCategoryDesign => 'Design & Creativity';
+
+  @override
+  String get studentOffersCategoryEducation => 'Learning & Education';
+
+  @override
+  String get studentOffersCategoryMedia => 'Media & Entertainment';
+
+  @override
+  String get studentOffersCategoryProductivity => 'Productivity';
+
+  @override
+  String get studentOffersCategoryScience => 'Science & Research';
+
+  @override
+  String get studentOffersCategorySecurity => 'Security & Privacy';
+
+  @override
+  String get studentOffersCategoryShopping => 'Shopping & Lifestyle';
+
+  @override
+  String get studentOffersCategoryMemberships => 'Student Memberships';
+
+  @override
+  String get studentOffersCategoryTravel => 'Travel & Finance';
+
+  @override
+  String get studentOffersGlobal => 'Global';
+
+  @override
+  String get studentOffersLimitedCountries => 'Limited Countries';
+
+  @override
+  String get studentOffersLimitedUniversities => 'Limited Universities';
+
+  @override
+  String get studentOffersGithubPack => 'GitHub Pack';
+
+  @override
+  String get studentOffersHowToAvail => 'How to Avail';
+
+  @override
+  String get studentOffersEligibilityTitle => '1. Eligibility Requirements';
+
+  @override
+  String get studentOffersStepsTitle => '2. Step-by-Step Redemption';
+
+  @override
+  String get studentOffersOfficialLink => 'Open Official Offer Link';
+
+  @override
+  String get studentOffersOpenOffer => 'Open Offer';
+
+  @override
+  String get studentOffersEligibilityGithub =>
+      'Active student (13+) verified on GitHub Education with a valid school/college email, student ID, or enrollment letter.';
+
+  @override
+  String get studentOffersEligibilityJio =>
+      'Eligible Jio 5G subscriber in India on a qualifying prepaid/postpaid plan (check MyJio app for banner eligibility).';
+
+  @override
+  String get studentOffersEligibilityInternshala =>
+      'Verified Indian college student with an active Internshala account and valid college ID / student email.';
+
+  @override
+  String get studentOffersEligibilityIndia =>
+      'Indian resident or student at an accredited Indian university/college. Keep your college ID or .edu/.ac.in email ready.';
+
+  @override
+  String get studentOffersEligibilitySheerId =>
+      'Enrolled student verified via SheerID using your college name, email, or enrollment proof.';
+
+  @override
+  String studentOffersEligibilityLocation(String location) {
+    return 'Eligible students located in $location with a valid school/university email or student ID card.';
+  }
+
+  @override
+  String get studentOffersEligibilityGeneral =>
+      'Enrolled student with a valid .edu / institutional email address or accepted student verification (college ID / enrollment letter).';
+
+  @override
+  String get studentOffersGithubStep =>
+      'Sign in to GitHub Education and confirm your GitHub Student Developer Pack is active.';
+
+  @override
+  String studentOffersOpenLinkStep(String name) {
+    return 'Tap “Open Official Offer Link” below to visit $name\'s student offer page.';
+  }
+
+  @override
+  String studentOffersJioStep(String name) {
+    return 'Log in with your Jio number in the MyJio app and locate the $name benefit banner.';
+  }
+
+  @override
+  String get studentOffersCreateAccountStep =>
+      'Create an account or sign in using your institutional (.edu / college) email address.';
+
+  @override
+  String studentOffersGithubUnlockStep(String name, String benefit) {
+    return 'Authorize your GitHub account on $name to automatically unlock: $benefit.';
+  }
+
+  @override
+  String get studentOffersVerifyStep =>
+      'Complete student verification (email OTP, SheerID, or student ID upload) if prompted.';
+
+  @override
+  String get studentOffersConfirmBenefitStep =>
+      'Confirm the discount or credits appear in your billing/account page before adding any payment method.';
+
+  @override
+  String get studentOffersRenewalTip =>
+      'Check renewal and auto-pay rules: set a calendar reminder before the promotional period ends to avoid being charged the full price automatically.';
+
+  @override
+  String studentOffersRegionTip(String location) {
+    return 'This perk is region-restricted ($location). Availability and pricing can vary if accessed from another country or via VPN.';
+  }
+
+  @override
+  String get studentOffersGeneralTip =>
+      'Keep a PDF/photo of your student ID handy in case your college domain is not auto-recognized. Offers may change without notice.';
+
+  @override
+  String cardOffersSavedCardPoints(String name, int points) {
+    return '$name • $points pts';
+  }
+
+  @override
+  String get cardOffersEligibilityTitle => '1. Eligibility & Thresholds';
+
+  @override
+  String get cardOffersRedemptionSteps => '2. Step-by-Step Redemption';
+
+  @override
+  String get cardOffersSearchOfficialBankPage =>
+      'Search Official Bank Offer Page';
+
+  @override
+  String cardOffersOpenOfficialSource(String title) {
+    return 'Open Official Link ($title)';
+  }
+
+  @override
+  String get importBankStatementTitle => 'Import Bank Statement';
+
+  @override
+  String get importBankStatementDescription =>
+      'Select a .pdf, .xlsx, or .csv bank / UPI statement.';
+
+  @override
+  String get importUploaded => 'Uploaded';
+
+  @override
+  String get importDefaultStatementFilename => 'statement';
+
+  @override
+  String get importReleaseOrTap => 'Release or tap to upload';
+
+  @override
+  String get importDropOrBrowse =>
+      'Drop file or tap to browse (.pdf, .xlsx, .csv)';
+
+  @override
+  String get importCancel => 'Cancel';
+
+  @override
+  String get safeKeepingTitle => 'Safekeeping';
+
+  @override
+  String get safeKeepingSubtitle =>
+      'Money given to someone to hold—or held for someone. Separate from expenses and loans.';
+
+  @override
+  String get safeKeepingSaved => 'Safekeeping entry saved.';
+
+  @override
+  String get safeKeepingDeleted => 'Entry moved to trash.';
+
+  @override
+  String get safeKeepingUndo => 'Undo';
+
+  @override
+  String get safeKeepingHistoryTitle => 'History';
+
+  @override
+  String get safeKeepingGivenOpenBalance => 'Given to hold · not returned';
+
+  @override
+  String get safeKeepingTakenOpenBalance => 'Taken to hold · not returned';
+
+  @override
+  String get safeKeepingNoEntries => 'No safekeeping entries yet.';
+
+  @override
+  String get safeKeepingAddEntry => 'Add entry';
+
+  @override
+  String get safeKeepingType => 'Direction';
+
+  @override
+  String get safeKeepingGiven => 'Given to hold';
+
+  @override
+  String get safeKeepingTaken => 'Taken to hold';
+
+  @override
+  String get safeKeepingPerson => 'Person';
+
+  @override
+  String get safeKeepingNameRequired => 'Enter the person\'s name.';
+
+  @override
+  String get safeKeepingAmount => 'Amount';
+
+  @override
+  String get safeKeepingAmountInvalid => 'Enter an amount greater than zero.';
+
+  @override
+  String get safeKeepingNotes => 'Notes (optional)';
+
+  @override
+  String get safeKeepingSave => 'Save entry';
+
+  @override
+  String get safeKeepingReturned => 'Returned';
+
+  @override
+  String get safeKeepingOpen => 'Still holding';
+
+  @override
+  String get safeKeepingActions => 'Entry actions';
+
+  @override
+  String get safeKeepingMarkReturned => 'Mark returned';
+
+  @override
+  String get safeKeepingDelete => 'Delete';
+
+  @override
+  String get gstToolsTitle => 'GST & bills';
+
+  @override
+  String get gstToolsSubtitle =>
+      'Check GSTIN structure, understand taxpayer rules, scan bills and track coins.';
+
+  @override
+  String get gstCheckerTitle => 'GST taxpayer awareness';
+
+  @override
+  String get gstinInputLabel => 'GSTIN (15 characters)';
+
+  @override
+  String get gstinValidateButton => 'Check GSTIN';
+
+  @override
+  String get gstinIssueLength => 'GSTIN must contain exactly 15 characters.';
+
+  @override
+  String get gstinIssueFormat =>
+      'GSTIN does not match the required character pattern.';
+
+  @override
+  String get gstinIssueState => 'The GSTIN state code is not recognized.';
+
+  @override
+  String get gstinIssuePan => 'The PAN portion of the GSTIN is invalid.';
+
+  @override
+  String get gstinIssueEntity => 'The GSTIN entity code is invalid.';
+
+  @override
+  String get gstinIssueMarker => 'The GSTIN registration marker is invalid.';
+
+  @override
+  String get gstinIssueCheckDigit => 'The GSTIN check digit does not match.';
+
+  @override
+  String get gstinFormatValid => 'Format and check digit are valid';
+
+  @override
+  String gstinStateCodeDetails(String code, String state) {
+    return 'State code $code: $state. Format only—this does not confirm registration status.';
+  }
+
+  @override
+  String get gstinNoRegistrationLookup =>
+      'A valid format cannot confirm that a GST registration is active.';
+
+  @override
+  String get gstTaxpayerTypeLabel =>
+      'Taxpayer type (confirm from GST certificate)';
+
+  @override
+  String get gstTypeUnknown => 'Select from certificate';
+
+  @override
+  String get gstTypeRegular => 'Regular';
+
+  @override
+  String get gstTypeComposition => 'Composition';
+
+  @override
+  String get gstTypeOther => 'Other / casual / exempt';
+
+  @override
+  String get gstTypeUnknownGuidance =>
+      'Choose the registration type shown on the GST certificate. If offline or unsure, verify on the official portal; do not infer status from the GSTIN format alone.';
+
+  @override
+  String get gstTypeRegularGuidance =>
+      'Regular taxpayers generally issue a tax invoice and collect GST on taxable supplies; exemptions, thresholds and other conditions apply. Reverse-charge (RCM) liability may fall on the recipient.';
+
+  @override
+  String get gstTypeCompositionGuidance =>
+      'Eligible composition taxpayers pay levy under the scheme, generally cannot collect GST separately, issue a bill of supply and cannot claim input tax credit. Check eligibility and exceptions under current rules.';
+
+  @override
+  String get gstTypeOtherGuidance =>
+      'Casual taxable persons may require registration and pay tax; exempt supplies and other categories have different rules. RCM can make the recipient liable—do not assume that “other” means exempt or no tax.';
+
+  @override
+  String get gstManualSelectionTitle => 'Offline or manual check';
+
+  @override
+  String get gstTaxCollectionTitle => 'Collection and document guidance';
+
+  @override
+  String get gstOnlineLookupTitle => 'Official status lookup';
+
+  @override
+  String get gstOnlineLookupBody =>
+      'The official search may require internet access or CAPTCHA. If unavailable, check the GST certificate and choose the matching taxpayer type above.';
+
+  @override
+  String get gstOpenOfficialSearch => 'Open official taxpayer search';
+
+  @override
+  String get gstReferencesTitle => 'Official references and rule highlights';
+
+  @override
+  String get gstReferenceSearchTitle => 'GST portal: Search taxpayer';
+
+  @override
+  String get gstReferenceSearchBody =>
+      'Check publicly available registration details on the official GST portal; availability and CAPTCHA can vary.';
+
+  @override
+  String get gstReferenceRulesTitle =>
+      'CBIC: GST Acts, rules and notifications';
+
+  @override
+  String get gstReferenceRulesBody =>
+      'Use current CBIC material to verify tax-invoice, bill-of-supply, composition, exemption and reverse-charge rules.';
+
+  @override
+  String get gstReferenceUpdatesTitle => 'GST portal: News and updates';
+
+  @override
+  String get gstReferenceUpdatesBody =>
+      'Review official announcements and notifications for changes; this app does not fetch or certify live taxpayer status.';
+
+  @override
+  String get gstDisclaimer =>
+      'Awareness information only—not legal or tax advice. GST treatment depends on registration status, the supply, location, thresholds, exemptions and current rules; consult a qualified professional or the relevant authority.';
+
+  @override
+  String get gstScanBillAction => 'Scan a bill';
+
+  @override
+  String get gstOpenCoinsAction => 'Coin wallet';
+
+  @override
+  String get gstLinkUnavailable => 'Could not open the reference link.';
+
+  @override
+  String get billScanChooseSource => 'Add a bill using';
+
+  @override
+  String get billScanCamera => 'Take a photo';
+
+  @override
+  String get billScanGallery => 'Choose from photos';
+
+  @override
+  String get billScanFiles => 'Browse receipt images or PDFs';
+
+  @override
+  String get billScanGstinLabel => 'GSTIN (optional)';
+
+  @override
+  String get billScanInvoiceNumberLabel => 'Invoice / bill number (optional)';
+
+  @override
+  String get coinsWalletDuplicateBillTag => 'Duplicate Bill';
+
+  @override
+  String get coinsWalletZeroCoins => '0 Coins';
+
+  @override
+  String get editProfilePhotoLabel => 'Edit Photo';
+
+  @override
+  String get changeProfilePhoto => 'Choose Profile Photo';
+
+  @override
+  String get removeProfilePhoto => 'Remove Photo';
+
+  @override
+  String get profilePhotoUpdated => 'Profile photo updated.';
+
+  @override
+  String get profilePhotoRemoved => 'Profile photo removed.';
+
+  @override
+  String get profilePhotoTooLarge =>
+      'Please choose an image smaller than 2 MB.';
+
+  @override
+  String get profilePhotoPickFailed => 'Could not load selected photo.';
+
+  @override
+  String indicatorWarmingUp(int count) {
+    return 'Warming up ($count bars)';
+  }
+
+  @override
+  String indicatorNeedBars(int requiredCount) {
+    return 'Need ≥$requiredCount bars';
+  }
+
+  @override
+  String get safeKeepingUpdated => 'Safekeeping entry updated.';
+
+  @override
+  String get safeKeepingEditEntry => 'Edit entry';
+
+  @override
+  String get safeKeepingReopenEntry => 'Mark as open';
+
+  @override
+  String get dateLabel => 'Date';
+
+  @override
+  String get deleteLabel => 'Delete';
+
+  @override
+  String get principalAmountShort => 'Principal';
+
+  @override
+  String get interestRateShort => 'Interest Rate';
+
+  @override
+  String get finalAmountShort => 'Final Amount';
+
+  @override
+  String get zeroPercentSafekeeping => '0% (Safekeeping)';
+
+  @override
+  String get zeroPercentNoInterest => '0% (No Interest)';
+
+  @override
+  String get lendingAddEntryTitle => 'Add Lending / Borrowing';
+
+  @override
+  String get lendingEditEntryTitle => 'Edit Lending / Borrowing';
+
+  @override
+  String get startDateLabel => 'Start Date';
+
+  @override
+  String get optionalDueDateLabel => 'Optional Due Date';
+
+  @override
+  String get dueDateShortLabel => 'Due';
+
+  @override
+  String get remindBeforeDueDateLabel => 'Remind me before due date:';
+
+  @override
+  String lendingReminderDaysChip(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get simpleShort => 'Simple';
+
+  @override
+  String get compoundShort => 'Compound';
+
+  @override
+  String get lentShort => 'Lent';
+
+  @override
+  String get borrowedShort => 'Borrowed';
+
+  @override
+  String get borrowedLoansShort => 'Borrowed / Loans';
+
+  @override
+  String get settledLabel => 'Settled';
+
+  @override
+  String lendingRemindBeforeDays(int days) {
+    return 'Remind ${days}d before';
+  }
+
+  @override
+  String get reopenLabel => 'Reopen';
+
+  @override
+  String get markSettledLabel => 'Mark Settled';
+
+  @override
+  String get individualsTitle => 'Individuals';
+
+  @override
+  String get individualsSubtitle =>
+      'Per-person net balances across Lent, Borrowed & Safekeeping';
+
+  @override
+  String get individualsSearchHint => 'Search person by name...';
+
+  @override
+  String get individualsEmptyTitle => 'No individual balances yet';
+
+  @override
+  String get individualsEmptySubtitle =>
+      'Add Lent/Borrowed or Safekeeping entries to see each person\'s net balance here.';
+
+  @override
+  String individualsEntrySummary(int lendingCount, int safekeepingCount) {
+    return '$lendingCount lending · $safekeepingCount safekeeping';
+  }
+
+  @override
+  String get toReceiveLabel => 'To Receive';
+
+  @override
+  String get toPayLabel => 'To Pay';
+
+  @override
+  String get netPositionLabel => 'Net Position';
+
+  @override
+  String get obligationsCommitmentsTitle => 'Lending, Loans & Safekeeping';
+
+  @override
+  String get householdEditGroupDialogTitle => 'Edit Group';
+
+  @override
+  String get householdGroupCreated => 'Group created.';
+
+  @override
+  String get householdGroupUpdated => 'Group updated.';
+
+  @override
+  String get householdDeleteGroupTitle => 'Delete Group';
+
+  @override
+  String householdDeleteGroupConfirm(String name) {
+    return 'Delete \"$name\" and all of its split balances? You can undo right after.';
+  }
+
+  @override
+  String householdGroupDeleted(String name) {
+    return '\"$name\" deleted.';
+  }
+
+  @override
+  String get gstConstitutionIndividual => 'Individual / Proprietorship';
+
+  @override
+  String get gstConstitutionCompany => 'Company (Pvt Ltd / Public Ltd)';
+
+  @override
+  String get gstConstitutionHuf => 'Hindu Undivided Family (HUF)';
+
+  @override
+  String get gstConstitutionPartnership => 'Partnership Firm / LLP';
+
+  @override
+  String get gstConstitutionAop => 'Association of Persons (AOP)';
+
+  @override
+  String get gstConstitutionTrust => 'Trust';
+
+  @override
+  String get gstConstitutionBoi => 'Body of Individuals (BOI)';
+
+  @override
+  String get gstConstitutionLocalAuthority => 'Local Authority';
+
+  @override
+  String get gstConstitutionArtificialJuridical =>
+      'Artificial Juridical Person';
+
+  @override
+  String get gstConstitutionGovernment => 'Government Department / PSU';
+
+  @override
+  String get gstConstitutionOther => 'Other Registered Entity';
+
+  @override
+  String get gstAutoDerivedTitle => 'Automatic Taxpayer Classification & Rules';
+
+  @override
+  String get gstAutoDerivedDefaultBody =>
+      'Enter any 15-character GSTIN above to auto-derive its State jurisdiction, embedded PAN, business constitution, and registration sequence. Regular vs Composition scheme status is maintained on the official GSTN registry (verify via invoice header: Tax Invoice = Regular; Bill of Supply = Composition).';
+
+  @override
+  String gstAutoDerivedValidBody(String pan, int regCount, String stateName) {
+    return 'Auto-derived from GSTIN: PAN $pan · State registration #$regCount in $stateName. Note: GSTIN structure identifies entity constitution and state; live scheme type (Regular vs Composition) and active/cancelled status come from GSTN or the seller\'s Tax Invoice / Bill of Supply.';
+  }
+
+  @override
+  String get gstFieldGstin => 'GSTIN';
+
+  @override
+  String get gstFieldLegalName => 'Legal Name';
+
+  @override
+  String get gstFieldTradeName => 'Trade Name';
+
+  @override
+  String get gstFieldRegistrationDate => 'Registration / Effective Date';
+
+  @override
+  String get gstFieldConstitution => 'Constitution of Business';
+
+  @override
+  String get gstFieldGstinStatus => 'GSTIN Status';
+
+  @override
+  String get gstFieldTaxpayerType => 'Taxpayer Type';
+
+  @override
+  String get gstFieldJurisdictionState => 'Jurisdiction / State';
+
+  @override
+  String get gstFieldPrincipalPlace => 'Principal Place of Business';
+
+  @override
+  String get gstFieldAadhaarKyc => 'Aadhaar / e-KYC Status';
+
+  @override
+  String get gstFieldCoreActivity => 'Core Activity';
+
+  @override
+  String get gstFieldPanAndRegCount => 'Embedded PAN & Reg. #';
+
+  @override
+  String get gstPendingInput => 'Enter a 15-character GSTIN above';
+
+  @override
+  String get gstPendingValidGstin => 'Awaiting valid GSTIN';
+
+  @override
+  String get gstLivePortalRequiredNote =>
+      'Requires official GSTN lookup (CAPTCHA-gated)';
+
+  @override
+  String get gstStatusNotChecked => 'Not checked yet';
+
+  @override
+  String get gstStatusChecksumValid =>
+      'Format & Mod-36 checksum valid (verify live status on GSTN)';
+
+  @override
+  String get gstTaxpayerAutoClassificationValue =>
+      'Regular / Composition (check Tax Invoice vs Bill of Supply or GSTN)';
+
+  @override
+  String get gstTaxpayerDefaultClassificationValue =>
+      'Regular / Composition / Casual / SEZ (derived on GSTN or invoice)';
+
+  @override
+  String gstPrincipalPlaceDerived(String stateName) {
+    return 'State: $stateName (full street address on GSTN)';
+  }
+
+  @override
+  String get gstTrySampleLabel => 'Try Sample';
+
+  @override
+  String get gstSummaryTableTitle => 'GST Taxpayer Summary Table';
+
+  @override
+  String get gstInAppDocsTitle => 'In-App GST Reference Guides';
+
+  @override
+  String get gstDocAnatomyTitle => '15-Digit GSTIN Anatomy & Checksum';
+
+  @override
+  String get gstDocAnatomySubtitle =>
+      'Understand State Code, PAN constitution letter, entity sequence, and Mod-36 check digit.';
+
+  @override
+  String get gstDocAnatomySec1Heading =>
+      'How a 15-character GSTIN is structured';
+
+  @override
+  String get gstDocAnatomySec1Body =>
+      '• Digits 1–2: State/UT code (e.g., 27 = Maharashtra, 29 = Karnataka, 07 = Delhi).\n• Characters 3–12: 10-character PAN of the business or proprietor.\n• Character 13: Entity registration number in that state (1–9, then A–Z).\n• Character 14: Default \'Z\'.\n• Character 15: Mod-36 checksum character calculated from the first 14 characters.';
+
+  @override
+  String get gstDocAnatomySec2Heading =>
+      'Business Constitution from PAN (4th letter of PAN)';
+
+  @override
+  String get gstDocAnatomySec2Body =>
+      'P = Individual/Proprietor · C = Company · F = Partnership/LLP · H = HUF · A = AOP · T = Trust · B = BOI · L = Local Authority · G = Government · J = Artificial Juridical Person.';
+
+  @override
+  String get gstDocSchemesTitle => 'Regular vs Composition Taxpayer Rules';
+
+  @override
+  String get gstDocSchemesSubtitle =>
+      'Compare Tax Invoice vs Bill of Supply, Input Tax Credit, and tax collection rules.';
+
+  @override
+  String get gstDocInvoiceChecklistTitle =>
+      'Consumer Bill & Tax Verification Checklist';
+
+  @override
+  String get gstDocInvoiceChecklistSubtitle =>
+      'Spot CGST + SGST vs IGST, invoice numbering, and composition billing errors.';
+
+  @override
+  String get gstDocChecklistSec1Heading =>
+      'What every valid Regular GST Tax Invoice must show';
+
+  @override
+  String get gstDocChecklistSec1Body =>
+      '• Heading clearly states \'Tax Invoice\'.\n• Seller\'s 15-digit GSTIN, legal/trade name, and unique sequential invoice number.\n• Itemized taxable value and split CGST + SGST (intra-state) or IGST (inter-state).\n• HSN (goods) or SAC (services) code where applicable.';
+
+  @override
+  String get gstDocChecklistSec2Heading => 'Composition dealer red flags';
+
+  @override
+  String get gstDocChecklistSec2Body =>
+      '• Composition taxpayers MUST issue a \'Bill of Supply\', NOT a \'Tax Invoice\'.\n• They must print: \'Composition taxable person, not eligible to collect tax on supplies\'.\n• They CANNOT add separate GST percentages on top of your bill.';
+
+  @override
+  String get gstOptionalPortalNote =>
+      'Optional external check: Only needed when you want live GSTN fields (Legal Name, Trade Name, Registration Date, Active/Cancelled status, Street Address, e-KYC, Core Activity) via the official CAPTCHA-protected GST portal.';
 }

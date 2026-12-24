@@ -31,7 +31,7 @@ void main() {
   });
 
   test(
-    'Upgrading from schema v1 to v11 preserves data and merges duplicates',
+    'Upgrading from schema v1 to v16 preserves data and merges duplicates',
     () async {
       final dbPath = p.join(testDir.path, 'legacy_v1.db');
       final legacyDb = await databaseFactory.openDatabase(
@@ -182,7 +182,26 @@ void main() {
       AppDatabase.setDatabasePathForTesting(dbPath);
       final upgraded = await AppDatabase.instance.database;
 
-      expect(await upgraded.getVersion(), 14);
+      expect(await upgraded.getVersion(), 16);
+
+      final transactionColumns = await upgraded.rawQuery(
+        'PRAGMA table_info(finance_transactions)',
+      );
+      final transactionColumnNames = transactionColumns
+          .map((row) => row['name']?.toString())
+          .toSet();
+      expect(
+        transactionColumnNames,
+        containsAll(['bill_content_hash', 'bill_gstin', 'bill_invoice_number']),
+      );
+      final coinColumns = await upgraded.rawQuery(
+        'PRAGMA table_info(coins_ledger)',
+      );
+      expect(
+        coinColumns.map((row) => row['name']?.toString()).toSet(),
+        contains('bill_content_hash'),
+      );
+      expect(await upgraded.query('safekeeping_entries'), isEmpty);
 
       final accounts = await upgraded.query('accounts');
       expect(accounts.length, 1);

@@ -1,9 +1,10 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/repositories/coins_repository.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/services/bill_scan_service.dart';
 import 'package:mymoney/theme/app_theme.dart';
 
@@ -56,7 +57,9 @@ Future<void> showBillAttachmentPreview({
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      fileName?.isNotEmpty == true ? fileName! : 'Attached Bill',
+                      fileName?.isNotEmpty == true
+                          ? fileName!
+                          : 'Attached Bill',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -145,8 +148,9 @@ class CoinsHeaderPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Tooltip(
-      message: 'MyMoney Coins Wallet ($balance coins)',
+      message: l10n.coinsWalletTooltip(balance),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -210,6 +214,7 @@ Future<void> showCoinsWalletSheet({
         final balance = snapshot.data?.$1 ?? 0;
         final history = snapshot.data?.$2 ?? const <CoinLedgerEntry>[];
         final theme = Theme.of(context);
+        final l10n = AppLocalizations.of(context);
         return SafeArea(
           child: ConstrainedBox(
             constraints: BoxConstraints(
@@ -240,15 +245,15 @@ Future<void> showCoinsWalletSheet({
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'MyMoney Coins Wallet',
+                            Text(
+                              l10n.coinsWalletTitle,
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
                             Text(
-                              'Earn +10 coins every time you scan a unique bill',
+                              l10n.coinsWalletEarnDescription(10),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -279,7 +284,7 @@ Future<void> showCoinsWalletSheet({
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'CURRENT BALANCE',
+                                l10n.coinsWalletBalanceLabel,
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
@@ -289,7 +294,7 @@ Future<void> showCoinsWalletSheet({
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                '$balance Coins',
+                                l10n.coinsWalletBalance(balance),
                                 style: TextStyle(
                                   fontSize: 28,
                                   fontWeight: FontWeight.w900,
@@ -310,7 +315,7 @@ Future<void> showCoinsWalletSheet({
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
-                            '+10 / bill',
+                            l10n.coinsWalletRewardRate(10),
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
@@ -341,7 +346,7 @@ Future<void> showCoinsWalletSheet({
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Rewards & redemptions coming in future updates — keep scanning bills and collecting coins!',
+                            l10n.coinsWalletFutureRewardsNotice,
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -354,7 +359,7 @@ Future<void> showCoinsWalletSheet({
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'COIN HISTORY',
+                    l10n.coinsWalletHistoryTitle,
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
@@ -381,7 +386,7 @@ Future<void> showCoinsWalletSheet({
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'No coins yet. Scan a bill to earn your first +10 Coins!',
+                            l10n.coinsWalletNoCoinsYet(10),
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -398,6 +403,9 @@ Future<void> showCoinsWalletSheet({
                         separatorBuilder: (_, _) => const Divider(height: 1),
                         itemBuilder: (context, index) {
                           final entry = history[index];
+                          final duplicate =
+                              entry.reason ==
+                              CoinsRepository.reasonBillDuplicate;
                           final positive = entry.delta >= 0;
                           final color = positive
                               ? const Color(0xFF159B70)
@@ -415,21 +423,47 @@ Future<void> showCoinsWalletSheet({
                                 size: 18,
                               ),
                             ),
-                            title: Text(
-                              entry.description ?? entry.reason,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13.5,
-                              ),
+                            title: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    entry.description ?? entry.reason,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13.5,
+                                    ),
+                                  ),
+                                ),
+                                if (duplicate) ...[
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          theme.colorScheme.secondaryContainer,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      l10n.coinsWalletDuplicateBillTag,
+                                      style: theme.textTheme.labelSmall,
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                             subtitle: Text(
                               '${entry.createdAt.toLocal().day}/${entry.createdAt.toLocal().month}/${entry.createdAt.toLocal().year}',
                               style: theme.textTheme.bodySmall,
                             ),
                             trailing: Text(
-                              '${positive ? '+' : ''}${entry.delta} 🪙',
+                              duplicate
+                                  ? l10n.coinsWalletZeroCoins
+                                  : '${positive ? '+' : ''}${entry.delta} 🪙',
                               style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 color: color,
@@ -449,6 +483,8 @@ Future<void> showCoinsWalletSheet({
   );
 }
 
+enum _BillScanInputSource { camera, gallery, file }
+
 Future<void> handleBillScanFlow({
   required BuildContext context,
   required List<FinanceAccount> accounts,
@@ -464,6 +500,9 @@ Future<void> handleBillScanFlow({
     String? billAttachmentPath,
     String? billAttachmentName,
     String? billFingerprint,
+    String? billContentHash,
+    String? billGstin,
+    String? billInvoiceNumber,
     bool isBillScanned,
   })
   onSaveTransaction,
@@ -471,7 +510,56 @@ Future<void> handleBillScanFlow({
 }) async {
   final service = scanService ?? BillScanService();
   try {
-    final attachment = await service.pickBillAttachment();
+    final l10n = AppLocalizations.of(context);
+    final isMobile =
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    final canUseCamera = kIsWeb || isMobile;
+    final canUseGallery =
+        kIsWeb || isMobile || defaultTargetPlatform == TargetPlatform.macOS;
+    final source = await showModalBottomSheet<_BillScanInputSource>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Wrap(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+              child: Text(
+                l10n.billScanChooseSource,
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ),
+            if (canUseCamera)
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: Text(l10n.billScanCamera),
+                onTap: () =>
+                    Navigator.pop(sheetContext, _BillScanInputSource.camera),
+              ),
+            if (canUseGallery)
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: Text(l10n.billScanGallery),
+                onTap: () =>
+                    Navigator.pop(sheetContext, _BillScanInputSource.gallery),
+              ),
+            ListTile(
+              leading: const Icon(Icons.folder_open_outlined),
+              title: Text(l10n.billScanFiles),
+              onTap: () =>
+                  Navigator.pop(sheetContext, _BillScanInputSource.file),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !context.mounted) return;
+    final attachment = switch (source) {
+      _BillScanInputSource.camera => await service.pickBillFromCamera(),
+      _BillScanInputSource.gallery => await service.pickBillFromGallery(),
+      _BillScanInputSource.file => await service.pickBillAttachment(),
+    };
     if (attachment == null || !context.mounted) return;
     final scan = await service.scanBill(attachment: attachment);
     if (!context.mounted) return;
@@ -516,6 +604,9 @@ class _DetectedBillDialog extends StatefulWidget {
     String? billAttachmentPath,
     String? billAttachmentName,
     String? billFingerprint,
+    String? billContentHash,
+    String? billGstin,
+    String? billInvoiceNumber,
     bool isBillScanned,
   })
   onSave;
@@ -549,6 +640,8 @@ class _DetectedBillDialogState extends State<_DetectedBillDialog> {
 
   late final TextEditingController _merchantController;
   late final TextEditingController _amountController;
+  late final TextEditingController _gstinController;
+  late final TextEditingController _invoiceNumberController;
   late String _category;
   late DateTime _date;
   String? _accountId;
@@ -560,9 +653,11 @@ class _DetectedBillDialogState extends State<_DetectedBillDialog> {
     super.initState();
     _merchantController = TextEditingController(text: widget.scan.merchant);
     _amountController = TextEditingController(
-      text: widget.scan.amount > 0
-          ? widget.scan.amount.toStringAsFixed(2)
-          : '',
+      text: widget.scan.amount > 0 ? widget.scan.amount.toStringAsFixed(2) : '',
+    );
+    _gstinController = TextEditingController(text: widget.scan.gstin ?? '');
+    _invoiceNumberController = TextEditingController(
+      text: widget.scan.invoiceNumber ?? '',
     );
     _category = _categories.contains(widget.scan.category)
         ? widget.scan.category
@@ -576,6 +671,8 @@ class _DetectedBillDialogState extends State<_DetectedBillDialog> {
   void dispose() {
     _merchantController.dispose();
     _amountController.dispose();
+    _gstinController.dispose();
+    _invoiceNumberController.dispose();
     super.dispose();
   }
 
@@ -601,8 +698,13 @@ class _DetectedBillDialogState extends State<_DetectedBillDialog> {
         merchant: merchant,
         amount: amount,
         date: _date,
+        gstin: _gstinController.text,
+        invoiceNumber: _invoiceNumberController.text,
       );
-      final duplicate = await CoinsRepository().isFingerprintUsed(fp);
+      final duplicate = await CoinsRepository().isFingerprintUsed(
+        fp,
+        contentHash: widget.scan.contentHash,
+      );
       final acct = widget.accounts.firstWhere(
         (a) => a.id == _accountId,
         orElse: () => const FinanceAccount(
@@ -623,6 +725,13 @@ class _DetectedBillDialogState extends State<_DetectedBillDialog> {
         billAttachmentPath: widget.scan.attachment.path,
         billAttachmentName: widget.scan.attachment.name,
         billFingerprint: fp,
+        billContentHash: widget.scan.contentHash,
+        billGstin: _gstinController.text.trim().isEmpty
+            ? null
+            : _gstinController.text.trim().toUpperCase(),
+        billInvoiceNumber: _invoiceNumberController.text.trim().isEmpty
+            ? null
+            : _invoiceNumberController.text.trim(),
         isBillScanned: true,
       );
       if (!mounted) return;
@@ -639,9 +748,8 @@ class _DetectedBillDialogState extends State<_DetectedBillDialog> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not save bill: $error')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not save bill: $error')));
     }
   }
 
@@ -796,6 +904,26 @@ class _DetectedBillDialogState extends State<_DetectedBillDialog> {
                 ),
               ),
               const SizedBox(height: 10),
+              TextField(
+                controller: _gstinController,
+                textCapitalization: TextCapitalization.characters,
+                maxLength: 15,
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context).billScanGstinLabel,
+                  border: const OutlineInputBorder(),
+                  counterText: '',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _invoiceNumberController,
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context)
+                      .billScanInvoiceNumberLabel,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
               DropdownButtonFormField<String>(
                 initialValue: _category,
                 decoration: const InputDecoration(
@@ -817,10 +945,8 @@ class _DetectedBillDialogState extends State<_DetectedBillDialog> {
                   ),
                   items: widget.accounts
                       .map(
-                        (a) => DropdownMenuItem(
-                          value: a.id,
-                          child: Text(a.name),
-                        ),
+                        (a) =>
+                            DropdownMenuItem(value: a.id, child: Text(a.name)),
                       )
                       .toList(),
                   onChanged: (v) => setState(() => _accountId = v),

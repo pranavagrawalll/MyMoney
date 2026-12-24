@@ -69,6 +69,46 @@ void _drawChartText(
   painter.paint(canvas, offset);
 }
 
+bool _nullableListEquals(List<double?> a, List<double?> b) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+bool _overlayListEquals(
+  List<MarketOverlaySeries> a,
+  List<MarketOverlaySeries> b,
+) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i].label != b[i].label ||
+        a[i].color != b[i].color ||
+        !_nullableListEquals(a[i].values, b[i].values)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool _bollingerEquals(BollingerBandsResult? a, BollingerBandsResult? b) {
+  if (identical(a, b)) return true;
+  if (a == null || b == null) return false;
+  return _nullableListEquals(a.upper, b.upper) &&
+      _nullableListEquals(a.middle, b.middle) &&
+      _nullableListEquals(a.lower, b.lower);
+}
+
+bool _macdEquals(MacdResult a, MacdResult b) {
+  if (identical(a, b)) return true;
+  return _nullableListEquals(a.macdLine, b.macdLine) &&
+      _nullableListEquals(a.signalLine, b.signalLine) &&
+      _nullableListEquals(a.histogram, b.histogram);
+}
+
 void _drawNullableSeries(
   Canvas canvas,
   Rect priceRect,
@@ -80,21 +120,42 @@ void _drawNullableSeries(
 ) {
   final path = Path();
   var started = false;
+  var segmentPoints = 0;
+  Offset? singlePoint;
   for (var i = 0; i < values.length; i++) {
     final v = values[i];
     if (v == null || !v.isFinite) {
+      if (segmentPoints == 1 && singlePoint != null) {
+        canvas.drawCircle(
+          singlePoint,
+          strokeWidth * 1.35,
+          Paint()..color = color,
+        );
+      }
       started = false;
+      segmentPoints = 0;
+      singlePoint = null;
       continue;
     }
     final pt = Offset(priceRect.left + slot * i + slot / 2, yFor(v));
     if (!started) {
       path.moveTo(pt.dx, pt.dy);
       started = true;
+      segmentPoints = 1;
+      singlePoint = pt;
     } else {
       path.lineTo(pt.dx, pt.dy);
+      segmentPoints++;
     }
   }
-  if (started || values.any((v) => v != null && v.isFinite)) {
+  if (segmentPoints == 1 && singlePoint != null) {
+    canvas.drawCircle(
+      singlePoint,
+      strokeWidth * 1.35,
+      Paint()..color = color,
+    );
+  }
+  if (values.any((v) => v != null && v.isFinite)) {
     canvas.drawPath(
       path,
       Paint()
@@ -556,8 +617,8 @@ class MarketCandlestickChartPainter extends CustomPainter {
       oldDelegate.labelColor != labelColor ||
       oldDelegate.selectedIndex != selectedIndex ||
       oldDelegate.isIntraday != isIntraday ||
-      oldDelegate.overlays != overlays ||
-      oldDelegate.bollinger != bollinger ||
+      !_overlayListEquals(oldDelegate.overlays, overlays) ||
+      !_bollingerEquals(oldDelegate.bollinger, bollinger) ||
       oldDelegate.showVolume != showVolume ||
       oldDelegate.showGrid != showGrid ||
       oldDelegate.hollowBullish != hollowBullish ||
@@ -576,7 +637,7 @@ class MarketLineChartPainter extends CustomPainter {
     this.overlays = const [],
     this.bollinger,
     this.showGrid = true,
-    this.showAverageLine = false,
+    this.showAverageLine = true,
     this.showAreaFill = true,
     this.showTooltip = true,
     this.revealProgress = 1.0,
@@ -650,17 +711,54 @@ class MarketLineChartPainter extends CustomPainter {
       }
     }
 
-    if (showAverageLine && average.isFinite) {
-      final avgY = yFor(average).clamp(priceRect.top, priceRect.bottom);
+    final effectiveAverage = average.isFinite
+        ? average
+        : (points.map((p) => p.price).reduce((a, b) => a + b) / points.length);
+    final avgY = yFor(effectiveAverage).clamp(priceRect.top, priceRect.bottom);
+    final isDark = labelColor.computeLuminance() > 0.5;
+    final upTone = isDark ? const Color(0xFF4CD995) : Colors.green.shade700;
+    final downTone = isDark ? const Color(0xFFFF7A6B) : Colors.red.shade700;
+    final avgLineColor = isDark
+        ? const Color(0xFFCBD5E1)
+        : const Color(0xFF475569);
+
+    if (showAverageLine && effectiveAverage.isFinite) {
       for (double x = priceRect.left; x < priceRect.right; x += 6) {
         canvas.drawLine(
           Offset(x, avgY),
           Offset(math.min(x + 3.5, priceRect.right), avgY),
           Paint()
-            ..color = Colors.blueGrey.withValues(alpha: 0.65)
-            ..strokeWidth = 1.1,
+            ..color = avgLineColor.withValues(alpha: 0.72)
+            ..strokeWidth = 1.2,
         );
       }
+      final avgText =
+          'Avg ₹${effectiveAverage.toStringAsFixed(effectiveAverage >= 1000 ? 0 : 2)}';
+      final tp = TextPainter(
+        text: TextSpan(
+          text: avgText,
+          style: TextStyle(
+            fontSize: 9.5,
+            fontWeight: FontWeight.w700,
+            color: isDark ? Colors.white : const Color(0xFF1E293B),
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final pillTop = (avgY - 16)
+          .clamp(priceRect.top + 2, math.max(priceRect.top + 2, priceRect.bottom - 18))
+          .toDouble();
+      final pillRect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(priceRect.left + 4, pillTop, tp.width + 10, 15),
+        const Radius.circular(4),
+      );
+      canvas.drawRRect(
+        pillRect,
+        Paint()
+          ..color = (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))
+              .withValues(alpha: 0.92),
+      );
+      tp.paint(canvas, Offset(priceRect.left + 9, pillTop + 2));
     }
 
     final slot = priceRect.width / points.length;
@@ -669,11 +767,8 @@ class MarketLineChartPainter extends CustomPainter {
       yFor(points[index].price),
     );
 
-    final isDark = labelColor.computeLuminance() > 0.5;
-    final upTone = isDark ? const Color(0xFF4CD995) : Colors.green.shade700;
-    final downTone = isDark ? const Color(0xFFFF7A6B) : Colors.red.shade700;
     final isUp = points.length < 2 || points.last.price >= points.first.price;
-    final lineColor = isUp ? upTone : downTone;
+    final flatColor = isUp ? upTone : downTone;
     final prog = revealProgress.clamp(0.0, 1.0);
     canvas.save();
     if (prog < 1.0) {
@@ -683,28 +778,70 @@ class MarketLineChartPainter extends CustomPainter {
     }
 
     if (showAreaFill && points.length >= 2) {
-      final fillPath = Path();
+      final areaPath = Path();
       final firstPt = pointAt(0);
-      fillPath.moveTo(firstPt.dx, priceRect.bottom);
+      areaPath.moveTo(firstPt.dx, avgY);
       for (var i = 0; i < points.length; i++) {
         final pt = pointAt(i);
-        fillPath.lineTo(pt.dx, pt.dy);
+        areaPath.lineTo(pt.dx, pt.dy);
       }
       final lastPt = pointAt(points.length - 1);
-      fillPath.lineTo(lastPt.dx, priceRect.bottom);
-      fillPath.close();
-      canvas.drawPath(
-        fillPath,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              lineColor.withValues(alpha: 0.22),
-              lineColor.withValues(alpha: 0.01),
-            ],
-          ).createShader(priceRect),
-      );
+      areaPath.lineTo(lastPt.dx, avgY);
+      areaPath.close();
+
+      if (avgY > priceRect.top + 0.5) {
+        canvas.save();
+        canvas.clipRect(
+          Rect.fromLTRB(priceRect.left, priceRect.top, priceRect.right, avgY),
+        );
+        canvas.drawPath(
+          areaPath,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                upTone.withValues(alpha: 0.28),
+                upTone.withValues(alpha: 0.04),
+              ],
+            ).createShader(
+              Rect.fromLTRB(
+                priceRect.left,
+                priceRect.top,
+                priceRect.right,
+                avgY,
+              ),
+            ),
+        );
+        canvas.restore();
+      }
+
+      if (priceRect.bottom > avgY + 0.5) {
+        canvas.save();
+        canvas.clipRect(
+          Rect.fromLTRB(priceRect.left, avgY, priceRect.right, priceRect.bottom),
+        );
+        canvas.drawPath(
+          areaPath,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                downTone.withValues(alpha: 0.04),
+                downTone.withValues(alpha: 0.28),
+              ],
+            ).createShader(
+              Rect.fromLTRB(
+                priceRect.left,
+                avgY,
+                priceRect.right,
+                priceRect.bottom,
+              ),
+            ),
+        );
+        canvas.restore();
+      }
     }
 
     final linePath = Path();
@@ -716,17 +853,40 @@ class MarketLineChartPainter extends CustomPainter {
         linePath.lineTo(pt.dx, pt.dy);
       }
     }
-    canvas.drawPath(
-      linePath,
-      Paint()
-        ..color = lineColor
+    if (points.length >= 2) {
+      final strokePaint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.4
         ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
-    if (points.length == 1) {
-      canvas.drawCircle(pointAt(0), 4, Paint()..color = lineColor);
+        ..strokeJoin = StrokeJoin.round;
+
+      // Above-average portion in Green
+      canvas.save();
+      canvas.clipRect(
+        Rect.fromLTRB(
+          priceRect.left - 2,
+          priceRect.top - 2,
+          priceRect.right + 2,
+          avgY,
+        ),
+      );
+      canvas.drawPath(linePath, strokePaint..color = upTone);
+      canvas.restore();
+
+      // Below-average portion in Red
+      canvas.save();
+      canvas.clipRect(
+        Rect.fromLTRB(
+          priceRect.left - 2,
+          avgY,
+          priceRect.right + 2,
+          priceRect.bottom + 2,
+        ),
+      );
+      canvas.drawPath(linePath, strokePaint..color = downTone);
+      canvas.restore();
+    } else if (points.length == 1) {
+      canvas.drawCircle(pointAt(0), 4, Paint()..color = flatColor);
     }
 
     _drawOverlays(canvas, priceRect, slot, yFor, overlays, bollinger);
@@ -756,8 +916,8 @@ class MarketLineChartPainter extends CustomPainter {
       oldDelegate.labelColor != labelColor ||
       oldDelegate.selectedIndex != selectedIndex ||
       oldDelegate.isIntraday != isIntraday ||
-      oldDelegate.overlays != overlays ||
-      oldDelegate.bollinger != bollinger ||
+      !_overlayListEquals(oldDelegate.overlays, overlays) ||
+      !_bollingerEquals(oldDelegate.bollinger, bollinger) ||
       oldDelegate.showGrid != showGrid ||
       oldDelegate.showAverageLine != showAverageLine ||
       oldDelegate.showAreaFill != showAreaFill ||
@@ -848,7 +1008,7 @@ class MarketRsiChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant MarketRsiChartPainter oldDelegate) =>
-      oldDelegate.values != values ||
+      !_nullableListEquals(oldDelegate.values, values) ||
       oldDelegate.gridColor != gridColor ||
       oldDelegate.labelColor != labelColor ||
       oldDelegate.lineColor != lineColor ||
@@ -979,11 +1139,13 @@ class MarketMacdChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant MarketMacdChartPainter oldDelegate) =>
-      oldDelegate.macd != macd ||
+      !_macdEquals(oldDelegate.macd, macd) ||
       oldDelegate.gridColor != gridColor ||
       oldDelegate.labelColor != labelColor ||
       oldDelegate.selectedIndex != selectedIndex;
 }
+
+const double marketAggregationPlotInset = 4.0;
 
 class MarketBarChartPainter extends CustomPainter {
   const MarketBarChartPainter({
@@ -1003,6 +1165,9 @@ class MarketBarChartPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (values.isEmpty) return;
+    final plotLeft = marketAggregationPlotInset;
+    final plotRight = size.width - marketAggregationPlotInset;
+    final plotWidth = math.max(1.0, plotRight - plotLeft);
     const topPad = 14.0;
     const bottomPad = 4.0;
     final usableHeight = math.max(1.0, size.height - topPad - bottomPad);
@@ -1011,14 +1176,14 @@ class MarketBarChartPainter extends CustomPainter {
     for (var i = 0; i <= 3; i++) {
       final y = topPad + usableHeight * i / 3;
       canvas.drawLine(
-        Offset(0, y),
-        Offset(size.width, y),
+        Offset(plotLeft, y),
+        Offset(plotRight, y),
         Paint()..color = gridColor.withValues(alpha: 0.65),
       );
     }
 
     final maxValue = values.reduce(math.max);
-    final slot = size.width / values.length;
+    final slot = plotWidth / values.length;
     final barWidth = math.min(34.0, math.max(6.0, slot * 0.62)).toDouble();
     final prog = revealProgress.clamp(0.0, 1.0);
 
@@ -1029,10 +1194,10 @@ class MarketBarChartPainter extends CustomPainter {
       final dashPaint = Paint()
         ..color = Colors.blueGrey.withValues(alpha: 0.55)
         ..strokeWidth = 1.0;
-      for (double x = 0; x < size.width; x += 8) {
+      for (double x = plotLeft; x < plotRight; x += 8) {
         canvas.drawLine(
           Offset(x, avgY),
-          Offset(math.min(x + 4.5, size.width), avgY),
+          Offset(math.min(x + 4.5, plotRight), avgY),
           dashPaint,
         );
       }
@@ -1044,7 +1209,7 @@ class MarketBarChartPainter extends CustomPainter {
           ? 0.0
           : (values[i] / maxValue).clamp(0.0, 1.0) * usableHeight * barProg;
       final clampedHeight = math.max(3.0, height);
-      final barLeft = i * slot + (slot - barWidth) / 2;
+      final barLeft = plotLeft + i * slot + (slot - barWidth) / 2;
       final rect = Rect.fromLTWH(
         barLeft,
         baselineY - clampedHeight,
@@ -1103,17 +1268,20 @@ class MarketMovementChartPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (values.isEmpty) return;
+    final plotLeft = marketAggregationPlotInset;
+    final plotRight = size.width - marketAggregationPlotInset;
+    final plotWidth = math.max(1.0, plotRight - plotLeft);
     final middle = size.height / 2;
     canvas.drawLine(
-      Offset(0, middle),
-      Offset(size.width, middle),
+      Offset(plotLeft, middle),
+      Offset(plotRight, middle),
       Paint()
         ..color = gridColor
         ..strokeWidth = 1,
     );
     final maxAbs = values.map((value) => value.abs()).reduce(math.max);
     final safeMax = maxAbs <= 1e-9 ? 1.0 : maxAbs;
-    final slot = size.width / values.length;
+    final slot = plotWidth / values.length;
     final prog = revealProgress.clamp(0.0, 1.0);
     for (var i = 0; i < values.length; i++) {
       final value = values[i];
@@ -1123,7 +1291,7 @@ class MarketMovementChartPainter extends CustomPainter {
           (size.height * .42) *
           barProg;
       final rect = Rect.fromLTWH(
-        i * slot + slot * .12,
+        plotLeft + i * slot + slot * .12,
         value >= 0 ? middle - height : middle,
         math.min(34.0, math.max(1.5, slot * .76)).toDouble(),
         math.max(1.5, height),

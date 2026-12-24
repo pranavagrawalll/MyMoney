@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/services/copper_benchmark_service.dart';
 
 class PhysicalCopperBenchmarkSection extends StatefulWidget {
@@ -86,7 +87,7 @@ class _PhysicalCopperBenchmarkSectionState
       );
       if (!mounted) return;
       setState(() {
-        _message = 'Could not load saved copper benchmark.';
+        _message = AppLocalizations.of(context).marketCopperBenchmarkLoadError;
         _loading = false;
       });
     }
@@ -94,6 +95,7 @@ class _PhysicalCopperBenchmarkSectionState
 
   Future<void> _refresh() async {
     if (_refreshing) return;
+    final l10n = AppLocalizations.of(context);
     setState(() {
       _refreshing = true;
       _message = null;
@@ -158,8 +160,10 @@ class _PhysicalCopperBenchmarkSectionState
 
       if (mounted) {
         setState(() {
-          _message =
-              'Updated ${series.dailyQuotes.length} daily records. Latest LME date: ${_date(quote.lmeDate)}';
+          _message = l10n.marketCopperBenchmarkUpdated(
+            series.dailyQuotes.length,
+            _date(quote.lmeDate),
+          );
         });
       }
       widget.onUpdated?.call();
@@ -171,9 +175,7 @@ class _PhysicalCopperBenchmarkSectionState
         stackTrace: stackTrace,
       );
       if (mounted) {
-        setState(
-          () => _message = 'Source temporarily unavailable; the last saved price and date are retained.',
-        );
+        setState(() => _message = l10n.marketCopperBenchmarkUnavailable);
       }
     } finally {
       if (mounted) {
@@ -186,10 +188,28 @@ class _PhysicalCopperBenchmarkSectionState
   String _date(DateTime value) =>
       '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
 
-  String _price(Map<String, Object?>? row) {
+  String _price(BuildContext context, Map<String, Object?>? row) {
+    final l10n = AppLocalizations.of(context);
     final value = row?['price'];
-    if (value is! num) return 'No saved benchmark yet';
-    return '₹${value.toStringAsFixed(2)} / kg';
+    if (value is! num) return l10n.marketCopperNoSavedBenchmark;
+    return '₹${value.toStringAsFixed(2)} / ${l10n.marketUnitKilogram}';
+  }
+
+  String _localizedSource(BuildContext context, String source) {
+    final match = RegExp(
+      r'Cash ([0-9.]+) USD/t(?:; 3M ([0-9.]+) USD/t)?; USD/INR ([0-9.]+); FX date (\d{4}-\d{2}-\d{2})',
+    ).firstMatch(source);
+    if (match == null) {
+      return AppLocalizations.of(context).marketCopperBenchmarkDisclaimer;
+    }
+    final sourceName = source.split(';').first.trim();
+    return AppLocalizations.of(context).marketCopperSourceDetails(
+      sourceName,
+      match.group(1)!,
+      match.group(2) == null ? '' : '; 3M ${match.group(2)} USD/t',
+      match.group(3)!,
+      match.group(4)!,
+    );
   }
 
   String _dateTime(DateTime value) =>
@@ -198,6 +218,7 @@ class _PhysicalCopperBenchmarkSectionState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
     final source = _cached?['source'] as String?;
     final asOf = DateTime.tryParse(_cached?['as_of'] as String? ?? '');
     final fetchedAt = DateTime.tryParse(
@@ -215,14 +236,14 @@ class _PhysicalCopperBenchmarkSectionState
               children: [
                 Expanded(
                   child: Text(
-                    'Physical Copper — LME Cathode Benchmark',
+                    l10n.marketPhysicalCopperTitle,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Refresh copper benchmark',
+                  tooltip: l10n.marketRefreshCopperBenchmark,
                   onPressed: _loading || _refreshing ? null : _refresh,
                   icon: _refreshing
                       ? const SizedBox(
@@ -235,7 +256,7 @@ class _PhysicalCopperBenchmarkSectionState
               ],
             ),
             Text(
-              'Grade-A Copper cash • Indicative INR/kg • Westmetall LME + Frankfurter FX',
+              l10n.marketCopperGradeSourceLine,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -245,7 +266,7 @@ class _PhysicalCopperBenchmarkSectionState
               const LinearProgressIndicator(minHeight: 2)
             else
               Text(
-                _price(_cached),
+                _price(context, _cached),
                 style: theme.textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -253,17 +274,17 @@ class _PhysicalCopperBenchmarkSectionState
             if (fetchedAt != null)
               Padding(
                 padding: const EdgeInsets.only(top: 3),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
                   children: [
                     Icon(
                       Icons.circle,
                       size: 7,
                       color: theme.colorScheme.tertiary,
                     ),
-                    const SizedBox(width: 6),
                     Text(
-                      'Last saved price from ${_dateTime(fetchedAt)}',
+                      l10n.marketLastSavedPrice(_dateTime(fetchedAt)),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -273,21 +294,24 @@ class _PhysicalCopperBenchmarkSectionState
               ),
             if (asOf != null)
               Text(
-                'LME publication date: ${_date(asOf)}',
+                l10n.marketLmePublicationDate(_date(asOf)),
                 style: theme.textTheme.bodySmall,
               ),
             if (source != null) ...[
               const SizedBox(height: 8),
-              Text(source, style: theme.textTheme.bodySmall),
+              Text(
+                _localizedSource(context, source),
+                style: theme.textTheme.bodySmall,
+              ),
             ],
             if (_message != null) ...[
               const SizedBox(height: 8),
               Text(
                 _message!,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: _message!.startsWith('Source temporarily unavailable')
+                  color: _message == l10n.marketCopperBenchmarkUnavailable
                       ? theme.colorScheme.error
                       : theme.colorScheme.primary,
                 ),
@@ -295,22 +319,18 @@ class _PhysicalCopperBenchmarkSectionState
             ],
             const SizedBox(height: 8),
             Text(
-              'Global LME cash-settlement benchmark converted using Frankfurter USD/INR. Distinct from local Copper Scrap rates; excludes India premium, GST and freight.',
+              l10n.marketCopperBenchmarkDisclaimer,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
-              title: const Text('Daily benchmark history'),
-              subtitle: Text('${_history.length} saved records'),
+              title: Text(l10n.marketDailyBenchmarkHistory),
+              subtitle: Text(l10n.marketSavedRecords(_history.length)),
               children: [
                 if (_history.isEmpty)
-                  const ListTile(
-                    title: Text(
-                      'No history yet. Refresh to save the first record.',
-                    ),
-                  )
+                  ListTile(title: Text(l10n.marketCopperHistoryEmpty))
                 else
                   ..._history.take(15).map((row) {
                     final date = DateTime.tryParse(
@@ -319,9 +339,13 @@ class _PhysicalCopperBenchmarkSectionState
                     final price = row['price'] as num?;
                     return ListTile(
                       dense: true,
-                      title: Text(date == null ? 'Unknown date' : _date(date)),
+                      title: Text(
+                        date == null ? l10n.marketUnknownDate : _date(date),
+                      ),
                       trailing: Text(
-                        price == null ? '—' : '₹${price.toStringAsFixed(2)}/kg',
+                        price == null
+                            ? '—'
+                            : '₹${price.toStringAsFixed(2)}/${l10n.marketUnitKilogram}',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     );

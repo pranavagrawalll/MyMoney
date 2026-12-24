@@ -1,12 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/finance_account.dart';
+import 'package:mymoney/models/household_group.dart';
+import 'package:mymoney/models/lending_entry.dart';
+import 'package:mymoney/models/safekeeping_entry.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/screens/autopay_screen.dart';
 import 'package:mymoney/screens/budget_screen.dart';
 import 'package:mymoney/screens/emergency_screen.dart';
+import 'package:mymoney/screens/individuals_screen.dart';
 import 'package:mymoney/screens/lending_screen.dart';
 import 'package:mymoney/screens/refund_tracker_screen.dart';
+import 'package:mymoney/screens/safekeeping_screen.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
@@ -22,6 +27,10 @@ class AnalysisScreen extends StatefulWidget {
   final double overallIncome;
   final double overallExpense;
   final double totalInvestedAmount;
+  final double totalBalance;
+  final List<LendingEntry> lendingEntries;
+  final List<SafekeepingEntry> safekeepingEntries;
+  final List<HouseholdGroup> householdGroups;
   final String? initialSection;
   final VoidCallback onAddEmergency;
   final Future<void> Function(Transaction) onEditEmergency;
@@ -46,6 +55,10 @@ class AnalysisScreen extends StatefulWidget {
     required this.overallIncome,
     required this.overallExpense,
     required this.totalInvestedAmount,
+    this.totalBalance = 0,
+    this.lendingEntries = const [],
+    this.safekeepingEntries = const [],
+    this.householdGroups = const [],
     this.initialSection,
     required this.onAddEmergency,
     required this.onEditEmergency,
@@ -59,7 +72,8 @@ class AnalysisScreen extends StatefulWidget {
 }
 
 class _AnalysisScreenState extends State<AnalysisScreen> {
-  late String _section; // 'Overview' | 'Budgets' | 'Emergency' | 'Refunds' | 'Autopay'
+  late String
+  _section; // 'Overview' | 'Budgets' | 'Emergency' | 'Refunds' | 'Autopay'
 
   @override
   void initState() {
@@ -147,7 +161,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             Expanded(
               child: Text(
                 title,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
@@ -170,22 +184,38 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     );
   }
 
+  String _localizedCategoryLabel(AppLocalizations l10n, String category) =>
+      switch (category) {
+        'Food' => l10n.budgetCategoryFood,
+        'Travel' => l10n.budgetCategoryTravel,
+        'Personal' => l10n.budgetCategoryPersonal,
+        'Work' => l10n.budgetCategoryWork,
+        'Bills' => l10n.budgetCategoryBills,
+        'Shopping' => l10n.budgetCategoryShopping,
+        'Health' => l10n.budgetCategoryHealth,
+        'Education' => l10n.budgetCategoryEducation,
+        'Other' => l10n.budgetCategoryOther,
+        _ => category,
+      };
+
   List<Widget> _buildCategoryRows(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final totals = <String, double>{};
     for (final tx in widget.transactions) {
       if (tx.isTransfer) continue;
       if (!tx.isIncome) {
-        final label = tx.isInvestment ? 'Investment • ${tx.category}' : tx.category;
+        final category = _localizedCategoryLabel(l10n, tx.category);
+        final label = tx.isInvestment
+            ? l10n.analysisInvestmentCategory(category)
+            : category;
         totals.update(label, (v) => v + tx.amount, ifAbsent: () => tx.amount);
       }
     }
     if (totals.isEmpty) {
       return [
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 12),
-          child: Text(
-            'No expense categories yet. Add a transaction to see your breakdown.',
-          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Text(AppLocalizations.of(context).analysisNoExpenseCategories),
         ),
       ];
     }
@@ -201,9 +231,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(
-              color: Theme.of(context).colorScheme.outline.withValues(
-                alpha: 0.35,
-              ),
+              color: Theme.of(context).colorScheme.outline
+                  .withValues(alpha: 0.35),
             ),
           ),
           clipBehavior: Clip.antiAlias,
@@ -242,9 +271,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         );
       }
       if (byMethod.isEmpty) {
-        return const Text(
-          'No card or account activity recorded yet.',
-          style: TextStyle(fontSize: 13),
+        return Text(
+          AppLocalizations.of(context).analysisNoAccountActivity,
+          style: const TextStyle(fontSize: 13),
         );
       }
       return Column(
@@ -339,8 +368,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 children: [
                   CircleAvatar(
                     radius: 16,
-                    backgroundColor:
-                        widget.palette.accent.withValues(alpha: 0.14),
+                    backgroundColor: widget.palette.accent.withValues(
+                      alpha: 0.14,
+                    ),
                     child: Icon(
                       acct.type == 'Card'
                           ? Icons.credit_card
@@ -392,7 +422,13 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 runSpacing: 6,
                 children: [
                   Text(
-                    'Income: ${CurrencyFormatter.format(inc, currency: widget.currency, showPositiveSign: true)}',
+                    AppLocalizations.of(context).analysisIncomeAmount(
+                      CurrencyFormatter.format(
+                        inc,
+                        currency: widget.currency,
+                        showPositiveSign: true,
+                      ),
+                    ),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -400,7 +436,13 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     ),
                   ),
                   Text(
-                    'Spent: ${CurrencyFormatter.formatSigned(exp, isIncome: false, currency: widget.currency)}',
+                    AppLocalizations.of(context).analysisSpentAmount(
+                      CurrencyFormatter.formatSigned(
+                        exp,
+                        isIncome: false,
+                        currency: widget.currency,
+                      ),
+                    ),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -409,7 +451,13 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   ),
                   if (xferIn > 0)
                     Text(
-                      'Transfer In: ${CurrencyFormatter.format(xferIn, currency: widget.currency, showPositiveSign: true)}',
+                      AppLocalizations.of(context).analysisTransferInAmount(
+                        CurrencyFormatter.format(
+                          xferIn,
+                          currency: widget.currency,
+                          showPositiveSign: true,
+                        ),
+                      ),
                       style: TextStyle(
                         fontSize: 12,
                         color: theme.colorScheme.onSurfaceVariant,
@@ -417,7 +465,13 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     ),
                   if (xferOut > 0)
                     Text(
-                      'Transfer Out: ${CurrencyFormatter.formatSigned(xferOut, isIncome: false, currency: widget.currency)}',
+                      AppLocalizations.of(context).analysisTransferOutAmount(
+                        CurrencyFormatter.formatSigned(
+                          xferOut,
+                          isIncome: false,
+                          currency: widget.currency,
+                        ),
+                      ),
                       style: TextStyle(
                         fontSize: 12,
                         color: theme.colorScheme.onSurfaceVariant,
@@ -432,25 +486,156 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     );
   }
 
+  Widget _buildCommitmentsSummaryCard(
+    BuildContext context, {
+    required Color incomeColor,
+    required Color expenseColor,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final lentOpen = widget.lendingEntries
+        .where((e) => !e.isSettled && e.direction == LendingDirection.lent)
+        .fold<double>(0, (s, e) => s + e.remainingBalance());
+    final borrowedOpen = widget.lendingEntries
+        .where((e) => !e.isSettled && e.direction == LendingDirection.borrowed)
+        .fold<double>(0, (s, e) => s + e.remainingBalance());
+    final skGiven = widget.safekeepingEntries
+        .where((e) => !e.isReturned && e.direction == SafekeepingDirection.given)
+        .fold<double>(0, (s, e) => s + e.finalAmount);
+    final skTaken = widget.safekeepingEntries
+        .where((e) => !e.isReturned && e.direction == SafekeepingDirection.taken)
+        .fold<double>(0, (s, e) => s + e.finalAmount);
+    final netCommitments = (lentOpen + skGiven) - (borrowedOpen + skTaken);
+    final projectedNetWorth = widget.totalBalance + netCommitments;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: widget.palette.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: theme.colorScheme.outline.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                l10n.obligationsCommitmentsTitle,
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15.5,
+                  color: widget.palette.accent,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () => setState(() => _section = 'Individuals'),
+                icon: const Icon(Icons.people_outline_rounded, size: 16),
+                label: Text(l10n.individualsTitle),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            children: [
+              _miniStat(
+                l10n.lentShort,
+                CurrencyFormatter.format(lentOpen, currency: widget.currency),
+                incomeColor,
+              ),
+              _miniStat(
+                l10n.borrowedLoansShort,
+                CurrencyFormatter.format(
+                  borrowedOpen,
+                  currency: widget.currency,
+                ),
+                expenseColor,
+              ),
+              _miniStat(
+                l10n.safeKeepingGiven,
+                CurrencyFormatter.format(skGiven, currency: widget.currency),
+                widget.palette.accent,
+              ),
+              _miniStat(
+                l10n.safeKeepingTaken,
+                CurrencyFormatter.format(skTaken, currency: widget.currency),
+                theme.colorScheme.tertiary,
+              ),
+              _miniStat(
+                l10n.netPositionLabel,
+                CurrencyFormatter.format(
+                  projectedNetWorth,
+                  currency: widget.currency,
+                ),
+                projectedNetWorth >= 0 ? incomeColor : expenseColor,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _miniStat(String label, String value, Color color) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: color.withValues(alpha: 0.22)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            color: color,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w800,
+            color: color,
+          ),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final incomeColor =
-        isDark ? const Color(0xFF4CD995) : const Color(0xFF159B70);
-    final expenseColor =
-        isDark ? const Color(0xFFFF7A6B) : const Color(0xFFE16D55);
+    final incomeColor = isDark
+        ? const Color(0xFF4CD995)
+        : const Color(0xFF159B70);
+    final expenseColor = isDark
+        ? const Color(0xFFFF7A6B)
+        : const Color(0xFFE16D55);
 
     final monthlyNet = widget.monthlyIncome - widget.monthlyExpense;
     final overallNet = widget.overallIncome - widget.overallExpense;
-    final monthlyMax =
-        widget.monthlyIncome > widget.monthlyExpense
-            ? widget.monthlyIncome
-            : widget.monthlyExpense;
-    final overallMax =
-        widget.overallIncome > widget.overallExpense
-            ? widget.overallIncome
-            : widget.overallExpense;
+    final monthlyMax = widget.monthlyIncome > widget.monthlyExpense
+        ? widget.monthlyIncome
+        : widget.monthlyExpense;
+    final overallMax = widget.overallIncome > widget.overallExpense
+        ? widget.overallIncome
+        : widget.overallExpense;
 
     final chartData = widget.transactions
         .where((t) => !t.isTransfer)
@@ -485,6 +670,16 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         label: 'Lending & Borrowing',
         icon: Icons.handshake_outlined,
       ),
+      (
+        key: 'Safekeeping',
+        label: AppLocalizations.of(context).safeKeepingTitle,
+        icon: Icons.lock_outline_rounded,
+      ),
+      (
+        key: 'Individuals',
+        label: AppLocalizations.of(context).individualsTitle,
+        icon: Icons.people_outline_rounded,
+      ),
     ];
 
     final header = Padding(
@@ -517,8 +712,24 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   if (sec.key == 'Lending') {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) =>
-                            LendingScreen(accentColor: widget.palette.accent),
+                        builder: (_) => LendingScreen(
+                          accentColor: widget.palette.accent,
+                          onChanged: () {
+                            widget.onDataChanged();
+                          },
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+                  if (sec.key == 'Safekeeping') {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => SafekeepingScreen(
+                          onChanged: () {
+                            widget.onDataChanged();
+                          },
+                        ),
                       ),
                     );
                     return;
@@ -533,205 +744,222 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     );
 
     return NestedScrollView(
-      headerSliverBuilder: (context, _) => [
-        SliverToBoxAdapter(child: header),
-      ],
+      headerSliverBuilder: (context, _) => [SliverToBoxAdapter(child: header)],
       body: AnimatedTabStage(
         activeKey: ValueKey<String>(_section),
         child: switch (_section) {
           'Budgets' => Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22),
-              child: BudgetScreen(
-                embedded: true,
-                onChanged: () {
-                  widget.onDataChanged();
-                },
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            child: BudgetScreen(
+              embedded: true,
+              onChanged: () {
+                widget.onDataChanged();
+              },
             ),
+          ),
           'Emergency' => Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22),
-              child: EmergencyScreen(
-                allTransactions: widget.transactions,
-                palette: widget.palette,
-                currency: widget.currency,
-                embedded: true,
-                onAddEmergency: widget.onAddEmergency,
-                onEditEmergency: widget.onEditEmergency,
-                onDeleteTransaction: widget.onDeleteTransaction,
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            child: EmergencyScreen(
+              allTransactions: widget.transactions,
+              palette: widget.palette,
+              currency: widget.currency,
+              embedded: true,
+              onAddEmergency: widget.onAddEmergency,
+              onEditEmergency: widget.onEditEmergency,
+              onDeleteTransaction: widget.onDeleteTransaction,
             ),
+          ),
           'Refunds' => Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22),
-              child: RefundTrackerScreen(
-                palette: widget.palette,
-                currency: widget.currency,
-                embedded: true,
-                accounts: widget.accounts,
-                onRecordReceivedInLedger: widget.onRecordRefundInLedger,
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            child: RefundTrackerScreen(
+              palette: widget.palette,
+              currency: widget.currency,
+              embedded: true,
+              accounts: widget.accounts,
+              onRecordReceivedInLedger: widget.onRecordRefundInLedger,
             ),
+          ),
           'Autopay' => Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22),
-              child: AutopayScreen(
-                palette: widget.palette,
-                currency: widget.currency,
-                embedded: true,
-                accounts: widget.accounts,
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            child: AutopayScreen(
+              palette: widget.palette,
+              currency: widget.currency,
+              embedded: true,
+              accounts: widget.accounts,
             ),
+          ),
+          'Individuals' => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            child: IndividualsScreen(
+              accentColor: widget.palette.accent,
+              currency: widget.currency,
+              embedded: true,
+              initialLending: widget.lendingEntries,
+              initialSafekeeping: widget.safekeepingEntries,
+              initialHouseholdGroups: widget.householdGroups,
+              onDataChanged: () {
+                widget.onDataChanged();
+              },
+            ),
+          ),
           _ => SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(22, 8, 22, 108),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            padding: const EdgeInsets.fromLTRB(22, 8, 22, 108),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _metricCard(
+                        context,
+                        AppLocalizations.of(context).monthlySavingsTitle,
+                        monthlyNet,
+                        AppLocalizations.of(context).monthlySavingsSubtitle,
+                        monthlyNet >= 0 ? incomeColor : expenseColor,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _metricCard(
+                        context,
+                        AppLocalizations.of(context).overallSavingsTitle,
+                        overallNet,
+                        AppLocalizations.of(context).overallSavingsSubtitle,
+                        overallNet >= 0 ? incomeColor : expenseColor,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: _metricCard(
+                    context,
+                    AppLocalizations.of(context).investedAmountSeparateTitle,
+                    widget.totalInvestedAmount,
+                    AppLocalizations.of(context).investedAmountSeparateSubtitle,
+                    widget.palette.accent,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _buildCommitmentsSummaryCard(
+                  context,
+                  incomeColor: incomeColor,
+                  expenseColor: expenseColor,
+                ),
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: widget.palette.card,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: theme.colorScheme.outline.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: _metricCard(
-                          context,
-                          AppLocalizations.of(context).monthlySavingsTitle,
-                          monthlyNet,
-                          AppLocalizations.of(context).monthlySavingsSubtitle,
-                          monthlyNet >= 0 ? incomeColor : expenseColor,
+                      Text(
+                        AppLocalizations.of(context)
+                            .monthlyIncomeVsExpensesTitle,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: widget.palette.accent,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _metricCard(
-                          context,
-                          AppLocalizations.of(context).overallSavingsTitle,
-                          overallNet,
-                          AppLocalizations.of(context).overallSavingsSubtitle,
-                          overallNet >= 0 ? incomeColor : expenseColor,
+                      const SizedBox(height: 16),
+                      _ratioBar(
+                        context,
+                        AppLocalizations.of(context).monthlyIncome,
+                        widget.monthlyIncome,
+                        monthlyMax,
+                        incomeColor,
+                      ),
+                      const SizedBox(height: 14),
+                      _ratioBar(
+                        context,
+                        AppLocalizations.of(context).monthlyExpensesInclBuy,
+                        widget.monthlyExpense,
+                        monthlyMax,
+                        expenseColor,
+                      ),
+                      const SizedBox(height: 20),
+                      Divider(
+                        color: theme.colorScheme.outline.withValues(alpha: 0.4),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        AppLocalizations.of(context)
+                            .analysisOverallIncomeVsExpenses,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: widget.palette.accent,
                         ),
+                      ),
+                      const SizedBox(height: 16),
+                      _ratioBar(
+                        context,
+                        AppLocalizations.of(context).analysisOverallIncome,
+                        widget.overallIncome,
+                        overallMax,
+                        incomeColor,
+                      ),
+                      const SizedBox(height: 14),
+                      _ratioBar(
+                        context,
+                        AppLocalizations.of(context)
+                            .analysisOverallExpensesInclBuy,
+                        widget.overallExpense,
+                        overallMax,
+                        expenseColor,
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: _metricCard(
-                      context,
-                      AppLocalizations.of(context).investedAmountSeparateTitle,
-                      widget.totalInvestedAmount,
-                      AppLocalizations.of(context).investedAmountSeparateSubtitle,
-                      widget.palette.accent,
-                    ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  AppLocalizations.of(context).analysisCardsAccountsBreakdown,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: widget.palette.accent,
                   ),
-                  const SizedBox(height: 18),
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: widget.palette.card,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: theme.colorScheme.outline.withValues(
-                          alpha: 0.35,
-                        ),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          AppLocalizations.of(context).monthlyIncomeVsExpensesTitle,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                            color: widget.palette.accent,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        _ratioBar(
-                          context,
-                          AppLocalizations.of(context).monthlyIncome,
-                          widget.monthlyIncome,
-                          monthlyMax,
-                          incomeColor,
-                        ),
-                        const SizedBox(height: 14),
-                        _ratioBar(
-                          context,
-                          AppLocalizations.of(context).monthlyExpensesInclBuy,
-                          widget.monthlyExpense,
-                          monthlyMax,
-                          expenseColor,
-                        ),
-                        const SizedBox(height: 20),
-                        Divider(
-                          color: theme.colorScheme.outline.withValues(
-                            alpha: 0.4,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          'Overall Income vs Expenses',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                            color: widget.palette.accent,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        _ratioBar(
-                          context,
-                          'Overall Income',
-                          widget.overallIncome,
-                          overallMax,
-                          incomeColor,
-                        ),
-                        const SizedBox(height: 14),
-                        _ratioBar(
-                          context,
-                          'Overall Expenses (incl. Buy)',
-                          widget.overallExpense,
-                          overallMax,
-                          expenseColor,
-                        ),
-                      ],
-                    ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  AppLocalizations.of(context).analysisCardsAccountsSubtitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
-                  const SizedBox(height: 20),
-                  Text(
-                    'Cards & Accounts Breakdown',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: widget.palette.accent,
-                    ),
+                ),
+                const SizedBox(height: 10),
+                _buildAccountBreakdown(context, incomeColor, expenseColor),
+                const SizedBox(height: 18),
+                FinancialAnalysisCharts(
+                  transactions: chartData,
+                  accentColor: widget.palette.accent,
+                  cardColor: widget.palette.card,
+                  chartColor: widget.palette.chart,
+                  currency: widget.currency,
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  AppLocalizations.of(context).analysisCategoryBreakdown,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: widget.palette.accent,
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Balances, income, spending, and transfers per card/account (transfers do not alter Total Balance).',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  _buildAccountBreakdown(context, incomeColor, expenseColor),
-                  const SizedBox(height: 18),
-                  FinancialAnalysisCharts(
-                    transactions: chartData,
-                    accentColor: widget.palette.accent,
-                    cardColor: widget.palette.card,
-                    chartColor: widget.palette.chart,
-                    currency: widget.currency,
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Category Breakdown',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: widget.palette.accent,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  ..._buildCategoryRows(context),
-                ],
-              ),
+                ),
+                const SizedBox(height: 10),
+                ..._buildCategoryRows(context),
+              ],
             ),
+          ),
         },
       ),
     );

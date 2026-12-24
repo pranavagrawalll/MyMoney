@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/services/copper_scrap_market_service.dart';
 
 /// Location-aware Copper and Scrap market panel.
@@ -164,6 +165,7 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
 
   Future<void> _refreshPublicRates() async {
     if (_refreshing) return;
+    final l10n = AppLocalizations.of(context);
     setState(() {
       _refreshing = true;
       _refreshMessage = null;
@@ -219,11 +221,10 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
           .toSet()
           .length;
       _refreshMessage = quotes.isEmpty
-          ? 'Source returned no supported metal quotes.'
-          : 'Updated $materialCount material rates; local quotes and the India-wide stainless benchmark are labelled by source.';
+          ? l10n.marketNoSupportedMetalQuotes
+          : l10n.marketUpdatedMaterialRates(materialCount);
     } catch (_) {
-      _refreshMessage =
-          'Market source temporarily unavailable; last saved quotes are shown.';
+      _refreshMessage = l10n.marketSourceUnavailableSavedQuotes;
     } finally {
       if (mounted) {
         setState(() => _refreshing = false);
@@ -243,11 +244,12 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
     final selected = await showDialog<String>(
       context: context,
       builder: (dialogContext) {
+        final l10n = AppLocalizations.of(dialogContext);
         final controller = TextEditingController();
         var filtered = _cities;
         return StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
-            title: const Text('Select market city'),
+            title: Text(l10n.marketSelectMarketCity),
             content: SizedBox(
               width: 420,
               height: 460,
@@ -255,9 +257,9 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
                 children: [
                   TextField(
                     controller: controller,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       prefixIcon: Icon(Icons.search),
-                      hintText: 'Search Indian city',
+                      hintText: l10n.marketSearchIndianCity,
                       border: OutlineInputBorder(),
                     ),
                     onChanged: (value) {
@@ -291,7 +293,7 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Cancel'),
+                child: Text(l10n.cancel),
               ),
             ],
           ),
@@ -332,45 +334,95 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
     return rows;
   }
 
-  String _priceText(Map<String, Object?>? row) {
+  String _priceText(BuildContext context, Map<String, Object?>? row) {
+    final l10n = AppLocalizations.of(context);
     if (row == null || row['price'] is! num) return '—';
-    final unit = row['price_unit'] as String? ?? 'kg';
+    final unit = switch ((row['price_unit'] as String? ?? 'kg').toLowerCase()) {
+      'kg' || 'kilogram' => l10n.marketUnitKilogram,
+      'gram' || 'g' => l10n.marketUnitGram,
+      _ => row['price_unit'] as String? ?? 'kg',
+    };
     final price = row['price'] as num;
     return '₹${price.toStringAsFixed(2)} / $unit';
   }
 
-  String? _publishedRange(Map<String, Object?>? row) {
+  String? _publishedRange(BuildContext context, Map<String, Object?>? row) {
+    final l10n = AppLocalizations.of(context);
     final source = row?['source'] as String? ?? '';
     final match = RegExp(r'\[RANGE:([0-9.]+)-([0-9.]+)\]').firstMatch(source);
     if (match == null) return null;
-    return 'Published range: ₹${double.parse(match.group(1)!).toStringAsFixed(2)}–₹${double.parse(match.group(2)!).toStringAsFixed(2)} / kg';
+    return l10n.marketPublishedRange(
+      double.parse(match.group(1)!).toStringAsFixed(2),
+      double.parse(match.group(2)!).toStringAsFixed(2),
+    );
   }
 
-  String _sourceLabel(String? source) =>
-      (source ?? '').replaceAll(RegExp(r'\s*\[RANGE:[^\]]+\]'), '').trim();
+  String _sourceLabel(BuildContext context, String? source) {
+    final label = (source ?? '')
+        .replaceAll(RegExp(r'\s*\[RANGE:[^\]]+\]'), '')
+        .trim();
+    if (label == 'National Recycling (published recycler buying rate)') {
+      return AppLocalizations.of(context).marketNationalRecyclingSource;
+    }
+    return label;
+  }
+
+  String _localizedUnit(BuildContext context, String unit) {
+    final l10n = AppLocalizations.of(context);
+    return switch (unit.toLowerCase()) {
+      'kg' || 'kilogram' => l10n.marketUnitKilogram,
+      'gram' || 'g' => l10n.marketUnitGram,
+      _ => unit,
+    };
+  }
+
+  String _localizedMaterialName(BuildContext context, String name) {
+    final l10n = AppLocalizations.of(context);
+    return switch (name) {
+      'Copper Scrap' => l10n.marketCopperScrap,
+      'Iron Scrap' => l10n.marketIronScrap,
+      'Steel Scrap' => l10n.marketSteelScrap,
+      'Iron / Steel Scrap' => l10n.marketIronSteelScrap,
+      'Aluminium Scrap' => l10n.marketAluminiumScrap,
+      'Brass Scrap' => l10n.marketBrassScrap,
+      'Zinc Scrap' => l10n.marketZincScrap,
+      'Lead Scrap' => l10n.marketLeadScrap,
+      'Nickel Scrap' => l10n.marketNickelScrap,
+      'Stainless Steel Scrap' => l10n.marketStainlessSteelScrap,
+      _ => name,
+    };
+  }
 
   /// The market watch uses one common published reference rate.
   /// A publisher's buying quote is not relabelled as two-sided BUY/SELL data.
   Widget _quoteValues({
+    required BuildContext context,
     required String assetType,
     String? assetName,
     required String unit,
   }) {
     final rows = _rowsFor(assetType, assetName: assetName);
     final latest = rows.isEmpty ? null : rows.first;
-    return _quoteValue('Rate / $unit', _priceText(latest));
+    return _quoteValue(
+      AppLocalizations.of(context)
+          .marketRatePerUnit(_localizedUnit(context, unit)),
+      _priceText(context, latest),
+    );
   }
 
-  String _freshness(Map<String, Object?>? row) {
-    if (row == null) return 'No verified quote saved';
+  String _freshness(BuildContext context, Map<String, Object?>? row) {
+    final l10n = AppLocalizations.of(context);
+    if (row == null) return l10n.marketNoVerifiedQuoteSaved;
     final status = row['price_status'] as String? ?? 'stale';
     final date = DateTime.tryParse(row['as_of'] as String? ?? '');
     final label = switch (status) {
-      'fresh' => 'Fresh',
-      'delayed' => 'Delayed',
-      _ => 'Stale',
+      'fresh' => l10n.marketFresh,
+      'delayed' => l10n.marketDelayed,
+      _ => l10n.marketStale,
     };
-    return date == null ? label : '$label • ${_dateTime(date)}';
+    return date == null
+        ? label
+        : l10n.marketFreshnessWithDate(label, _dateTime(date));
   }
 
   String _dateTime(DateTime date) =>
@@ -395,36 +447,41 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(
+                _localizedMaterialName(context, title),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
               const SizedBox(height: 10),
               _quoteValues(
+                context: context,
                 assetType: assetType,
                 assetName: assetName,
                 unit: unit,
               ),
               const SizedBox(height: 8),
               Text(
-                _freshness(latest),
+                _freshness(context, latest),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               if (source != null) ...[
                 const SizedBox(height: 4),
                 Text(
-                  'Source: ${_sourceLabel(source)}',
+                  AppLocalizations.of(context)
+                      .marketSourcePrefix(_sourceLabel(context, source)),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
-              if (_publishedRange(latest) != null) ...[
+              if (_publishedRange(context, latest) != null) ...[
                 const SizedBox(height: 4),
                 Text(
-                  _publishedRange(latest)!,
+                  _publishedRange(context, latest)!,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
               if (assetName == 'Iron / Steel Scrap') ...[
                 const SizedBox(height: 4),
                 Text(
-                  'Displayed rate is the indicative midpoint. Final rate depends on grade, quantity and inspection.',
+                  AppLocalizations.of(context).marketIronSteelRateDisclaimer,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
@@ -433,7 +490,8 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
                       true) ...[
                 const SizedBox(height: 4),
                 Text(
-                  'India-wide indicative benchmark; not a city-specific recycler offer.',
+                  AppLocalizations.of(context)
+                      .marketStainlessBenchmarkDisclaimer,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
@@ -466,12 +524,15 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
     final latest = rows.isEmpty ? null : rows.first;
     final source = latest?['source'] as String?;
     final theme = Theme.of(context);
-    final freshnessText = latest == null ? 'No quote' : _freshness(latest);
+    final freshnessText = latest == null
+        ? AppLocalizations.of(context).marketNoQuote
+        : _freshness(context, latest);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest
-            .withValues(alpha: 0.28),
+        color: theme.colorScheme.surfaceContainerHighest.withValues(
+          alpha: 0.28,
+        ),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -481,7 +542,7 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
             children: [
               Expanded(
                 child: Text(
-                  title,
+                  _localizedMaterialName(context, title),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w700),
@@ -514,11 +575,17 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
             ],
           ),
           const SizedBox(height: 9),
-          _quoteValues(assetType: assetType, assetName: assetName, unit: unit),
+          _quoteValues(
+            context: context,
+            assetType: assetType,
+            assetName: assetName,
+            unit: unit,
+          ),
           if (source != null) ...[
             const SizedBox(height: 5),
             Text(
-              'Source: ${_sourceLabel(source)}',
+              AppLocalizations.of(context)
+                  .marketSourcePrefix(_sourceLabel(context, source)),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelSmall,
@@ -554,6 +621,7 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
     final noQuotes = _cacheRows.isEmpty;
     return Card(
       elevation: 0,
@@ -566,14 +634,14 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
               children: [
                 Expanded(
                   child: Text(
-                    'Copper & Scrap Market',
+                    l10n.marketScrapTitle,
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Reload saved rates',
+                  tooltip: l10n.marketReloadSavedRates,
                   visualDensity: VisualDensity.compact,
                   onPressed: (_loading || _refreshing)
                       ? null
@@ -604,7 +672,7 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
                 ),
                 TextButton(
                   onPressed: _selectCity,
-                  child: const Text('Select city'),
+                  child: Text(l10n.marketSelectCity),
                 ),
               ],
             ),
@@ -615,7 +683,7 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
                   message: _refreshMessage!,
                   child: Text(
                     _refreshMessage!,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall,
                   ),
@@ -626,7 +694,7 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
               const LinearProgressIndicator(minHeight: 2)
             else if (_scrapEnabled) ...[
               _compactPriceCard(
-                title: 'Copper Scrap',
+                title: l10n.marketCopperScrap,
                 assetType: 'Scrap',
                 assetName: 'Copper Scrap',
                 unit: 'kg',
@@ -636,13 +704,13 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
                 builder: (context, constraints) {
                   final stackVertically = constraints.maxWidth < 430;
                   final ironCard = _compactPriceCard(
-                    title: 'Iron Scrap',
+                    title: l10n.marketIronScrap,
                     assetType: 'Scrap',
                     assetName: 'Iron Scrap',
                     unit: 'kg',
                   );
                   final steelCard = _compactPriceCard(
-                    title: 'Steel Scrap',
+                    title: l10n.marketSteelScrap,
                     assetType: 'Scrap',
                     assetName: 'Steel Scrap',
                     unit: 'kg',
@@ -672,17 +740,15 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
               tilePadding: EdgeInsets.zero,
               childrenPadding: const EdgeInsets.only(bottom: 8),
               visualDensity: VisualDensity.compact,
-              title: const Text(
-                'More scrap categories & history',
+              title: Text(
+                l10n.marketMoreScrapCategoriesHistory,
                 style: TextStyle(fontWeight: FontWeight.w600),
               ),
-              subtitle: const Text(
-                'Brass, Aluminium, Zinc, Lead, Nickel, Iron/Steel & saved history',
-              ),
+              subtitle: Text(l10n.marketScrapCategoriesSubtitle),
               children: [
                 _toggleRow(
-                  title: 'Scrap rates',
-                  subtitle: 'Category and grade-wise recycler rates • INR/kg',
+                  title: l10n.marketScrapRates,
+                  subtitle: l10n.marketScrapRatesSubtitle,
                   value: _scrapEnabled,
                   onChanged: _setScrapEnabled,
                 ),
@@ -691,7 +757,7 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
                     (category) => ExpansionTile(
                       tilePadding: EdgeInsets.zero,
                       childrenPadding: const EdgeInsets.only(bottom: 8),
-                      title: Text(category),
+                      title: Text(_localizedMaterialName(context, category)),
                       children: [
                         Align(
                           alignment: Alignment.centerLeft,
@@ -711,7 +777,7 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
                 if (_historyRows.isNotEmpty)
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,
-                    title: const Text('Saved history'),
+                    title: Text(l10n.marketSavedHistory),
                     children: _historyRows.take(12).map((row) {
                       final date = DateTime.tryParse(
                         row['as_of'] as String? ?? '',
@@ -720,14 +786,17 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
                       final name =
                           row['asset_name'] as String? ??
                           row['asset_type'] as String? ??
-                          'Market';
-                      final unit = row['price_unit'] as String? ?? 'kg';
+                          l10n.tabMarketWatch;
+                      final unit = _localizedUnit(
+                        context,
+                        row['price_unit'] as String? ?? 'kg',
+                      );
                       return ListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
-                        title: Text(name),
+                        title: Text(_localizedMaterialName(context, name)),
                         subtitle: Text(
-                          '${date == null ? 'Unknown date' : _dateTime(date)} • ${row['source'] ?? 'Unknown source'}',
+                          '${date == null ? l10n.marketUnknownDate : _dateTime(date)} • ${_sourceLabel(context, row['source'] as String? ?? l10n.marketUnknownSource)}',
                         ),
                         trailing: Text(
                           price is num
@@ -741,8 +810,7 @@ class _CopperScrapMarketSectionState extends State<CopperScrapMarketSection> {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Text(
-                      'No verified Copper/Scrap quote is saved for this service area. '
-                      'Only published source rates are displayed; unsupported prices are not estimated.',
+                      l10n.marketNoScrapQuoteDisclaimer,
                       style: theme.textTheme.bodySmall,
                     ),
                   ),

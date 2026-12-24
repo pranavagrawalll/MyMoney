@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:mymoney/core/motion/motion_tokens.dart';
 import 'package:mymoney/features/assistant/services/finance_assistant_service.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/features/suggestions/models/finance_suggestion_snapshot.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/theme/app_theme.dart';
@@ -38,20 +39,6 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
   bool _isStreaming = false;
   bool _isLiveAi = false;
   String? _liveModel;
-  String? _fallbackReason;
-
-  static const _prompts = [
-    'Analyze my spending',
-    'Show my monthly breakdown',
-    'Check my savings rate',
-    'Compare budget vs actual',
-    'Estimate emergency runway',
-    'Review upcoming autopays',
-    'Check refunds',
-    'Gold, Silver & Copper prices',
-    'How can I save more?',
-    'Plan my ₹10L',
-  ];
 
   @override
   void dispose() {
@@ -61,9 +48,10 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
     super.dispose();
   }
 
-  Future<void> _send([String? prompt]) async {
+  Future<void> _send([String? prompt, String? displayedQuestion]) async {
     final question = (prompt ?? _messageController.text).trim();
     if (question.isEmpty || _thinking) return;
+    final visibleQuestion = (displayedQuestion ?? question).trim();
     final conversationHistory = _messages
         .map(
           (message) => {
@@ -74,7 +62,7 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
         .toList();
     _messageController.clear();
     setState(() {
-      _messages.add((isUser: true, text: question));
+      _messages.add((isUser: true, text: visibleQuestion));
       _messages.add((isUser: false, text: ''));
       _thinking = true;
       _isStreaming = true;
@@ -91,6 +79,7 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
         transactions: widget.transactions,
         account: widget.account,
         conversationHistory: conversationHistory,
+        responseLanguage: Localizations.localeOf(context).languageCode,
       );
       if (!mounted) return;
       setState(() {
@@ -99,7 +88,6 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
         _isStreaming = false;
         _isLiveAi = assistant.lastReplyWasLiveAi;
         _liveModel = assistant.lastModel;
-        _fallbackReason = assistant.lastFallbackReason;
       });
       _scrollToEnd();
       return;
@@ -112,6 +100,7 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
       transactions: widget.transactions,
       account: widget.account,
       conversationHistory: conversationHistory,
+      responseLanguage: Localizations.localeOf(context).languageCode,
     )) {
       if (!mounted) return;
       if (event.textDelta.isNotEmpty) {
@@ -121,7 +110,6 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
           if (event.isLiveAi) {
             _isLiveAi = true;
             _liveModel = event.model;
-            _fallbackReason = null;
           }
         });
         _scrollToEnd();
@@ -129,7 +117,6 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
         setState(() {
           _isLiveAi = true;
           _liveModel = event.model;
-          _fallbackReason = null;
         });
       }
       if (event.isDone) break;
@@ -140,7 +127,6 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
       _isStreaming = false;
       _isLiveAi = assistant.lastReplyWasLiveAi;
       _liveModel = assistant.lastModel;
-      _fallbackReason = assistant.lastFallbackReason;
     });
     _scrollToEnd();
   }
@@ -160,19 +146,19 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('AI Finance Assistant'),
+        title: Text(localizations.aiAssistantTitle),
         actions: [
           IconButton(
-            tooltip: 'Clear chat',
+            tooltip: localizations.assistantClearChat,
             onPressed: _thinking
                 ? null
                 : () => setState(() {
                     _messages.clear();
                     _isLiveAi = false;
                     _liveModel = null;
-                    _fallbackReason = null;
                   }),
             icon: const Icon(Icons.delete_sweep_outlined),
           ),
@@ -191,7 +177,7 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Informational only—double-check your records. A compact finance summary and your question are sent only to the server-side assistant when configured; otherwise answers use the local analyzer.',
+                      localizations.assistantInformationalNotice,
                       style: theme.textTheme.bodySmall,
                     ),
                     const SizedBox(height: 6),
@@ -234,8 +220,8 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
                           maxLines: 4,
                           textInputAction: TextInputAction.send,
                           onSubmitted: (_) => _send(),
-                          decoration: const InputDecoration(
-                            hintText: 'Ask about your saved finances…',
+                          decoration: InputDecoration(
+                            hintText: localizations.assistantInputHint,
                             border: OutlineInputBorder(),
                             isDense: true,
                           ),
@@ -243,7 +229,7 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
                       ),
                       const SizedBox(width: 8),
                       IconButton.filled(
-                        tooltip: 'Send message',
+                        tooltip: localizations.assistantSendMessage,
                         onPressed: _thinking ? null : _send,
                         icon: const Icon(Icons.send_rounded),
                       ),
@@ -253,7 +239,7 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
               ),
               TextButton(
                 onPressed: widget.onOpenTerms,
-                child: const Text('Terms & Risk Disclosure'),
+                child: Text(localizations.assistantTermsAndRisk),
               ),
             ],
           ),
@@ -262,29 +248,33 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
     );
   }
 
-  Widget _welcome(ThemeData theme) => ListView(
-    padding: const EdgeInsets.all(18),
-    children: [
-      Text(
-        'How can I help?',
-        style: theme.textTheme.headlineSmall?.copyWith(
-          fontWeight: FontWeight.w800,
+  Widget _welcome(ThemeData theme) {
+    final localizations = AppLocalizations.of(context);
+    return ListView(
+      padding: const EdgeInsets.all(18),
+      children: [
+        Text(
+          localizations.assistantWelcomeTitle,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
         ),
-      ),
-      const SizedBox(height: 8),
-      Text(
-        'Ask about your recent expenses, monthly totals, budget, balance, or portfolio.',
-        style: theme.textTheme.bodyMedium,
-      ),
-    ],
-  );
+        const SizedBox(height: 8),
+        Text(
+          localizations.assistantWelcomeDescription,
+          style: theme.textTheme.bodyMedium,
+        ),
+      ],
+    );
+  }
 
   Widget _statusBadge(ThemeData theme) {
+    final localizations = AppLocalizations.of(context);
     final tooltipMessage = _isLiveAi
-        ? 'Connected to Live AI${_liveModel == null ? '' : ' ($_liveModel)'}'
-        : _fallbackReason == null
-        ? 'Using on-device Local Analyzer'
-        : 'Using Local Analyzer (reason: $_fallbackReason)';
+        ? _liveModel == null
+              ? localizations.assistantLiveConnected
+              : localizations.assistantLiveConnectedModel(_liveModel!)
+        : localizations.assistantLocalAnalyzerTooltip;
     return Tooltip(
       message: tooltipMessage,
       child: AnimatedSwitcher(
@@ -292,15 +282,17 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
         child: Chip(
           key: ValueKey('assistant_badge_${_isLiveAi ? 'live' : 'local'}'),
           avatar: Icon(
-            _isLiveAi
-                ? Icons.cloud_done_outlined
-                : Icons.phone_android_rounded,
+            _isLiveAi ? Icons.cloud_done_outlined : Icons.phone_android_rounded,
             size: 16,
             color: _isLiveAi
                 ? theme.colorScheme.primary
                 : theme.colorScheme.secondary,
           ),
-          label: Text(_isLiveAi ? 'Live AI' : 'Local Analyzer'),
+          label: Text(
+            _isLiveAi
+                ? localizations.assistantLiveStatus
+                : localizations.assistantLocalStatus,
+          ),
           visualDensity: VisualDensity.compact,
           side: BorderSide(
             color:
@@ -314,29 +306,68 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
     );
   }
 
-  Widget _quickPromptChips() => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-    child: Row(
-      children: [
-        for (final prompt in _prompts) ...[
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: ActionChip(
-              label: Text(prompt),
-              onPressed: _thinking ? null : () => _send(prompt),
+  Widget _quickPromptChips() {
+    final localizations = AppLocalizations.of(context);
+    final prompts = <({String label, String question})>[
+      (
+        label: localizations.assistantPromptSpending,
+        question: 'Analyze my spending',
+      ),
+      (
+        label: localizations.assistantPromptMonthlyBreakdown,
+        question: 'Show my monthly breakdown',
+      ),
+      (
+        label: localizations.assistantPromptSavingsRate,
+        question: 'Check my savings rate',
+      ),
+      (
+        label: localizations.assistantPromptBudgetComparison,
+        question: 'Compare budget vs actual',
+      ),
+      (
+        label: localizations.assistantPromptEmergencyRunway,
+        question: 'Estimate emergency runway',
+      ),
+      (
+        label: localizations.assistantPromptUpcomingAutopays,
+        question: 'Review upcoming autopays',
+      ),
+      (label: localizations.assistantPromptRefunds, question: 'Check refunds'),
+      (
+        label: localizations.assistantPromptMetalPrices,
+        question: 'Gold, Silver & Copper prices',
+      ),
+      (
+        label: localizations.assistantPromptSaveMore,
+        question: 'How can I save more?',
+      ),
+      (
+        label: localizations.assistantPromptPlanAmount,
+        question: 'Plan my ₹10L',
+      ),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Row(
+        children: [
+          for (final prompt in prompts)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ActionChip(
+                label: Text(prompt.label),
+                onPressed: _thinking
+                    ? null
+                    : () => _send(prompt.question, prompt.label),
+              ),
             ),
-          ),
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 
-  Widget _messageBubble(
-    bool isUser,
-    String text, {
-    bool isStreaming = false,
-  }) {
+  Widget _messageBubble(bool isUser, String text, {bool isStreaming = false}) {
     final theme = Theme.of(context);
     const emerald = Color(0xFF064635);
     final receivedSurface = theme.brightness == Brightness.dark
@@ -346,13 +377,19 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: TweenAnimationBuilder<double>(
-        tween: Tween<double>(begin: duration == Duration.zero ? 1.0 : 0.0, end: 1.0),
+        tween: Tween<double>(
+          begin: duration == Duration.zero ? 1.0 : 0.0,
+          end: 1.0,
+        ),
         duration: duration,
         curve: MotionTokens.easeOut,
         builder: (context, progress, child) => Opacity(
           opacity: progress.clamp(0.0, 1.0),
           child: Transform.translate(
-            offset: Offset(isUser ? (1 - progress) * 12 : -(1 - progress) * 12, (1 - progress) * 8),
+            offset: Offset(
+              isUser ? (1 - progress) * 12 : -(1 - progress) * 12,
+              (1 - progress) * 8,
+            ),
             child: child,
           ),
         ),
@@ -425,7 +462,8 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
                               Align(
                                 alignment: Alignment.centerRight,
                                 child: IconButton(
-                                  tooltip: 'Copy reply',
+                                  tooltip: AppLocalizations.of(context)
+                                      .assistantCopyReply,
                                   visualDensity: VisualDensity.compact,
                                   onPressed: () async {
                                     await Clipboard.setData(
@@ -434,8 +472,11 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
                                     if (!mounted) return;
                                     ScaffoldMessenger.maybeOf(context)
                                         ?.showSnackBar(
-                                          const SnackBar(
-                                            content: Text('Reply copied'),
+                                          SnackBar(
+                                            content: Text(
+                                              AppLocalizations.of(context)
+                                                  .assistantReplyCopied,
+                                            ),
                                           ),
                                         );
                                   },
@@ -614,7 +655,7 @@ class _StreamingCursorState extends State<_StreamingCursor>
       children: [
         if (widget.showLabel) ...[
           Text(
-            'Thinking',
+            AppLocalizations.of(context).assistantThinking,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),

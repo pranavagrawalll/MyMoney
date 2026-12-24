@@ -609,7 +609,7 @@ class AppLocalizationsMr extends AppLocalizations {
   String get financeNewsSubtitle => 'भारतीय बाजार, धोरण अद्यतने व फसवणूक सूचना';
 
   @override
-  String get cardOffersTitle => 'कार्ड ऑफर्स व पॉइंट्स';
+  String get cardOffersTitle => 'कार्ड ऑफर्स आणि पॉइंट्स';
 
   @override
   String get cardOffersSubtitle => 'सवलती, लाउंज प्रवेश आणि रिवॉर्ड रिडेम्पशन';
@@ -6791,4 +6791,1690 @@ class AppLocalizationsMr extends AppLocalizations {
 
   @override
   String get txDetectorStatusMerged => 'एकत्र केले';
+
+  @override
+  String get analysisOverallIncomeVsExpenses => 'एकूण उत्पन्न विरुद्ध खर्च';
+
+  @override
+  String get analysisOverallIncome => 'एकूण उत्पन्न';
+
+  @override
+  String get analysisOverallExpensesInclBuy => 'एकूण खर्च (खरेदीसह)';
+
+  @override
+  String get analysisCardsAccountsBreakdown => 'कार्ड आणि खात्यांचा तपशील';
+
+  @override
+  String get analysisCardsAccountsSubtitle =>
+      'कार्ड/खात्यानुसार शिल्लक, उत्पन्न, खर्च आणि ट्रान्सफर (ट्रान्सफरमुळे एकूण शिल्लक बदलत नाही).';
+
+  @override
+  String analysisIncomeAmount(String value) {
+    return 'उत्पन्न: $value';
+  }
+
+  @override
+  String analysisSpentAmount(String value) {
+    return 'खर्च: $value';
+  }
+
+  @override
+  String analysisTransferOutAmount(String value) {
+    return 'बाहेर ट्रान्सफर: $value';
+  }
+
+  @override
+  String get analysisNoExpenseCategories =>
+      'अजून खर्चाच्या श्रेणी नाहीत. तपशील पाहण्यासाठी व्यवहार जोडा.';
+
+  @override
+  String get analysisNoAccountActivity =>
+      'कार्ड किंवा खात्याची कोणतीही हालचाल नोंदलेली नाही.';
+
+  @override
+  String get analysisCategoryBreakdown => 'श्रेणीनुसार तपशील';
+
+  @override
+  String chartHistogramTitle(String scope) {
+    return 'हिस्टोग्राम • खर्चाच्या रकमेचे वितरण ($scope)';
+  }
+
+  @override
+  String chartHistogramSubtitle(int count) {
+    return 'व्यवहाराच्या रकमेचे $count गटांमध्ये अचूक संख्येसह वितरण';
+  }
+
+  @override
+  String get chartHistogramEmpty => 'हिस्टोग्रामसाठी खर्चाचे व्यवहार नाहीत.';
+
+  @override
+  String chartWeekdayTitle(String scope) {
+    return 'आठवड्याच्या दिवसांचा नमुना • दिवसानुसार खर्च ($scope)';
+  }
+
+  @override
+  String get chartWeekdaySubtitle =>
+      'सोमवार–शुक्रवार विरुद्ध सप्ताहांत (शनिवार–रविवार), सक्रिय दिवसांतील खर्चाची तीव्रता';
+
+  @override
+  String get chartInteractiveLabel => 'परस्परसंवादी चार्ट';
+
+  @override
+  String chartTitleLabel(String title) {
+    return '$title चार्ट';
+  }
+
+  @override
+  String chartBandLabel(int index) {
+    return 'गट $index';
+  }
+
+  @override
+  String get chartRangeLabel => 'श्रेणी';
+
+  @override
+  String get chartTransactionsLabel => 'व्यवहार';
+
+  @override
+  String chartDebitCount(int count) {
+    return '$count डेबिट';
+  }
+
+  @override
+  String get chartSpendLabel => 'खर्च';
+
+  @override
+  String get chartCountLabel => 'संख्या';
+
+  @override
+  String chartDataPointCount(int count) {
+    return '$count डेटा बिंदू';
+  }
+
+  @override
+  String chartSelectedDataPoint(int index, int total) {
+    return 'डेटा बिंदू $index / $total';
+  }
+
+  @override
+  String get chartPointNavigationHint =>
+      'चार्ट तपासण्यासाठी मागील आणि पुढील डेटा बिंदूची प्रवेशयोग्य कृती वापरा.';
+
+  @override
+  String get chartSelectPreviousPoint => 'मागील डेटा बिंदू निवडा';
+
+  @override
+  String get chartSelectNextPoint => 'पुढील डेटा बिंदू निवडा';
+
+  @override
+  String get marketWatchSubtitleLocalized =>
+      'भारतीय सोने आणि चांदी • सूचक व्यवहारयोग्य दर';
+
+  @override
+  String get marketSearchChartsHint =>
+      'स्टॉक, ETF, सोने, चांदी किंवा तांब्याचे ग्राफ शोधा...';
+
+  @override
+  String get marketSearchRatesHint =>
+      'स्टॉक, ETF, सोने, चांदी किंवा तांब्याचे थेट दर शोधा...';
+
+  @override
+  String get marketClearSearch => 'शोध साफ करा';
+
+  @override
+  String marketViewGraph(String asset) {
+    return '$asset • ग्राफ पहा';
+  }
+
+  @override
+  String marketLoadChart(String symbol) {
+    return '\"$symbol\" चार्ट लोड करा';
+  }
+
+  @override
+  String get marketRefreshPrices => 'दर रीफ्रेश करा';
+
+  @override
+  String get marketAutoRefresh => 'स्वयंचलित रीफ्रेश';
+
+  @override
+  String get marketRefreshAutomatic => 'स्वयंचलित (6 तास)';
+
+  @override
+  String marketRefreshEveryHours(int hours) {
+    return 'दर $hours तासांनी';
+  }
+
+  @override
+  String get marketCheckingLatestPrices => 'नवीनतम दर तपासत आहे…';
+
+  @override
+  String get marketManualRefreshAvailable => 'मॅन्युअल रीफ्रेश उपलब्ध आहे';
+
+  @override
+  String marketNextManualRefresh(int seconds) {
+    return 'पुढील मॅन्युअल रीफ्रेश $seconds सेकंदांत';
+  }
+
+  @override
+  String get marketLastUpdatedUnavailable => 'शेवटचे अपडेट: अद्याप उपलब्ध नाही';
+
+  @override
+  String marketLastUpdated(String date) {
+    return 'शेवटचे अपडेट: $date';
+  }
+
+  @override
+  String marketNextAutomaticCheck(String date) {
+    return 'पुढील स्वयंचलित तपासणी: $date';
+  }
+
+  @override
+  String get marketSourceDisclaimer =>
+      'स्रोत: OroPocket सार्वजनिक किंमत फीड. दर INR प्रति ग्रॅम असून खरेदी दरांवर GST पूर्वीचे आहेत. हे प्रकाशित व्यवहारयोग्य दर आहेत; शहरानुसार किरकोळ दर किंवा जागतिक स्पॉट बेंचमार्क नाहीत. स्रोत उपलब्ध नसला तरी जतन केलेल्या किंमती दिसतील.';
+
+  @override
+  String get marketSavedQuote => 'जतन केलेला दर';
+
+  @override
+  String get marketNoSavedQuote => 'जतन केलेला दर नाही';
+
+  @override
+  String get marketStaleQuote => 'कालबाह्य दर';
+
+  @override
+  String get marketNoSavedQuoteYet => 'अद्याप दर जतन केलेला नाही';
+
+  @override
+  String marketLastSavedPrice(String date) {
+    return 'शेवटचा जतन केलेला दर: $date';
+  }
+
+  @override
+  String get marketPhysicalCopperTitle => 'भौतिक तांबे — LME कॅथोड बेंचमार्क';
+
+  @override
+  String get marketCopperGradeSourceLine =>
+      'ग्रेड-A तांबे कॅश • सूचक INR/kg • Westmetall LME + Frankfurter FX';
+
+  @override
+  String get marketRefreshCopperBenchmark => 'तांबे बेंचमार्क रीफ्रेश करा';
+
+  @override
+  String marketLmePublicationDate(String date) {
+    return 'LME प्रकाशन तारीख: $date';
+  }
+
+  @override
+  String get marketCopperBenchmarkDisclaimer =>
+      'जागतिक LME कॅश-सेटलमेंट बेंचमार्कचे Frankfurter USD/INR वापरून रूपांतर केले आहे. हा स्थानिक तांबे स्क्रॅप दरांपेक्षा वेगळा आहे; भारत प्रीमियम, GST आणि वाहतूक समाविष्ट नाही.';
+
+  @override
+  String get marketDailyBenchmarkHistory => 'दैनिक बेंचमार्क इतिहास';
+
+  @override
+  String marketSavedRecords(int count) {
+    return '$count नोंदी जतन केल्या';
+  }
+
+  @override
+  String get marketCopperHistoryEmpty =>
+      'अद्याप इतिहास नाही. पहिली नोंद जतन करण्यासाठी रीफ्रेश करा.';
+
+  @override
+  String get marketCopperNoSavedBenchmark => 'अद्याप बेंचमार्क जतन केलेला नाही';
+
+  @override
+  String marketCopperBenchmarkUpdated(int count, String date) {
+    return '$count दैनिक नोंदी अपडेट केल्या. नवीनतम LME तारीख: $date';
+  }
+
+  @override
+  String get marketCopperBenchmarkUnavailable =>
+      'स्रोत तात्पुरता अनुपलब्ध; शेवटची जतन केलेली किंमत आणि तारीख कायम ठेवली आहे.';
+
+  @override
+  String get marketCopperBenchmarkLoadError =>
+      'जतन केलेला तांबे बेंचमार्क लोड करता आला नाही.';
+
+  @override
+  String get marketCopperRefreshError =>
+      'तांबे बेंचमार्क रीफ्रेश करता आला नाही.';
+
+  @override
+  String get marketScrapTitle => 'तांबे आणि स्क्रॅप बाजार';
+
+  @override
+  String get marketReloadSavedRates => 'जतन केलेले दर पुन्हा लोड करा';
+
+  @override
+  String get marketSelectCity => 'शहर निवडा';
+
+  @override
+  String get marketSelectMarketCity => 'बाजाराचे शहर निवडा';
+
+  @override
+  String get marketSearchIndianCity => 'भारतीय शहर शोधा';
+
+  @override
+  String marketUpdatedMaterialRates(int count) {
+    return '$count सामग्रीचे दर अपडेट केले; स्थानिक दर आणि भारतव्यापी स्टेनलेस बेंचमार्क स्रोतासह दाखवले आहेत.';
+  }
+
+  @override
+  String get marketNoSupportedMetalQuotes =>
+      'स्रोताने समर्थित धातूंचे दर दिले नाहीत.';
+
+  @override
+  String get marketSourceUnavailableSavedQuotes =>
+      'बाजार स्रोत तात्पुरता अनुपलब्ध; शेवटचे जतन केलेले दर दाखवले आहेत.';
+
+  @override
+  String get marketCopperScrap => 'तांबे स्क्रॅप';
+
+  @override
+  String get marketIronScrap => 'लोखंड स्क्रॅप';
+
+  @override
+  String get marketSteelScrap => 'स्टील स्क्रॅप';
+
+  @override
+  String get marketIronSteelScrap => 'लोखंड / स्टील स्क्रॅप';
+
+  @override
+  String get marketAluminiumScrap => 'ॲल्युमिनियम स्क्रॅप';
+
+  @override
+  String get marketBrassScrap => 'पितळ स्क्रॅप';
+
+  @override
+  String get marketZincScrap => 'जस्त स्क्रॅप';
+
+  @override
+  String get marketLeadScrap => 'शिसे स्क्रॅप';
+
+  @override
+  String get marketNickelScrap => 'निकेल स्क्रॅप';
+
+  @override
+  String get marketStainlessSteelScrap => 'स्टेनलेस स्टील स्क्रॅप';
+
+  @override
+  String get marketFresh => 'ताजा';
+
+  @override
+  String get marketDelayed => 'विलंबित';
+
+  @override
+  String get marketStale => 'जुना';
+
+  @override
+  String marketFreshnessWithDate(String status, String date) {
+    return '$status • $date';
+  }
+
+  @override
+  String get marketNoVerifiedQuoteSaved =>
+      'कोणताही सत्यापित दर जतन केलेला नाही';
+
+  @override
+  String get marketNoQuote => 'दर नाही';
+
+  @override
+  String marketRatePerUnit(String unit) {
+    return 'दर / $unit';
+  }
+
+  @override
+  String marketSourcePrefix(String source) {
+    return 'स्रोत: $source';
+  }
+
+  @override
+  String get marketNationalRecyclingSource =>
+      'National Recycling (प्रकाशित रिसायकलर खरेदी दर)';
+
+  @override
+  String marketPublishedRange(String low, String high) {
+    return 'प्रकाशित श्रेणी: ₹$low–₹$high / kg';
+  }
+
+  @override
+  String get marketIronSteelRateDisclaimer =>
+      'दाखवलेला दर सूचक मध्य दर आहे. अंतिम दर ग्रेड, प्रमाण आणि तपासणीवर अवलंबून असतो.';
+
+  @override
+  String get marketStainlessBenchmarkDisclaimer =>
+      'भारतव्यापी सूचक बेंचमार्क; शहर-विशिष्ट रिसायकलर ऑफर नाही.';
+
+  @override
+  String get marketMoreScrapCategoriesHistory =>
+      'अधिक स्क्रॅप श्रेणी आणि इतिहास';
+
+  @override
+  String get marketScrapCategoriesSubtitle =>
+      'पितळ, ॲल्युमिनियम, जस्त, शिसे, निकेल, लोखंड/स्टील आणि जतन केलेला इतिहास';
+
+  @override
+  String get marketScrapRates => 'स्क्रॅप दर';
+
+  @override
+  String get marketScrapRatesSubtitle =>
+      'श्रेणी आणि ग्रेडनुसार रिसायकलर दर • INR/kg';
+
+  @override
+  String get marketSavedHistory => 'जतन केलेला इतिहास';
+
+  @override
+  String get marketUnknownDate => 'अज्ञात तारीख';
+
+  @override
+  String get marketUnknownSource => 'अज्ञात स्रोत';
+
+  @override
+  String get marketNoScrapQuoteDisclaimer =>
+      'या सेवा क्षेत्रासाठी कोणताही सत्यापित तांबे/स्क्रॅप दर जतन केलेला नाही. फक्त प्रकाशित स्रोत दर दाखवले जातात; असमर्थित किंमतींचा अंदाज लावला जात नाही.';
+
+  @override
+  String get marketNoSavedScrapRate =>
+      'या सेवा क्षेत्रासाठी कोणताही सत्यापित दर जतन केलेला नाही.';
+
+  @override
+  String get marketNoHistoryYet =>
+      'अद्याप जतन केलेला किंमत इतिहास उपलब्ध नाही.';
+
+  @override
+  String get marketCopperNoQuote =>
+      'तांबे/स्क्रॅपची किंमत अद्याप जतन केलेली नाही.';
+
+  @override
+  String get marketSourceUpdated =>
+      'स्रोत: National Recycling (प्रकाशित रिसायकलर खरेदी दर)';
+
+  @override
+  String get syncStatusSyncing => 'सिंक सुरू आहे…';
+
+  @override
+  String get syncStatusSynced => 'सिंक झाले';
+
+  @override
+  String get syncStatusOfflineQueued => 'ऑफलाइन — रांगेत';
+
+  @override
+  String get syncStatusPaused => 'सिंक थांबले आहे';
+
+  @override
+  String marketCopperSourceDetails(
+    String source,
+    String cash,
+    String threeMonth,
+    String fx,
+    String date,
+  ) {
+    return '$source; कॅश $cash USD/t$threeMonth; USD/INR $fx; FX तारीख $date. हा केवळ सूचक बेंचमार्क आहे; भारत प्रीमियम, GST आणि वाहतूक समाविष्ट नाही.';
+  }
+
+  @override
+  String get marketHistoricalAnalysis => 'ऐतिहासिक बाजार विश्लेषण';
+
+  @override
+  String get marketHistoricalAnalysisSubtitle =>
+      'चार्ट, तुलना आणि किंमत इतिहास';
+
+  @override
+  String get marketSearchGoldSubtitle => 'भारतीय बुलियनचा थेट दर आणि चार्ट';
+
+  @override
+  String get marketSearchSilverSubtitle => 'भारतीय चांदीचा थेट दर आणि चार्ट';
+
+  @override
+  String get marketSearchPhysicalCopper => 'भौतिक तांबे';
+
+  @override
+  String get marketSearchPhysicalCopperSubtitle =>
+      'LME/INR तांबे बेंचमार्क आणि चार्ट';
+
+  @override
+  String get marketSearchEtfSubtitle => 'Groww ETF चा थेट दर आणि कँडल चार्ट';
+
+  @override
+  String analysisInvestmentCategory(String category) {
+    return 'गुंतवणूक • $category';
+  }
+
+  @override
+  String analysisTransferInAmount(String value) {
+    return 'आत ट्रान्सफर: $value';
+  }
+
+  @override
+  String get syncErrorAuthentication =>
+      'सिंक थांबले आहे: सुरक्षितपणे पुन्हा जोडण्यासाठी साइन आउट करून पुन्हा साइन इन करा.';
+
+  @override
+  String get syncErrorRateLimit =>
+      'सिंक थांबले आहे: खूप विनंत्या झाल्या. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.';
+
+  @override
+  String get syncErrorGeneric =>
+      'सिंक थांबले आहे: या डिव्हाइसवरील तुमचा डेटा सुरक्षित आहे. थोड्या वेळाने पुन्हा प्रयत्न करा.';
+
+  @override
+  String get lendingLoadError =>
+      'उधारीच्या नोंदी लोड करता आल्या नाहीत. कृपया पुन्हा प्रयत्न करा.';
+
+  @override
+  String get calendarTitle => 'दिनदर्शिका';
+
+  @override
+  String get calendarDescription =>
+      'रोख प्रवाह आणि गुंतवणुकीची हालचाल पाहण्यासाठी कोणत्याही तारखेला टॅप करा.';
+
+  @override
+  String get calendarToday => 'आज';
+
+  @override
+  String get calendarPreviousMonth => 'मागील महिना';
+
+  @override
+  String get calendarNextMonth => 'पुढील महिना';
+
+  @override
+  String get calendarMonthSummary => 'महिन्याचा सारांश';
+
+  @override
+  String get calendarIncome => 'उत्पन्न';
+
+  @override
+  String get calendarExpenses => 'खर्च';
+
+  @override
+  String get calendarInvestmentBuy => 'गुंतवणूक खरेदी';
+
+  @override
+  String get calendarInvestmentSell => 'गुंतवणूक विक्री';
+
+  @override
+  String get calendarNetMovement => 'निव्वळ हालचाल';
+
+  @override
+  String get calendarOneTransaction => '1 व्यवहार';
+
+  @override
+  String calendarTransactionCount(int count) {
+    return '$count व्यवहार';
+  }
+
+  @override
+  String get calendarNoTransactions => 'या तारखेला कोणतेही व्यवहार नाहीत.';
+
+  @override
+  String get termsVersion => 'आवृत्ती 1.0 · 21 डिसेंबर 2026 पासून लागू';
+
+  @override
+  String get termsScreenTitle => 'अटी आणि जोखीम प्रकटीकरण';
+
+  @override
+  String get termsIntro =>
+      'MyMoney वापरण्यापूर्वी कृपया या अटी काळजीपूर्वक वाचा.';
+
+  @override
+  String get termsSection1Title => '1. विकास आणि बीटा सूचना';
+
+  @override
+  String get termsSection1Body =>
+      'MyMoney चे सक्रिय विकास आणि बीटा चाचणी सुरू आहे. कोणतीही स्पष्ट किंवा सूचित हमी न देता ॲप “जसे आहे” आणि “जसे उपलब्ध आहे” तसे दिले आहे. अखंड उपलब्धता, त्रुटीविरहित कार्य किंवा प्रत्येक वैशिष्ट्य प्रत्येक वापरकर्त्याच्या गरजा पूर्ण करेल याची आम्ही हमी देत नाही. विकास सुरू असताना वैशिष्ट्ये, डेटा स्वरूप आणि उपलब्धता बदलू शकतात.';
+
+  @override
+  String get termsSection2Title =>
+      '2. आर्थिक, गुंतवणूक, कर किंवा बँकिंग सल्ला नाही';
+
+  @override
+  String get termsSection2Body =>
+      'MyMoney हे वैयक्तिक वित्त नोंदवण्यासाठी आणि शिकण्यासाठीचे साधन आहे. हे SEBI-नोंदणीकृत गुंतवणूक सल्लागार, दलाल, बँक किंवा कर सल्लागार नाही. सूचना, ऐतिहासिक आकडेवारी, गणना आणि AI सहाय्यकाची उत्तरे केवळ माहितीसाठी आहेत; ती अपूर्ण किंवा चुकीची असू शकतात आणि वैयक्तिक व्यावसायिक सल्ला नाहीत. ॲपमधील कोणतेही विधान अचूकता, नफा किंवा भविष्यातील कामगिरीची हमी देत नाही.';
+
+  @override
+  String get termsSection3Title => '3. बाजारातील जोखीम आणि तुमची जबाबदारी';
+
+  @override
+  String get termsSection3Body =>
+      'समभाग, IPO, सोने, चांदी, म्युच्युअल फंड, इंडेक्स फंड, मुदत ठेवी आणि आवर्ती ठेवी यांसह गुंतवणुकीत उत्पादन व सेवा-पुरवठादारानुसार जोखीम असते. बाजाराशी निगडित गुंतवणुकीचे मूल्य कमी होऊ शकते; मागील कामगिरी भविष्यातील परिणामांचा खात्रीशीर निर्देशक नाही. निर्णय घेण्यापूर्वी स्वतंत्र संशोधन आणि योग्य पडताळणी करणे तसेच SEBI-नोंदणीकृत किंवा अन्य पात्र आर्थिक तज्ज्ञांचा सल्ला घेणे ही तुमची जबाबदारी आहे.';
+
+  @override
+  String get termsSection4Title => '4. डेटाची अचूकता आणि वापरकर्त्याचे निर्णय';
+
+  @override
+  String get termsSection4Body =>
+      'अचूक नोंदी भरणे, तपासणे आणि राखणे तसेच शिल्लक, आयात, बजेट, गणना आणि तृतीय-पक्ष डेटाची स्वतंत्र पडताळणी करणे ही तुमची जबाबदारी आहे. महत्त्वाच्या आर्थिक किंवा कर नोंदींची एकमेव प्रत म्हणून ॲपवर अवलंबून राहू नका. MyMoney वापरून घेतलेले निर्णय आणि केलेल्या कृतींसाठी तुम्ही जबाबदार आहात.';
+
+  @override
+  String get termsSection5Title => '5. दायित्वाची मर्यादा आणि नुकसानभरपाई';
+
+  @override
+  String get termsSection5Body =>
+      'लागू कायद्याने परवानगी दिलेल्या कमाल मर्यादेपर्यंत, MyMoney, त्याचे निर्माते/विकासक आणि योगदानकर्ते प्रत्यक्ष, अप्रत्यक्ष, आनुषंगिक, विशेष, परिणामी किंवा इतर नुकसानासाठी जबाबदार नाहीत—यात आर्थिक नुकसान, न मिळालेला संभाव्य लाभ, डेटामधील तफावत किंवा डेटा गमावणे, कर समस्या किंवा अपघात यांचा समावेश आहे—जे ॲप वापरल्यामुळे किंवा वापरता न आल्यामुळे, सूचना किंवा AI उत्तरांवर अवलंबून राहिल्यामुळे अथवा तृतीय-पक्ष एकत्रीकरणामुळे उद्भवते. कायद्याने परवानगी दिलेल्या मर्यादेपर्यंत, ॲपचा बेकायदेशीर वापर/गैरवापर किंवा या अटींचे उल्लंघन यांमुळे उद्भवणाऱ्या तृतीय-पक्ष दाव्यांपासून, दायित्वांपासून, नुकसानीपासून आणि वाजवी खर्चांपासून MyMoney, त्याचे निर्माते/विकासक आणि योगदानकर्ते यांचे संरक्षण व नुकसानभरपाई करण्यास तुम्ही सहमत आहात.';
+
+  @override
+  String get termsSection6Title => '6. तृतीय-पक्ष सेवा आणि गोपनीयता';
+
+  @override
+  String get termsSection6Body =>
+      'प्रमाणीकरण, संदेशवहन, क्लाउड सिंक, फाइल हाताळणी आणि बाह्य माहिती Supabase, WhatsApp/Twilio, ॲप स्टोअर्स आणि बाजार-माहिती पुरवठादारांसह तृतीय-पक्ष सेवांवर अवलंबून असू शकते. त्या सेवांवर त्यांच्या स्वतःच्या अटी, उपलब्धता आणि गोपनीयता पद्धती लागू होतात. MyMoney त्यांच्या कार्यावर नियंत्रण ठेवत नाही. संबंधित पुरवठादाराच्या अटी तपासा आणि जोडलेल्या सेवेद्वारे प्रक्रिया व्हावी असे वाटत नसलेली माहिती शेअर करू नका.';
+
+  @override
+  String get termsSection7Title => '7. या अटींमधील अद्यतने';
+
+  @override
+  String get termsSection7Body =>
+      'MyMoney विकसित होत असताना आम्ही या अटी बदलू शकतो. सध्याची आवृत्ती आणि लागू तारीख ॲपमध्ये दाखवली जाईल. अद्यतनानंतर ॲप वापरत राहणे म्हणजे अद्ययावत अटींची तुम्ही नोंद घेतली आहे; आवश्यक असल्यास आम्ही पुन्हा संमती मागू.';
+
+  @override
+  String get termsLegalReviewNotice =>
+      'पूर्ण व्यावसायिक प्रारंभापूर्वी, लागू अधिकारक्षेत्रांसाठी पात्र वकिलाकडून या मजकुराचे पुनरावलोकन करून घ्यावे.';
+
+  @override
+  String get permissionNotificationsTitle => 'सूचना';
+
+  @override
+  String get permissionNotificationsRationale =>
+      'बजेट मर्यादा, ऑटोपे डेबिट आणि उधारीच्या देय तारखांची वेळेवर सूचना मिळवा.';
+
+  @override
+  String get permissionSmsTitle => 'SMS / सूचना लिसनर';
+
+  @override
+  String get permissionSmsRationale =>
+      'Android वरील UPI आणि बँक व्यवहारांच्या सूचना आपोआप ओळखा, जेणेकरून खर्चाची नोंद राहून जाणार नाही. प्रक्रिया पूर्णपणे डिव्हाइसवर होते.';
+
+  @override
+  String get permissionOverlayTitle => 'इतर ॲप्सवर दाखवा';
+
+  @override
+  String get permissionOverlayRationale =>
+      'Android वर पेमेंट पूर्ण झाल्यानंतर लगेच झटपट नोंद करण्याचा हलका संकेत दाखवा.';
+
+  @override
+  String get permissionCameraTitle => 'कॅमेरा (बिल स्कॅन OCR)';
+
+  @override
+  String get permissionCameraRationale =>
+      'कागदी पावत्या आणि चलने स्कॅन करून व्यापारी, एकूण रक्कम आणि तपशील मिळवा.';
+
+  @override
+  String get permissionLocationTitle => 'स्थान (प्रादेशिक डीफॉल्ट)';
+
+  @override
+  String get permissionLocationRationale =>
+      'फक्त तुमची पसंतीची प्रादेशिक भाषा (इंग्रजी, हिंदी, मराठी) आणि डीफॉल्ट चलन सुचवण्यासाठी वापरले जाते. कधीही शेअर केले जात नाही.';
+
+  @override
+  String permissionStepProgress(int step, int total) {
+    return 'टप्पा $step / $total';
+  }
+
+  @override
+  String get permissionDontAskAgain => 'पुन्हा विचारू नका';
+
+  @override
+  String get permissionNotNow => 'आत्ता नको';
+
+  @override
+  String get permissionAllow => 'परवानगी द्या';
+
+  @override
+  String get newsBackTooltip => 'मागे';
+
+  @override
+  String get newsRefreshingTooltip => 'बातम्या रीफ्रेश होत आहेत';
+
+  @override
+  String get newsRefreshTooltip => 'बातम्या रीफ्रेश करा';
+
+  @override
+  String get newsFeedEnabledDescription =>
+      'सायबर फसवणूक सूचना, घोटाळे, दैनंदिन वित्त आणि RBI अपडेट्स';
+
+  @override
+  String get newsFeedDisabledDescription =>
+      'बंद · पार्श्वभूमीत बातम्या आणल्या जात नाहीत';
+
+  @override
+  String get newsFeedTurnedOff => 'वित्त बातम्या बंद आहेत';
+
+  @override
+  String get newsFeedTurnedOffDescription =>
+      'संक्षिप्त भारतीय वित्त बातम्या पाहण्यासाठी हे कधीही सुरू करा.';
+
+  @override
+  String get newsTurnOnFeed => 'वित्त बातम्या सुरू करा';
+
+  @override
+  String get newsUnavailable =>
+      'बातम्या तात्पुरत्या उपलब्ध नाहीत. कनेक्शन तपासून पुन्हा प्रयत्न करा.';
+
+  @override
+  String get newsRefreshShowingSaved =>
+      'रीफ्रेश करता आले नाही. शेवटच्या जतन केलेल्या बातम्या दाखवत आहोत.';
+
+  @override
+  String get newsCouldNotOpenArticle => 'हा लेख उघडता आला नाही.';
+
+  @override
+  String get newsJustNow => 'आत्ताच';
+
+  @override
+  String newsMinutesAgo(int count) {
+    return '$count मिनिटांपूर्वी';
+  }
+
+  @override
+  String newsHoursAgo(int count) {
+    return '$count तासांपूर्वी';
+  }
+
+  @override
+  String newsDaysAgo(int count) {
+    return '$count दिवसांपूर्वी';
+  }
+
+  @override
+  String newsMonthsAgo(int count) {
+    return '$count महिन्यांपूर्वी';
+  }
+
+  @override
+  String get newsCategoryAll => 'सर्व';
+
+  @override
+  String get newsCategoryScamAlerts => 'फसवणूक सूचना';
+
+  @override
+  String get newsCategoryCyberCrime => 'सायबर गुन्हे';
+
+  @override
+  String get newsCategoryFinance => 'वित्त';
+
+  @override
+  String get newsCategoryRbiPolicy => 'RBI आणि धोरण';
+
+  @override
+  String get newsBadgeScamAlert => 'फसवणूक सूचना';
+
+  @override
+  String get newsBadgeCyber => 'सायबर';
+
+  @override
+  String newsUpdatedAt(String time) {
+    return 'अपडेट: $time';
+  }
+
+  @override
+  String get newsLoadingHeadlines => 'नवीनतम बातम्या लोड होत आहेत…';
+
+  @override
+  String get newsNoSavedHeadlines =>
+      'अद्याप बातम्या जतन केलेल्या नाहीत. ऑनलाइन असताना रीफ्रेश करा.';
+
+  @override
+  String get newsNoCategoryHeadlines => 'या श्रेणीत अद्याप बातम्या नाहीत.';
+
+  @override
+  String get newsDisclaimer =>
+      'बातमीच्या लिंक प्रकाशकाची साइट उघडतात. मथळे केवळ माहितीसाठी आहेत; गुंतवणूक सल्ला नाही.';
+
+  @override
+  String coinsWalletTooltip(int count) {
+    return 'MyMoney कॉइन्स वॉलेट ($count कॉइन)';
+  }
+
+  @override
+  String coinsWalletEarnDescription(int count) {
+    return 'प्रत्येक वेगळे बिल स्कॅन केल्यावर +$count कॉइन मिळवा';
+  }
+
+  @override
+  String get coinsWalletBalanceLabel => 'सध्याची शिल्लक';
+
+  @override
+  String coinsWalletBalance(int count) {
+    return '$count कॉइन';
+  }
+
+  @override
+  String coinsWalletRewardRate(int count) {
+    return '+$count / बिल';
+  }
+
+  @override
+  String get coinsWalletFutureRewardsNotice =>
+      'रिवॉर्ड आणि रिडेम्प्शन पुढील अपडेट्समध्ये येतील — बिले स्कॅन करून कॉइन्स गोळा करत राहा!';
+
+  @override
+  String get coinsWalletHistoryTitle => 'कॉइन इतिहास';
+
+  @override
+  String coinsWalletNoCoinsYet(int count) {
+    return 'अद्याप कॉइन्स नाहीत. पहिले +$count कॉइन मिळवण्यासाठी बिल स्कॅन करा!';
+  }
+
+  @override
+  String get assistantClearChat => 'चॅट साफ करा';
+
+  @override
+  String get assistantInformationalNotice =>
+      'ही माहिती केवळ मार्गदर्शनासाठी आहे—तुमच्या नोंदी पुन्हा तपासा. संक्षिप्त वित्त सारांश आणि तुमचा प्रश्न फक्त सर्व्हर सहाय्यक कॉन्फिगर असल्यास पाठवला जातो; अन्यथा उत्तरे स्थानिक विश्लेषक देतो.';
+
+  @override
+  String get assistantInputHint => 'तुमच्या जतन केलेल्या वित्ताबद्दल विचारा…';
+
+  @override
+  String get assistantSendMessage => 'संदेश पाठवा';
+
+  @override
+  String get assistantTermsAndRisk => 'अटी आणि जोखीम प्रकटीकरण';
+
+  @override
+  String get assistantWelcomeTitle => 'मी तुम्हाला कशी मदत करू?';
+
+  @override
+  String get assistantWelcomeDescription =>
+      'तुमचे अलीकडील खर्च, मासिक एकूण, बजेट, शिल्लक किंवा पोर्टफोलिओ याबद्दल विचारा.';
+
+  @override
+  String get assistantLiveStatus => 'लाइव्ह AI';
+
+  @override
+  String get assistantLocalStatus => 'स्थानिक विश्लेषक';
+
+  @override
+  String get assistantLiveConnected => 'लाइव्ह AI शी जोडले आहे';
+
+  @override
+  String assistantLiveConnectedModel(String model) {
+    return 'लाइव्ह AI शी जोडले आहे ($model)';
+  }
+
+  @override
+  String get assistantLocalAnalyzerTooltip =>
+      'डिव्हाइसवरील स्थानिक विश्लेषक वापरत आहे';
+
+  @override
+  String get assistantCopyReply => 'उत्तर कॉपी करा';
+
+  @override
+  String get assistantReplyCopied => 'उत्तर कॉपी केले';
+
+  @override
+  String get assistantPromptSpending => 'माझ्या खर्चाचे विश्लेषण करा';
+
+  @override
+  String get assistantPromptMonthlyBreakdown => 'माझा मासिक तपशील दाखवा';
+
+  @override
+  String get assistantPromptSavingsRate => 'माझा बचत दर तपासा';
+
+  @override
+  String get assistantPromptBudgetComparison =>
+      'बजेट आणि प्रत्यक्ष खर्चाची तुलना करा';
+
+  @override
+  String get assistantPromptEmergencyRunway =>
+      'आणीबाणीची बचत किती काळ पुरेल ते सांगा';
+
+  @override
+  String get assistantPromptUpcomingAutopays => 'आगामी ऑटोपे तपासा';
+
+  @override
+  String get assistantPromptRefunds => 'परतावे तपासा';
+
+  @override
+  String get assistantPromptMetalPrices => 'सोने, चांदी आणि तांब्याचे दर';
+
+  @override
+  String get assistantPromptSaveMore => 'मी अधिक बचत कशी करू?';
+
+  @override
+  String get assistantPromptPlanAmount => 'माझ्या ₹10 लाखांचे नियोजन करा';
+
+  @override
+  String get assistantThinking => 'विचार करत आहे';
+
+  @override
+  String get cardOffersHeading => 'कार्ड ऑफर्स आणि पॉइंट्स ऑप्टिमायझर';
+
+  @override
+  String get cardOffersDescription =>
+      'सवलती, लाउंज सुविधा, शुल्कमाफी आणि रिवॉर्ड पॉइंट्ससाठी सर्वोत्तम रिडेम्प्शन पर्याय तपासा.';
+
+  @override
+  String get cardOffersCardLabel => 'तुमच्याकडे कोणते कार्ड आहे?';
+
+  @override
+  String get cardOffersCardHint => 'उदा. HDFC Regalia Gold, SBI Cashback';
+
+  @override
+  String get cardOffersPointsLabel => 'सध्याचे रिवॉर्ड पॉइंट्स (पर्यायी)';
+
+  @override
+  String get cardOffersPointsHint => 'उदा. 12500';
+
+  @override
+  String get cardOffersLookupLoading => 'लाइव्ह लाभ तपासत आहे…';
+
+  @override
+  String get cardOffersLookup => 'ऑफर्स आणि सर्वोत्तम रिडेम्प्शन शोधा';
+
+  @override
+  String get cardOffersSavedCards => 'तुमची जतन केलेली कार्डे';
+
+  @override
+  String get cardOffersDisclaimer =>
+      'ऑफर्स आणि रिडेम्प्शन नियम बदलू शकतात — व्यवहारापूर्वी कार्ड देणाऱ्या बँकेकडून खात्री करा.';
+
+  @override
+  String get cardOffersWebGrounded => 'वेब स्रोतांवर आधारित';
+
+  @override
+  String get cardOffersLiveAi => 'लाइव्ह AI';
+
+  @override
+  String get cardOffersOfflineGuide => 'ऑफलाइन मार्गदर्शक';
+
+  @override
+  String get cardOffersHowToAvail => 'लाभ कसा घ्यावा';
+
+  @override
+  String get cardOffersSources => 'स्रोत';
+
+  @override
+  String get cardOffersInvalidCard => 'कार्डचे वैध नाव भरा.';
+
+  @override
+  String get studentOffersOpenSource => 'studentoffers.co उघडा';
+
+  @override
+  String get studentOffersHeading => 'निवडक विद्यार्थी सवलती';
+
+  @override
+  String studentOffersResultCount(int shown, int total) {
+    return '$shown पैकी $total';
+  }
+
+  @override
+  String studentOffersSnapshotNotice(String date) {
+    return 'studentoffers.co वरील ऑफलाइन स्नॅपशॉट ($date). .edu / कॉलेज ईमेलने पात्रता तपासा.';
+  }
+
+  @override
+  String get studentOffersSearchHint =>
+      'GitHub, Notion, AI साधने, क्लाउड शोधा…';
+
+  @override
+  String get studentOffersClearSearch => 'शोध साफ करा';
+
+  @override
+  String studentOffersNoMatches(String query) {
+    return '“$query” शी जुळणाऱ्या ऑफर्स नाहीत.';
+  }
+
+  @override
+  String get studentOffersAllCategory => 'सर्व';
+
+  @override
+  String get studentOffersCategoryAi => 'AI आणि मशीन लर्निंग';
+
+  @override
+  String get studentOffersCategoryDeveloperTools => 'डेव्हलपर साधने';
+
+  @override
+  String get studentOffersCategoryDesign => 'डिझाइन आणि सर्जनशीलता';
+
+  @override
+  String get studentOffersCategoryEducation => 'शिक्षण आणि अध्ययन';
+
+  @override
+  String get studentOffersCategoryMedia => 'माध्यमे आणि मनोरंजन';
+
+  @override
+  String get studentOffersCategoryProductivity => 'उत्पादकता';
+
+  @override
+  String get studentOffersCategoryScience => 'विज्ञान आणि संशोधन';
+
+  @override
+  String get studentOffersCategorySecurity => 'सुरक्षा आणि गोपनीयता';
+
+  @override
+  String get studentOffersCategoryShopping => 'खरेदी आणि जीवनशैली';
+
+  @override
+  String get studentOffersCategoryMemberships => 'विद्यार्थी सदस्यत्वे';
+
+  @override
+  String get studentOffersCategoryTravel => 'प्रवास आणि वित्त';
+
+  @override
+  String get studentOffersGlobal => 'जागतिक';
+
+  @override
+  String get studentOffersLimitedCountries => 'निवडक देशांमध्ये';
+
+  @override
+  String get studentOffersLimitedUniversities => 'निवडक विद्यापीठांमध्ये';
+
+  @override
+  String get studentOffersGithubPack => 'GitHub पॅक';
+
+  @override
+  String get studentOffersHowToAvail => 'लाभ कसा घ्यावा';
+
+  @override
+  String get studentOffersEligibilityTitle => '1. पात्रतेच्या अटी';
+
+  @override
+  String get studentOffersStepsTitle => '2. लाभ मिळवण्याच्या पायऱ्या';
+
+  @override
+  String get studentOffersOfficialLink => 'अधिकृत ऑफर लिंक उघडा';
+
+  @override
+  String get studentOffersOpenOffer => 'ऑफर उघडा';
+
+  @override
+  String get studentOffersEligibilityGithub =>
+      'GitHub Education वर वैध शाळा/कॉलेज ईमेल, विद्यार्थी ओळखपत्र किंवा प्रवेशपत्राद्वारे पडताळलेला 13 वर्षांवरील सक्रिय विद्यार्थी.';
+
+  @override
+  String get studentOffersEligibilityJio =>
+      'भारतात पात्र प्रीपेड/पोस्टपेड योजनेवरील पात्र Jio 5G ग्राहक (बॅनर पात्रता MyJio ॲपमध्ये तपासा).';
+
+  @override
+  String get studentOffersEligibilityInternshala =>
+      'सक्रिय Internshala खाते आणि वैध कॉलेज ओळखपत्र/विद्यार्थी ईमेल असलेला पडताळलेला भारतीय कॉलेज विद्यार्थी.';
+
+  @override
+  String get studentOffersEligibilityIndia =>
+      'भारताचा रहिवासी किंवा मान्यताप्राप्त भारतीय विद्यापीठ/कॉलेजमधील विद्यार्थी. कॉलेज ओळखपत्र किंवा .edu/.ac.in ईमेल तयार ठेवा.';
+
+  @override
+  String get studentOffersEligibilitySheerId =>
+      'कॉलेजचे नाव, ईमेल किंवा प्रवेशपुरावा वापरून SheerID द्वारे पडताळलेला नोंदणीकृत विद्यार्थी.';
+
+  @override
+  String studentOffersEligibilityLocation(String location) {
+    return '$location येथे राहणारे पात्र विद्यार्थी, ज्यांच्याकडे वैध शाळा/विद्यापीठ ईमेल किंवा विद्यार्थी ओळखपत्र आहे.';
+  }
+
+  @override
+  String get studentOffersEligibilityGeneral =>
+      'वैध .edu/संस्थात्मक ईमेल किंवा मान्य विद्यार्थी पडताळणी (कॉलेज ओळखपत्र/प्रवेशपत्र) असलेला नोंदणीकृत विद्यार्थी.';
+
+  @override
+  String get studentOffersGithubStep =>
+      'GitHub Education मध्ये साइन इन करून तुमचा GitHub Student Developer Pack सक्रिय असल्याची खात्री करा.';
+
+  @override
+  String studentOffersOpenLinkStep(String name) {
+    return '$name चे विद्यार्थी ऑफर पेज उघडण्यासाठी खालील “अधिकृत ऑफर लिंक उघडा” वर टॅप करा.';
+  }
+
+  @override
+  String studentOffersJioStep(String name) {
+    return 'MyJio ॲपमध्ये तुमच्या Jio क्रमांकाने लॉग इन करा आणि $name चा लाभ बॅनर शोधा.';
+  }
+
+  @override
+  String get studentOffersCreateAccountStep =>
+      'तुमच्या संस्थात्मक (.edu/कॉलेज) ईमेलने खाते तयार करा किंवा साइन इन करा.';
+
+  @override
+  String studentOffersGithubUnlockStep(String name, String benefit) {
+    return '$name वर तुमचे GitHub खाते अधिकृत करून हा लाभ आपोआप मिळवा: $benefit.';
+  }
+
+  @override
+  String get studentOffersVerifyStep =>
+      'विचारल्यास विद्यार्थी पडताळणी पूर्ण करा (ईमेल OTP, SheerID किंवा विद्यार्थी ओळखपत्र अपलोड).';
+
+  @override
+  String get studentOffersConfirmBenefitStep =>
+      'पेमेंट पद्धत जोडण्यापूर्वी बिलिंग/खाते पेजवर सवलत किंवा क्रेडिट दिसत असल्याची खात्री करा.';
+
+  @override
+  String get studentOffersRenewalTip =>
+      'नूतनीकरण आणि ऑटोपेचे नियम तपासा: प्रचार कालावधी संपण्यापूर्वी कॅलेंडर स्मरणपत्र ठेवा, जेणेकरून पूर्ण किंमत आपोआप आकारली जाणार नाही.';
+
+  @override
+  String studentOffersRegionTip(String location) {
+    return 'हा लाभ काही प्रदेशांपुरता मर्यादित आहे ($location). दुसऱ्या देशातून किंवा VPN द्वारे पाहिल्यास उपलब्धता आणि किंमत बदलू शकते.';
+  }
+
+  @override
+  String get studentOffersGeneralTip =>
+      'कॉलेज डोमेन आपोआप ओळखले नाही तर विद्यार्थी ओळखपत्राची PDF/फोटो जवळ ठेवा. सूचना न देता ऑफर्स बदलू शकतात.';
+
+  @override
+  String cardOffersSavedCardPoints(String name, int points) {
+    return '$name • $points पॉइंट्स';
+  }
+
+  @override
+  String get cardOffersEligibilityTitle => '1. पात्रता आणि मर्यादा';
+
+  @override
+  String get cardOffersRedemptionSteps => '2. रिडेम्प्शनच्या पायऱ्या';
+
+  @override
+  String get cardOffersSearchOfficialBankPage => 'बँकेचे अधिकृत ऑफर पेज शोधा';
+
+  @override
+  String cardOffersOpenOfficialSource(String title) {
+    return 'अधिकृत लिंक उघडा ($title)';
+  }
+
+  @override
+  String get importBankStatementTitle => 'बँक स्टेटमेंट आयात करा';
+
+  @override
+  String get importBankStatementDescription =>
+      '.pdf, .xlsx किंवा .csv बँक / UPI स्टेटमेंट निवडा.';
+
+  @override
+  String get importUploaded => 'अपलोड झाले';
+
+  @override
+  String get importDefaultStatementFilename => 'स्टेटमेंट';
+
+  @override
+  String get importReleaseOrTap => 'अपलोड करण्यासाठी सोडा किंवा टॅप करा';
+
+  @override
+  String get importDropOrBrowse =>
+      'फाइल सोडा किंवा ब्राउझ करण्यासाठी टॅप करा (.pdf, .xlsx, .csv)';
+
+  @override
+  String get importCancel => 'रद्द करा';
+
+  @override
+  String get safeKeepingTitle => 'सुरक्षित ठेव';
+
+  @override
+  String get safeKeepingSubtitle =>
+      'फक्त सुरक्षित ठेवण्यासाठी कुणाला दिलेले किंवा कुणाकडून घेतलेले पैसे; खर्च आणि कर्जापासून वेगळे.';
+
+  @override
+  String get safeKeepingSaved => 'सुरक्षित ठेव नोंद जतन केली.';
+
+  @override
+  String get safeKeepingDeleted => 'नोंद कचरापेटीत हलवली.';
+
+  @override
+  String get safeKeepingUndo => 'पूर्ववत करा';
+
+  @override
+  String get safeKeepingHistoryTitle => 'इतिहास';
+
+  @override
+  String get safeKeepingGivenOpenBalance =>
+      'ठेवण्यासाठी दिले · परत मिळाले नाही';
+
+  @override
+  String get safeKeepingTakenOpenBalance => 'ठेवण्यासाठी घेतले · परत दिले नाही';
+
+  @override
+  String get safeKeepingNoEntries => 'अद्याप सुरक्षित ठेव नोंदी नाहीत.';
+
+  @override
+  String get safeKeepingAddEntry => 'नोंद जोडा';
+
+  @override
+  String get safeKeepingType => 'दिशा';
+
+  @override
+  String get safeKeepingGiven => 'ठेवण्यासाठी दिले';
+
+  @override
+  String get safeKeepingTaken => 'ठेवण्यासाठी घेतले';
+
+  @override
+  String get safeKeepingPerson => 'व्यक्ती';
+
+  @override
+  String get safeKeepingNameRequired => 'व्यक्तीचे नाव भरा.';
+
+  @override
+  String get safeKeepingAmount => 'रक्कम';
+
+  @override
+  String get safeKeepingAmountInvalid => 'शून्यापेक्षा जास्त रक्कम भरा.';
+
+  @override
+  String get safeKeepingNotes => 'टीप (ऐच्छिक)';
+
+  @override
+  String get safeKeepingSave => 'नोंद जतन करा';
+
+  @override
+  String get safeKeepingReturned => 'परत केले';
+
+  @override
+  String get safeKeepingOpen => 'अजून ठेवलेले';
+
+  @override
+  String get safeKeepingActions => 'नोंदीचे पर्याय';
+
+  @override
+  String get safeKeepingMarkReturned => 'परत केले असे चिन्हांकित करा';
+
+  @override
+  String get safeKeepingDelete => 'हटवा';
+
+  @override
+  String get gstToolsTitle => 'GST आणि बिले';
+
+  @override
+  String get gstToolsSubtitle =>
+      'GSTIN रचना तपासा, करदाता नियम समजून घ्या, बिले स्कॅन करा आणि कॉइन्स पाहा.';
+
+  @override
+  String get gstCheckerTitle => 'GST करदाता जागरूकता';
+
+  @override
+  String get gstinInputLabel => 'GSTIN (15 अक्षरे)';
+
+  @override
+  String get gstinValidateButton => 'GSTIN तपासा';
+
+  @override
+  String get gstinIssueLength => 'GSTIN मध्ये नेमकी 15 अक्षरे असावीत.';
+
+  @override
+  String get gstinIssueFormat =>
+      'GSTIN ची अक्षररचना आवश्यक नमुन्याशी जुळत नाही.';
+
+  @override
+  String get gstinIssueState => 'GSTIN चा राज्य कोड ओळखता आला नाही.';
+
+  @override
+  String get gstinIssuePan => 'GSTIN मधील PAN भाग अवैध आहे.';
+
+  @override
+  String get gstinIssueEntity => 'GSTIN चा घटक कोड अवैध आहे.';
+
+  @override
+  String get gstinIssueMarker => 'GSTIN चे नोंदणी चिन्ह अवैध आहे.';
+
+  @override
+  String get gstinIssueCheckDigit => 'GSTIN चा तपासणी अंक जुळत नाही.';
+
+  @override
+  String get gstinFormatValid => 'रचना आणि तपासणी अंक वैध आहेत';
+
+  @override
+  String gstinStateCodeDetails(String code, String state) {
+    return 'राज्य कोड $code: $state. ही केवळ रचनेची तपासणी आहे—नोंदणीची स्थिती प्रमाणित होत नाही.';
+  }
+
+  @override
+  String get gstinNoRegistrationLookup =>
+      'रचना वैध असली तरी GST नोंदणी सक्रिय असल्याची खात्री होत नाही.';
+
+  @override
+  String get gstTaxpayerTypeLabel =>
+      'करदाता प्रकार (GST प्रमाणपत्रावरून खात्री करा)';
+
+  @override
+  String get gstTypeUnknown => 'प्रमाणपत्रावरून निवडा';
+
+  @override
+  String get gstTypeRegular => 'नियमित';
+
+  @override
+  String get gstTypeComposition => 'कंपोझिशन';
+
+  @override
+  String get gstTypeOther => 'इतर / आकस्मिक / सूट';
+
+  @override
+  String get gstTypeUnknownGuidance =>
+      'GST प्रमाणपत्रावर दिलेला नोंदणी प्रकार निवडा. इंटरनेट नसल्यास किंवा शंका असल्यास अधिकृत पोर्टलवर तपासा; केवळ GSTIN रचनेवरून स्थिती ठरवू नका.';
+
+  @override
+  String get gstTypeRegularGuidance =>
+      'नियमित करदाते साधारणपणे करपात्र पुरवठ्यावर GST आकारतात आणि कर चलन देतात; सूट, मर्यादा व इतर अटी लागू होतात. रिव्हर्स चार्ज (RCM) मध्ये कराची जबाबदारी प्राप्तकर्त्यावर येऊ शकते.';
+
+  @override
+  String get gstTypeCompositionGuidance =>
+      'पात्र कंपोझिशन करदाते योजनेनुसार लेव्ही भरतात; साधारणपणे GST वेगळा आकारू शकत नाहीत, बिल ऑफ सप्लाय देतात आणि इनपुट टॅक्स क्रेडिट घेऊ शकत नाहीत. सध्याच्या नियमांतील पात्रता व अपवाद तपासा.';
+
+  @override
+  String get gstTypeOtherGuidance =>
+      'आकस्मिक करपात्र व्यक्तींना नोंदणी व कर भरणे आवश्यक असू शकते; सूटप्राप्त पुरवठा आणि इतर प्रकारांचे नियम वेगळे असतात. RCM मध्ये प्राप्तकर्ता जबाबदार असू शकतो—“इतर” म्हणजे नेहमी सूट किंवा शून्य कर नव्हे.';
+
+  @override
+  String get gstManualSelectionTitle => 'ऑफलाइन किंवा स्वतः तपासा';
+
+  @override
+  String get gstTaxCollectionTitle => 'कर आकारणी आणि दस्तऐवज मार्गदर्शन';
+
+  @override
+  String get gstOnlineLookupTitle => 'अधिकृत स्थिती तपासणी';
+
+  @override
+  String get gstOnlineLookupBody =>
+      'अधिकृत शोधासाठी इंटरनेट किंवा CAPTCHA लागू शकतो. उपलब्ध नसल्यास GST प्रमाणपत्र तपासून वर योग्य करदाता प्रकार निवडा.';
+
+  @override
+  String get gstOpenOfficialSearch => 'अधिकृत करदाता शोध उघडा';
+
+  @override
+  String get gstReferencesTitle => 'अधिकृत संदर्भ आणि नियम';
+
+  @override
+  String get gstReferenceSearchTitle => 'GST पोर्टल: करदाता शोध';
+
+  @override
+  String get gstReferenceSearchBody =>
+      'अधिकृत GST पोर्टलवरील सार्वजनिक नोंदणी तपशील पाहा; उपलब्धता आणि CAPTCHA बदलू शकतात.';
+
+  @override
+  String get gstReferenceRulesTitle => 'CBIC: GST कायदे, नियम आणि अधिसूचना';
+
+  @override
+  String get gstReferenceRulesBody =>
+      'कर चलन, बिल ऑफ सप्लाय, कंपोझिशन, सूट आणि रिव्हर्स चार्जचे नियम अद्ययावत CBIC माहितीतून तपासा.';
+
+  @override
+  String get gstReferenceUpdatesTitle => 'GST पोर्टल: बातम्या आणि अद्यतने';
+
+  @override
+  String get gstReferenceUpdatesBody =>
+      'बदलांसाठी अधिकृत घोषणा पाहा; हे ॲप थेट करदाता स्थिती मिळवत किंवा प्रमाणित करत नाही.';
+
+  @override
+  String get gstDisclaimer =>
+      'केवळ जागरूकतेसाठी—हा कायदेशीर किंवा कर सल्ला नाही. GST उपचार नोंदणी स्थिती, पुरवठा, ठिकाण, मर्यादा, सूट आणि सध्याच्या नियमांवर अवलंबून असतो; पात्र तज्ज्ञ किंवा संबंधित प्राधिकरणाचा सल्ला घ्या.';
+
+  @override
+  String get gstScanBillAction => 'बिल स्कॅन करा';
+
+  @override
+  String get gstOpenCoinsAction => 'कॉइन वॉलेट';
+
+  @override
+  String get gstLinkUnavailable => 'संदर्भ लिंक उघडता आली नाही.';
+
+  @override
+  String get billScanChooseSource => 'बिल जोडण्याचा मार्ग निवडा';
+
+  @override
+  String get billScanCamera => 'फोटो काढा';
+
+  @override
+  String get billScanGallery => 'फोटोमधून निवडा';
+
+  @override
+  String get billScanFiles => 'पावतीचा फोटो किंवा PDF निवडा';
+
+  @override
+  String get billScanGstinLabel => 'GSTIN (ऐच्छिक)';
+
+  @override
+  String get billScanInvoiceNumberLabel => 'इनव्हॉइस / बिल क्रमांक (ऐच्छिक)';
+
+  @override
+  String get coinsWalletDuplicateBillTag => 'डुप्लिकेट बिल';
+
+  @override
+  String get coinsWalletZeroCoins => '0 कॉइन्स';
+
+  @override
+  String get editProfilePhotoLabel => 'फोटो बदला';
+
+  @override
+  String get changeProfilePhoto => 'प्रोफाइल फोटो निवडा';
+
+  @override
+  String get removeProfilePhoto => 'फोटो काढा';
+
+  @override
+  String get profilePhotoUpdated => 'प्रोफाइल फोटो अपडेट झाला.';
+
+  @override
+  String get profilePhotoRemoved => 'प्रोफाइल फोटो काढला.';
+
+  @override
+  String get profilePhotoTooLarge => 'कृपया 2 MB पेक्षा लहान फोटो निवडा.';
+
+  @override
+  String get profilePhotoPickFailed => 'निवडलेला फोटो लोड करता आला नाही.';
+
+  @override
+  String indicatorWarmingUp(int count) {
+    return 'डेटा तयार होत आहे ($count बार)';
+  }
+
+  @override
+  String indicatorNeedBars(int requiredCount) {
+    return 'किमान $requiredCount बार आवश्यक';
+  }
+
+  @override
+  String get safeKeepingUpdated => 'ठेव नोंद अपडेट झाली.';
+
+  @override
+  String get safeKeepingEditEntry => 'नोंद संपादित करा';
+
+  @override
+  String get safeKeepingReopenEntry => 'खुली म्हणून चिन्हांकित करा';
+
+  @override
+  String get dateLabel => 'तारीख';
+
+  @override
+  String get deleteLabel => 'हटवा';
+
+  @override
+  String get principalAmountShort => 'मुद्दल';
+
+  @override
+  String get interestRateShort => 'व्याजदर';
+
+  @override
+  String get finalAmountShort => 'अंतिम रक्कम';
+
+  @override
+  String get zeroPercentSafekeeping => '0% (ठेव)';
+
+  @override
+  String get zeroPercentNoInterest => '0% (व्याज नाही)';
+
+  @override
+  String get lendingAddEntryTitle => 'उधार देणे / घेणे जोडा';
+
+  @override
+  String get lendingEditEntryTitle => 'उधार नोंद संपादित करा';
+
+  @override
+  String get startDateLabel => 'सुरुवातीची तारीख';
+
+  @override
+  String get optionalDueDateLabel => 'ऐच्छिक देय तारीख';
+
+  @override
+  String get dueDateShortLabel => 'देय';
+
+  @override
+  String get remindBeforeDueDateLabel => 'देय तारखेपूर्वी आठवण करून द्या:';
+
+  @override
+  String lendingReminderDaysChip(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days दिवस',
+      one: '1 दिवस',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get simpleShort => 'सरळ';
+
+  @override
+  String get compoundShort => 'चक्रवाढ';
+
+  @override
+  String get lentShort => 'दिलेले';
+
+  @override
+  String get borrowedShort => 'घेतलेले';
+
+  @override
+  String get borrowedLoansShort => 'घेतलेले / कर्जे';
+
+  @override
+  String get settledLabel => 'निकाली काढलेले';
+
+  @override
+  String lendingRemindBeforeDays(int days) {
+    return '$days दिवस आधी आठवण';
+  }
+
+  @override
+  String get reopenLabel => 'पुन्हा उघडा';
+
+  @override
+  String get markSettledLabel => 'पूर्ण झाले चिन्हांकित करा';
+
+  @override
+  String get individualsTitle => 'वैयक्तिक खाती';
+
+  @override
+  String get individualsSubtitle =>
+      'उधार, कर्ज आणि ठेव यामधील प्रति-व्यक्ती निव्वळ शिल्लक';
+
+  @override
+  String get individualsSearchHint => 'व्यक्तीच्या नावाने शोधा...';
+
+  @override
+  String get individualsEmptyTitle => 'अद्याप वैयक्तिक शिल्लक नाही';
+
+  @override
+  String get individualsEmptySubtitle =>
+      'प्रत्येक व्यक्तीचा निव्वळ हिशेब पाहण्यासाठी उधार किंवा ठेव नोंदी जोडा.';
+
+  @override
+  String individualsEntrySummary(int lendingCount, int safekeepingCount) {
+    return '$lendingCount उधार · $safekeepingCount ठेव';
+  }
+
+  @override
+  String get toReceiveLabel => 'येणे बाकी';
+
+  @override
+  String get toPayLabel => 'देणे बाकी';
+
+  @override
+  String get netPositionLabel => 'निव्वळ स्थिती';
+
+  @override
+  String get obligationsCommitmentsTitle => 'उधार, कर्जे आणि ठेव';
+
+  @override
+  String get householdEditGroupDialogTitle => 'गट संपादित करा';
+
+  @override
+  String get householdGroupCreated => 'गट तयार झाला.';
+
+  @override
+  String get householdGroupUpdated => 'गट अपडेट झाला.';
+
+  @override
+  String get householdDeleteGroupTitle => 'गट हटवा';
+
+  @override
+  String householdDeleteGroupConfirm(String name) {
+    return '\"$name\" आणि त्यातील सर्व विभाजन शिल्लक हटवायची का? आपण लगेच पूर्ववत करू शकता.';
+  }
+
+  @override
+  String householdGroupDeleted(String name) {
+    return '\"$name\" हटवले.';
+  }
+
+  @override
+  String get gstConstitutionIndividual => 'वैयक्तिक / प्रोप्रायटरशिप';
+
+  @override
+  String get gstConstitutionCompany => 'कंपनी (प्रा. लि. / पब्लिक लि.)';
+
+  @override
+  String get gstConstitutionHuf => 'हिंदू अविभक्त कुटुंब (HUF)';
+
+  @override
+  String get gstConstitutionPartnership => 'भागीदारी संस्था / LLP';
+
+  @override
+  String get gstConstitutionAop => 'व्यक्तींचा संघ (AOP)';
+
+  @override
+  String get gstConstitutionTrust => 'ट्रस्ट';
+
+  @override
+  String get gstConstitutionBoi => 'व्यक्तींची संस्था (BOI)';
+
+  @override
+  String get gstConstitutionLocalAuthority => 'स्थानिक प्राधिकरण';
+
+  @override
+  String get gstConstitutionArtificialJuridical => 'कृत्रिम कायदेशीर व्यक्ती';
+
+  @override
+  String get gstConstitutionGovernment => 'सरकारी विभाग / PSU';
+
+  @override
+  String get gstConstitutionOther => 'इतर नोंदणीकृत संस्था';
+
+  @override
+  String get gstAutoDerivedTitle => 'स्वयंचलित करदाता वर्गीकरण आणि नियम';
+
+  @override
+  String get gstAutoDerivedDefaultBody =>
+      'राज्य कार्यक्षेत्र, एम्बेडेड PAN, व्यवसाय प्रकार आणि नोंदणी क्रमांक स्वयंचलित मिळवण्यासाठी वर 15-अंकी GSTIN प्रविष्ट करा. नियमित विरुद्ध कंपोझिशन योजना स्थिती अधिकृत GSTN नोंदणीवर असते (बिलाच्या शीर्षकावरून तपासा: Tax Invoice = नियमित; Bill of Supply = कंपोझिशन).';
+
+  @override
+  String gstAutoDerivedValidBody(String pan, int regCount, String stateName) {
+    return 'GSTIN वरून स्वयंचलित प्राप्त: PAN $pan · $stateName मधील नोंदणी #$regCount. टीप: GSTIN रचना व्यवसाय प्रकार व राज्य दर्शवते; थेट योजना (नियमित/कंपोझिशन) व सक्रिय स्थिती GSTN किंवा विक्रेत्याच्या बिलावरून तपासा.';
+  }
+
+  @override
+  String get gstFieldGstin => 'GSTIN';
+
+  @override
+  String get gstFieldLegalName => 'कायदेशीर नाव';
+
+  @override
+  String get gstFieldTradeName => 'व्यावसायिक नाव';
+
+  @override
+  String get gstFieldRegistrationDate => 'नोंदणी / प्रभावी तारीख';
+
+  @override
+  String get gstFieldConstitution => 'व्यवसायाची रचना';
+
+  @override
+  String get gstFieldGstinStatus => 'GSTIN स्थिती';
+
+  @override
+  String get gstFieldTaxpayerType => 'करदाता प्रकार';
+
+  @override
+  String get gstFieldJurisdictionState => 'कार्यक्षेत्र / राज्य';
+
+  @override
+  String get gstFieldPrincipalPlace => 'मुख्य व्यवसाय ठिकाण';
+
+  @override
+  String get gstFieldAadhaarKyc => 'आधार / ई-KYC स्थिती';
+
+  @override
+  String get gstFieldCoreActivity => 'मुख्य उपक्रम';
+
+  @override
+  String get gstFieldPanAndRegCount => 'PAN आणि नोंदणी क्र.';
+
+  @override
+  String get gstPendingInput => 'वर 15-अंकी GSTIN प्रविष्ट करा';
+
+  @override
+  String get gstPendingValidGstin => 'वैध GSTIN ची प्रतीक्षा';
+
+  @override
+  String get gstLivePortalRequiredNote =>
+      'अधिकृत GSTN तपासणी आवश्यक (CAPTCHA संरक्षित)';
+
+  @override
+  String get gstStatusNotChecked => 'अद्याप तपासले नाही';
+
+  @override
+  String get gstStatusChecksumValid =>
+      'स्वरुप व Mod-36 चेकसम वैध (थेट स्थिती GSTN वर तपासा)';
+
+  @override
+  String get gstTaxpayerAutoClassificationValue =>
+      'नियमित / कंपोझिशन (Tax Invoice विरुद्ध Bill of Supply किंवा GSTN वर तपासा)';
+
+  @override
+  String get gstTaxpayerDefaultClassificationValue =>
+      'नियमित / कंपोझिशन / तात्पुरता / SEZ (GSTN किंवा बिलावरून तपासा)';
+
+  @override
+  String gstPrincipalPlaceDerived(String stateName) {
+    return 'राज्य: $stateName (संपूर्ण पत्ता अधिकृत GSTN वर)';
+  }
+
+  @override
+  String get gstTrySampleLabel => 'नमुना तपासा';
+
+  @override
+  String get gstSummaryTableTitle => 'GST करदाता सारांश तक्ता';
+
+  @override
+  String get gstInAppDocsTitle => 'ॲप-मधील GST संदर्भ मार्गदर्शक';
+
+  @override
+  String get gstDocAnatomyTitle => '15-अंकी GSTIN रचना आणि चेकसम';
+
+  @override
+  String get gstDocAnatomySubtitle =>
+      'राज्य कोड, PAN संस्था अक्षर, नोंदणी क्रम आणि Mod-36 तपासणी अंक समजून घ्या.';
+
+  @override
+  String get gstDocAnatomySec1Heading => '15-अंकी GSTIN कसा तयार होतो';
+
+  @override
+  String get gstDocAnatomySec1Body =>
+      '• अंक 1–2: राज्य/केंद्रशासित प्रदेश कोड (उदा. 27 = महाराष्ट्र, 29 = कर्नाटक, 07 = दिल्ली).\n• अक्षरे 3–12: व्यवसाय किंवा मालकाचा 10-अंकी PAN.\n• अक्षर 13: त्या राज्यातील नोंदणी क्रमांक (1–9, नंतर A–Z).\n• अक्षर 14: डीफॉल्ट \'Z\'.\n• अक्षर 15: पहिल्या 14 अक्षरांवरून मोजलेला Mod-36 चेकसम.';
+
+  @override
+  String get gstDocAnatomySec2Heading =>
+      'PAN च्या चौथ्या अक्षरावरून व्यवसाय प्रकार';
+
+  @override
+  String get gstDocAnatomySec2Body =>
+      'P = वैयक्तिक/प्रोप्रायटर · C = कंपनी · F = भागीदारी/LLP · H = HUF · A = AOP · T = ट्रस्ट · B = BOI · L = स्थानिक प्राधिकरण · G = सरकार · J = कृत्रिम कायदेशीर व्यक्ती.';
+
+  @override
+  String get gstDocSchemesTitle => 'नियमित विरुद्ध कंपोझिशन करदाता नियम';
+
+  @override
+  String get gstDocSchemesSubtitle =>
+      'Tax Invoice विरुद्ध Bill of Supply, इनपुट टॅक्स क्रेडिट आणि कर आकारणी नियमांची तुलना.';
+
+  @override
+  String get gstDocInvoiceChecklistTitle => 'ग्राहक बिल आणि कर पडताळणी यादी';
+
+  @override
+  String get gstDocInvoiceChecklistSubtitle =>
+      'CGST + SGST विरुद्ध IGST, इनव्हॉइस क्रमांक आणि कंपोझिशन बिलिंग चुका ओळखा.';
+
+  @override
+  String get gstDocChecklistSec1Heading =>
+      'वैध नियमित GST Tax Invoice मध्ये काय असावे';
+
+  @override
+  String get gstDocChecklistSec1Body =>
+      '• शीर्षकावर स्पष्टपणे \'Tax Invoice\' लिहिलेले असावे.\n• विक्रेत्याचा 15-अंकी GSTIN, कायदेशीर/व्यावसायिक नाव आणि क्रमिक इनव्हॉइस क्रमांक.\n• करपात्र रक्कम आणि CGST + SGST (राज्यांतर्गत) किंवा IGST (आंतर-राज्य) विभाजन.\n• लागू असल्यास HSN (वस्तू) किंवा SAC (सेवा) कोड.';
+
+  @override
+  String get gstDocChecklistSec2Heading => 'कंपोझिशन डीलर धोक्याचे संकेत';
+
+  @override
+  String get gstDocChecklistSec2Body =>
+      '• कंपोझिशन करदात्यांनी \'Tax Invoice\' नाही तर \'Bill of Supply\' देणे बंधनकारक आहे.\n• बिलावर \'Composition taxable person, not eligible to collect tax on supplies\' असा उल्लेख असावा.\n• ते बिलावर वेगळा GST टक्का आकारू शकत नाहीत.';
+
+  @override
+  String get gstOptionalPortalNote =>
+      'ऐच्छिक बाह्य तपासणी: केवळ जेव्हा आपल्याला अधिकृत CAPTCHA-संरक्षित GST पोर्टलवरून थेट GSTN तपशील (कायदेशीर नाव, व्यावसायिक नाव, नोंदणी तारीख, सक्रिय स्थिती, पत्ता, ई-KYC, मुख्य उपक्रम) हवा असेल तेव्हाच आवश्यक.';
 }

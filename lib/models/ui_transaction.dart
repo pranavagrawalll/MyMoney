@@ -20,6 +20,13 @@ class Transaction {
   final String? billAttachmentName;
   final String? billFingerprint;
   final bool isBillScanned;
+  final bool isLending;
+  final bool isSafekeeping;
+  final String? counterparty;
+  final double? principalAmount;
+  final double? interestRate;
+  final double? finalAmount;
+  final String? entryStatus;
 
   const Transaction({
     required this.id,
@@ -41,6 +48,13 @@ class Transaction {
     this.billAttachmentName,
     this.billFingerprint,
     this.isBillScanned = false,
+    this.isLending = false,
+    this.isSafekeeping = false,
+    this.counterparty,
+    this.principalAmount,
+    this.interestRate,
+    this.finalAmount,
+    this.entryStatus,
   });
 
   bool get hasBillAttachment =>

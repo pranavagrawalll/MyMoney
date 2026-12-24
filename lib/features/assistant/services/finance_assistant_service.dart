@@ -55,6 +55,9 @@ class FinanceAssistantService {
   String? get lastModel => _lastModel;
   String? get lastFallbackReason => _lastFallbackReason;
 
+  static String _supportedResponseLanguage(String languageCode) =>
+      const {'en', 'hi', 'mr'}.contains(languageCode) ? languageCode : 'en';
+
   void close() => _client.close();
 
   Future<Map<String, double>> _loadSavedMarketPrices(String question) async {
@@ -160,6 +163,7 @@ class FinanceAssistantService {
     required List<Transaction> transactions,
     required UserAccount account,
     List<Map<String, String>> conversationHistory = const [],
+    String responseLanguage = 'en',
     Duration localChunkDelay = const Duration(milliseconds: 14),
   }) async* {
     _lastReplyWasLiveAi = false;
@@ -233,6 +237,7 @@ class FinanceAssistantService {
       );
       final encodedBody = jsonEncode({
         'question': question.trim(),
+        'responseLanguage': _supportedResponseLanguage(responseLanguage),
         'stream': true,
         'context': _contextFor(
           snapshot,
@@ -303,8 +308,8 @@ class FinanceAssistantService {
         return;
       }
 
-      final contentType =
-          (streamed.headers['content-type'] ?? '').toLowerCase();
+      final contentType = (streamed.headers['content-type'] ?? '')
+          .toLowerCase();
       if (!contentType.contains('text/event-stream')) {
         // Handle non-streaming JSON fallback cleanly with smooth reveal
         final raw = await streamed.stream.bytesToString();
@@ -390,6 +395,7 @@ class FinanceAssistantService {
     required List<Transaction> transactions,
     required UserAccount account,
     List<Map<String, String>> conversationHistory = const [],
+    String responseLanguage = 'en',
   }) async {
     _lastReplyWasLiveAi = false;
     _lastProvider = 'local';
@@ -445,6 +451,7 @@ class FinanceAssistantService {
             },
             body: jsonEncode({
               'question': question.trim(),
+              'responseLanguage': _supportedResponseLanguage(responseLanguage),
               'context': _contextFor(
                 snapshot,
                 transactions,

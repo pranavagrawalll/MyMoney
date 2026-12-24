@@ -99,6 +99,99 @@ void main() {
   });
 
   group('InteractiveChartViewport interactions', () {
+    for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+      testWidgets('adapts chart height to $platform phone dimensions', (
+        WidgetTester tester,
+      ) async {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        tester.view.devicePixelRatio = 1;
+
+        Future<double> plotHeight(Size size) async {
+          tester.view.physicalSize = size;
+          await tester.pumpWidget(
+            MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: size.width,
+                    child: InteractiveChartViewport(
+                      itemCount: 6,
+                      showZoomControls: false,
+                      builder: (_, _, _) => const SizedBox.expand(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final plot = find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics &&
+                widget.properties.label == 'Interactive chart',
+          );
+          return tester.getSize(plot).height;
+        }
+
+        final compactHeight = await plotHeight(const Size(360, 640));
+        final tallPhoneHeight = await plotHeight(const Size(430, 932));
+
+        expect(tallPhoneHeight, greaterThan(compactHeight + 10));
+      });
+    }
+
+    for (final platform in [TargetPlatform.macOS, TargetPlatform.windows]) {
+      testWidgets('keeps $platform chart height fixed across sizes', (
+        WidgetTester tester,
+      ) async {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        tester.view.devicePixelRatio = 1;
+
+        Future<double> plotHeight(Size size) async {
+          tester.view.physicalSize = size;
+          await tester.pumpWidget(
+            MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: size.width,
+                    child: InteractiveChartViewport(
+                      itemCount: 6,
+                      showZoomControls: false,
+                      builder: (_, _, _) => const SizedBox.expand(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final plot = find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics &&
+                widget.properties.label == 'Interactive chart',
+          );
+          return tester.getSize(plot).height;
+        }
+
+        final compactHeight = await plotHeight(const Size(360, 640));
+        final tallViewportHeight = await plotHeight(const Size(430, 932));
+
+        expect(compactHeight, 230);
+        expect(tallViewportHeight, 230);
+      });
+    }
+
     testWidgets('exposes accessible chart point selection actions', (
       WidgetTester tester,
     ) async {

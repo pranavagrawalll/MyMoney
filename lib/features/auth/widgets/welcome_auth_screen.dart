@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/core/motion/motion_tokens.dart';
+import 'package:mymoney/features/account/widgets/global_account_avatar.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/features/auth/models/age_calculator.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
@@ -807,16 +808,12 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                       runSpacing: 8,
                       children: existingAccounts.take(4).map((acc) {
                         return ActionChip(
-                          avatar: CircleAvatar(
+                          avatar: UserAccountAvatar(
+                            account: acc,
+                            radius: 12,
                             backgroundColor: accent,
-                            child: Text(
-                              acc.initials,
-                              style: TextStyle(
-                                color: theme.colorScheme.onPrimary,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
+                            foregroundColor: theme.colorScheme.onPrimary,
+                            fontSize: 10.5,
                           ),
                           label: Text('@${acc.username}'),
                           onPressed: () {

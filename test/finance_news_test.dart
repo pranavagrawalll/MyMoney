@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mymoney/features/news/models/finance_news_item.dart';
 import 'package:mymoney/features/news/services/finance_news_preferences.dart';
 import 'package:mymoney/features/news/widgets/finance_news_screen.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -15,6 +16,11 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(
@@ -153,10 +159,8 @@ void main() {
       final now = DateTime.now();
       final items = [
         FinanceNewsItem(
-          headline:
-              'Digital arrest scam: fake police video calls target senior citizens',
-          summary:
-              'Never transfer money under threat on a video call; hang up and verify via official helpline.',
+          headline: 'Digital arrest scam: fake police video calls target senior citizens',
+          summary: 'Never transfer money under threat on a video call; hang up and verify via official helpline.',
           source: 'Cyber Safety India',
           publishedAt: now.subtract(const Duration(hours: 1)),
           category: 'Scam Alerts',
@@ -164,7 +168,8 @@ void main() {
         ),
         FinanceNewsItem(
           headline: 'Major fintech vendor reports credential breach',
-          summary: 'Affected users are advised to rotate passwords and enable 2FA.',
+          summary:
+              'Affected users are advised to rotate passwords and enable 2FA.',
           source: 'SecWatch',
           publishedAt: now.subtract(const Duration(hours: 2)),
           category: 'Cyber Crime',
@@ -190,6 +195,11 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(body: FinanceNewsScreen(initialItems: items)),
         ),
       );

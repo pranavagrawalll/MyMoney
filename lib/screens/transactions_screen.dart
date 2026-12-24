@@ -30,6 +30,8 @@ class TransactionsScreen extends StatefulWidget {
   final Future<void> Function(List<String> ids) onDeleteManyTransactions;
   final String? initialSearchQuery;
   final VoidCallback? onOpenRefunds;
+  final VoidCallback? onOpenLending;
+  final VoidCallback? onOpenSafekeeping;
   final RefundRepository? refundRepository;
   final bool duplicateTrackerEnabled;
 
@@ -51,6 +53,8 @@ class TransactionsScreen extends StatefulWidget {
     required this.onDeleteManyTransactions,
     this.initialSearchQuery,
     this.onOpenRefunds,
+    this.onOpenLending,
+    this.onOpenSafekeeping,
     this.refundRepository,
     this.duplicateTrackerEnabled = true,
   });
@@ -125,24 +129,29 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     await _loadDuplicateContext();
     if (!mounted) return;
     final l10n = AppLocalizations.of(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          l10n.transactionTrackedDuplicateRefund(
-            CurrencyFormatter.format(
-              record.expectedAmount,
-              currency: widget.currency,
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          duration: const Duration(seconds: 4),
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            l10n.transactionTrackedDuplicateRefund(
+              CurrencyFormatter.format(
+                record.expectedAmount,
+                currency: widget.currency,
+              ),
             ),
           ),
+          action: widget.onOpenRefunds != null
+              ? SnackBarAction(
+                  label: l10n.transactionViewRefunds,
+                  onPressed: widget.onOpenRefunds!,
+                )
+              : null,
         ),
-        action: widget.onOpenRefunds != null
-            ? SnackBarAction(
-                label: l10n.transactionViewRefunds,
-                onPressed: widget.onOpenRefunds!,
-              )
-            : null,
-      ),
-    );
+      );
   }
 
   Future<void> _markRefundMatched(RefundCreditMatchAlert match) async {
@@ -462,6 +471,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       'Transfer' => l10n.filterTransfer,
       'Emergency' => l10n.transactionFilterEmergency,
       'Investment' => l10n.transactionFilterInvestment,
+      'Lending' => l10n.lendingTitle,
+      'Safekeeping' => l10n.safeKeepingTitle,
       _ => value,
     };
   }
@@ -586,7 +597,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final items = widget.allTransactions.where((tx) {
       if (q.isNotEmpty) {
         final hay =
-            '${tx.title} ${tx.category} ${tx.method} ${tx.accountName ?? ''} ${tx.amount.toStringAsFixed(2)} ${tx.emergencyReason ?? ''}'
+            '${tx.title} ${tx.category} ${tx.method} ${tx.accountName ?? ''} ${tx.counterparty ?? ''} ${tx.entryStatus ?? ''} ${tx.amount.toStringAsFixed(2)} ${tx.emergencyReason ?? ''}'
                 .toLowerCase();
         if (!hay.contains(q)) return false;
       }
@@ -625,6 +636,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           return tx.isEmergency;
         case 'Investment':
           return tx.isInvestment;
+        case 'Lending':
+          return tx.isLending;
+        case 'Safekeeping':
+          return tx.isSafekeeping;
         default:
           return true;
       }
@@ -654,7 +669,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   void _selectAllVisible(List<Transaction> visible) {
     final visibleIds = visible
         .where(
-          (transaction) => !transaction.isInvestment && !transaction.isTransfer,
+          (transaction) =>
+              !transaction.isInvestment &&
+              !transaction.isTransfer &&
+              !transaction.isLending &&
+              !transaction.isSafekeeping,
         )
         .map((transaction) => transaction.id)
         .toList();
@@ -712,6 +731,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           'Transfer',
                           'Emergency',
                           'Investment',
+                          'Lending',
+                          'Safekeeping',
                         ])
                           ChoiceChip(
                             label: Text(_localizedFilterType(type)),
@@ -1053,7 +1074,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final visible = _filtered();
     final selectableVisibleIds = visible
         .where(
-          (transaction) => !transaction.isInvestment && !transaction.isTransfer,
+          (transaction) =>
+              !transaction.isInvestment &&
+              !transaction.isTransfer &&
+              !transaction.isLending &&
+              !transaction.isSafekeeping,
         )
         .map((transaction) => transaction.id)
         .toList();
@@ -1504,7 +1529,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                 transaction: tx,
                                 palette: widget.palette,
                                 currency: widget.currency,
-                                selectable: !tx.isInvestment && !tx.isTransfer,
+                                selectable:
+                                    !tx.isInvestment &&
+                                    !tx.isTransfer &&
+                                    !tx.isLending &&
+                                    !tx.isSafekeeping,
                                 selectionMode: _selectionMode,
                                 isSelected: _selectedIds.contains(tx.id),
                                 onToggleSelect: () => _toggleSelect(tx),
@@ -1515,6 +1544,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                   detectionSource: 'manual',
                                 ),
                                 onDelete: () => widget.onDeleteTransaction(tx),
+                                onOpenLending: widget.onOpenLending,
+                                onOpenSafekeeping: widget.onOpenSafekeeping,
                               ),
                             ),
                           ],

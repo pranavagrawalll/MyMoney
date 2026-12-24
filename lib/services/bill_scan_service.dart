@@ -4,6 +4,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
+import 'package:mymoney/features/gst/gstin_validator.dart';
 import 'package:mymoney/repositories/coins_repository.dart';
 import 'package:mymoney/services/smart_rules_engine.dart';
 import 'package:path/path.dart' as p;
@@ -42,7 +44,10 @@ class BillScanResult {
   final DateTime date;
   final String category;
   final String fingerprint;
+  final String contentHash;
   final bool alreadyScanned;
+  final String? gstin;
+  final String? invoiceNumber;
   final String ocrEngine; // 'ML Kit' | 'PDF Text' | 'Gemini Vision'
   final List<BillLineItem> lineItems;
   final String rawText;
@@ -55,6 +60,9 @@ class BillScanResult {
     required this.category,
     required this.fingerprint,
     required this.alreadyScanned,
+    this.contentHash = '',
+    this.gstin,
+    this.invoiceNumber,
     this.ocrEngine = 'On-Device OCR',
     this.lineItems = const [],
     this.rawText = '',
@@ -96,6 +104,43 @@ class BillScanService {
     'webp',
     'pdf',
   ];
+
+  Future<PickedBillAttachment?> pickBillFromCamera() async {
+    final file = await ImagePicker().pickImage(source: ImageSource.camera);
+    return file == null ? null : _attachmentFromImage(file);
+  }
+
+  Future<PickedBillAttachment?> pickBillFromGallery() async {
+    final file = await ImagePicker().pickImage(source: ImageSource.gallery);
+    return file == null ? null : _attachmentFromImage(file);
+  }
+
+  Future<PickedBillAttachment> _attachmentFromImage(XFile file) async {
+    final length = await file.length();
+    if (length <= 0 || length > maxFileSizeBytes) {
+      throw ArgumentError('Choose a bill image up to 5 MB.');
+    }
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty) {
+      throw ArgumentError('The selected bill image could not be read.');
+    }
+    final extension = p
+        .extension(file.name)
+        .toLowerCase()
+        .replaceFirst('.', '');
+    final name = file.name.isEmpty ? 'receipt.jpg' : file.name;
+    return PickedBillAttachment(
+      name: name,
+      path: await _persistAttachment(
+        name: name,
+        bytes: bytes,
+        isPdf: false,
+        extension: extension.isEmpty ? 'jpg' : extension,
+      ),
+      bytes: bytes,
+      isPdf: false,
+    );
+  }
 
   /// Picks a bill/receipt image or PDF across Android, iOS, macOS, and Web.
   Future<PickedBillAttachment?> pickBillAttachment({
@@ -168,13 +213,23 @@ class BillScanService {
       } else if (geminiApiKey != null && geminiApiKey!.trim().isNotEmpty) {
         final visionResult = await _runGeminiVisionFallback(attachment);
         if (visionResult != null) {
+          final gstin = _extractGstin(visionResult.rawText);
+          final invoiceNumber = _extractInvoiceNumber(visionResult.rawText);
           final fp = CoinsRepository.computeBillFingerprint(
             bytes: attachment.bytes,
             merchant: visionResult.merchant,
             amount: visionResult.amount,
             date: visionResult.date,
+            gstin: gstin,
+            invoiceNumber: invoiceNumber,
           );
-          final used = await _coinsRepository.isFingerprintUsed(fp);
+          final contentHash = CoinsRepository.computeBillContentHash(
+            attachment.bytes,
+          );
+          final used = await _coinsRepository.isFingerprintUsed(
+            fp,
+            contentHash: contentHash,
+          );
           return BillScanResult(
             attachment: attachment,
             merchant: visionResult.merchant,
@@ -182,10 +237,13 @@ class BillScanService {
             date: visionResult.date,
             category: visionResult.category,
             fingerprint: fp,
+            contentHash: contentHash,
             alreadyScanned: used,
             ocrEngine: 'Gemini Vision',
             lineItems: visionResult.lineItems,
             rawText: visionResult.rawText,
+            gstin: gstin,
+            invoiceNumber: invoiceNumber,
           );
         }
       }
@@ -209,9 +267,15 @@ class BillScanService {
       merchant: parsed.merchant,
       amount: parsed.amount,
       date: parsed.date,
+      gstin: parsed.gstin,
+      invoiceNumber: parsed.invoiceNumber,
+    );
+    final contentHash = CoinsRepository.computeBillContentHash(
+      attachment.bytes,
     );
     final alreadyScanned = await _coinsRepository.isFingerprintUsed(
       fingerprint,
+      contentHash: contentHash,
     );
 
     return BillScanResult(
@@ -221,10 +285,13 @@ class BillScanService {
       date: parsed.date,
       category: parsed.category,
       fingerprint: fingerprint,
+      contentHash: contentHash,
       alreadyScanned: alreadyScanned,
       ocrEngine: engine,
       lineItems: parsed.lineItems,
       rawText: extractedText,
+      gstin: parsed.gstin,
+      invoiceNumber: parsed.invoiceNumber,
     );
   }
 
@@ -235,7 +302,9 @@ class BillScanService {
       final extractor = PdfTextExtractor(document);
       final buffer = StringBuffer();
       for (var i = 0; i < document.pages.count; i++) {
-        buffer.writeln(extractor.extractText(startPageIndex: i, endPageIndex: i));
+        buffer.writeln(
+          extractor.extractText(startPageIndex: i, endPageIndex: i),
+        );
       }
       final text = buffer.toString().trim();
       return text.isEmpty ? null : text;
@@ -249,10 +318,9 @@ class BillScanService {
   Future<String?> _runNativeMlKitOcr(Uint8List bytes) async {
     if (kIsWeb) return null;
     try {
-      final result = await _ocrChannel.invokeMethod<String>(
-        'recognizeText',
-        {'bytes': bytes},
-      );
+      final result = await _ocrChannel.invokeMethod<String>('recognizeText', {
+        'bytes': bytes,
+      });
       return result?.trim();
     } catch (_) {
       return null;
@@ -293,8 +361,7 @@ class BillScanService {
                 {
                   'parts': [
                     {
-                      'text':
-                          'Extract receipt JSON ONLY: {"merchant":"...","date":"YYYY-MM-DD","total":0.0,"category":"Food|Groceries|Fuel|Travel|Shopping|Health|Bills|Other","items":[{"description":"...","amount":0.0}]}',
+                      'text': 'Extract receipt JSON ONLY: {"merchant":"...","date":"YYYY-MM-DD","total":0.0,"category":"Food|Groceries|Fuel|Travel|Shopping|Health|Bills|Other","items":[{"description":"...","amount":0.0}]}',
                     },
                     {
                       'inline_data': {
@@ -318,9 +385,9 @@ class BillScanService {
       final jsonStart = text.indexOf('{');
       final jsonEnd = text.lastIndexOf('}');
       if (jsonStart < 0 || jsonEnd <= jsonStart) return null;
-      final parsed =
-          jsonDecode(text.substring(jsonStart, jsonEnd + 1))
-              as Map<String, dynamic>;
+      final parsed = jsonDecode(
+        text.substring(jsonStart, jsonEnd + 1),
+      ) as Map<String, dynamic>;
       final merchant = parsed['merchant']?.toString().trim() ?? 'Receipt';
       final total = (parsed['total'] as num?)?.toDouble() ?? 0;
       if (total <= 0) return null;
@@ -367,6 +434,8 @@ class BillScanService {
     DateTime date,
     String category,
     List<BillLineItem> lineItems,
+    String? gstin,
+    String? invoiceNumber,
   })
   parseOcrText(String rawText) {
     final lines = rawText
@@ -380,6 +449,8 @@ class BillScanService {
     final merchant = _extractMerchantFromText(lines);
     final category = suggestCategory('$merchant $rawText');
     final lineItems = _extractLineItems(lines, totalAmount: amount);
+    final gstin = _extractGstin(rawText);
+    final invoiceNumber = _extractInvoiceNumber(rawText);
 
     return (
       merchant: merchant,
@@ -387,7 +458,29 @@ class BillScanService {
       date: date,
       category: category,
       lineItems: lineItems,
+      gstin: gstin,
+      invoiceNumber: invoiceNumber,
     );
+  }
+
+  static String? _extractGstin(String text) {
+    final candidates = RegExp(
+      r'\b\d{2}[A-Z0-9]{13}\b',
+      caseSensitive: false,
+    ).allMatches(text.toUpperCase());
+    for (final candidate in candidates) {
+      final value = candidate.group(0)!;
+      if (GstinValidator.validate(value).isValid) return value;
+    }
+    return null;
+  }
+
+  static String? _extractInvoiceNumber(String text) {
+    final match = RegExp(
+      r'\b(?:invoice|inv|bill|receipt)\s*(?:no\.?|number|#)\s*[:\-]?\s*([A-Z0-9][A-Z0-9/\-]{2,29})\b',
+      caseSensitive: false,
+    ).firstMatch(text);
+    return match?.group(1)?.trim();
   }
 
   /// Kept strictly as a backwards-compatible helper that parses real UTF-8 text
