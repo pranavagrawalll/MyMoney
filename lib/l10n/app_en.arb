@@ -3070,5 +3070,45 @@
   "gstDocChecklistSec1Body": "• Heading clearly states 'Tax Invoice'.\n• Seller's 15-digit GSTIN, legal/trade name, and unique sequential invoice number.\n• Itemized taxable value and split CGST + SGST (intra-state) or IGST (inter-state).\n• HSN (goods) or SAC (services) code where applicable.",
   "gstDocChecklistSec2Heading": "Composition dealer red flags",
   "gstDocChecklistSec2Body": "• Composition taxpayers MUST issue a 'Bill of Supply', NOT a 'Tax Invoice'.\n• They must print: 'Composition taxable person, not eligible to collect tax on supplies'.\n• They CANNOT add separate GST percentages on top of your bill.",
-  "gstOptionalPortalNote": "Optional external check: Only needed when you want live GSTN fields (Legal Name, Trade Name, Registration Date, Active/Cancelled status, Street Address, e-KYC, Core Activity) via the official CAPTCHA-protected GST portal."
+  "gstOptionalPortalNote": "Optional external check: Only needed when you want live GSTN fields (Legal Name, Trade Name, Registration Date, Active/Cancelled status, Street Address, e-KYC, Core Activity) via the official CAPTCHA-protected GST portal.",
+  "gstScanBillHeadline": "Scan a bill to auto-fill GSTIN",
+  "gstScanBillPrimaryHint": "Detect a 15-character GSTIN from a receipt or PDF and run the GST check automatically.",
+  "gstTradeNameInputLabel": "Trade / Merchant Name (optional)",
+  "gstTradeNameInputHint": "Auto-filled from scanned bill or enter manually",
+  "gstScannedBillSummary": "Scanned bill: {merchant} · GSTIN {gstin}",
+  "@gstScannedBillSummary": {
+    "placeholders": {
+      "merchant": {
+        "type": "String"
+      },
+      "gstin": {
+        "type": "String"
+      }
+    }
+  },
+  "gstScannedBillNoGstin": "Bill scanned ({merchant}), but no valid 15-character GSTIN was detected. Enter it below to check.",
+  "@gstScannedBillNoGstin": {
+    "placeholders": {
+      "merchant": {
+        "type": "String"
+      }
+    }
+  },
+  "gstFieldInvoiceNumber": "Invoice / Bill Number",
+  "gstFromScannedBillTag": "{value} (from scanned bill)",
+  "@gstFromScannedBillTag": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "gstUserEnteredTag": "{value} (entered by you)",
+  "@gstUserEnteredTag": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  }
 }

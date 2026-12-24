@@ -117,6 +117,10 @@ class _InvestmentPriceHistorySectionState
   final ChartZoomController _histZoom = ChartZoomController();
   final ChartZoomController _compZoom = ChartZoomController();
   final ChartZoomController _purityZoom = ChartZoomController();
+  final ScrollController _mainHScroll = ScrollController();
+  final ScrollController _rsiHScroll = ScrollController();
+  final ScrollController _macdHScroll = ScrollController();
+  bool _syncingHScroll = false;
   Map<String, List<HistoricalPricePoint>> _comparisonSeries = {};
   Set<String> _visibleGraphItems = MarketGraphPreferences.defaults;
   int _loadGeneration = 0;
@@ -191,7 +195,30 @@ class _InvestmentPriceHistorySectionState
   @override
   void initState() {
     super.initState();
+    _mainHScroll.addListener(() => _syncHorizontalScroll(_mainHScroll));
+    _rsiHScroll.addListener(() => _syncHorizontalScroll(_rsiHScroll));
+    _macdHScroll.addListener(() => _syncHorizontalScroll(_macdHScroll));
     _initializeChart();
+  }
+
+  void _syncHorizontalScroll(ScrollController source) {
+    if (_syncingHScroll || !source.hasClients) return;
+    _syncingHScroll = true;
+    try {
+      final offset = source.offset;
+      for (final target in [_mainHScroll, _rsiHScroll, _macdHScroll]) {
+        if (identical(target, source) || !target.hasClients) continue;
+        final clamped = offset.clamp(
+          0.0,
+          target.position.maxScrollExtent,
+        );
+        if ((target.offset - clamped).abs() > 0.5) {
+          target.jumpTo(clamped);
+        }
+      }
+    } finally {
+      _syncingHScroll = false;
+    }
   }
 
   @override
@@ -418,36 +445,48 @@ class _InvestmentPriceHistorySectionState
     return result;
   }
 
-  Future<List<HistoricalPricePoint>> _readCachedForActive(DateTime? from) {
+  Future<List<HistoricalPricePoint>> _readCachedForActive(
+    DateTime? from,
+  ) async {
     final growwSym = _activeGrowwSymbol;
     if (_isGrowwAsset) {
-      if (growwSym == null) return Future.value([]);
-      final mem = _service.readMemoryStockSeries(
-        symbol: growwSym,
-        range: _range,
-        intradayIntervalMinutes: _intradayIntervalMinutes,
-      );
-      if (mem != null && mem.isNotEmpty) {
-        return Future.value(mem);
-      }
+      if (growwSym == null) return [];
       if (_range == '1D') {
-        return Future.value([]);
+        return _service.readMemoryStockSeries(
+              symbol: growwSym,
+              range: _range,
+              intradayIntervalMinutes: _intradayIntervalMinutes,
+            ) ??
+            [];
       }
-      return _service.readStoredStockSeries(
+      final stored = await _service.readStoredStockSeries(
         symbol: growwSym,
-        from: from,
         assetTypeLabel: _asset == 'ETFs' ? 'ETFs' : 'Stocks',
         purityLabel: _asset == 'ETFs' ? 'ETF' : 'CUSTOM',
       );
+      if (stored.isNotEmpty) return stored;
+      return _service.readMemoryStockSeries(
+            symbol: growwSym,
+            range: 'All',
+          ) ??
+          _service.readMemoryStockSeries(
+            symbol: growwSym,
+            range: '1Y',
+          ) ??
+          _service.readMemoryStockSeries(
+            symbol: growwSym,
+            range: _range,
+            intradayIntervalMinutes: _intradayIntervalMinutes,
+          ) ??
+          [];
     }
     if (_asset == 'Copper') {
-      return _service.readStoredCopperSeries(from: from);
+      return _service.readStoredCopperSeries();
     }
     final selectedPurity = _asset == 'Silver' ? '999' : _purity;
     return _service.readStoredSeries(
       assetType: _asset,
       purity: selectedPurity,
-      from: from,
     );
   }
 
@@ -500,6 +539,29 @@ class _InvestmentPriceHistorySectionState
           purityLabel: selectedAsset == 'ETFs' ? 'ETF' : 'CUSTOM',
           intradayIntervalMinutes: _intradayIntervalMinutes,
         );
+        if (_range == '30D' && from != null) {
+          final existing = await _service.readStoredStockSeries(
+            symbol: growwSym,
+            assetTypeLabel: selectedAsset == 'ETFs' ? 'ETFs' : 'Stocks',
+            purityLabel: selectedAsset == 'ETFs' ? 'ETF' : 'CUSTOM',
+          );
+          final warmupBars = existing
+              .where((p) => p.date.isBefore(from))
+              .length;
+          if (warmupBars < 45) {
+            try {
+              await _service.loadStockSeries(
+                symbol: growwSym,
+                range: '1Y',
+                forceRefresh: force,
+                assetTypeLabel: selectedAsset == 'ETFs' ? 'ETFs' : 'Stocks',
+                purityLabel: selectedAsset == 'ETFs' ? 'ETF' : 'CUSTOM',
+              );
+            } catch (_) {
+              // Warmup backfill is best-effort when offline.
+            }
+          }
+        }
       } else if (selectedAsset == 'Copper') {
         liveSeries = await _service.loadCopperSeries(forceRefresh: force);
       } else if (selectedAsset == 'Gold' || selectedAsset == 'Silver') {
@@ -526,9 +588,7 @@ class _InvestmentPriceHistorySectionState
     if (!mounted || _disposed || generation != _loadGeneration) return;
     try {
       final refreshed = await Future.wait<dynamic>([
-        liveSeries != null &&
-                (selectedAsset != 'Copper' && _range == '1D' ||
-                    selectedAsset == 'Copper' && _range == 'All')
+        liveSeries != null && _isGrowwAsset && _range == '1D'
             ? Future.value(liveSeries)
             : _readCachedForActive(from),
         _readComparisonFromCache(from: from),
@@ -700,6 +760,9 @@ class _InvestmentPriceHistorySectionState
     _histZoom.dispose();
     _compZoom.dispose();
     _purityZoom.dispose();
+    _mainHScroll.dispose();
+    _rsiHScroll.dispose();
+    _macdHScroll.dispose();
     _service.close();
     super.dispose();
   }
@@ -1248,15 +1311,16 @@ class _InvestmentPriceHistorySectionState
     final hasAnyOhlc = fullPoints.any((p) => p.hasOhlc);
     final points = fullPoints;
 
+    final firstVisibleIdx = fullPoints.isEmpty
+        ? -1
+        : _allPoints.indexWhere((p) => identical(p, fullPoints.first));
     final useWarmupSource =
         !(_range == '1D' && _isGrowwAsset) &&
-        fullPoints.isNotEmpty &&
-        _allPoints.length > fullPoints.length &&
-        _allPoints[_allPoints.length - fullPoints.length].date ==
-            fullPoints.first.date;
+        firstVisibleIdx > 0 &&
+        _allPoints.length - firstVisibleIdx == fullPoints.length;
     final indicatorPoints = useWarmupSource ? _allPoints : fullPoints;
     final indicatorPrices = indicatorPoints.map((p) => p.price).toList();
-    final indicatorOffset = indicatorPoints.length - fullPoints.length;
+    final indicatorOffset = useWarmupSource ? firstVisibleIdx : 0;
     List<T?> sliceToVisible<T>(List<T?> values) =>
         indicatorOffset <= 0 ? values : values.sublist(indicatorOffset);
 
@@ -1283,7 +1347,7 @@ class _InvestmentPriceHistorySectionState
         MarketOverlaySeries(
           label: 'VWAP',
           color: _indicatorColor(TechnicalIndicator.vwap),
-          values: sliceToVisible(TechnicalIndicators.vwap(indicatorPoints)),
+          values: TechnicalIndicators.vwap(fullPoints),
         ),
     ];
     final rawBollinger =
@@ -1764,74 +1828,85 @@ class _InvestmentPriceHistorySectionState
                 ),
               const SizedBox(height: 12),
               // Groww-style Live Price Header
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Text(
-                    '₹${latestPoint!.price.toStringAsFixed(2)}',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  if (absChange != null && change != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: (absChange >= 0 ? Colors.green : Colors.red)
-                            .withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '${absChange >= 0 ? '+' : ''}₹${absChange.toStringAsFixed(2)} (${change >= 0 ? '+' : ''}${change.toStringAsFixed(2)}%)',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: absChange >= 0
-                              ? Colors.green.shade700
-                              : Colors.red.shade700,
-                        ),
-                      ),
-                    ),
-                  const Spacer(),
-                  if (_isGrowwAsset)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.green.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.circle,
-                            size: 8,
-                            color: theme.brightness == Brightness.dark
-                                ? const Color(0xFF4CD995)
-                                : Colors.green.shade700,
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          '₹${latestPoint!.price.toStringAsFixed(2)}',
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
                           ),
-                          const SizedBox(width: 5),
-                          Text(
-                            '${localizations.marketLiveBadge} • ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay(hour: _liveClock.hour, minute: _liveClock.minute))}:${_liveClock.second.toString().padLeft(2, '0')}',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
+                        ),
+                        if (absChange != null && change != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: (absChange >= 0 ? Colors.green : Colors.red)
+                                  .withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '${absChange >= 0 ? '+' : ''}₹${absChange.toStringAsFixed(2)} (${change >= 0 ? '+' : ''}${change.toStringAsFixed(2)}%)',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: absChange >= 0
+                                    ? Colors.green.shade700
+                                    : Colors.red.shade700,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (_isGrowwAsset)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.green.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.circle,
+                              size: 8,
                               color: theme.brightness == Brightness.dark
                                   ? const Color(0xFF4CD995)
                                   : Colors.green.shade700,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 5),
+                            Text(
+                              '${localizations.marketLiveBadge} • ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay(hour: _liveClock.hour, minute: _liveClock.minute))}:${_liveClock.second.toString().padLeft(2, '0')}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: theme.brightness == Brightness.dark
+                                    ? const Color(0xFF4CD995)
+                                    : Colors.green.shade700,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
               if (selected != null)
                 Padding(
@@ -2129,6 +2204,7 @@ class _InvestmentPriceHistorySectionState
                           ? width
                           : math.max(width, fullPoints.length * 6.5);
                       return SingleChildScrollView(
+                        controller: _mainHScroll,
                         scrollDirection: Axis.horizontal,
                         physics: isZoomedOut
                             ? const NeverScrollableScrollPhysics()
@@ -2295,20 +2371,17 @@ class _InvestmentPriceHistorySectionState
                       );
                     }
 
-                    return Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 520),
-                        child: AspectRatio(
-                          aspectRatio: 1.0,
-                          child: LayoutBuilder(
-                            builder: (context, constraints) => buildViewport(
-                              width: constraints.maxWidth,
-                              height: constraints.maxWidth,
-                              isZoomedOut: _mainZoom.isZoomedOut,
-                            ),
-                          ),
-                        ),
-                      ),
+                    return LayoutBuilder(
+                      builder: (context, constraints) {
+                        final desktopHeight = constraints.maxWidth < 600
+                            ? 340.0
+                            : 400.0;
+                        return buildViewport(
+                          width: constraints.maxWidth,
+                          height: desktopHeight,
+                          isZoomedOut: _mainZoom.isZoomedOut,
+                        );
+                      },
                     );
                   },
                 ),
@@ -2337,10 +2410,11 @@ class _InvestmentPriceHistorySectionState
                     final scrollWidth = isZoomedOut
                         ? constraints.maxWidth
                         : math.max(
-                            constraints.maxWidth * 1.15,
-                            fullRsi.length * 8.0,
+                            constraints.maxWidth,
+                            fullRsi.length * 6.5,
                           );
                     return SingleChildScrollView(
+                      controller: _rsiHScroll,
                       scrollDirection: Axis.horizontal,
                       physics: isZoomedOut
                           ? const NeverScrollableScrollPhysics()
@@ -2414,10 +2488,11 @@ class _InvestmentPriceHistorySectionState
                     final scrollWidth = isZoomedOut
                         ? constraints.maxWidth
                         : math.max(
-                            constraints.maxWidth * 1.15,
-                            fullMacd.macdLine.length * 8.0,
+                            constraints.maxWidth,
+                            fullMacd.macdLine.length * 6.5,
                           );
                     return SingleChildScrollView(
+                      controller: _macdHScroll,
                       scrollDirection: Axis.horizontal,
                       physics: isZoomedOut
                           ? const NeverScrollableScrollPhysics()

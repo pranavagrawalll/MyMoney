@@ -8524,4 +8524,41 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get gstOptionalPortalNote =>
       'Optional external check: Only needed when you want live GSTN fields (Legal Name, Trade Name, Registration Date, Active/Cancelled status, Street Address, e-KYC, Core Activity) via the official CAPTCHA-protected GST portal.';
+
+  @override
+  String get gstScanBillHeadline => 'Scan a bill to auto-fill GSTIN';
+
+  @override
+  String get gstScanBillPrimaryHint =>
+      'Detect a 15-character GSTIN from a receipt or PDF and run the GST check automatically.';
+
+  @override
+  String get gstTradeNameInputLabel => 'Trade / Merchant Name (optional)';
+
+  @override
+  String get gstTradeNameInputHint =>
+      'Auto-filled from scanned bill or enter manually';
+
+  @override
+  String gstScannedBillSummary(String merchant, String gstin) {
+    return 'Scanned bill: $merchant · GSTIN $gstin';
+  }
+
+  @override
+  String gstScannedBillNoGstin(String merchant) {
+    return 'Bill scanned ($merchant), but no valid 15-character GSTIN was detected. Enter it below to check.';
+  }
+
+  @override
+  String get gstFieldInvoiceNumber => 'Invoice / Bill Number';
+
+  @override
+  String gstFromScannedBillTag(String value) {
+    return '$value (from scanned bill)';
+  }
+
+  @override
+  String gstUserEnteredTag(String value) {
+    return '$value (entered by you)';
+  }
 }

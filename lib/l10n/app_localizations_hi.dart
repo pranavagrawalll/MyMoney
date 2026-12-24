@@ -8502,4 +8502,41 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get gstOptionalPortalNote =>
       'वैकल्पिक बाहरी जाँच: यह केवल तब आवश्यक है जब आपको आधिकारिक CAPTCHA-सुरक्षित GST पोर्टल से लाइव GSTN विवरण (कानूनी नाम, व्यापारिक नाम, पंजीकरण तिथि, सक्रिय स्थिति, पता, ई-KYC, मुख्य गतिविधि) चाहिए।';
+
+  @override
+  String get gstScanBillHeadline => 'GSTIN ऑटो-भरने के लिए बिल स्कैन करें';
+
+  @override
+  String get gstScanBillPrimaryHint =>
+      'रसीद या PDF से 15-अंकीय GSTIN पहचानें और तुरंत GST जाँच चलाएं।';
+
+  @override
+  String get gstTradeNameInputLabel => 'व्यापार / विक्रेता नाम (वैकल्पिक)';
+
+  @override
+  String get gstTradeNameInputHint =>
+      'स्कैन किए गए बिल से ऑटो-भरा या स्वयं लिखें';
+
+  @override
+  String gstScannedBillSummary(String merchant, String gstin) {
+    return 'स्कैन किया गया बिल: $merchant · GSTIN $gstin';
+  }
+
+  @override
+  String gstScannedBillNoGstin(String merchant) {
+    return 'बिल स्कैन हुआ ($merchant), पर कोई मान्य 15-अंकीय GSTIN नहीं मिला। जाँचने के लिए नीचे दर्ज करें।';
+  }
+
+  @override
+  String get gstFieldInvoiceNumber => 'इनवॉइस / बिल संख्या';
+
+  @override
+  String gstFromScannedBillTag(String value) {
+    return '$value (स्कैन किए गए बिल से)';
+  }
+
+  @override
+  String gstUserEnteredTag(String value) {
+    return '$value (आपके द्वारा दर्ज)';
+  }
 }

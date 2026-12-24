@@ -14437,6 +14437,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Optional external check: Only needed when you want live GSTN fields (Legal Name, Trade Name, Registration Date, Active/Cancelled status, Street Address, e-KYC, Core Activity) via the official CAPTCHA-protected GST portal.'**
   String get gstOptionalPortalNote;
+
+  /// No description provided for @gstScanBillHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan a bill to auto-fill GSTIN'**
+  String get gstScanBillHeadline;
+
+  /// No description provided for @gstScanBillPrimaryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Detect a 15-character GSTIN from a receipt or PDF and run the GST check automatically.'**
+  String get gstScanBillPrimaryHint;
+
+  /// No description provided for @gstTradeNameInputLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Trade / Merchant Name (optional)'**
+  String get gstTradeNameInputLabel;
+
+  /// No description provided for @gstTradeNameInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-filled from scanned bill or enter manually'**
+  String get gstTradeNameInputHint;
+
+  /// No description provided for @gstScannedBillSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanned bill: {merchant} · GSTIN {gstin}'**
+  String gstScannedBillSummary(String merchant, String gstin);
+
+  /// No description provided for @gstScannedBillNoGstin.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill scanned ({merchant}), but no valid 15-character GSTIN was detected. Enter it below to check.'**
+  String gstScannedBillNoGstin(String merchant);
+
+  /// No description provided for @gstFieldInvoiceNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice / Bill Number'**
+  String get gstFieldInvoiceNumber;
+
+  /// No description provided for @gstFromScannedBillTag.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} (from scanned bill)'**
+  String gstFromScannedBillTag(String value);
+
+  /// No description provided for @gstUserEnteredTag.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} (entered by you)'**
+  String gstUserEnteredTag(String value);
 }
 
 class _AppLocalizationsDelegate

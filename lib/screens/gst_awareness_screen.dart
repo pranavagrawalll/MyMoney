@@ -2,16 +2,21 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/gst/gstin_validator.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
+import 'package:mymoney/services/bill_scan_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class GstAwarenessScreen extends StatefulWidget {
   final VoidCallback? onScanBill;
+  final Future<BillScanResult?> Function()? onScanBillResult;
   final VoidCallback? onOpenCoinsWallet;
+  final BillScanResult? initialBillScan;
 
   const GstAwarenessScreen({
     super.key,
     this.onScanBill,
+    this.onScanBillResult,
     this.onOpenCoinsWallet,
+    this.initialBillScan,
   });
 
   @override
@@ -20,11 +25,24 @@ class GstAwarenessScreen extends StatefulWidget {
 
 class _GstAwarenessScreenState extends State<GstAwarenessScreen> {
   final _gstinController = TextEditingController();
+  final _tradeNameController = TextEditingController();
   GstinValidationResult? _result;
+  BillScanResult? _lastScannedBill;
+  bool _scanning = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialBillScan;
+    if (initial != null) {
+      _applyScannedBill(initial, notify: false);
+    }
+  }
 
   @override
   void dispose() {
     _gstinController.dispose();
+    _tradeNameController.dispose();
     super.dispose();
   }
 
@@ -84,11 +102,67 @@ class _GstAwarenessScreenState extends State<GstAwarenessScreen> {
 
   void _validateGstin([String? preset]) {
     if (preset != null) {
-      _gstinController.text = preset;
+      _gstinController.value = TextEditingValue(
+        text: preset,
+        selection: TextSelection.collapsed(offset: preset.length),
+      );
     }
     setState(() {
       _result = GstinValidator.validate(_gstinController.text);
     });
+  }
+
+  void _applyScannedBill(BillScanResult scan, {bool notify = true}) {
+    final merchant = scan.merchant.trim();
+    final cleanMerchant =
+        merchant.isNotEmpty && merchant != 'Unknown Merchant' ? merchant : '';
+    final rawGstin = (scan.gstin ?? '').trim().toUpperCase();
+    final validated =
+        rawGstin.isNotEmpty ? GstinValidator.validate(rawGstin) : null;
+
+    if (cleanMerchant.isNotEmpty) {
+      _tradeNameController.text = cleanMerchant;
+    }
+    if (rawGstin.isNotEmpty) {
+      _gstinController.value = TextEditingValue(
+        text: rawGstin,
+        selection: TextSelection.collapsed(offset: rawGstin.length),
+      );
+    }
+
+    if (notify) {
+      setState(() {
+        _lastScannedBill = scan;
+        if (validated != null) {
+          _result = validated;
+        }
+      });
+    } else {
+      _lastScannedBill = scan;
+      if (validated != null) {
+        _result = validated;
+      }
+    }
+  }
+
+  Future<void> _handleScanBill() async {
+    if (_scanning) return;
+    if (widget.onScanBillResult != null) {
+      setState(() => _scanning = true);
+      try {
+        final scanned = await widget.onScanBillResult!();
+        if (!mounted) return;
+        if (scanned != null) {
+          _applyScannedBill(scanned);
+        }
+      } finally {
+        if (mounted) {
+          setState(() => _scanning = false);
+        }
+      }
+      return;
+    }
+    widget.onScanBill?.call();
   }
 
   Future<void> _openInAppDocSheet({
@@ -193,6 +267,17 @@ class _GstAwarenessScreenState extends State<GstAwarenessScreen> {
           )
         : l10n.gstAutoDerivedDefaultBody;
 
+    final tradeNameText = _tradeNameController.text.trim();
+    final scannedBill = _lastScannedBill;
+    final scannedMerchant = scannedBill?.merchant.trim() ?? '';
+    final tradeNameValue = tradeNameText.isNotEmpty
+        ? (scannedBill != null &&
+                  scannedMerchant.isNotEmpty &&
+                  tradeNameText == scannedMerchant
+              ? l10n.gstFromScannedBillTag(tradeNameText)
+              : l10n.gstUserEnteredTag(tradeNameText))
+        : l10n.gstLivePortalRequiredNote;
+
     final summaryRows = <({String field, String value})>[
       (
         field: l10n.gstFieldGstin,
@@ -206,8 +291,13 @@ class _GstAwarenessScreenState extends State<GstAwarenessScreen> {
       ),
       (
         field: l10n.gstFieldTradeName,
-        value: l10n.gstLivePortalRequiredNote,
+        value: tradeNameValue,
       ),
+      if (scannedBill?.invoiceNumber?.trim().isNotEmpty == true)
+        (
+          field: l10n.gstFieldInvoiceNumber,
+          value: l10n.gstFromScannedBillTag(scannedBill!.invoiceNumber!.trim()),
+        ),
       (
         field: l10n.gstFieldRegistrationDate,
         value: l10n.gstLivePortalRequiredNote,
@@ -313,8 +403,132 @@ class _GstAwarenessScreenState extends State<GstAwarenessScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
+                  if (widget.onScanBillResult != null ||
+                      widget.onScanBill != null ||
+                      widget.onOpenCoinsWallet != null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: color.withValues(alpha: 0.22),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (widget.onScanBillResult != null ||
+                              widget.onScanBill != null) ...[
+                            Text(
+                              l10n.gstScanBillHeadline,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              l10n.gstScanBillPrimaryHint,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (widget.onScanBillResult != null ||
+                                  widget.onScanBill != null)
+                                FilledButton.icon(
+                                  key: const ValueKey('gst_scan_bill_primary_btn'),
+                                  onPressed: _scanning ? null : _handleScanBill,
+                                  icon: _scanning
+                                      ? const SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(
+                                          Icons.document_scanner_rounded,
+                                        ),
+                                  label: Text(l10n.gstScanBillAction),
+                                ),
+                              if (widget.onOpenCoinsWallet != null)
+                                OutlinedButton.icon(
+                                  onPressed: widget.onOpenCoinsWallet,
+                                  icon: const Icon(
+                                    Icons.monetization_on_outlined,
+                                  ),
+                                  label: Text(l10n.gstOpenCoinsAction),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  if (scannedBill != null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(
+                        color: (isValid
+                                ? const Color(0xFF087F5B)
+                                : theme.colorScheme.secondary)
+                            .withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: (isValid
+                                  ? const Color(0xFF087F5B)
+                                  : theme.colorScheme.secondary)
+                              .withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            isValid
+                                ? Icons.document_scanner_rounded
+                                : Icons.receipt_outlined,
+                            size: 18,
+                            color: isValid
+                                ? const Color(0xFF087F5B)
+                                : theme.colorScheme.secondary,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              (scannedBill.gstin ?? '').trim().isNotEmpty
+                                  ? l10n.gstScannedBillSummary(
+                                      scannedMerchant.isNotEmpty
+                                          ? scannedMerchant
+                                          : 'Receipt',
+                                      scannedBill.gstin!.trim().toUpperCase(),
+                                    )
+                                  : l10n.gstScannedBillNoGstin(
+                                      scannedMerchant.isNotEmpty
+                                          ? scannedMerchant
+                                          : 'Receipt',
+                                    ),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   TextField(
+                    key: const ValueKey('gst_gstin_input'),
                     controller: _gstinController,
                     textCapitalization: TextCapitalization.characters,
                     maxLength: 15,
@@ -333,7 +547,30 @@ class _GstAwarenessScreenState extends State<GstAwarenessScreen> {
                       prefixIcon: const Icon(Icons.badge_outlined),
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 8),
+                  TextField(
+                    key: const ValueKey('gst_trade_name_input'),
+                    controller: _tradeNameController,
+                    textCapitalization: TextCapitalization.words,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: l10n.gstTradeNameInputLabel,
+                      hintText: l10n.gstTradeNameInputHint,
+                      border: const OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.storefront_outlined),
+                      suffixIcon: _tradeNameController.text.isNotEmpty
+                          ? IconButton(
+                              tooltip: l10n.clearAllLabel,
+                              icon: const Icon(Icons.clear_rounded, size: 18),
+                              onPressed: () {
+                                _tradeNameController.clear();
+                                setState(() {});
+                              },
+                            )
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -470,27 +707,6 @@ class _GstAwarenessScreenState extends State<GstAwarenessScreen> {
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 16),
-                  if (widget.onScanBill != null ||
-                      widget.onOpenCoinsWallet != null)
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: [
-                        if (widget.onScanBill != null)
-                          FilledButton.tonalIcon(
-                            onPressed: widget.onScanBill,
-                            icon: const Icon(Icons.document_scanner_outlined),
-                            label: Text(l10n.gstScanBillAction),
-                          ),
-                        if (widget.onOpenCoinsWallet != null)
-                          OutlinedButton.icon(
-                            onPressed: widget.onOpenCoinsWallet,
-                            icon: const Icon(Icons.monetization_on_outlined),
-                            label: Text(l10n.gstOpenCoinsAction),
-                          ),
-                      ],
-                    ),
                 ],
               ),
             ),
