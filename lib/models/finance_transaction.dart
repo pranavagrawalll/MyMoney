@@ -13,6 +13,9 @@ class FinanceTransaction {
   final String? billAttachmentPath;
   final String? billAttachmentName;
   final String? billFingerprint;
+  final String? billContentHash;
+  final String? billGstin;
+  final String? billInvoiceNumber;
   final bool isBillScanned;
   final String? tags;
 
@@ -31,6 +34,9 @@ class FinanceTransaction {
     this.billAttachmentPath,
     this.billAttachmentName,
     this.billFingerprint,
+    this.billContentHash,
+    this.billGstin,
+    this.billInvoiceNumber,
     this.isBillScanned = false,
     this.tags,
   });
@@ -54,6 +60,9 @@ class FinanceTransaction {
       'bill_attachment_path': billAttachmentPath,
       'bill_attachment_name': billAttachmentName,
       'bill_fingerprint': billFingerprint,
+      'bill_content_hash': billContentHash,
+      'bill_gstin': billGstin,
+      'bill_invoice_number': billInvoiceNumber,
       'is_bill_scanned': isBillScanned ? 1 : 0,
       'tags': tags,
       'created_at': now,
@@ -79,6 +88,9 @@ class FinanceTransaction {
       billAttachmentPath: map['bill_attachment_path'] as String?,
       billAttachmentName: map['bill_attachment_name'] as String?,
       billFingerprint: map['bill_fingerprint'] as String?,
+      billContentHash: map['bill_content_hash'] as String?,
+      billGstin: map['bill_gstin'] as String?,
+      billInvoiceNumber: map['bill_invoice_number'] as String?,
       isBillScanned: ((map['is_bill_scanned'] as num?)?.toInt() ?? 0) == 1,
       tags: map['tags'] as String?,
     );

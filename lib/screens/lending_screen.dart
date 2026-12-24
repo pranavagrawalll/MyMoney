@@ -13,7 +13,14 @@ import 'package:mymoney/utils/time_unit.dart';
 /// Ethical rule: Never displays personal loan ads or BNPL promotions.
 class LendingScreen extends StatefulWidget {
   final Color accentColor;
-  const LendingScreen({super.key, this.accentColor = const Color(0xFF064635)});
+  final LendingRepository? repository;
+  final VoidCallback? onChanged;
+  const LendingScreen({
+    super.key,
+    this.accentColor = const Color(0xFF064635),
+    this.repository,
+    this.onChanged,
+  });
 
   @override
   State<LendingScreen> createState() => _LendingScreenState();
@@ -22,7 +29,8 @@ class LendingScreen extends StatefulWidget {
 class _LendingScreenState extends State<LendingScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
-  final LendingRepository _repository = LendingRepository();
+  late final LendingRepository _repository =
+      widget.repository ?? LendingRepository();
 
   List<LendingEntry> _entries = const [];
   List<LendingDueAlert> _dueAlerts = const [];
@@ -30,8 +38,9 @@ class _LendingScreenState extends State<LendingScreen>
   String? _error;
 
   // Loan calculator state
-  final TextEditingController _principalCtrl =
-      TextEditingController(text: '500000');
+  final TextEditingController _principalCtrl = TextEditingController(
+    text: '500000',
+  );
   final TextEditingController _rateCtrl = TextEditingController(text: '9.5');
   final TextEditingController _tenureCtrl = TextEditingController(text: '36');
   TimeUnit _tenureUnit = TimeUnit.months;
@@ -73,7 +82,7 @@ class _LendingScreenState extends State<LendingScreen>
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'Could not load lending records: $e';
+        _error = AppLocalizations.of(context).lendingLoadError;
         _loading = false;
       });
     }
@@ -94,9 +103,10 @@ class _LendingScreenState extends State<LendingScreen>
   }
 
   Future<void> _showAddEntryDialog({LendingEntry? existing}) async {
+    final l10n = AppLocalizations.of(context);
     final nameCtrl = TextEditingController(text: existing?.counterparty ?? '');
     final amountCtrl = TextEditingController(
-      text: existing == null ? '' : existing.principalAmount.toStringAsFixed(0),
+      text: existing == null ? '' : existing.principalAmount.toStringAsFixed(2),
     );
     final rateCtrl = TextEditingController(
       text: existing == null ? '0' : existing.interestRate.toString(),
@@ -107,203 +117,314 @@ class _LendingScreenState extends State<LendingScreen>
     final notesCtrl = TextEditingController(text: existing?.notes ?? '');
     var direction = existing?.direction ?? LendingDirection.lent;
     var interestType = existing?.interestType ?? LendingInterestType.none;
+    var startDate = existing?.startDate ?? DateTime.now();
     DateTime? dueDate = existing?.dueDate;
 
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
-          title: Text(existing == null ? 'Add Lending / Borrowing' : 'Edit Entry'),
-          content: SizedBox(
-            width: 400,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SegmentedButton<LendingDirection>(
-                    segments: [
-                      ButtonSegment(
-                        value: LendingDirection.lent,
-                        label: Text(AppLocalizations.of(context).iLentLabel),
-                        icon: Icon(Icons.call_made_rounded, size: 16),
-                      ),
-                      ButtonSegment(
-                        value: LendingDirection.borrowed,
-                        label: Text(AppLocalizations.of(context).iBorrowedLabel),
-                        icon: Icon(Icons.call_received_rounded, size: 16),
-                      ),
-                    ],
-                    selected: {direction},
-                    onSelectionChanged: (s) =>
-                        setModalState(() => direction = s.first),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: nameCtrl,
-                    decoration: InputDecoration(
-                      labelText: AppLocalizations.of(context).personCounterpartyLabel,
-                      hintText: AppLocalizations.of(context).personNameHint,
-                      border: OutlineInputBorder(),
+        builder: (ctx, setModalState) {
+          final previewPrincipal = double.tryParse(amountCtrl.text.trim()) ?? 0;
+          final previewRate = interestType == LendingInterestType.none
+              ? 0.0
+              : (double.tryParse(rateCtrl.text.trim()) ?? 0);
+          final previewEntry = LendingEntry(
+            id: existing?.id ?? 'preview',
+            counterparty: nameCtrl.text.trim(),
+            direction: direction,
+            principalAmount: previewPrincipal > 0 ? previewPrincipal : 0,
+            interestRate: previewRate,
+            interestType: interestType,
+            startDate: startDate,
+            dueDate: dueDate,
+          );
+          final previewFinal = previewEntry.totalPayable();
+          return AlertDialog(
+            title: Text(
+              existing == null ? l10n.lendingAddEntryTitle : l10n.lendingEditEntryTitle,
+            ),
+            content: SizedBox(
+              width: 400,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SegmentedButton<LendingDirection>(
+                      segments: [
+                        ButtonSegment(
+                          value: LendingDirection.lent,
+                          label: Text(l10n.iLentLabel),
+                          icon: const Icon(Icons.call_made_rounded, size: 16),
+                        ),
+                        ButtonSegment(
+                          value: LendingDirection.borrowed,
+                          label: Text(l10n.iBorrowedLabel),
+                          icon: const Icon(
+                            Icons.call_received_rounded,
+                            size: 16,
+                          ),
+                        ),
+                      ],
+                      selected: {direction},
+                      onSelectionChanged: (s) =>
+                          setModalState(() => direction = s.first),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: amountCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
-                      labelText: AppLocalizations.of(context).principalAmountInr,
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<LendingInterestType>(
-                    initialValue: interestType,
-                    decoration: InputDecoration(
-                      labelText: AppLocalizations.of(context).interestTypeOptional,
-                      border: OutlineInputBorder(),
-                    ),
-                    items: [
-                      DropdownMenuItem(
-                        value: LendingInterestType.none,
-                        child: Text(AppLocalizations.of(context).noInterestLabel),
-                      ),
-                      DropdownMenuItem(
-                        value: LendingInterestType.simple,
-                        child: Text(AppLocalizations.of(context).simpleInterestLabel),
-                      ),
-                      DropdownMenuItem(
-                        value: LendingInterestType.compound,
-                        child: Text(AppLocalizations.of(context).compoundInterestAnnual),
-                      ),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) {
-                        setModalState(() => interestType = v);
-                      }
-                    },
-                  ),
-                  if (interestType != LendingInterestType.none) ...[
                     const SizedBox(height: 12),
                     TextField(
-                      controller: rateCtrl,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
+                      controller: nameCtrl,
                       decoration: InputDecoration(
-                        labelText: AppLocalizations.of(context).annualInterestRateLabel,
-                        border: OutlineInputBorder(),
+                        labelText: l10n.personCounterpartyLabel,
+                        hintText: l10n.personNameHint,
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: amountCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      onChanged: (_) => setModalState(() {}),
+                      decoration: InputDecoration(
+                        labelText: l10n.principalAmountInr,
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<LendingInterestType>(
+                      initialValue: interestType,
+                      decoration: InputDecoration(
+                        labelText: l10n.interestTypeOptional,
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          value: LendingInterestType.none,
+                          child: Text(l10n.noInterestLabel),
+                        ),
+                        DropdownMenuItem(
+                          value: LendingInterestType.simple,
+                          child: Text(l10n.simpleInterestLabel),
+                        ),
+                        DropdownMenuItem(
+                          value: LendingInterestType.compound,
+                          child: Text(l10n.compoundInterestAnnual),
+                        ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) {
+                          setModalState(() {
+                            interestType = v;
+                            if (v == LendingInterestType.none) {
+                              rateCtrl.text = '0';
+                            }
+                          });
+                        }
+                      },
+                    ),
+                    if (interestType != LendingInterestType.none) ...[
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: rateCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        onChanged: (_) => setModalState(() {}),
+                        decoration: InputDecoration(
+                          labelText: l10n.annualInterestRateLabel,
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: widget.accentColor.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: widget.accentColor.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      child: Wrap(
+                        spacing: 16,
+                        runSpacing: 6,
+                        children: [
+                          _LendingMiniMetric(
+                            label: l10n.principalAmountShort,
+                            value: CurrencyFormatter.format(previewPrincipal),
+                          ),
+                          _LendingMiniMetric(
+                            label: l10n.interestRateShort,
+                            value:
+                                interestType == LendingInterestType.none ||
+                                        previewRate <= 0
+                                    ? l10n.zeroPercentNoInterest
+                                    : '${previewRate.toStringAsFixed(previewRate % 1 == 0 ? 0 : 2)}% p.a.',
+                          ),
+                          _LendingMiniMetric(
+                            label: l10n.finalAmountShort,
+                            value: CurrencyFormatter.format(previewFinal),
+                            color: widget.accentColor,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.today_outlined, size: 18),
+                            label: Text(
+                              '${l10n.startDateLabel}: ${startDate.toIso8601String().split('T').first}',
+                            ),
+                            onPressed: () async {
+                              final picked = await showDatePicker(
+                                context: ctx,
+                                initialDate: startDate,
+                                firstDate: DateTime(2015),
+                                lastDate: DateTime(2100),
+                              );
+                              if (picked != null) {
+                                setModalState(() => startDate = picked);
+                              }
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.event_outlined, size: 18),
+                            label: Text(
+                              dueDate == null
+                                  ? l10n.optionalDueDateLabel
+                                  : '${l10n.dueDateShortLabel}: ${dueDate!.toIso8601String().split('T').first}',
+                            ),
+                            onPressed: () async {
+                              final picked = await showDatePicker(
+                                context: ctx,
+                                initialDate:
+                                    dueDate ??
+                                    DateTime.now().add(
+                                      const Duration(days: 30),
+                                    ),
+                                firstDate: DateTime(2020),
+                                lastDate: DateTime(2100),
+                              );
+                              if (picked != null) {
+                                setModalState(() => dueDate = picked);
+                              }
+                            },
+                          ),
+                        ),
+                        if (dueDate != null)
+                          IconButton(
+                            tooltip: l10n.clearDueDateTooltip,
+                            icon: const Icon(Icons.clear_rounded),
+                            onPressed: () =>
+                                setModalState(() => dueDate = null),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.remindBeforeDueDateLabel,
+                      style: Theme.of(ctx).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      children: [1, 3, 7].map((days) {
+                        final active = int.tryParse(reminderCtrl.text) == days;
+                        return ChoiceChip(
+                          label: Text(l10n.lendingReminderDaysChip(days)),
+                          selected: active,
+                          onSelected: (_) => setModalState(
+                            () => reminderCtrl.text = days.toString(),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: reminderCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: l10n.customReminderDaysLabel,
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: notesCtrl,
+                      maxLines: 2,
+                      decoration: InputDecoration(
+                        labelText: l10n.notesOptionalLabel,
+                        border: const OutlineInputBorder(),
                       ),
                     ),
                   ],
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          icon: const Icon(Icons.event_outlined, size: 18),
-                          label: Text(
-                            dueDate == null
-                                ? 'Optional Due Date'
-                                : 'Due: ${dueDate!.toIso8601String().split('T').first}',
-                          ),
-                          onPressed: () async {
-                            final picked = await showDatePicker(
-                              context: ctx,
-                              initialDate:
-                                  dueDate ?? DateTime.now().add(const Duration(days: 30)),
-                              firstDate: DateTime(2020),
-                              lastDate: DateTime(2100),
-                            );
-                            if (picked != null) {
-                              setModalState(() => dueDate = picked);
-                            }
-                          },
-                        ),
-                      ),
-                      if (dueDate != null)
-                        IconButton(
-                          tooltip: AppLocalizations.of(context).clearDueDateTooltip,
-                          icon: const Icon(Icons.clear_rounded),
-                          onPressed: () => setModalState(() => dueDate = null),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Text('Remind me before due date:', style: Theme.of(ctx).textTheme.bodySmall),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    children: [1, 3, 7].map((days) {
-                      final active = int.tryParse(reminderCtrl.text) == days;
-                      return ChoiceChip(
-                        label: Text('$days day${days == 1 ? '' : 's'}'),
-                        selected: active,
-                        onSelected: (_) => setModalState(
-                          () => reminderCtrl.text = days.toString(),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: reminderCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: AppLocalizations.of(context).customReminderDaysLabel,
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: notesCtrl,
-                    maxLines: 2,
-                    decoration: InputDecoration(
-                      labelText: AppLocalizations.of(context).notesOptionalLabel,
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(AppLocalizations.of(context).cancel),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: widget.accentColor),
-              onPressed: () {
-                final name = nameCtrl.text.trim();
-                final amt = double.tryParse(amountCtrl.text.trim()) ?? 0;
-                if (name.isEmpty || amt <= 0) return;
-                Navigator.of(ctx).pop(true);
-              },
-              child: Text(AppLocalizations.of(context).save),
-            ),
-          ],
-        ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: widget.accentColor,
+                ),
+                onPressed: () {
+                  final name = nameCtrl.text.trim();
+                  final amt = double.tryParse(amountCtrl.text.trim()) ?? 0;
+                  if (name.isEmpty || amt <= 0) return;
+                  Navigator.of(ctx).pop(true);
+                },
+                child: Text(l10n.save),
+              ),
+            ],
+          );
+        },
       ),
     );
 
     if (saved != true) return;
+    final parsedRate = interestType == LendingInterestType.none
+        ? 0.0
+        : (double.tryParse(rateCtrl.text.trim()) ?? 0);
     final entry = LendingEntry(
       id: existing?.id ?? 'lend_${DateTime.now().microsecondsSinceEpoch}',
       counterparty: nameCtrl.text.trim(),
       direction: direction,
       principalAmount: double.parse(amountCtrl.text.trim()),
-      interestRate: double.tryParse(rateCtrl.text.trim()) ?? 0,
+      interestRate: parsedRate,
       interestType: interestType,
-      startDate: existing?.startDate ?? DateTime.now(),
+      startDate: startDate,
       dueDate: dueDate,
-      reminderDaysBefore:
-          (int.tryParse(reminderCtrl.text.trim()) ?? 3).clamp(0, 90),
+      reminderDaysBefore: (int.tryParse(reminderCtrl.text.trim()) ?? 3).clamp(
+        0,
+        90,
+      ),
+      lastAlertForDate: existing?.lastAlertForDate,
       notes: notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim(),
       isSettled: existing?.isSettled ?? false,
       repayments: existing?.repayments ?? const [],
     );
-    await _repository.addEntry(entry);
+    if (existing != null) {
+      await _repository.updateEntry(entry);
+    } else {
+      await _repository.addEntry(entry);
+    }
+    widget.onChanged?.call();
     await _load();
   }
 
@@ -325,8 +446,9 @@ class _LendingScreenState extends State<LendingScreen>
             const SizedBox(height: 12),
             TextField(
               controller: amtCtrl,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: InputDecoration(
                 labelText: AppLocalizations.of(context).repaymentAmountInr,
                 border: OutlineInputBorder(),
@@ -370,7 +492,36 @@ class _LendingScreenState extends State<LendingScreen>
         notes: noteCtrl.text.trim().isEmpty ? null : noteCtrl.text.trim(),
       ),
     );
+    widget.onChanged?.call();
     await _load();
+  }
+
+  Future<void> _deleteEntry(LendingEntry entry) async {
+    await _repository.deleteEntry(entry.id);
+    widget.onChanged?.call();
+    await _load();
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          duration: const Duration(seconds: 4),
+          behavior: SnackBarBehavior.floating,
+          showCloseIcon: true,
+          dismissDirection: DismissDirection.horizontal,
+          content: Text(l10n.safeKeepingDeleted),
+          action: SnackBarAction(
+            label: l10n.safeKeepingUndo,
+            onPressed: () async {
+              await _repository.restoreEntry(entry.id);
+              widget.onChanged?.call();
+              await _load();
+            },
+          ),
+        ),
+      );
   }
 
   @override
@@ -414,7 +565,11 @@ class _LendingScreenState extends State<LendingScreen>
               color: widget.accentColor.withValues(alpha: 0.08),
               child: Row(
                 children: [
-                  Icon(Icons.shield_outlined, size: 16, color: widget.accentColor),
+                  Icon(
+                    Icons.shield_outlined,
+                    size: 16,
+                    color: widget.accentColor,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -432,10 +587,7 @@ class _LendingScreenState extends State<LendingScreen>
         ],
         body: TabBarView(
           controller: _tabController,
-          children: [
-            _buildLedgerTab(theme),
-            _buildCalculatorTab(theme),
-          ],
+          children: [_buildLedgerTab(theme), _buildCalculatorTab(theme)],
         ),
       ),
     );
@@ -452,11 +604,18 @@ class _LendingScreenState extends State<LendingScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline, size: 36, color: Colors.redAccent),
+              const Icon(
+                Icons.error_outline,
+                size: 36,
+                color: Colors.redAccent,
+              ),
               const SizedBox(height: 8),
               Text(_error!, textAlign: TextAlign.center),
               const SizedBox(height: 12),
-              FilledButton(onPressed: _load, child: Text(AppLocalizations.of(context).retry)),
+              FilledButton(
+                onPressed: _load,
+                child: Text(AppLocalizations.of(context).retry),
+              ),
             ],
           ),
         ),
@@ -502,7 +661,11 @@ class _LendingScreenState extends State<LendingScreen>
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        '${alert.entry.counterparty}: ${alert.isOverdue ? "${-alert.daysRemaining}d overdue" : alert.daysRemaining == 0 ? "Due today" : "Due in ${alert.daysRemaining}d"} • ${CurrencyFormatter.format(alert.entry.remainingBalance())} remaining',
+                        '${alert.entry.counterparty}: ${alert.isOverdue
+                            ? "${-alert.daysRemaining}d overdue"
+                            : alert.daysRemaining == 0
+                            ? "Due today"
+                            : "Due in ${alert.daysRemaining}d"} • ${CurrencyFormatter.format(alert.entry.remainingBalance())} remaining',
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 12.5,
@@ -622,6 +785,7 @@ class _LendingScreenState extends State<LendingScreen>
   );
 
   Widget _buildEntryCard(ThemeData theme, LendingEntry entry) {
+    final l10n = AppLocalizations.of(context);
     final isLent = entry.direction == LendingDirection.lent;
     final color = entry.isSettled
         ? theme.colorScheme.onSurfaceVariant
@@ -630,6 +794,12 @@ class _LendingScreenState extends State<LendingScreen>
     final rem = entry.remainingBalance();
     final progress = entry.repaymentProgress();
     final interest = entry.calculateInterest();
+    final hasInterest =
+        entry.interestType != LendingInterestType.none &&
+        entry.interestRate > 0;
+    final rateLabel = !hasInterest
+        ? l10n.zeroPercentNoInterest
+        : '${entry.interestRate.toStringAsFixed(entry.interestRate % 1 == 0 ? 0 : 2)}% (${entry.interestType == LendingInterestType.compound ? l10n.compoundShort : l10n.simpleShort})';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -645,7 +815,9 @@ class _LendingScreenState extends State<LendingScreen>
                   radius: 18,
                   backgroundColor: color.withValues(alpha: 0.12),
                   child: Icon(
-                    isLent ? Icons.call_made_rounded : Icons.call_received_rounded,
+                    isLent
+                        ? Icons.call_made_rounded
+                        : Icons.call_received_rounded,
                     color: color,
                     size: 18,
                   ),
@@ -663,9 +835,9 @@ class _LendingScreenState extends State<LendingScreen>
                         ),
                       ),
                       Text(
-                        '${isLent ? 'Lent' : 'Borrowed'}'
-                        '${entry.dueDate != null ? ' • Due ${entry.dueDate!.toIso8601String().split('T').first}' : ''}'
-                        '${interest > 0 ? ' • +${CurrencyFormatter.format(interest)} int.' : ''}',
+                        '${isLent ? l10n.lentShort : l10n.borrowedShort}'
+                        '${entry.dueDate != null ? ' • ${l10n.dueDateShortLabel} ${entry.dueDate!.toIso8601String().split('T').first}' : ''}'
+                        '${interest > 0 ? ' • +${CurrencyFormatter.format(interest)}' : ''}',
                         style: theme.textTheme.bodySmall,
                       ),
                     ],
@@ -684,13 +856,44 @@ class _LendingScreenState extends State<LendingScreen>
                     ),
                     Text(
                       entry.isSettled
-                          ? 'Settled'
-                          : 'of ${CurrencyFormatter.format(total, decimals: 0)}',
+                          ? l10n.settledLabel
+                          : '${l10n.finalAmountShort}: ${CurrencyFormatter.format(total, decimals: 0)}',
                       style: theme.textTheme.labelSmall,
                     ),
                   ],
                 ),
               ],
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Wrap(
+                spacing: 16,
+                runSpacing: 6,
+                children: [
+                  _LendingMiniMetric(
+                    label: l10n.principalAmountShort,
+                    value: CurrencyFormatter.format(
+                      entry.principalAmount,
+                      decimals: 2,
+                    ),
+                  ),
+                  _LendingMiniMetric(
+                    label: l10n.interestRateShort,
+                    value: rateLabel,
+                  ),
+                  _LendingMiniMetric(
+                    label: l10n.finalAmountShort,
+                    value: CurrencyFormatter.format(total, decimals: 2),
+                    color: color,
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 10),
             ClipRRect(
@@ -703,26 +906,50 @@ class _LendingScreenState extends State<LendingScreen>
               ),
             ),
             const SizedBox(height: 8),
-            Row(
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  '${(progress * 100).toStringAsFixed(0)}% repaid • Remind ${entry.reminderDaysBefore}d before',
+                  '${(progress * 100).toStringAsFixed(0)}% • ${l10n.lendingRemindBeforeDays(entry.reminderDaysBefore)}',
                   style: theme.textTheme.labelSmall,
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 if (!entry.isSettled)
                   TextButton.icon(
                     onPressed: () => _showAddRepaymentDialog(entry),
                     icon: const Icon(Icons.payments_outlined, size: 16),
-                    label: Text(AppLocalizations.of(context).repayLabel),
+                    label: Text(l10n.repayLabel),
                   ),
                 IconButton(
-                  tooltip: AppLocalizations.of(context).deleteEntryTooltip,
-                  icon: const Icon(Icons.delete_outline, size: 18),
+                  tooltip: l10n.lendingEditEntryTitle,
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  onPressed: () => _showAddEntryDialog(existing: entry),
+                ),
+                IconButton(
+                  tooltip: entry.isSettled
+                      ? l10n.reopenLabel
+                      : l10n.markSettledLabel,
+                  icon: Icon(
+                    entry.isSettled
+                        ? Icons.restart_alt_rounded
+                        : Icons.check_circle_outline_rounded,
+                    size: 18,
+                  ),
                   onPressed: () async {
-                    await _repository.deleteEntry(entry.id);
+                    await _repository.markSettled(
+                      entry.id,
+                      settled: !entry.isSettled,
+                    );
+                    widget.onChanged?.call();
                     await _load();
                   },
+                ),
+                IconButton(
+                  tooltip: l10n.deleteEntryTooltip,
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  onPressed: () => _deleteEntry(entry),
                 ),
               ],
             ),
@@ -738,7 +965,9 @@ class _LendingScreenState extends State<LendingScreen>
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
         Card(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -754,8 +983,9 @@ class _LendingScreenState extends State<LendingScreen>
                 const SizedBox(height: 12),
                 TextField(
                   controller: _principalCtrl,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: InputDecoration(
                     labelText: AppLocalizations.of(context).loanPrincipalInr,
                     border: OutlineInputBorder(),
@@ -850,30 +1080,48 @@ class _LendingScreenState extends State<LendingScreen>
           const SizedBox(height: 14),
           Text(
             '${_tenureUnit.singularLabel}-by-${_tenureUnit.singularLabel} Schedule (${res.schedule.length} ${_tenureUnit.label.toLowerCase()})',
-            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: 8),
           Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
             clipBehavior: Clip.antiAlias,
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: DataTable(
                 columns: [
                   DataColumn(label: Text(_tenureUnit.shortLabel)),
-                  DataColumn(label: Text(AppLocalizations.of(context).paymentCol)),
-                  DataColumn(label: Text(AppLocalizations.of(context).principalCol)),
-                  DataColumn(label: Text(AppLocalizations.of(context).interestCol)),
-                  DataColumn(label: Text(AppLocalizations.of(context).balanceCol)),
+                  DataColumn(
+                    label: Text(AppLocalizations.of(context).paymentCol),
+                  ),
+                  DataColumn(
+                    label: Text(AppLocalizations.of(context).principalCol),
+                  ),
+                  DataColumn(
+                    label: Text(AppLocalizations.of(context).interestCol),
+                  ),
+                  DataColumn(
+                    label: Text(AppLocalizations.of(context).balanceCol),
+                  ),
                 ],
                 rows: res.schedule.take(120).map((row) {
                   return DataRow(
                     cells: [
                       DataCell(Text('${row.month}')),
                       DataCell(Text(CurrencyFormatter.format(row.emi))),
-                      DataCell(Text(CurrencyFormatter.format(row.principalPaid))),
-                      DataCell(Text(CurrencyFormatter.format(row.interestPaid))),
-                      DataCell(Text(CurrencyFormatter.format(row.remainingBalance))),
+                      DataCell(
+                        Text(CurrencyFormatter.format(row.principalPaid)),
+                      ),
+                      DataCell(
+                        Text(CurrencyFormatter.format(row.interestPaid)),
+                      ),
+                      DataCell(
+                        Text(CurrencyFormatter.format(row.remainingBalance)),
+                      ),
                     ],
                   );
                 }).toList(),
@@ -881,6 +1129,42 @@ class _LendingScreenState extends State<LendingScreen>
             ),
           ),
         ],
+      ],
+    );
+  }
+}
+
+class _LendingMiniMetric extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color? color;
+
+  const _LendingMiniMetric({
+    required this.label,
+    required this.value,
+    this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        Text(
+          value,
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontWeight: color != null ? FontWeight.w800 : FontWeight.w700,
+            color: color,
+          ),
+        ),
       ],
     );
   }

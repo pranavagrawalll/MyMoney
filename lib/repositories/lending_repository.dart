@@ -16,7 +16,8 @@ class LendingRepository {
     final rows = await db.query(
       'lending_entries',
       where: where,
-      orderBy: 'status ASC, COALESCE(due_date, "9999-12-31") ASC, start_date DESC',
+      orderBy:
+          "status ASC, COALESCE(due_date, '9999-12-31') ASC, start_date DESC",
     );
     if (rows.isEmpty) return const [];
 
@@ -81,10 +82,7 @@ class LendingRepository {
       if (entry.remainingBalance() <= 0.01) {
         await txn.update(
           'lending_entries',
-          {
-            'status': 'settled',
-            'updated_at': DateTime.now().toIso8601String(),
-          },
+          {'status': 'settled', 'updated_at': DateTime.now().toIso8601String()},
           where: 'id = ?',
           whereArgs: [entry.id],
         );
@@ -127,6 +125,19 @@ class LendingRepository {
         'updated_at': DateTime.now().toIso8601String(),
       },
       where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> restoreEntry(String id) async {
+    final db = await _appDatabase.database;
+    await db.update(
+      'lending_entries',
+      {
+        'deleted_at': null,
+        'updated_at': DateTime.now().toIso8601String(),
+      },
+      where: 'id = ? AND deleted_at IS NOT NULL',
       whereArgs: [id],
     );
   }

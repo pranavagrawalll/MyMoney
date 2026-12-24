@@ -8,9 +8,11 @@ import 'package:mymoney/utils/currency_formatter.dart';
 /// Unlimited free group expenses — no daily caps or paywalls.
 class HouseholdScreen extends StatefulWidget {
   final Color accentColor;
+  final VoidCallback? onChanged;
   const HouseholdScreen({
     super.key,
     this.accentColor = const Color(0xFF064635),
+    this.onChanged,
   });
 
   @override
@@ -37,45 +39,59 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
     });
   }
 
-  Future<void> _createGroup() async {
+  Future<void> _openGroupDialog({HouseholdGroup? existing}) async {
     final l10n = AppLocalizations.of(context);
-    final nameCtrl = TextEditingController();
-    final membersCtrl = TextEditingController(text: 'Me, Spouse');
-    final budgetCtrl = TextEditingController(text: '30000');
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final membersCtrl = TextEditingController(
+      text: existing != null ? existing.members.join(', ') : 'Me, Spouse',
+    );
+    final budgetCtrl = TextEditingController(
+      text: existing != null
+          ? existing.monthlyBudget.toStringAsFixed(0)
+          : '30000',
+    );
 
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(l10n.householdCreateGroupDialogTitle),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameCtrl,
-              decoration: InputDecoration(
-                labelText: l10n.householdGroupNameLabel,
-                hintText: l10n.householdGroupNameHint,
-                border: OutlineInputBorder(),
+        title: Text(
+          existing == null
+              ? l10n.householdCreateGroupDialogTitle
+              : l10n.householdEditGroupDialogTitle,
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: InputDecoration(
+                  labelText: l10n.householdGroupNameLabel,
+                  hintText: l10n.householdGroupNameHint,
+                  border: const OutlineInputBorder(),
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: membersCtrl,
-              decoration: InputDecoration(
-                labelText: l10n.householdMembersLabel,
-                border: OutlineInputBorder(),
+              const SizedBox(height: 10),
+              TextField(
+                controller: membersCtrl,
+                decoration: InputDecoration(
+                  labelText: l10n.householdMembersLabel,
+                  border: const OutlineInputBorder(),
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: budgetCtrl,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: l10n.householdMonthlyBudgetLabel,
-                border: OutlineInputBorder(),
+              const SizedBox(height: 10),
+              TextField(
+                controller: budgetCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: l10n.householdMonthlyBudgetLabel,
+                  border: const OutlineInputBorder(),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -88,7 +104,7 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
               if (nameCtrl.text.trim().isEmpty) return;
               Navigator.of(ctx).pop(true);
             },
-            child: Text(l10n.householdCreate),
+            child: Text(existing == null ? l10n.householdCreate : l10n.save),
           ),
         ],
       ),
@@ -101,18 +117,86 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
         .toList();
     if (members.isEmpty) members.add('Me');
 
-    final next = [
-      ..._groups,
-      HouseholdGroup(
-        id: 'grp_${DateTime.now().microsecondsSinceEpoch}',
-        name: nameCtrl.text.trim(),
-        monthlyBudget: double.tryParse(budgetCtrl.text.trim()) ?? 0,
-        members: members,
-        createdAt: DateTime.now(),
-      ),
-    ];
+    final updatedGroup = HouseholdGroup(
+      id: existing?.id ?? 'grp_${DateTime.now().microsecondsSinceEpoch}',
+      name: nameCtrl.text.trim(),
+      monthlyBudget: double.tryParse(budgetCtrl.text.trim()) ?? 0,
+      members: members,
+      expenses: existing?.expenses ?? const [],
+      createdAt: existing?.createdAt ?? DateTime.now(),
+    );
+    final next = existing == null
+        ? [..._groups, updatedGroup]
+        : _groups.map((g) => g.id == existing.id ? updatedGroup : g).toList();
     await _service.saveGroups(next);
+    widget.onChanged?.call();
     await _load();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
+          content: Text(
+            existing == null
+                ? l10n.householdGroupCreated
+                : l10n.householdGroupUpdated,
+          ),
+        ),
+      );
+  }
+
+  Future<void> _deleteGroup(HouseholdGroup group) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.householdDeleteGroupTitle),
+        content: Text(l10n.householdDeleteGroupConfirm(group.name)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.deleteLabel),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final previousGroups = List<HouseholdGroup>.from(_groups);
+    final next = _groups.where((g) => g.id != group.id).toList();
+    await _service.saveGroups(next);
+    widget.onChanged?.call();
+    await _load();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          duration: const Duration(seconds: 4),
+          behavior: SnackBarBehavior.floating,
+          showCloseIcon: true,
+          dismissDirection: DismissDirection.horizontal,
+          content: Text(l10n.householdGroupDeleted(group.name)),
+          action: SnackBarAction(
+            label: l10n.safeKeepingUndo,
+            onPressed: () async {
+              await _service.saveGroups(previousGroups);
+              widget.onChanged?.call();
+              await _load();
+            },
+          ),
+        ),
+      );
   }
 
   Future<void> _addExpense(HouseholdGroup group) async {
@@ -233,6 +317,7 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
       );
     }).toList();
     await _service.saveGroups(updated);
+    widget.onChanged?.call();
     await _load();
   }
 
@@ -245,7 +330,7 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: widget.accentColor,
         foregroundColor: Colors.white,
-        onPressed: _createGroup,
+        onPressed: () => _openGroupDialog(),
         icon: const Icon(Icons.group_add_outlined),
         label: Text(l10n.householdNewGroup),
       ),
@@ -353,6 +438,46 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
                   onPressed: () => _addExpense(group),
                   icon: const Icon(Icons.add_rounded, size: 16),
                   label: Text(l10n.expenseLabel),
+                ),
+                const SizedBox(width: 4),
+                PopupMenuButton<String>(
+                  tooltip: l10n.safeKeepingActions,
+                  onSelected: (action) {
+                    if (action == 'edit') {
+                      _openGroupDialog(existing: group);
+                    } else if (action == 'delete') {
+                      _deleteGroup(group);
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'edit',
+                      child: Row(
+                        children: [
+                          const Icon(Icons.edit_outlined, size: 18),
+                          const SizedBox(width: 8),
+                          Text(l10n.householdEditGroupDialogTitle),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.delete_outline,
+                            size: 18,
+                            color: Color(0xFFB91C1C),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            l10n.householdDeleteGroupTitle,
+                            style: const TextStyle(color: Color(0xFFB91C1C)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

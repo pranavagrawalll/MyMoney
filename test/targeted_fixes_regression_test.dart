@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/offers/data/student_offers_data.dart';
 import 'package:mymoney/features/offers/widgets/card_offers_screen.dart';
 import 'package:mymoney/features/offers/widgets/student_offers_screen.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/dashboard_layouts/dashboard_shared_widgets.dart';
@@ -64,12 +65,20 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(body: DashboardStreakPill(data: data)),
         ),
       );
 
-      expect(find.text('1 day streak'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('home_streak_pill')));
+      final streakPill = find.byKey(const ValueKey('home_streak_pill'));
+      final streakText = AppLocalizations.of(tester.element(streakPill))
+          .dashboardStreakPill(1);
+      expect(
+        find.descendant(of: streakPill, matching: find.text(streakText)),
+        findsOneWidget,
+      );
+      await tester.tap(streakPill);
       await tester.pumpAndSettle();
       expect(find.text('Logging Streak'), findsOneWidget);
       expect(find.text('Logged'), findsOneWidget);
@@ -131,6 +140,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: StudentOffersScreen(
             palette: ThemeController.builtInPresets['Emerald Green']!,
           ),
@@ -139,7 +150,9 @@ void main() {
       await tester.pumpAndSettle();
 
       final firstOffer = kStudentOffers.first;
-      final guideBtn = find.byKey(ValueKey('student_offer_guide_${firstOffer.id}'));
+      final guideBtn = find.byKey(
+        ValueKey('student_offer_guide_${firstOffer.id}'),
+      );
       expect(guideBtn, findsOneWidget);
       await tester.tap(guideBtn);
       await tester.pumpAndSettle();
@@ -165,6 +178,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: CardOffersScreen(
             palette: ThemeController.builtInPresets['Emerald Green']!,
           ),
@@ -218,6 +233,8 @@ void main() {
       var undone = false;
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Stack(
               children: [
@@ -259,6 +276,8 @@ void main() {
       ]) {
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: SizedBox(
                 width: 320,

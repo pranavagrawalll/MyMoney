@@ -24,6 +24,7 @@ class TransactionRepository {
           transactionId: transaction.id,
           fingerprint: transaction.billFingerprint!,
           merchant: transaction.title,
+          contentHash: transaction.billContentHash,
         );
       }
       if (transaction.accountId != null) {
@@ -66,6 +67,7 @@ class TransactionRepository {
           transactionId: transaction.id,
           fingerprint: transaction.billFingerprint!,
           merchant: transaction.title,
+          contentHash: transaction.billContentHash,
         );
       }
       await AccountRepository.recomputeAllAccountBalancesInDb(txn);
@@ -288,8 +290,7 @@ class TransactionRepository {
         );
         if (rows.isEmpty) continue;
         final item = FinanceTransaction.fromMap(rows.first);
-        if (item.accountId != null &&
-            verifiedAccounts.add(item.accountId!)) {
+        if (item.accountId != null && verifiedAccounts.add(item.accountId!)) {
           final acct = await txn.query(
             'accounts',
             columns: ['id'],
@@ -344,8 +345,7 @@ class TransactionRepository {
         );
         if (rows.isEmpty) continue;
         final item = FinanceTransaction.fromMap(rows.first);
-        if (item.accountId != null &&
-            verifiedAccounts.add(item.accountId!)) {
+        if (item.accountId != null && verifiedAccounts.add(item.accountId!)) {
           final acct = await txn.query(
             'accounts',
             columns: ['id'],
@@ -439,61 +439,63 @@ class TransactionRepository {
     final db = await _appDatabase.database;
     final now = DateTime.now().toIso8601String();
 
-    return db.transaction((txn) async {
-      final touchedAccounts = <String>{};
+    return db
+        .transaction((txn) async {
+          final touchedAccounts = <String>{};
 
-      for (final tx in toInsert) {
-        await txn.insert('finance_transactions', tx.toMap());
-        touchedAccounts.add(tx.accountId!);
-      }
+          for (final tx in toInsert) {
+            await txn.insert('finance_transactions', tx.toMap());
+            touchedAccounts.add(tx.accountId!);
+          }
 
-      for (final tx in toReplace) {
-        final rows = await txn.query(
-          'finance_transactions',
-          where: 'id = ? AND deleted_at IS NULL',
-          whereArgs: [tx.id],
-          limit: 1,
-        );
-        if (rows.isEmpty) {
-          throw StateError(
-            'Duplicate target "${tx.title}" was not found in active records.',
-          );
-        }
-        final old = FinanceTransaction.fromMap(rows.first);
-        if (old.accountId != null) {
-          touchedAccounts.add(old.accountId!);
-        }
-        touchedAccounts.add(tx.accountId!);
+          for (final tx in toReplace) {
+            final rows = await txn.query(
+              'finance_transactions',
+              where: 'id = ? AND deleted_at IS NULL',
+              whereArgs: [tx.id],
+              limit: 1,
+            );
+            if (rows.isEmpty) {
+              throw StateError(
+                'Duplicate target "${tx.title}" was not found in active records.',
+              );
+            }
+            final old = FinanceTransaction.fromMap(rows.first);
+            if (old.accountId != null) {
+              touchedAccounts.add(old.accountId!);
+            }
+            touchedAccounts.add(tx.accountId!);
 
-        final map = tx.toMap()..remove('created_at');
-        await txn.update(
-          'finance_transactions',
-          {...map, 'updated_at': now, 'sync_status': 'pending'},
-          where: 'id = ? AND deleted_at IS NULL',
-          whereArgs: [tx.id],
-        );
-      }
+            final map = tx.toMap()..remove('created_at');
+            await txn.update(
+              'finance_transactions',
+              {...map, 'updated_at': now, 'sync_status': 'pending'},
+              where: 'id = ? AND deleted_at IS NULL',
+              whereArgs: [tx.id],
+            );
+          }
 
-      for (final acctId in touchedAccounts) {
-        final acct = await txn.query(
-          'accounts',
-          columns: ['id'],
-          where: 'id = ? AND deleted_at IS NULL',
-          whereArgs: [acctId],
-          limit: 1,
-        );
-        if (acct.isEmpty) {
-          throw StateError('Linked account ($acctId) was not found.');
-        }
-      }
+          for (final acctId in touchedAccounts) {
+            final acct = await txn.query(
+              'accounts',
+              columns: ['id'],
+              where: 'id = ? AND deleted_at IS NULL',
+              whereArgs: [acctId],
+              limit: 1,
+            );
+            if (acct.isEmpty) {
+              throw StateError('Linked account ($acctId) was not found.');
+            }
+          }
 
-      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
+          await AccountRepository.recomputeAllAccountBalancesInDb(txn);
 
-      return (inserted: toInsert.length, replaced: toReplace.length);
-    }).then((result) {
-      CloudSyncService.instance.notifyLocalChange();
-      return result;
-    });
+          return (inserted: toInsert.length, replaced: toReplace.length);
+        })
+        .then((result) {
+          CloudSyncService.instance.notifyLocalChange();
+          return result;
+        });
   }
 
   // PERMANENTLY DELETE TRANSACTION

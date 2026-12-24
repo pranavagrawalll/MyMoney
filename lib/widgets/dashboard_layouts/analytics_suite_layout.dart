@@ -8,6 +8,8 @@ import 'package:mymoney/widgets/charts/chart_zoom_controller.dart';
 import 'package:mymoney/widgets/charts/interactive_chart_viewport.dart';
 import 'package:mymoney/widgets/dashboard_layouts/dashboard_shared_widgets.dart';
 
+const double _cashflowPlotInset = 10.0;
+
 /// Preset 3: Analytics Suite (Agentix)
 /// Dense multi-series zoomable area chart, radial gauges, and stacked category bars.
 class AnalyticsSuiteDashboardLayout extends StatefulWidget {
@@ -42,10 +44,12 @@ class _AnalyticsSuiteDashboardLayoutState
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final palette = data.palette;
-    final incomeColor =
-        isDark ? const Color(0xFF4CD995) : const Color(0xFF159B70);
-    final expenseColor =
-        isDark ? const Color(0xFFFF7A6B) : const Color(0xFFE16D55);
+    final incomeColor = isDark
+        ? const Color(0xFF4CD995)
+        : const Color(0xFF159B70);
+    final expenseColor = isDark
+        ? const Color(0xFFFF7A6B)
+        : const Color(0xFFE16D55);
 
     final dailyPoints = _buildCashflowSeries(data);
     final categories = data.topExpenseCategories();
@@ -57,9 +61,7 @@ class _AnalyticsSuiteDashboardLayoutState
       decoration: BoxDecoration(
         color: palette.card,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: palette.accent.withValues(alpha: 0.35),
-        ),
+        border: Border.all(color: palette.accent.withValues(alpha: 0.35)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -78,8 +80,8 @@ class _AnalyticsSuiteDashboardLayoutState
             itemCount: dailyPoints.length,
             minVisibleItems: 3,
             height: 185,
-            leftPlotInset: 10,
-            rightPlotInset: 10,
+            leftPlotInset: _cashflowPlotInset,
+            rightPlotInset: _cashflowPlotInset,
             showZoomControls: true,
             tooltipBuilder: (ctx, window, visIdx, anchorX) {
               final slice = dailyPoints.sublist(
@@ -110,13 +112,16 @@ class _AnalyticsSuiteDashboardLayoutState
                 window.endIndex + 1,
               );
               return AnimatedChartReveal(
-                revealKey: '${dailyPoints.length}_${slice.fold<int>(0, (s, p) => s + p.net.round())}',
+                revealKey:
+                    '${dailyPoints.length}_${slice.fold<int>(0, (s, p) => s + p.net.round())}',
                 builder: (context, progress) => CustomPaint(
                   size: Size.infinite,
                   painter: _AreaMultiSeriesPainter(
                     points: slice,
                     primaryColor: palette.accent,
                     secondaryColor: palette.chart,
+                    leftInset: _cashflowPlotInset,
+                    rightInset: _cashflowPlotInset,
                     revealProgress: progress,
                   ),
                 ),
@@ -286,8 +291,11 @@ class _AnalyticsSuiteDashboardLayoutState
     final map = <String, ({double inc, double exp})>{};
     final now = DateTime.now();
     for (var i = 13; i >= 0; i--) {
-      final d = DateTime(now.year, now.month, now.day)
-          .subtract(Duration(days: i));
+      final d = DateTime(
+        now.year,
+        now.month,
+        now.day,
+      ).subtract(Duration(days: i));
       final key = '${d.day}/${d.month}';
       map[key] = (inc: 0.0, exp: 0.0);
     }
@@ -373,18 +381,25 @@ class _AreaMultiSeriesPainter extends CustomPainter {
   points;
   final Color primaryColor;
   final Color secondaryColor;
+  final double leftInset;
+  final double rightInset;
   final double revealProgress;
 
   const _AreaMultiSeriesPainter({
     required this.points,
     required this.primaryColor,
     required this.secondaryColor,
+    required this.leftInset,
+    required this.rightInset,
     this.revealProgress = 1.0,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     if (points.isEmpty) return;
+    final plotLeft = leftInset;
+    final plotRight = size.width - rightInset;
+    final plotWidth = math.max(1.0, plotRight - plotLeft);
     final vals = points.map((p) => p.net).toList();
     var minV = vals.reduce(math.min);
     var maxV = vals.reduce(math.max);
@@ -396,15 +411,17 @@ class _AreaMultiSeriesPainter extends CustomPainter {
     final prog = revealProgress.clamp(0.0, 1.0);
     canvas.save();
     if (prog < 1.0) {
-      canvas.clipRect(Rect.fromLTWH(0, 0, size.width * prog, size.height));
+      canvas.clipRect(
+        Rect.fromLTWH(plotLeft, 0, plotWidth * prog, size.height),
+      );
     }
 
     final linePath = Path();
     final areaPath = Path();
     for (var i = 0; i < points.length; i++) {
       final x = points.length == 1
-          ? size.width / 2
-          : (i / (points.length - 1)) * size.width;
+          ? plotLeft + plotWidth / 2
+          : plotLeft + (i / (points.length - 1)) * plotWidth;
       final norm = (points[i].net - minV) / (maxV - minV);
       final y = size.height - 12 - norm * (size.height - 24);
       if (i == 0) {
@@ -416,7 +433,7 @@ class _AreaMultiSeriesPainter extends CustomPainter {
         areaPath.lineTo(x, y);
       }
     }
-    areaPath.lineTo(size.width, size.height - 12);
+    areaPath.lineTo(plotRight, size.height - 12);
     areaPath.close();
 
     final areaPaint = Paint()

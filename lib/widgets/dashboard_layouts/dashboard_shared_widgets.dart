@@ -25,6 +25,10 @@ class DashboardViewData {
   final double cashBalance;
   final double cardBalance;
   final double upiBalance;
+  final double totalLentReceivable;
+  final double totalBorrowedPayable;
+  final double totalSafekeepingGiven;
+  final double totalSafekeepingTaken;
   final List<FinanceAccount> accounts;
   final BudgetRecord? homeBudget;
   final bool budgetOverviewLoading;
@@ -41,6 +45,9 @@ class DashboardViewData {
   final VoidCallback onViewAllTransactions;
   final VoidCallback onOpenInvestment;
   final VoidCallback onOpenLiveMarkets;
+  final VoidCallback? onOpenLending;
+  final VoidCallback? onOpenSafekeeping;
+  final VoidCallback? onOpenIndividuals;
   final void Function({
     String? category,
     String? method,
@@ -69,6 +76,10 @@ class DashboardViewData {
     required this.cashBalance,
     required this.cardBalance,
     required this.upiBalance,
+    this.totalLentReceivable = 0,
+    this.totalBorrowedPayable = 0,
+    this.totalSafekeepingGiven = 0,
+    this.totalSafekeepingTaken = 0,
     required this.accounts,
     required this.homeBudget,
     required this.budgetOverviewLoading,
@@ -85,11 +96,24 @@ class DashboardViewData {
     required this.onViewAllTransactions,
     required this.onOpenInvestment,
     required this.onOpenLiveMarkets,
+    this.onOpenLending,
+    this.onOpenSafekeeping,
+    this.onOpenIndividuals,
     this.onQuickAddTransaction,
     this.onSaveSavingsGoal,
     required this.onEditEmergency,
     required this.onDeleteTransaction,
   });
+
+  double get totalReceivable => totalLentReceivable + totalSafekeepingGiven;
+  double get totalPayable => totalBorrowedPayable + totalSafekeepingTaken;
+  double get netPositionWithObligations =>
+      totalBalance + totalReceivable - totalPayable;
+  bool get hasCommitments =>
+      totalLentReceivable > 0 ||
+      totalBorrowedPayable > 0 ||
+      totalSafekeepingGiven > 0 ||
+      totalSafekeepingTaken > 0;
 
   double get budgetUsedPercent {
     final b = homeBudget;
@@ -370,6 +394,222 @@ class DashboardHeroBalanceCard extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+          if (data.hasCommitments) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Wrap(
+                spacing: 14,
+                runSpacing: 4,
+                children: [
+                  Text(
+                    '${l10n.netPositionLabel}: ${CurrencyFormatter.format(data.netPositionWithObligations, currency: data.currency)}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (data.totalReceivable > 0)
+                    Text(
+                      '${l10n.toReceiveLabel}: ${CurrencyFormatter.format(data.totalReceivable, currency: data.currency)}',
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  if (data.totalPayable > 0)
+                    Text(
+                      '${l10n.toPayLabel}: ${CurrencyFormatter.format(data.totalPayable, currency: data.currency)}',
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class DashboardCommitmentsCard extends StatelessWidget {
+  final DashboardViewData data;
+
+  const DashboardCommitmentsCard({super.key, required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final green = isDark ? const Color(0xFF4CD995) : const Color(0xFF159B70);
+    final red = isDark ? const Color(0xFFFF7A6B) : const Color(0xFFE16D55);
+
+    if (!data.hasCommitments &&
+        data.onOpenLending == null &&
+        data.onOpenSafekeeping == null &&
+        data.onOpenIndividuals == null) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: data.palette.card,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: theme.colorScheme.outline.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                l10n.obligationsCommitmentsTitle,
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                  color: data.palette.accent,
+                ),
+              ),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (data.onOpenLending != null)
+                    ActionChip(
+                      avatar: const Icon(Icons.handshake_outlined, size: 15),
+                      label: Text(l10n.lendingTitle),
+                      onPressed: data.onOpenLending,
+                    ),
+                  if (data.onOpenSafekeeping != null)
+                    ActionChip(
+                      avatar: const Icon(Icons.lock_outline_rounded, size: 15),
+                      label: Text(l10n.safeKeepingTitle),
+                      onPressed: data.onOpenSafekeeping,
+                    ),
+                  if (data.onOpenIndividuals != null)
+                    ActionChip(
+                      avatar: const Icon(Icons.people_outline_rounded, size: 15),
+                      label: Text(l10n.individualsTitle),
+                      onPressed: data.onOpenIndividuals,
+                    ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            children: [
+              _CommitmentMetricPill(
+                label: l10n.lentShort,
+                value: CurrencyFormatter.format(
+                  data.totalLentReceivable,
+                  currency: data.currency,
+                ),
+                color: green,
+              ),
+              _CommitmentMetricPill(
+                label: l10n.borrowedLoansShort,
+                value: CurrencyFormatter.format(
+                  data.totalBorrowedPayable,
+                  currency: data.currency,
+                ),
+                color: red,
+              ),
+              _CommitmentMetricPill(
+                label: l10n.safeKeepingGiven,
+                value: CurrencyFormatter.format(
+                  data.totalSafekeepingGiven,
+                  currency: data.currency,
+                ),
+                color: data.palette.accent,
+              ),
+              _CommitmentMetricPill(
+                label: l10n.safeKeepingTaken,
+                value: CurrencyFormatter.format(
+                  data.totalSafekeepingTaken,
+                  currency: data.currency,
+                ),
+                color: theme.colorScheme.tertiary,
+              ),
+              _CommitmentMetricPill(
+                label: l10n.netPositionLabel,
+                value: CurrencyFormatter.format(
+                  data.netPositionWithObligations,
+                  currency: data.currency,
+                ),
+                color: data.netPositionWithObligations >= 0 ? green : red,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CommitmentMetricPill extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+
+  const _CommitmentMetricPill({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.22)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 14,
+              color: color,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ],
       ),

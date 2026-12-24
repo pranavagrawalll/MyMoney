@@ -17,6 +17,8 @@ class TransactionTile extends StatelessWidget {
   final VoidCallback? onEditEmergency;
   final VoidCallback? onFlagDuplicate;
   final VoidCallback? onDelete;
+  final VoidCallback? onOpenLending;
+  final VoidCallback? onOpenSafekeeping;
 
   const TransactionTile({
     super.key,
@@ -31,6 +33,8 @@ class TransactionTile extends StatelessWidget {
     this.onEditEmergency,
     this.onFlagDuplicate,
     this.onDelete,
+    this.onOpenLending,
+    this.onOpenSafekeeping,
   });
 
   static String formatTime(DateTime date) {
@@ -97,6 +101,8 @@ class TransactionTile extends StatelessWidget {
 
     final metaLabel = transaction.isTransfer
         ? '${transaction.method} • ${formatTime(transaction.date)}'
+        : (transaction.isLending || transaction.isSafekeeping)
+        ? '${transaction.category} • ${transaction.accountName ?? transaction.method}${transaction.interestRate != null ? ' • ${transaction.interestRate == 0 ? '0% int.' : '${transaction.interestRate}% int.'}' : ''}'
         : '${transaction.category} • ${transaction.accountName ?? transaction.method} • ${formatTime(transaction.date)}';
 
     final formattedAmount = transaction.isTransfer
@@ -111,6 +117,8 @@ class TransactionTile extends StatelessWidget {
       if (transaction.isEmergency) 'Emergency',
       if (transaction.isInvestment) 'Investment',
       if (transaction.isTransfer) 'Transfer',
+      if (transaction.isLending) 'Lending',
+      if (transaction.isSafekeeping) 'Safekeeping',
       formattedAmount,
     ].join(', ');
 
@@ -146,6 +154,10 @@ class TransactionTile extends StatelessWidget {
                         ? Icons.emergency_rounded
                         : transaction.isInvestment
                         ? Icons.trending_up_rounded
+                        : transaction.isLending
+                        ? Icons.handshake_outlined
+                        : transaction.isSafekeeping
+                        ? Icons.lock_outline_rounded
                         : (icons[transaction.category] ?? Icons.receipt_long),
                     color: color,
                     size: 20,
@@ -200,6 +212,21 @@ class TransactionTile extends StatelessWidget {
                               _Badge(
                                 label: 'INVESTMENT',
                                 color: palette.accent,
+                              ),
+                            if (transaction.isLending)
+                              _Badge(
+                                label: 'LENDING',
+                                color: palette.accent,
+                              ),
+                            if (transaction.isSafekeeping)
+                              _Badge(
+                                label: 'SAFEKEEPING',
+                                color: palette.chart,
+                              ),
+                            if (transaction.entryStatus != null)
+                              _Badge(
+                                label: transaction.entryStatus!.toUpperCase(),
+                                color: color,
                               ),
                             if (transaction.hasBillAttachment)
                               GestureDetector(
@@ -271,7 +298,20 @@ class TransactionTile extends StatelessWidget {
               ),
             ),
             if (!transaction.isInvestment && !(selectionMode && selectable))
-              PopupMenuButton<String>(
+              if (transaction.isLending && onOpenLending != null)
+                IconButton(
+                  tooltip: 'Manage in Lending & Borrowing',
+                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                  onPressed: onOpenLending,
+                )
+              else if (transaction.isSafekeeping && onOpenSafekeeping != null)
+                IconButton(
+                  tooltip: 'Manage in Safekeeping',
+                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                  onPressed: onOpenSafekeeping,
+                )
+              else if (!transaction.isLending && !transaction.isSafekeeping)
+                PopupMenuButton<String>(
                 tooltip: 'Transaction options',
                 onSelected: (value) {
                   if (value == 'edit' && transaction.isEmergency) {

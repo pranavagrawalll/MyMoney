@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
@@ -29,21 +30,7 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
   DateTime _calendarSelectedDate = DateUtils.dateOnly(DateTime.now());
 
   String _monthLabel(DateTime date) {
-    const months = [
-      'January',
-      'February',
-      'March',
-      'April',
-      'May',
-      'June',
-      'July',
-      'August',
-      'September',
-      'October',
-      'November',
-      'December',
-    ];
-    return '${months[date.month - 1]} ${date.year}';
+    return MaterialLocalizations.of(context).formatMonthYear(date);
   }
 
   String _compactAmount(double amount) {
@@ -95,8 +82,9 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final upColor = isDark ? const Color(0xFF4CD995) : Colors.green.shade700;
-    final downColor =
-        isDark ? const Color(0xFFFF7A6B) : Colors.deepOrange.shade700;
+    final downColor = isDark
+        ? const Color(0xFFFF7A6B)
+        : Colors.deepOrange.shade700;
 
     final monthStart = DateTime(_calendarMonth.year, _calendarMonth.month, 1);
     final daysInMonth = DateTime(
@@ -117,7 +105,8 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
     final selectedTransactions = _transactionsForDay(_calendarSelectedDate);
     final selectedTotals = _totals(selectedTransactions);
     final today = DateUtils.dateOnly(DateTime.now());
-    const weekdayLabels = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    final localizations = AppLocalizations.of(context);
+    final weekdayLabels = MaterialLocalizations.of(context).narrowWeekdays;
 
     final body = SingleChildScrollView(
       padding: widget.embedded
@@ -134,7 +123,7 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
                   children: [
                     if (!widget.embedded)
                       Text(
-                        'Calendar',
+                        localizations.calendarTitle,
                         style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.bold,
@@ -142,8 +131,10 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
                         ),
                       ),
                     Text(
-                      'Tap any date to inspect cashflow and investment flows.',
-                      style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                      localizations.calendarDescription,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -154,7 +145,7 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
                   _calendarSelectedDate = today;
                 }),
                 icon: const Icon(Icons.today_outlined, size: 17),
-                label: const Text('Today'),
+                label: Text(localizations.calendarToday),
               ),
             ],
           ),
@@ -173,7 +164,7 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
                 Row(
                   children: [
                     IconButton(
-                      tooltip: 'Previous month',
+                      tooltip: localizations.calendarPreviousMonth,
                       onPressed: () => setState(() {
                         _calendarMonth = DateTime(
                           _calendarMonth.year,
@@ -204,7 +195,7 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Next month',
+                      tooltip: localizations.calendarNextMonth,
                       onPressed: () => setState(() {
                         _calendarMonth = DateTime(
                           _calendarMonth.year,
@@ -334,7 +325,11 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
                                               FittedBox(
                                                 fit: BoxFit.scaleDown,
                                                 child: Text(
-                                                  '${net > 0 ? '+' : net < 0 ? '−' : ''}${widget.currency}${_compactAmount(net)}',
+                                                  '${net > 0
+                                                      ? '+'
+                                                      : net < 0
+                                                      ? '−'
+                                                      : ''}${widget.currency}${_compactAmount(net)}',
                                                   maxLines: 1,
                                                   style: TextStyle(
                                                     fontSize: 9,
@@ -360,7 +355,7 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
           ),
           const SizedBox(height: 16),
           Text(
-            'MONTH SUMMARY',
+            localizations.calendarMonthSummary,
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.bold,
@@ -380,15 +375,23 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
                 mainAxisSpacing: 9,
                 childAspectRatio: cols == 4 ? 1.8 : 2.3,
                 children: [
-                  _summaryCard('Income', monthTotals['income']!, upColor),
-                  _summaryCard('Expenses', monthTotals['expense']!, downColor),
                   _summaryCard(
-                    'Investment BUY',
+                    localizations.calendarIncome,
+                    monthTotals['income']!,
+                    upColor,
+                  ),
+                  _summaryCard(
+                    localizations.calendarExpenses,
+                    monthTotals['expense']!,
+                    downColor,
+                  ),
+                  _summaryCard(
+                    localizations.calendarInvestmentBuy,
                     monthTotals['investmentBuy']!,
                     downColor,
                   ),
                   _summaryCard(
-                    'Investment SELL',
+                    localizations.calendarInvestmentSell,
                     monthTotals['investmentSell']!,
                     upColor,
                   ),
@@ -401,7 +404,8 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
             children: [
               Expanded(
                 child: Text(
-                  '${_calendarSelectedDate.day} ${_monthLabel(_calendarSelectedDate)}',
+                  MaterialLocalizations.of(context)
+                      .formatMediumDate(_calendarSelectedDate),
                   style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
@@ -409,7 +413,11 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
                 ),
               ),
               Text(
-                '${selectedTransactions.length} transaction${selectedTransactions.length == 1 ? '' : 's'}',
+                selectedTransactions.length == 1
+                    ? localizations.calendarOneTransaction
+                    : localizations.calendarTransactionCount(
+                        selectedTransactions.length,
+                      ),
                 style: TextStyle(
                   fontSize: 12,
                   color: theme.colorScheme.onSurfaceVariant,
@@ -422,10 +430,18 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _dayBadge('Income', selectedTotals['income']!, upColor),
-              _dayBadge('Expenses', selectedTotals['expense']!, downColor),
               _dayBadge(
-                'Net Movement',
+                localizations.calendarIncome,
+                selectedTotals['income']!,
+                upColor,
+              ),
+              _dayBadge(
+                localizations.calendarExpenses,
+                selectedTotals['expense']!,
+                downColor,
+              ),
+              _dayBadge(
+                localizations.calendarNetMovement,
                 selectedTotals['net']!,
                 selectedTotals['net']! >= 0 ? upColor : downColor,
               ),
@@ -443,7 +459,7 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
                   color: theme.colorScheme.outline.withValues(alpha: 0.35),
                 ),
               ),
-              child: const Center(child: Text('No transactions on this date.')),
+              child: Center(child: Text(localizations.calendarNoTransactions)),
             )
           else
             ...selectedTransactions.map(
@@ -460,7 +476,7 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
 
     if (widget.embedded) return body;
     return Scaffold(
-      appBar: AppBar(title: const Text('Calendar')),
+      appBar: AppBar(title: Text(localizations.calendarTitle)),
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,

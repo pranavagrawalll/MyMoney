@@ -11557,6 +11557,2886 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Merged'**
   String get txDetectorStatusMerged;
+
+  /// No description provided for @analysisOverallIncomeVsExpenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Overall Income vs Expenses'**
+  String get analysisOverallIncomeVsExpenses;
+
+  /// No description provided for @analysisOverallIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Overall Income'**
+  String get analysisOverallIncome;
+
+  /// No description provided for @analysisOverallExpensesInclBuy.
+  ///
+  /// In en, this message translates to:
+  /// **'Overall Expenses (incl. Buy)'**
+  String get analysisOverallExpensesInclBuy;
+
+  /// No description provided for @analysisCardsAccountsBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards & Accounts Breakdown'**
+  String get analysisCardsAccountsBreakdown;
+
+  /// No description provided for @analysisCardsAccountsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Balances, income, spending, and transfers per card/account (transfers do not alter Total Balance).'**
+  String get analysisCardsAccountsSubtitle;
+
+  /// No description provided for @analysisIncomeAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Income: {value}'**
+  String analysisIncomeAmount(String value);
+
+  /// No description provided for @analysisSpentAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent: {value}'**
+  String analysisSpentAmount(String value);
+
+  /// No description provided for @analysisTransferOutAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer Out: {value}'**
+  String analysisTransferOutAmount(String value);
+
+  /// No description provided for @analysisNoExpenseCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'No expense categories yet. Add a transaction to see your breakdown.'**
+  String get analysisNoExpenseCategories;
+
+  /// No description provided for @analysisNoAccountActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'No card or account activity recorded yet.'**
+  String get analysisNoAccountActivity;
+
+  /// No description provided for @analysisCategoryBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Category Breakdown'**
+  String get analysisCategoryBreakdown;
+
+  /// No description provided for @chartHistogramTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Histogram • Spend Size Distribution ({scope})'**
+  String chartHistogramTitle(String scope);
+
+  /// No description provided for @chartHistogramSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}-bracket transaction size distribution with exact counts'**
+  String chartHistogramSubtitle(int count);
+
+  /// No description provided for @chartHistogramEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No expense transactions for histogram.'**
+  String get chartHistogramEmpty;
+
+  /// No description provided for @chartWeekdayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekday Pattern • Spending by Day ({scope})'**
+  String chartWeekdayTitle(String scope);
+
+  /// No description provided for @chartWeekdaySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Mon–Fri vs weekend (Sat–Sun) outflow intensity across active days'**
+  String get chartWeekdaySubtitle;
+
+  /// No description provided for @chartInteractiveLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Interactive chart'**
+  String get chartInteractiveLabel;
+
+  /// No description provided for @chartTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{title} chart'**
+  String chartTitleLabel(String title);
+
+  /// No description provided for @chartBandLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Band {index}'**
+  String chartBandLabel(int index);
+
+  /// No description provided for @chartRangeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Range'**
+  String get chartRangeLabel;
+
+  /// No description provided for @chartTransactionsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Transactions'**
+  String get chartTransactionsLabel;
+
+  /// No description provided for @chartDebitCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} debits'**
+  String chartDebitCount(int count);
+
+  /// No description provided for @chartSpendLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Spend'**
+  String get chartSpendLabel;
+
+  /// No description provided for @chartCountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Count'**
+  String get chartCountLabel;
+
+  /// No description provided for @chartDataPointCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} data points'**
+  String chartDataPointCount(int count);
+
+  /// No description provided for @chartSelectedDataPoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Data point {index} of {total}'**
+  String chartSelectedDataPoint(int index, int total);
+
+  /// No description provided for @chartPointNavigationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the previous and next data point accessibility actions to inspect the chart.'**
+  String get chartPointNavigationHint;
+
+  /// No description provided for @chartSelectPreviousPoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select previous data point'**
+  String get chartSelectPreviousPoint;
+
+  /// No description provided for @chartSelectNextPoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select next data point'**
+  String get chartSelectNextPoint;
+
+  /// No description provided for @marketWatchSubtitleLocalized.
+  ///
+  /// In en, this message translates to:
+  /// **'Indian gold & silver • Indicative tradeable rates'**
+  String get marketWatchSubtitleLocalized;
+
+  /// No description provided for @marketSearchChartsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search stocks, ETFs, Gold, Silver, Copper graphs...'**
+  String get marketSearchChartsHint;
+
+  /// No description provided for @marketSearchRatesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search stocks, ETFs, Gold, Silver, Copper live rates...'**
+  String get marketSearchRatesHint;
+
+  /// No description provided for @marketClearSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get marketClearSearch;
+
+  /// No description provided for @marketViewGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'{asset} • View Graph'**
+  String marketViewGraph(String asset);
+
+  /// No description provided for @marketLoadChart.
+  ///
+  /// In en, this message translates to:
+  /// **'Load \"{symbol}\" chart'**
+  String marketLoadChart(String symbol);
+
+  /// No description provided for @marketRefreshPrices.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh prices'**
+  String get marketRefreshPrices;
+
+  /// No description provided for @marketAutoRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto refresh'**
+  String get marketAutoRefresh;
+
+  /// No description provided for @marketRefreshAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic (6 hours)'**
+  String get marketRefreshAutomatic;
+
+  /// No description provided for @marketRefreshEveryHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Every {hours} hours'**
+  String marketRefreshEveryHours(int hours);
+
+  /// No description provided for @marketCheckingLatestPrices.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking latest prices…'**
+  String get marketCheckingLatestPrices;
+
+  /// No description provided for @marketManualRefreshAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual refresh is available'**
+  String get marketManualRefreshAvailable;
+
+  /// No description provided for @marketNextManualRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Next manual refresh in {seconds}s'**
+  String marketNextManualRefresh(int seconds);
+
+  /// No description provided for @marketLastUpdatedUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Last updated: Not yet available'**
+  String get marketLastUpdatedUnavailable;
+
+  /// No description provided for @marketLastUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Last updated: {date}'**
+  String marketLastUpdated(String date);
+
+  /// No description provided for @marketNextAutomaticCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Next automatic check: {date}'**
+  String marketNextAutomaticCheck(String date);
+
+  /// No description provided for @marketSourceDisclaimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Source: OroPocket public price feed. Rates are INR per gram, before GST on buy rates. These are published tradeable quotes, not city-specific retail rates or a global spot benchmark. Existing saved prices remain visible if the source is unavailable.'**
+  String get marketSourceDisclaimer;
+
+  /// No description provided for @marketSavedQuote.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved quote'**
+  String get marketSavedQuote;
+
+  /// No description provided for @marketNoSavedQuote.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved quote'**
+  String get marketNoSavedQuote;
+
+  /// No description provided for @marketStaleQuote.
+  ///
+  /// In en, this message translates to:
+  /// **'Stale quote'**
+  String get marketStaleQuote;
+
+  /// No description provided for @marketNoSavedQuoteYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved quote yet'**
+  String get marketNoSavedQuoteYet;
+
+  /// No description provided for @marketLastSavedPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'Last saved price from {date}'**
+  String marketLastSavedPrice(String date);
+
+  /// No description provided for @marketPhysicalCopperTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Physical Copper — LME Cathode Benchmark'**
+  String get marketPhysicalCopperTitle;
+
+  /// No description provided for @marketCopperGradeSourceLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Grade-A Copper cash • Indicative INR/kg • Westmetall LME + Frankfurter FX'**
+  String get marketCopperGradeSourceLine;
+
+  /// No description provided for @marketRefreshCopperBenchmark.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh copper benchmark'**
+  String get marketRefreshCopperBenchmark;
+
+  /// No description provided for @marketLmePublicationDate.
+  ///
+  /// In en, this message translates to:
+  /// **'LME publication date: {date}'**
+  String marketLmePublicationDate(String date);
+
+  /// No description provided for @marketCopperBenchmarkDisclaimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Global LME cash-settlement benchmark converted using Frankfurter USD/INR. Distinct from local Copper Scrap rates; excludes India premium, GST and freight.'**
+  String get marketCopperBenchmarkDisclaimer;
+
+  /// No description provided for @marketDailyBenchmarkHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily benchmark history'**
+  String get marketDailyBenchmarkHistory;
+
+  /// No description provided for @marketSavedRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} saved records'**
+  String marketSavedRecords(int count);
+
+  /// No description provided for @marketCopperHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No history yet. Refresh to save the first record.'**
+  String get marketCopperHistoryEmpty;
+
+  /// No description provided for @marketCopperNoSavedBenchmark.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved benchmark yet'**
+  String get marketCopperNoSavedBenchmark;
+
+  /// No description provided for @marketCopperBenchmarkUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {count} daily records. Latest LME date: {date}'**
+  String marketCopperBenchmarkUpdated(int count, String date);
+
+  /// No description provided for @marketCopperBenchmarkUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Source temporarily unavailable; the last saved price and date are retained.'**
+  String get marketCopperBenchmarkUnavailable;
+
+  /// No description provided for @marketCopperBenchmarkLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load saved copper benchmark.'**
+  String get marketCopperBenchmarkLoadError;
+
+  /// No description provided for @marketCopperRefreshError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not refresh the copper benchmark.'**
+  String get marketCopperRefreshError;
+
+  /// No description provided for @marketScrapTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Copper & Scrap Market'**
+  String get marketScrapTitle;
+
+  /// No description provided for @marketReloadSavedRates.
+  ///
+  /// In en, this message translates to:
+  /// **'Reload saved rates'**
+  String get marketReloadSavedRates;
+
+  /// No description provided for @marketSelectCity.
+  ///
+  /// In en, this message translates to:
+  /// **'Select city'**
+  String get marketSelectCity;
+
+  /// No description provided for @marketSelectMarketCity.
+  ///
+  /// In en, this message translates to:
+  /// **'Select market city'**
+  String get marketSelectMarketCity;
+
+  /// No description provided for @marketSearchIndianCity.
+  ///
+  /// In en, this message translates to:
+  /// **'Search Indian city'**
+  String get marketSearchIndianCity;
+
+  /// No description provided for @marketUpdatedMaterialRates.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {count} material rates; local quotes and the India-wide stainless benchmark are labelled by source.'**
+  String marketUpdatedMaterialRates(int count);
+
+  /// No description provided for @marketNoSupportedMetalQuotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Source returned no supported metal quotes.'**
+  String get marketNoSupportedMetalQuotes;
+
+  /// No description provided for @marketSourceUnavailableSavedQuotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Market source temporarily unavailable; last saved quotes are shown.'**
+  String get marketSourceUnavailableSavedQuotes;
+
+  /// No description provided for @marketCopperScrap.
+  ///
+  /// In en, this message translates to:
+  /// **'Copper Scrap'**
+  String get marketCopperScrap;
+
+  /// No description provided for @marketIronScrap.
+  ///
+  /// In en, this message translates to:
+  /// **'Iron Scrap'**
+  String get marketIronScrap;
+
+  /// No description provided for @marketSteelScrap.
+  ///
+  /// In en, this message translates to:
+  /// **'Steel Scrap'**
+  String get marketSteelScrap;
+
+  /// No description provided for @marketIronSteelScrap.
+  ///
+  /// In en, this message translates to:
+  /// **'Iron / Steel Scrap'**
+  String get marketIronSteelScrap;
+
+  /// No description provided for @marketAluminiumScrap.
+  ///
+  /// In en, this message translates to:
+  /// **'Aluminium Scrap'**
+  String get marketAluminiumScrap;
+
+  /// No description provided for @marketBrassScrap.
+  ///
+  /// In en, this message translates to:
+  /// **'Brass Scrap'**
+  String get marketBrassScrap;
+
+  /// No description provided for @marketZincScrap.
+  ///
+  /// In en, this message translates to:
+  /// **'Zinc Scrap'**
+  String get marketZincScrap;
+
+  /// No description provided for @marketLeadScrap.
+  ///
+  /// In en, this message translates to:
+  /// **'Lead Scrap'**
+  String get marketLeadScrap;
+
+  /// No description provided for @marketNickelScrap.
+  ///
+  /// In en, this message translates to:
+  /// **'Nickel Scrap'**
+  String get marketNickelScrap;
+
+  /// No description provided for @marketStainlessSteelScrap.
+  ///
+  /// In en, this message translates to:
+  /// **'Stainless Steel Scrap'**
+  String get marketStainlessSteelScrap;
+
+  /// No description provided for @marketFresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Fresh'**
+  String get marketFresh;
+
+  /// No description provided for @marketDelayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Delayed'**
+  String get marketDelayed;
+
+  /// No description provided for @marketStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Stale'**
+  String get marketStale;
+
+  /// No description provided for @marketFreshnessWithDate.
+  ///
+  /// In en, this message translates to:
+  /// **'{status} • {date}'**
+  String marketFreshnessWithDate(String status, String date);
+
+  /// No description provided for @marketNoVerifiedQuoteSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'No verified quote saved'**
+  String get marketNoVerifiedQuoteSaved;
+
+  /// No description provided for @marketNoQuote.
+  ///
+  /// In en, this message translates to:
+  /// **'No quote'**
+  String get marketNoQuote;
+
+  /// No description provided for @marketRatePerUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate / {unit}'**
+  String marketRatePerUnit(String unit);
+
+  /// No description provided for @marketSourcePrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Source: {source}'**
+  String marketSourcePrefix(String source);
+
+  /// No description provided for @marketNationalRecyclingSource.
+  ///
+  /// In en, this message translates to:
+  /// **'National Recycling (published recycler buying rate)'**
+  String get marketNationalRecyclingSource;
+
+  /// No description provided for @marketPublishedRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Published range: ₹{low}–₹{high} / kg'**
+  String marketPublishedRange(String low, String high);
+
+  /// No description provided for @marketIronSteelRateDisclaimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Displayed rate is the indicative midpoint. Final rate depends on grade, quantity and inspection.'**
+  String get marketIronSteelRateDisclaimer;
+
+  /// No description provided for @marketStainlessBenchmarkDisclaimer.
+  ///
+  /// In en, this message translates to:
+  /// **'India-wide indicative benchmark; not a city-specific recycler offer.'**
+  String get marketStainlessBenchmarkDisclaimer;
+
+  /// No description provided for @marketMoreScrapCategoriesHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'More scrap categories & history'**
+  String get marketMoreScrapCategoriesHistory;
+
+  /// No description provided for @marketScrapCategoriesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Brass, Aluminium, Zinc, Lead, Nickel, Iron/Steel & saved history'**
+  String get marketScrapCategoriesSubtitle;
+
+  /// No description provided for @marketScrapRates.
+  ///
+  /// In en, this message translates to:
+  /// **'Scrap rates'**
+  String get marketScrapRates;
+
+  /// No description provided for @marketScrapRatesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Category and grade-wise recycler rates • INR/kg'**
+  String get marketScrapRatesSubtitle;
+
+  /// No description provided for @marketSavedHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved history'**
+  String get marketSavedHistory;
+
+  /// No description provided for @marketUnknownDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown date'**
+  String get marketUnknownDate;
+
+  /// No description provided for @marketUnknownSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown source'**
+  String get marketUnknownSource;
+
+  /// No description provided for @marketNoScrapQuoteDisclaimer.
+  ///
+  /// In en, this message translates to:
+  /// **'No verified Copper/Scrap quote is saved for this service area. Only published source rates are displayed; unsupported prices are not estimated.'**
+  String get marketNoScrapQuoteDisclaimer;
+
+  /// No description provided for @marketNoSavedScrapRate.
+  ///
+  /// In en, this message translates to:
+  /// **'No verified quote saved for this service area.'**
+  String get marketNoSavedScrapRate;
+
+  /// No description provided for @marketNoHistoryYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved price history is available yet.'**
+  String get marketNoHistoryYet;
+
+  /// No description provided for @marketCopperNoQuote.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved Copper/Scrap price yet.'**
+  String get marketCopperNoQuote;
+
+  /// No description provided for @marketSourceUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Source: National Recycling (published recycler buying rate)'**
+  String get marketSourceUpdated;
+
+  /// No description provided for @syncStatusSyncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get syncStatusSyncing;
+
+  /// No description provided for @syncStatusSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced'**
+  String get syncStatusSynced;
+
+  /// No description provided for @syncStatusOfflineQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline — queued'**
+  String get syncStatusOfflineQueued;
+
+  /// No description provided for @syncStatusPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync paused'**
+  String get syncStatusPaused;
+
+  /// No description provided for @marketCopperSourceDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'{source}; Cash {cash} USD/t{threeMonth}; USD/INR {fx}; FX date {date}. Indicative benchmark only; India premium, GST and freight excluded.'**
+  String marketCopperSourceDetails(
+    String source,
+    String cash,
+    String threeMonth,
+    String fx,
+    String date,
+  );
+
+  /// No description provided for @marketHistoricalAnalysis.
+  ///
+  /// In en, this message translates to:
+  /// **'Historical Market Analysis'**
+  String get marketHistoricalAnalysis;
+
+  /// No description provided for @marketHistoricalAnalysisSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Charts, comparisons and price history'**
+  String get marketHistoricalAnalysisSubtitle;
+
+  /// No description provided for @marketSearchGoldSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Live Indian bullion rate & chart'**
+  String get marketSearchGoldSubtitle;
+
+  /// No description provided for @marketSearchSilverSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Live Indian silver rate & chart'**
+  String get marketSearchSilverSubtitle;
+
+  /// No description provided for @marketSearchPhysicalCopper.
+  ///
+  /// In en, this message translates to:
+  /// **'Physical Copper'**
+  String get marketSearchPhysicalCopper;
+
+  /// No description provided for @marketSearchPhysicalCopperSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'LME/INR copper benchmark & chart'**
+  String get marketSearchPhysicalCopperSubtitle;
+
+  /// No description provided for @marketSearchEtfSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Groww live ETF rate & candles'**
+  String get marketSearchEtfSubtitle;
+
+  /// No description provided for @analysisInvestmentCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Investment • {category}'**
+  String analysisInvestmentCategory(String category);
+
+  /// No description provided for @analysisTransferInAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer In: {value}'**
+  String analysisTransferInAmount(String value);
+
+  /// No description provided for @syncErrorAuthentication.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync paused: sign out and sign in again to reconnect securely.'**
+  String get syncErrorAuthentication;
+
+  /// No description provided for @syncErrorRateLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync paused: too many requests. Please try again shortly.'**
+  String get syncErrorRateLimit;
+
+  /// No description provided for @syncErrorGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync paused: your data is safe on this device. Try again shortly.'**
+  String get syncErrorGeneric;
+
+  /// No description provided for @lendingLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load lending records. Please try again.'**
+  String get lendingLoadError;
+
+  /// No description provided for @calendarTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar'**
+  String get calendarTitle;
+
+  /// No description provided for @calendarDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap any date to inspect cashflow and investment flows.'**
+  String get calendarDescription;
+
+  /// No description provided for @calendarToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get calendarToday;
+
+  /// No description provided for @calendarPreviousMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous month'**
+  String get calendarPreviousMonth;
+
+  /// No description provided for @calendarNextMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Next month'**
+  String get calendarNextMonth;
+
+  /// No description provided for @calendarMonthSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'MONTH SUMMARY'**
+  String get calendarMonthSummary;
+
+  /// No description provided for @calendarIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Income'**
+  String get calendarIncome;
+
+  /// No description provided for @calendarExpenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Expenses'**
+  String get calendarExpenses;
+
+  /// No description provided for @calendarInvestmentBuy.
+  ///
+  /// In en, this message translates to:
+  /// **'Investment BUY'**
+  String get calendarInvestmentBuy;
+
+  /// No description provided for @calendarInvestmentSell.
+  ///
+  /// In en, this message translates to:
+  /// **'Investment SELL'**
+  String get calendarInvestmentSell;
+
+  /// No description provided for @calendarNetMovement.
+  ///
+  /// In en, this message translates to:
+  /// **'Net Movement'**
+  String get calendarNetMovement;
+
+  /// No description provided for @calendarOneTransaction.
+  ///
+  /// In en, this message translates to:
+  /// **'1 transaction'**
+  String get calendarOneTransaction;
+
+  /// No description provided for @calendarTransactionCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} transactions'**
+  String calendarTransactionCount(int count);
+
+  /// No description provided for @calendarNoTransactions.
+  ///
+  /// In en, this message translates to:
+  /// **'No transactions on this date.'**
+  String get calendarNoTransactions;
+
+  /// No description provided for @termsVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version 1.0 · Effective 21 December 2026'**
+  String get termsVersion;
+
+  /// No description provided for @termsScreenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms & Risk Disclosure'**
+  String get termsScreenTitle;
+
+  /// No description provided for @termsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Please read these terms carefully before using MyMoney.'**
+  String get termsIntro;
+
+  /// No description provided for @termsSection1Title.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Development and beta notice'**
+  String get termsSection1Title;
+
+  /// No description provided for @termsSection1Body.
+  ///
+  /// In en, this message translates to:
+  /// **'MyMoney is in active development and beta testing. The app is provided “as is” and “as available”, without warranties of any kind, express or implied. We do not warrant uninterrupted availability, error-free operation, or that every feature will meet every user’s requirements. Features, data formats, and availability may change as development continues.'**
+  String get termsSection1Body;
+
+  /// No description provided for @termsSection2Title.
+  ///
+  /// In en, this message translates to:
+  /// **'2. Not financial, investment, tax, or banking advice'**
+  String get termsSection2Title;
+
+  /// No description provided for @termsSection2Body.
+  ///
+  /// In en, this message translates to:
+  /// **'MyMoney is a personal finance tracking and educational tool. It is not a SEBI-registered investment adviser, broker, bank, or tax consultant. Suggestions, historical statistics, calculations, and AI assistant responses are informational only, may be incomplete or inaccurate, and are not personalized professional advice. No statement in the app guarantees accuracy, profit, or future performance.'**
+  String get termsSection2Body;
+
+  /// No description provided for @termsSection3Title.
+  ///
+  /// In en, this message translates to:
+  /// **'3. Market risk and your responsibility'**
+  String get termsSection3Title;
+
+  /// No description provided for @termsSection3Body.
+  ///
+  /// In en, this message translates to:
+  /// **'Investments—including stocks, IPOs, gold, silver, mutual funds, index funds, fixed deposits, and recurring deposits—carry risks that vary by product and provider. Market-linked investments can lose value; past performance is not a reliable indicator of future results. You are responsible for independent research and due diligence and should consult a SEBI-registered or otherwise qualified financial professional before making decisions.'**
+  String get termsSection3Body;
+
+  /// No description provided for @termsSection4Title.
+  ///
+  /// In en, this message translates to:
+  /// **'4. Data accuracy and user decisions'**
+  String get termsSection4Title;
+
+  /// No description provided for @termsSection4Body.
+  ///
+  /// In en, this message translates to:
+  /// **'You are responsible for entering, reviewing, and maintaining accurate records and for independently verifying balances, imports, budgets, calculations, and third-party data. Do not rely on the app as the only copy of important financial or tax records. Decisions and actions taken using MyMoney are your responsibility.'**
+  String get termsSection4Body;
+
+  /// No description provided for @termsSection5Title.
+  ///
+  /// In en, this message translates to:
+  /// **'5. Limitation of liability and indemnification'**
+  String get termsSection5Title;
+
+  /// No description provided for @termsSection5Body.
+  ///
+  /// In en, this message translates to:
+  /// **'To the maximum extent permitted by applicable law, MyMoney, its creator/developer, and contributors are not liable for direct, indirect, incidental, special, consequential, or other loss or damage—including financial loss, missed gains, data discrepancies or loss, tax issues, or mishaps—arising from use of or inability to use the app, reliance on suggestions or AI outputs, or third-party integrations. To the extent allowed by applicable law, you agree to indemnify, defend, and hold harmless MyMoney, its creator/developer, and contributors against third-party claims, liabilities, damages, and reasonable costs arising from your unlawful use or misuse of the app or your violation of these terms.'**
+  String get termsSection5Body;
+
+  /// No description provided for @termsSection6Title.
+  ///
+  /// In en, this message translates to:
+  /// **'6. Third-party services and privacy'**
+  String get termsSection6Title;
+
+  /// No description provided for @termsSection6Body.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication, messaging, cloud sync, file handling, and external information may rely on third-party services, including Supabase, WhatsApp/Twilio, app stores, and market-data providers. Those services are governed by their own terms, availability, and privacy practices. MyMoney does not control their operation. Review the applicable provider terms and avoid sharing information you do not want processed by a connected service.'**
+  String get termsSection6Body;
+
+  /// No description provided for @termsSection7Title.
+  ///
+  /// In en, this message translates to:
+  /// **'7. Updates to these terms'**
+  String get termsSection7Title;
+
+  /// No description provided for @termsSection7Body.
+  ///
+  /// In en, this message translates to:
+  /// **'We may revise these terms as MyMoney evolves. The current version and effective date will be shown in the app. Continued use after an update means you acknowledge the updated terms; where required, we will request renewed acceptance.'**
+  String get termsSection7Body;
+
+  /// No description provided for @termsLegalReviewNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Before full commercial launch, the developer should have this wording reviewed by a qualified lawyer for the applicable jurisdictions.'**
+  String get termsLegalReviewNotice;
+
+  /// No description provided for @permissionNotificationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get permissionNotificationsTitle;
+
+  /// No description provided for @permissionNotificationsRationale.
+  ///
+  /// In en, this message translates to:
+  /// **'Get timely alerts for budget limits, autopay debits, and Lent/Borrowed due-date reminders.'**
+  String get permissionNotificationsRationale;
+
+  /// No description provided for @permissionSmsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'SMS / Notification Listener'**
+  String get permissionSmsTitle;
+
+  /// No description provided for @permissionSmsRationale.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically detect UPI and bank transaction alerts on Android so you never miss logging an expense. Strictly on-device.'**
+  String get permissionSmsRationale;
+
+  /// No description provided for @permissionOverlayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Display Over Other Apps'**
+  String get permissionOverlayTitle;
+
+  /// No description provided for @permissionOverlayRationale.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a lightweight quick-add prompt right after completing a payment on Android.'**
+  String get permissionOverlayRationale;
+
+  /// No description provided for @permissionCameraTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera (Bill Scan OCR)'**
+  String get permissionCameraTitle;
+
+  /// No description provided for @permissionCameraRationale.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan paper receipts and invoices directly to extract merchant, total, and line items.'**
+  String get permissionCameraRationale;
+
+  /// No description provided for @permissionLocationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Location (Regional Defaults)'**
+  String get permissionLocationTitle;
+
+  /// No description provided for @permissionLocationRationale.
+  ///
+  /// In en, this message translates to:
+  /// **'Used solely to suggest your preferred regional language (English, Hindi, Marathi) and default currency. Never shared.'**
+  String get permissionLocationRationale;
+
+  /// No description provided for @permissionStepProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {step} of {total}'**
+  String permissionStepProgress(int step, int total);
+
+  /// No description provided for @permissionDontAskAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t ask again'**
+  String get permissionDontAskAgain;
+
+  /// No description provided for @permissionNotNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get permissionNotNow;
+
+  /// No description provided for @permissionAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get permissionAllow;
+
+  /// No description provided for @newsBackTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get newsBackTooltip;
+
+  /// No description provided for @newsRefreshingTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Refreshing news'**
+  String get newsRefreshingTooltip;
+
+  /// No description provided for @newsRefreshTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh news'**
+  String get newsRefreshTooltip;
+
+  /// No description provided for @newsFeedEnabledDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Cyber fraud alerts, scams, daily finance & RBI updates'**
+  String get newsFeedEnabledDescription;
+
+  /// No description provided for @newsFeedDisabledDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Off · no news is fetched in the background'**
+  String get newsFeedDisabledDescription;
+
+  /// No description provided for @newsFeedTurnedOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Finance News is turned off'**
+  String get newsFeedTurnedOff;
+
+  /// No description provided for @newsFeedTurnedOffDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn it on whenever you want a concise Indian finance news feed.'**
+  String get newsFeedTurnedOffDescription;
+
+  /// No description provided for @newsTurnOnFeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Finance News'**
+  String get newsTurnOnFeed;
+
+  /// No description provided for @newsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'News is temporarily unavailable. Check your connection and try again.'**
+  String get newsUnavailable;
+
+  /// No description provided for @newsRefreshShowingSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not refresh. Showing the last saved headlines.'**
+  String get newsRefreshShowingSaved;
+
+  /// No description provided for @newsCouldNotOpenArticle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open this article.'**
+  String get newsCouldNotOpenArticle;
+
+  /// No description provided for @newsJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'just now'**
+  String get newsJustNow;
+
+  /// No description provided for @newsMinutesAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}m ago'**
+  String newsMinutesAgo(int count);
+
+  /// No description provided for @newsHoursAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}h ago'**
+  String newsHoursAgo(int count);
+
+  /// No description provided for @newsDaysAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}d ago'**
+  String newsDaysAgo(int count);
+
+  /// No description provided for @newsMonthsAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}mo ago'**
+  String newsMonthsAgo(int count);
+
+  /// No description provided for @newsCategoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get newsCategoryAll;
+
+  /// No description provided for @newsCategoryScamAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Scam Alerts'**
+  String get newsCategoryScamAlerts;
+
+  /// No description provided for @newsCategoryCyberCrime.
+  ///
+  /// In en, this message translates to:
+  /// **'Cyber Crime'**
+  String get newsCategoryCyberCrime;
+
+  /// No description provided for @newsCategoryFinance.
+  ///
+  /// In en, this message translates to:
+  /// **'Finance'**
+  String get newsCategoryFinance;
+
+  /// No description provided for @newsCategoryRbiPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'RBI & Policy'**
+  String get newsCategoryRbiPolicy;
+
+  /// No description provided for @newsBadgeScamAlert.
+  ///
+  /// In en, this message translates to:
+  /// **'Scam Alert'**
+  String get newsBadgeScamAlert;
+
+  /// No description provided for @newsBadgeCyber.
+  ///
+  /// In en, this message translates to:
+  /// **'Cyber'**
+  String get newsBadgeCyber;
+
+  /// No description provided for @newsUpdatedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {time}'**
+  String newsUpdatedAt(String time);
+
+  /// No description provided for @newsLoadingHeadlines.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the latest headlines…'**
+  String get newsLoadingHeadlines;
+
+  /// No description provided for @newsNoSavedHeadlines.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved headlines yet. Refresh when you are online.'**
+  String get newsNoSavedHeadlines;
+
+  /// No description provided for @newsNoCategoryHeadlines.
+  ///
+  /// In en, this message translates to:
+  /// **'No headlines in this category yet.'**
+  String get newsNoCategoryHeadlines;
+
+  /// No description provided for @newsDisclaimer.
+  ///
+  /// In en, this message translates to:
+  /// **'News links open the publisher’s site. Headlines are informational and not investment advice.'**
+  String get newsDisclaimer;
+
+  /// No description provided for @coinsWalletTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'MyMoney Coins Wallet ({count} coins)'**
+  String coinsWalletTooltip(int count);
+
+  /// No description provided for @coinsWalletEarnDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Earn +{count} coins each time you scan a unique bill'**
+  String coinsWalletEarnDescription(int count);
+
+  /// No description provided for @coinsWalletBalanceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'CURRENT BALANCE'**
+  String get coinsWalletBalanceLabel;
+
+  /// No description provided for @coinsWalletBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} Coins'**
+  String coinsWalletBalance(int count);
+
+  /// No description provided for @coinsWalletRewardRate.
+  ///
+  /// In en, this message translates to:
+  /// **'+{count} / bill'**
+  String coinsWalletRewardRate(int count);
+
+  /// No description provided for @coinsWalletFutureRewardsNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Rewards & redemptions are coming in future updates — keep scanning bills and collecting coins!'**
+  String get coinsWalletFutureRewardsNotice;
+
+  /// No description provided for @coinsWalletHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'COIN HISTORY'**
+  String get coinsWalletHistoryTitle;
+
+  /// No description provided for @coinsWalletNoCoinsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No coins yet. Scan a bill to earn your first +{count} Coins!'**
+  String coinsWalletNoCoinsYet(int count);
+
+  /// No description provided for @assistantClearChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear chat'**
+  String get assistantClearChat;
+
+  /// No description provided for @assistantInformationalNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Informational only—double-check your records. A compact finance summary and your question are sent only to the server-side assistant when configured; otherwise answers use the local analyzer.'**
+  String get assistantInformationalNotice;
+
+  /// No description provided for @assistantInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask about your saved finances…'**
+  String get assistantInputHint;
+
+  /// No description provided for @assistantSendMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Send message'**
+  String get assistantSendMessage;
+
+  /// No description provided for @assistantTermsAndRisk.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms & Risk Disclosure'**
+  String get assistantTermsAndRisk;
+
+  /// No description provided for @assistantWelcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How can I help?'**
+  String get assistantWelcomeTitle;
+
+  /// No description provided for @assistantWelcomeDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask about your recent expenses, monthly totals, budget, balance, or portfolio.'**
+  String get assistantWelcomeDescription;
+
+  /// No description provided for @assistantLiveStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Live AI'**
+  String get assistantLiveStatus;
+
+  /// No description provided for @assistantLocalStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Local Analyzer'**
+  String get assistantLocalStatus;
+
+  /// No description provided for @assistantLiveConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected to Live AI'**
+  String get assistantLiveConnected;
+
+  /// No description provided for @assistantLiveConnectedModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected to Live AI ({model})'**
+  String assistantLiveConnectedModel(String model);
+
+  /// No description provided for @assistantLocalAnalyzerTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the on-device Local Analyzer'**
+  String get assistantLocalAnalyzerTooltip;
+
+  /// No description provided for @assistantCopyReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy reply'**
+  String get assistantCopyReply;
+
+  /// No description provided for @assistantReplyCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply copied'**
+  String get assistantReplyCopied;
+
+  /// No description provided for @assistantPromptSpending.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyze my spending'**
+  String get assistantPromptSpending;
+
+  /// No description provided for @assistantPromptMonthlyBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Show my monthly breakdown'**
+  String get assistantPromptMonthlyBreakdown;
+
+  /// No description provided for @assistantPromptSavingsRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Check my savings rate'**
+  String get assistantPromptSavingsRate;
+
+  /// No description provided for @assistantPromptBudgetComparison.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare budget vs actual'**
+  String get assistantPromptBudgetComparison;
+
+  /// No description provided for @assistantPromptEmergencyRunway.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate emergency runway'**
+  String get assistantPromptEmergencyRunway;
+
+  /// No description provided for @assistantPromptUpcomingAutopays.
+  ///
+  /// In en, this message translates to:
+  /// **'Review upcoming autopays'**
+  String get assistantPromptUpcomingAutopays;
+
+  /// No description provided for @assistantPromptRefunds.
+  ///
+  /// In en, this message translates to:
+  /// **'Check refunds'**
+  String get assistantPromptRefunds;
+
+  /// No description provided for @assistantPromptMetalPrices.
+  ///
+  /// In en, this message translates to:
+  /// **'Gold, Silver & Copper prices'**
+  String get assistantPromptMetalPrices;
+
+  /// No description provided for @assistantPromptSaveMore.
+  ///
+  /// In en, this message translates to:
+  /// **'How can I save more?'**
+  String get assistantPromptSaveMore;
+
+  /// No description provided for @assistantPromptPlanAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan my ₹10L'**
+  String get assistantPromptPlanAmount;
+
+  /// No description provided for @assistantThinking.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking'**
+  String get assistantThinking;
+
+  /// No description provided for @cardOffersHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Card Offers & Points Optimizer'**
+  String get cardOffersHeading;
+
+  /// No description provided for @cardOffersDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Check discounts, lounge access rules, fee waivers, and the best redemption paths for your reward points.'**
+  String get cardOffersDescription;
+
+  /// No description provided for @cardOffersCardLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Which card do you have?'**
+  String get cardOffersCardLabel;
+
+  /// No description provided for @cardOffersCardHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., HDFC Regalia Gold, SBI Cashback'**
+  String get cardOffersCardHint;
+
+  /// No description provided for @cardOffersPointsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Current reward points (optional)'**
+  String get cardOffersPointsLabel;
+
+  /// No description provided for @cardOffersPointsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., 12500'**
+  String get cardOffersPointsHint;
+
+  /// No description provided for @cardOffersLookupLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking live benefits…'**
+  String get cardOffersLookupLoading;
+
+  /// No description provided for @cardOffersLookup.
+  ///
+  /// In en, this message translates to:
+  /// **'Find Offers & Best Redemption'**
+  String get cardOffersLookup;
+
+  /// No description provided for @cardOffersSavedCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Saved Cards'**
+  String get cardOffersSavedCards;
+
+  /// No description provided for @cardOffersDisclaimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Offers and redemption policies can change — verify with your issuing bank before transacting.'**
+  String get cardOffersDisclaimer;
+
+  /// No description provided for @cardOffersWebGrounded.
+  ///
+  /// In en, this message translates to:
+  /// **'Web-grounded'**
+  String get cardOffersWebGrounded;
+
+  /// No description provided for @cardOffersLiveAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Live AI'**
+  String get cardOffersLiveAi;
+
+  /// No description provided for @cardOffersOfflineGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline Guide'**
+  String get cardOffersOfflineGuide;
+
+  /// No description provided for @cardOffersHowToAvail.
+  ///
+  /// In en, this message translates to:
+  /// **'How to Avail'**
+  String get cardOffersHowToAvail;
+
+  /// No description provided for @cardOffersSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources'**
+  String get cardOffersSources;
+
+  /// No description provided for @cardOffersInvalidCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid card name.'**
+  String get cardOffersInvalidCard;
+
+  /// No description provided for @studentOffersOpenSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Open studentoffers.co'**
+  String get studentOffersOpenSource;
+
+  /// No description provided for @studentOffersHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Curated Student Discounts'**
+  String get studentOffersHeading;
+
+  /// No description provided for @studentOffersResultCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{shown} of {total}'**
+  String studentOffersResultCount(int shown, int total);
+
+  /// No description provided for @studentOffersSnapshotNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline snapshot from studentoffers.co ({date}). Verify eligibility with your .edu / college email.'**
+  String studentOffersSnapshotNotice(String date);
+
+  /// No description provided for @studentOffersSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search GitHub, Notion, AI tools, cloud…'**
+  String get studentOffersSearchHint;
+
+  /// No description provided for @studentOffersClearSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get studentOffersClearSearch;
+
+  /// No description provided for @studentOffersNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No offers match “{query}”.'**
+  String studentOffersNoMatches(String query);
+
+  /// No description provided for @studentOffersAllCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get studentOffersAllCategory;
+
+  /// No description provided for @studentOffersCategoryAi.
+  ///
+  /// In en, this message translates to:
+  /// **'AI & Machine Learning'**
+  String get studentOffersCategoryAi;
+
+  /// No description provided for @studentOffersCategoryDeveloperTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer Tools'**
+  String get studentOffersCategoryDeveloperTools;
+
+  /// No description provided for @studentOffersCategoryDesign.
+  ///
+  /// In en, this message translates to:
+  /// **'Design & Creativity'**
+  String get studentOffersCategoryDesign;
+
+  /// No description provided for @studentOffersCategoryEducation.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning & Education'**
+  String get studentOffersCategoryEducation;
+
+  /// No description provided for @studentOffersCategoryMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Media & Entertainment'**
+  String get studentOffersCategoryMedia;
+
+  /// No description provided for @studentOffersCategoryProductivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Productivity'**
+  String get studentOffersCategoryProductivity;
+
+  /// No description provided for @studentOffersCategoryScience.
+  ///
+  /// In en, this message translates to:
+  /// **'Science & Research'**
+  String get studentOffersCategoryScience;
+
+  /// No description provided for @studentOffersCategorySecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Security & Privacy'**
+  String get studentOffersCategorySecurity;
+
+  /// No description provided for @studentOffersCategoryShopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Shopping & Lifestyle'**
+  String get studentOffersCategoryShopping;
+
+  /// No description provided for @studentOffersCategoryMemberships.
+  ///
+  /// In en, this message translates to:
+  /// **'Student Memberships'**
+  String get studentOffersCategoryMemberships;
+
+  /// No description provided for @studentOffersCategoryTravel.
+  ///
+  /// In en, this message translates to:
+  /// **'Travel & Finance'**
+  String get studentOffersCategoryTravel;
+
+  /// No description provided for @studentOffersGlobal.
+  ///
+  /// In en, this message translates to:
+  /// **'Global'**
+  String get studentOffersGlobal;
+
+  /// No description provided for @studentOffersLimitedCountries.
+  ///
+  /// In en, this message translates to:
+  /// **'Limited Countries'**
+  String get studentOffersLimitedCountries;
+
+  /// No description provided for @studentOffersLimitedUniversities.
+  ///
+  /// In en, this message translates to:
+  /// **'Limited Universities'**
+  String get studentOffersLimitedUniversities;
+
+  /// No description provided for @studentOffersGithubPack.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub Pack'**
+  String get studentOffersGithubPack;
+
+  /// No description provided for @studentOffersHowToAvail.
+  ///
+  /// In en, this message translates to:
+  /// **'How to Avail'**
+  String get studentOffersHowToAvail;
+
+  /// No description provided for @studentOffersEligibilityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Eligibility Requirements'**
+  String get studentOffersEligibilityTitle;
+
+  /// No description provided for @studentOffersStepsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'2. Step-by-Step Redemption'**
+  String get studentOffersStepsTitle;
+
+  /// No description provided for @studentOffersOfficialLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Official Offer Link'**
+  String get studentOffersOfficialLink;
+
+  /// No description provided for @studentOffersOpenOffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Offer'**
+  String get studentOffersOpenOffer;
+
+  /// No description provided for @studentOffersEligibilityGithub.
+  ///
+  /// In en, this message translates to:
+  /// **'Active student (13+) verified on GitHub Education with a valid school/college email, student ID, or enrollment letter.'**
+  String get studentOffersEligibilityGithub;
+
+  /// No description provided for @studentOffersEligibilityJio.
+  ///
+  /// In en, this message translates to:
+  /// **'Eligible Jio 5G subscriber in India on a qualifying prepaid/postpaid plan (check MyJio app for banner eligibility).'**
+  String get studentOffersEligibilityJio;
+
+  /// No description provided for @studentOffersEligibilityInternshala.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified Indian college student with an active Internshala account and valid college ID / student email.'**
+  String get studentOffersEligibilityInternshala;
+
+  /// No description provided for @studentOffersEligibilityIndia.
+  ///
+  /// In en, this message translates to:
+  /// **'Indian resident or student at an accredited Indian university/college. Keep your college ID or .edu/.ac.in email ready.'**
+  String get studentOffersEligibilityIndia;
+
+  /// No description provided for @studentOffersEligibilitySheerId.
+  ///
+  /// In en, this message translates to:
+  /// **'Enrolled student verified via SheerID using your college name, email, or enrollment proof.'**
+  String get studentOffersEligibilitySheerId;
+
+  /// No description provided for @studentOffersEligibilityLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Eligible students located in {location} with a valid school/university email or student ID card.'**
+  String studentOffersEligibilityLocation(String location);
+
+  /// No description provided for @studentOffersEligibilityGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'Enrolled student with a valid .edu / institutional email address or accepted student verification (college ID / enrollment letter).'**
+  String get studentOffersEligibilityGeneral;
+
+  /// No description provided for @studentOffersGithubStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to GitHub Education and confirm your GitHub Student Developer Pack is active.'**
+  String get studentOffersGithubStep;
+
+  /// No description provided for @studentOffersOpenLinkStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap “Open Official Offer Link” below to visit {name}\'s student offer page.'**
+  String studentOffersOpenLinkStep(String name);
+
+  /// No description provided for @studentOffersJioStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Log in with your Jio number in the MyJio app and locate the {name} benefit banner.'**
+  String studentOffersJioStep(String name);
+
+  /// No description provided for @studentOffersCreateAccountStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Create an account or sign in using your institutional (.edu / college) email address.'**
+  String get studentOffersCreateAccountStep;
+
+  /// No description provided for @studentOffersGithubUnlockStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorize your GitHub account on {name} to automatically unlock: {benefit}.'**
+  String studentOffersGithubUnlockStep(String name, String benefit);
+
+  /// No description provided for @studentOffersVerifyStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete student verification (email OTP, SheerID, or student ID upload) if prompted.'**
+  String get studentOffersVerifyStep;
+
+  /// No description provided for @studentOffersConfirmBenefitStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm the discount or credits appear in your billing/account page before adding any payment method.'**
+  String get studentOffersConfirmBenefitStep;
+
+  /// No description provided for @studentOffersRenewalTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Check renewal and auto-pay rules: set a calendar reminder before the promotional period ends to avoid being charged the full price automatically.'**
+  String get studentOffersRenewalTip;
+
+  /// No description provided for @studentOffersRegionTip.
+  ///
+  /// In en, this message translates to:
+  /// **'This perk is region-restricted ({location}). Availability and pricing can vary if accessed from another country or via VPN.'**
+  String studentOffersRegionTip(String location);
+
+  /// No description provided for @studentOffersGeneralTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep a PDF/photo of your student ID handy in case your college domain is not auto-recognized. Offers may change without notice.'**
+  String get studentOffersGeneralTip;
+
+  /// No description provided for @cardOffersSavedCardPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} • {points} pts'**
+  String cardOffersSavedCardPoints(String name, int points);
+
+  /// No description provided for @cardOffersEligibilityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Eligibility & Thresholds'**
+  String get cardOffersEligibilityTitle;
+
+  /// No description provided for @cardOffersRedemptionSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'2. Step-by-Step Redemption'**
+  String get cardOffersRedemptionSteps;
+
+  /// No description provided for @cardOffersSearchOfficialBankPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Search Official Bank Offer Page'**
+  String get cardOffersSearchOfficialBankPage;
+
+  /// No description provided for @cardOffersOpenOfficialSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Official Link ({title})'**
+  String cardOffersOpenOfficialSource(String title);
+
+  /// No description provided for @importBankStatementTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import Bank Statement'**
+  String get importBankStatementTitle;
+
+  /// No description provided for @importBankStatementDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a .pdf, .xlsx, or .csv bank / UPI statement.'**
+  String get importBankStatementDescription;
+
+  /// No description provided for @importUploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploaded'**
+  String get importUploaded;
+
+  /// No description provided for @importDefaultStatementFilename.
+  ///
+  /// In en, this message translates to:
+  /// **'statement'**
+  String get importDefaultStatementFilename;
+
+  /// No description provided for @importReleaseOrTap.
+  ///
+  /// In en, this message translates to:
+  /// **'Release or tap to upload'**
+  String get importReleaseOrTap;
+
+  /// No description provided for @importDropOrBrowse.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop file or tap to browse (.pdf, .xlsx, .csv)'**
+  String get importDropOrBrowse;
+
+  /// No description provided for @importCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get importCancel;
+
+  /// No description provided for @safeKeepingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Safekeeping'**
+  String get safeKeepingTitle;
+
+  /// No description provided for @safeKeepingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Money given to someone to hold—or held for someone. Separate from expenses and loans.'**
+  String get safeKeepingSubtitle;
+
+  /// No description provided for @safeKeepingSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Safekeeping entry saved.'**
+  String get safeKeepingSaved;
+
+  /// No description provided for @safeKeepingDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry moved to trash.'**
+  String get safeKeepingDeleted;
+
+  /// No description provided for @safeKeepingUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get safeKeepingUndo;
+
+  /// No description provided for @safeKeepingHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get safeKeepingHistoryTitle;
+
+  /// No description provided for @safeKeepingGivenOpenBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Given to hold · not returned'**
+  String get safeKeepingGivenOpenBalance;
+
+  /// No description provided for @safeKeepingTakenOpenBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken to hold · not returned'**
+  String get safeKeepingTakenOpenBalance;
+
+  /// No description provided for @safeKeepingNoEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'No safekeeping entries yet.'**
+  String get safeKeepingNoEntries;
+
+  /// No description provided for @safeKeepingAddEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Add entry'**
+  String get safeKeepingAddEntry;
+
+  /// No description provided for @safeKeepingType.
+  ///
+  /// In en, this message translates to:
+  /// **'Direction'**
+  String get safeKeepingType;
+
+  /// No description provided for @safeKeepingGiven.
+  ///
+  /// In en, this message translates to:
+  /// **'Given to hold'**
+  String get safeKeepingGiven;
+
+  /// No description provided for @safeKeepingTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken to hold'**
+  String get safeKeepingTaken;
+
+  /// No description provided for @safeKeepingPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Person'**
+  String get safeKeepingPerson;
+
+  /// No description provided for @safeKeepingNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the person\'s name.'**
+  String get safeKeepingNameRequired;
+
+  /// No description provided for @safeKeepingAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get safeKeepingAmount;
+
+  /// No description provided for @safeKeepingAmountInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount greater than zero.'**
+  String get safeKeepingAmountInvalid;
+
+  /// No description provided for @safeKeepingNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes (optional)'**
+  String get safeKeepingNotes;
+
+  /// No description provided for @safeKeepingSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save entry'**
+  String get safeKeepingSave;
+
+  /// No description provided for @safeKeepingReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Returned'**
+  String get safeKeepingReturned;
+
+  /// No description provided for @safeKeepingOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Still holding'**
+  String get safeKeepingOpen;
+
+  /// No description provided for @safeKeepingActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry actions'**
+  String get safeKeepingActions;
+
+  /// No description provided for @safeKeepingMarkReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark returned'**
+  String get safeKeepingMarkReturned;
+
+  /// No description provided for @safeKeepingDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get safeKeepingDelete;
+
+  /// No description provided for @gstToolsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'GST & bills'**
+  String get gstToolsTitle;
+
+  /// No description provided for @gstToolsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check GSTIN structure, understand taxpayer rules, scan bills and track coins.'**
+  String get gstToolsSubtitle;
+
+  /// No description provided for @gstCheckerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'GST taxpayer awareness'**
+  String get gstCheckerTitle;
+
+  /// No description provided for @gstinInputLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'GSTIN (15 characters)'**
+  String get gstinInputLabel;
+
+  /// No description provided for @gstinValidateButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Check GSTIN'**
+  String get gstinValidateButton;
+
+  /// No description provided for @gstinIssueLength.
+  ///
+  /// In en, this message translates to:
+  /// **'GSTIN must contain exactly 15 characters.'**
+  String get gstinIssueLength;
+
+  /// No description provided for @gstinIssueFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'GSTIN does not match the required character pattern.'**
+  String get gstinIssueFormat;
+
+  /// No description provided for @gstinIssueState.
+  ///
+  /// In en, this message translates to:
+  /// **'The GSTIN state code is not recognized.'**
+  String get gstinIssueState;
+
+  /// No description provided for @gstinIssuePan.
+  ///
+  /// In en, this message translates to:
+  /// **'The PAN portion of the GSTIN is invalid.'**
+  String get gstinIssuePan;
+
+  /// No description provided for @gstinIssueEntity.
+  ///
+  /// In en, this message translates to:
+  /// **'The GSTIN entity code is invalid.'**
+  String get gstinIssueEntity;
+
+  /// No description provided for @gstinIssueMarker.
+  ///
+  /// In en, this message translates to:
+  /// **'The GSTIN registration marker is invalid.'**
+  String get gstinIssueMarker;
+
+  /// No description provided for @gstinIssueCheckDigit.
+  ///
+  /// In en, this message translates to:
+  /// **'The GSTIN check digit does not match.'**
+  String get gstinIssueCheckDigit;
+
+  /// No description provided for @gstinFormatValid.
+  ///
+  /// In en, this message translates to:
+  /// **'Format and check digit are valid'**
+  String get gstinFormatValid;
+
+  /// No description provided for @gstinStateCodeDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'State code {code}: {state}. Format only—this does not confirm registration status.'**
+  String gstinStateCodeDetails(String code, String state);
+
+  /// No description provided for @gstinNoRegistrationLookup.
+  ///
+  /// In en, this message translates to:
+  /// **'A valid format cannot confirm that a GST registration is active.'**
+  String get gstinNoRegistrationLookup;
+
+  /// No description provided for @gstTaxpayerTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Taxpayer type (confirm from GST certificate)'**
+  String get gstTaxpayerTypeLabel;
+
+  /// No description provided for @gstTypeUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Select from certificate'**
+  String get gstTypeUnknown;
+
+  /// No description provided for @gstTypeRegular.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular'**
+  String get gstTypeRegular;
+
+  /// No description provided for @gstTypeComposition.
+  ///
+  /// In en, this message translates to:
+  /// **'Composition'**
+  String get gstTypeComposition;
+
+  /// No description provided for @gstTypeOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other / casual / exempt'**
+  String get gstTypeOther;
+
+  /// No description provided for @gstTypeUnknownGuidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the registration type shown on the GST certificate. If offline or unsure, verify on the official portal; do not infer status from the GSTIN format alone.'**
+  String get gstTypeUnknownGuidance;
+
+  /// No description provided for @gstTypeRegularGuidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular taxpayers generally issue a tax invoice and collect GST on taxable supplies; exemptions, thresholds and other conditions apply. Reverse-charge (RCM) liability may fall on the recipient.'**
+  String get gstTypeRegularGuidance;
+
+  /// No description provided for @gstTypeCompositionGuidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Eligible composition taxpayers pay levy under the scheme, generally cannot collect GST separately, issue a bill of supply and cannot claim input tax credit. Check eligibility and exceptions under current rules.'**
+  String get gstTypeCompositionGuidance;
+
+  /// No description provided for @gstTypeOtherGuidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Casual taxable persons may require registration and pay tax; exempt supplies and other categories have different rules. RCM can make the recipient liable—do not assume that “other” means exempt or no tax.'**
+  String get gstTypeOtherGuidance;
+
+  /// No description provided for @gstManualSelectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline or manual check'**
+  String get gstManualSelectionTitle;
+
+  /// No description provided for @gstTaxCollectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Collection and document guidance'**
+  String get gstTaxCollectionTitle;
+
+  /// No description provided for @gstOnlineLookupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Official status lookup'**
+  String get gstOnlineLookupTitle;
+
+  /// No description provided for @gstOnlineLookupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The official search may require internet access or CAPTCHA. If unavailable, check the GST certificate and choose the matching taxpayer type above.'**
+  String get gstOnlineLookupBody;
+
+  /// No description provided for @gstOpenOfficialSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Open official taxpayer search'**
+  String get gstOpenOfficialSearch;
+
+  /// No description provided for @gstReferencesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Official references and rule highlights'**
+  String get gstReferencesTitle;
+
+  /// No description provided for @gstReferenceSearchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'GST portal: Search taxpayer'**
+  String get gstReferenceSearchTitle;
+
+  /// No description provided for @gstReferenceSearchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check publicly available registration details on the official GST portal; availability and CAPTCHA can vary.'**
+  String get gstReferenceSearchBody;
+
+  /// No description provided for @gstReferenceRulesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'CBIC: GST Acts, rules and notifications'**
+  String get gstReferenceRulesTitle;
+
+  /// No description provided for @gstReferenceRulesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Use current CBIC material to verify tax-invoice, bill-of-supply, composition, exemption and reverse-charge rules.'**
+  String get gstReferenceRulesBody;
+
+  /// No description provided for @gstReferenceUpdatesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'GST portal: News and updates'**
+  String get gstReferenceUpdatesTitle;
+
+  /// No description provided for @gstReferenceUpdatesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Review official announcements and notifications for changes; this app does not fetch or certify live taxpayer status.'**
+  String get gstReferenceUpdatesBody;
+
+  /// No description provided for @gstDisclaimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Awareness information only—not legal or tax advice. GST treatment depends on registration status, the supply, location, thresholds, exemptions and current rules; consult a qualified professional or the relevant authority.'**
+  String get gstDisclaimer;
+
+  /// No description provided for @gstScanBillAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan a bill'**
+  String get gstScanBillAction;
+
+  /// No description provided for @gstOpenCoinsAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Coin wallet'**
+  String get gstOpenCoinsAction;
+
+  /// No description provided for @gstLinkUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the reference link.'**
+  String get gstLinkUnavailable;
+
+  /// No description provided for @billScanChooseSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a bill using'**
+  String get billScanChooseSource;
+
+  /// No description provided for @billScanCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo'**
+  String get billScanCamera;
+
+  /// No description provided for @billScanGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from photos'**
+  String get billScanGallery;
+
+  /// No description provided for @billScanFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse receipt images or PDFs'**
+  String get billScanFiles;
+
+  /// No description provided for @billScanGstinLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'GSTIN (optional)'**
+  String get billScanGstinLabel;
+
+  /// No description provided for @billScanInvoiceNumberLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice / bill number (optional)'**
+  String get billScanInvoiceNumberLabel;
+
+  /// No description provided for @coinsWalletDuplicateBillTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate Bill'**
+  String get coinsWalletDuplicateBillTag;
+
+  /// No description provided for @coinsWalletZeroCoins.
+  ///
+  /// In en, this message translates to:
+  /// **'0 Coins'**
+  String get coinsWalletZeroCoins;
+
+  /// No description provided for @editProfilePhotoLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Photo'**
+  String get editProfilePhotoLabel;
+
+  /// No description provided for @changeProfilePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Profile Photo'**
+  String get changeProfilePhoto;
+
+  /// No description provided for @removeProfilePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Photo'**
+  String get removeProfilePhoto;
+
+  /// No description provided for @profilePhotoUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile photo updated.'**
+  String get profilePhotoUpdated;
+
+  /// No description provided for @profilePhotoRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile photo removed.'**
+  String get profilePhotoRemoved;
+
+  /// No description provided for @profilePhotoTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Please choose an image smaller than 2 MB.'**
+  String get profilePhotoTooLarge;
+
+  /// No description provided for @profilePhotoPickFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load selected photo.'**
+  String get profilePhotoPickFailed;
+
+  /// No description provided for @indicatorWarmingUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Warming up ({count} bars)'**
+  String indicatorWarmingUp(int count);
+
+  /// No description provided for @indicatorNeedBars.
+  ///
+  /// In en, this message translates to:
+  /// **'Need ≥{requiredCount} bars'**
+  String indicatorNeedBars(int requiredCount);
+
+  /// No description provided for @safeKeepingUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Safekeeping entry updated.'**
+  String get safeKeepingUpdated;
+
+  /// No description provided for @safeKeepingEditEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit entry'**
+  String get safeKeepingEditEntry;
+
+  /// No description provided for @safeKeepingReopenEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as open'**
+  String get safeKeepingReopenEntry;
+
+  /// No description provided for @dateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get dateLabel;
+
+  /// No description provided for @deleteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get deleteLabel;
+
+  /// No description provided for @principalAmountShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Principal'**
+  String get principalAmountShort;
+
+  /// No description provided for @interestRateShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Interest Rate'**
+  String get interestRateShort;
+
+  /// No description provided for @finalAmountShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Final Amount'**
+  String get finalAmountShort;
+
+  /// No description provided for @zeroPercentSafekeeping.
+  ///
+  /// In en, this message translates to:
+  /// **'0% (Safekeeping)'**
+  String get zeroPercentSafekeeping;
+
+  /// No description provided for @zeroPercentNoInterest.
+  ///
+  /// In en, this message translates to:
+  /// **'0% (No Interest)'**
+  String get zeroPercentNoInterest;
+
+  /// No description provided for @lendingAddEntryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Lending / Borrowing'**
+  String get lendingAddEntryTitle;
+
+  /// No description provided for @lendingEditEntryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Lending / Borrowing'**
+  String get lendingEditEntryTitle;
+
+  /// No description provided for @startDateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Date'**
+  String get startDateLabel;
+
+  /// No description provided for @optionalDueDateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional Due Date'**
+  String get optionalDueDateLabel;
+
+  /// No description provided for @dueDateShortLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Due'**
+  String get dueDateShortLabel;
+
+  /// No description provided for @remindBeforeDueDateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind me before due date:'**
+  String get remindBeforeDueDateLabel;
+
+  /// No description provided for @lendingReminderDaysChip.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{1 day} other{{days} days}}'**
+  String lendingReminderDaysChip(int days);
+
+  /// No description provided for @simpleShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Simple'**
+  String get simpleShort;
+
+  /// No description provided for @compoundShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Compound'**
+  String get compoundShort;
+
+  /// No description provided for @lentShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Lent'**
+  String get lentShort;
+
+  /// No description provided for @borrowedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Borrowed'**
+  String get borrowedShort;
+
+  /// No description provided for @borrowedLoansShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Borrowed / Loans'**
+  String get borrowedLoansShort;
+
+  /// No description provided for @settledLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Settled'**
+  String get settledLabel;
+
+  /// No description provided for @lendingRemindBeforeDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind {days}d before'**
+  String lendingRemindBeforeDays(int days);
+
+  /// No description provided for @reopenLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reopen'**
+  String get reopenLabel;
+
+  /// No description provided for @markSettledLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark Settled'**
+  String get markSettledLabel;
+
+  /// No description provided for @individualsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Individuals'**
+  String get individualsTitle;
+
+  /// No description provided for @individualsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Per-person net balances across Lent, Borrowed & Safekeeping'**
+  String get individualsSubtitle;
+
+  /// No description provided for @individualsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search person by name...'**
+  String get individualsSearchHint;
+
+  /// No description provided for @individualsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No individual balances yet'**
+  String get individualsEmptyTitle;
+
+  /// No description provided for @individualsEmptySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Lent/Borrowed or Safekeeping entries to see each person\'s net balance here.'**
+  String get individualsEmptySubtitle;
+
+  /// No description provided for @individualsEntrySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{lendingCount} lending · {safekeepingCount} safekeeping'**
+  String individualsEntrySummary(int lendingCount, int safekeepingCount);
+
+  /// No description provided for @toReceiveLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'To Receive'**
+  String get toReceiveLabel;
+
+  /// No description provided for @toPayLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'To Pay'**
+  String get toPayLabel;
+
+  /// No description provided for @netPositionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Net Position'**
+  String get netPositionLabel;
+
+  /// No description provided for @obligationsCommitmentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lending, Loans & Safekeeping'**
+  String get obligationsCommitmentsTitle;
+
+  /// No description provided for @householdEditGroupDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Group'**
+  String get householdEditGroupDialogTitle;
+
+  /// No description provided for @householdGroupCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Group created.'**
+  String get householdGroupCreated;
+
+  /// No description provided for @householdGroupUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Group updated.'**
+  String get householdGroupUpdated;
+
+  /// No description provided for @householdDeleteGroupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Group'**
+  String get householdDeleteGroupTitle;
+
+  /// No description provided for @householdDeleteGroupConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete \"{name}\" and all of its split balances? You can undo right after.'**
+  String householdDeleteGroupConfirm(String name);
+
+  /// No description provided for @householdGroupDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{name}\" deleted.'**
+  String householdGroupDeleted(String name);
+
+  /// No description provided for @gstConstitutionIndividual.
+  ///
+  /// In en, this message translates to:
+  /// **'Individual / Proprietorship'**
+  String get gstConstitutionIndividual;
+
+  /// No description provided for @gstConstitutionCompany.
+  ///
+  /// In en, this message translates to:
+  /// **'Company (Pvt Ltd / Public Ltd)'**
+  String get gstConstitutionCompany;
+
+  /// No description provided for @gstConstitutionHuf.
+  ///
+  /// In en, this message translates to:
+  /// **'Hindu Undivided Family (HUF)'**
+  String get gstConstitutionHuf;
+
+  /// No description provided for @gstConstitutionPartnership.
+  ///
+  /// In en, this message translates to:
+  /// **'Partnership Firm / LLP'**
+  String get gstConstitutionPartnership;
+
+  /// No description provided for @gstConstitutionAop.
+  ///
+  /// In en, this message translates to:
+  /// **'Association of Persons (AOP)'**
+  String get gstConstitutionAop;
+
+  /// No description provided for @gstConstitutionTrust.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust'**
+  String get gstConstitutionTrust;
+
+  /// No description provided for @gstConstitutionBoi.
+  ///
+  /// In en, this message translates to:
+  /// **'Body of Individuals (BOI)'**
+  String get gstConstitutionBoi;
+
+  /// No description provided for @gstConstitutionLocalAuthority.
+  ///
+  /// In en, this message translates to:
+  /// **'Local Authority'**
+  String get gstConstitutionLocalAuthority;
+
+  /// No description provided for @gstConstitutionArtificialJuridical.
+  ///
+  /// In en, this message translates to:
+  /// **'Artificial Juridical Person'**
+  String get gstConstitutionArtificialJuridical;
+
+  /// No description provided for @gstConstitutionGovernment.
+  ///
+  /// In en, this message translates to:
+  /// **'Government Department / PSU'**
+  String get gstConstitutionGovernment;
+
+  /// No description provided for @gstConstitutionOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other Registered Entity'**
+  String get gstConstitutionOther;
+
+  /// No description provided for @gstAutoDerivedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic Taxpayer Classification & Rules'**
+  String get gstAutoDerivedTitle;
+
+  /// No description provided for @gstAutoDerivedDefaultBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter any 15-character GSTIN above to auto-derive its State jurisdiction, embedded PAN, business constitution, and registration sequence. Regular vs Composition scheme status is maintained on the official GSTN registry (verify via invoice header: Tax Invoice = Regular; Bill of Supply = Composition).'**
+  String get gstAutoDerivedDefaultBody;
+
+  /// No description provided for @gstAutoDerivedValidBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-derived from GSTIN: PAN {pan} · State registration #{regCount} in {stateName}. Note: GSTIN structure identifies entity constitution and state; live scheme type (Regular vs Composition) and active/cancelled status come from GSTN or the seller\'s Tax Invoice / Bill of Supply.'**
+  String gstAutoDerivedValidBody(String pan, int regCount, String stateName);
+
+  /// No description provided for @gstFieldGstin.
+  ///
+  /// In en, this message translates to:
+  /// **'GSTIN'**
+  String get gstFieldGstin;
+
+  /// No description provided for @gstFieldLegalName.
+  ///
+  /// In en, this message translates to:
+  /// **'Legal Name'**
+  String get gstFieldLegalName;
+
+  /// No description provided for @gstFieldTradeName.
+  ///
+  /// In en, this message translates to:
+  /// **'Trade Name'**
+  String get gstFieldTradeName;
+
+  /// No description provided for @gstFieldRegistrationDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Registration / Effective Date'**
+  String get gstFieldRegistrationDate;
+
+  /// No description provided for @gstFieldConstitution.
+  ///
+  /// In en, this message translates to:
+  /// **'Constitution of Business'**
+  String get gstFieldConstitution;
+
+  /// No description provided for @gstFieldGstinStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'GSTIN Status'**
+  String get gstFieldGstinStatus;
+
+  /// No description provided for @gstFieldTaxpayerType.
+  ///
+  /// In en, this message translates to:
+  /// **'Taxpayer Type'**
+  String get gstFieldTaxpayerType;
+
+  /// No description provided for @gstFieldJurisdictionState.
+  ///
+  /// In en, this message translates to:
+  /// **'Jurisdiction / State'**
+  String get gstFieldJurisdictionState;
+
+  /// No description provided for @gstFieldPrincipalPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Principal Place of Business'**
+  String get gstFieldPrincipalPlace;
+
+  /// No description provided for @gstFieldAadhaarKyc.
+  ///
+  /// In en, this message translates to:
+  /// **'Aadhaar / e-KYC Status'**
+  String get gstFieldAadhaarKyc;
+
+  /// No description provided for @gstFieldCoreActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Core Activity'**
+  String get gstFieldCoreActivity;
+
+  /// No description provided for @gstFieldPanAndRegCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Embedded PAN & Reg. #'**
+  String get gstFieldPanAndRegCount;
+
+  /// No description provided for @gstPendingInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a 15-character GSTIN above'**
+  String get gstPendingInput;
+
+  /// No description provided for @gstPendingValidGstin.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting valid GSTIN'**
+  String get gstPendingValidGstin;
+
+  /// No description provided for @gstLivePortalRequiredNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires official GSTN lookup (CAPTCHA-gated)'**
+  String get gstLivePortalRequiredNote;
+
+  /// No description provided for @gstStatusNotChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked yet'**
+  String get gstStatusNotChecked;
+
+  /// No description provided for @gstStatusChecksumValid.
+  ///
+  /// In en, this message translates to:
+  /// **'Format & Mod-36 checksum valid (verify live status on GSTN)'**
+  String get gstStatusChecksumValid;
+
+  /// No description provided for @gstTaxpayerAutoClassificationValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular / Composition (check Tax Invoice vs Bill of Supply or GSTN)'**
+  String get gstTaxpayerAutoClassificationValue;
+
+  /// No description provided for @gstTaxpayerDefaultClassificationValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular / Composition / Casual / SEZ (derived on GSTN or invoice)'**
+  String get gstTaxpayerDefaultClassificationValue;
+
+  /// No description provided for @gstPrincipalPlaceDerived.
+  ///
+  /// In en, this message translates to:
+  /// **'State: {stateName} (full street address on GSTN)'**
+  String gstPrincipalPlaceDerived(String stateName);
+
+  /// No description provided for @gstTrySampleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Try Sample'**
+  String get gstTrySampleLabel;
+
+  /// No description provided for @gstSummaryTableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'GST Taxpayer Summary Table'**
+  String get gstSummaryTableTitle;
+
+  /// No description provided for @gstInAppDocsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'In-App GST Reference Guides'**
+  String get gstInAppDocsTitle;
+
+  /// No description provided for @gstDocAnatomyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'15-Digit GSTIN Anatomy & Checksum'**
+  String get gstDocAnatomyTitle;
+
+  /// No description provided for @gstDocAnatomySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Understand State Code, PAN constitution letter, entity sequence, and Mod-36 check digit.'**
+  String get gstDocAnatomySubtitle;
+
+  /// No description provided for @gstDocAnatomySec1Heading.
+  ///
+  /// In en, this message translates to:
+  /// **'How a 15-character GSTIN is structured'**
+  String get gstDocAnatomySec1Heading;
+
+  /// No description provided for @gstDocAnatomySec1Body.
+  ///
+  /// In en, this message translates to:
+  /// **'• Digits 1–2: State/UT code (e.g., 27 = Maharashtra, 29 = Karnataka, 07 = Delhi).\n• Characters 3–12: 10-character PAN of the business or proprietor.\n• Character 13: Entity registration number in that state (1–9, then A–Z).\n• Character 14: Default \'Z\'.\n• Character 15: Mod-36 checksum character calculated from the first 14 characters.'**
+  String get gstDocAnatomySec1Body;
+
+  /// No description provided for @gstDocAnatomySec2Heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Business Constitution from PAN (4th letter of PAN)'**
+  String get gstDocAnatomySec2Heading;
+
+  /// No description provided for @gstDocAnatomySec2Body.
+  ///
+  /// In en, this message translates to:
+  /// **'P = Individual/Proprietor · C = Company · F = Partnership/LLP · H = HUF · A = AOP · T = Trust · B = BOI · L = Local Authority · G = Government · J = Artificial Juridical Person.'**
+  String get gstDocAnatomySec2Body;
+
+  /// No description provided for @gstDocSchemesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular vs Composition Taxpayer Rules'**
+  String get gstDocSchemesTitle;
+
+  /// No description provided for @gstDocSchemesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare Tax Invoice vs Bill of Supply, Input Tax Credit, and tax collection rules.'**
+  String get gstDocSchemesSubtitle;
+
+  /// No description provided for @gstDocInvoiceChecklistTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Consumer Bill & Tax Verification Checklist'**
+  String get gstDocInvoiceChecklistTitle;
+
+  /// No description provided for @gstDocInvoiceChecklistSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Spot CGST + SGST vs IGST, invoice numbering, and composition billing errors.'**
+  String get gstDocInvoiceChecklistSubtitle;
+
+  /// No description provided for @gstDocChecklistSec1Heading.
+  ///
+  /// In en, this message translates to:
+  /// **'What every valid Regular GST Tax Invoice must show'**
+  String get gstDocChecklistSec1Heading;
+
+  /// No description provided for @gstDocChecklistSec1Body.
+  ///
+  /// In en, this message translates to:
+  /// **'• Heading clearly states \'Tax Invoice\'.\n• Seller\'s 15-digit GSTIN, legal/trade name, and unique sequential invoice number.\n• Itemized taxable value and split CGST + SGST (intra-state) or IGST (inter-state).\n• HSN (goods) or SAC (services) code where applicable.'**
+  String get gstDocChecklistSec1Body;
+
+  /// No description provided for @gstDocChecklistSec2Heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Composition dealer red flags'**
+  String get gstDocChecklistSec2Heading;
+
+  /// No description provided for @gstDocChecklistSec2Body.
+  ///
+  /// In en, this message translates to:
+  /// **'• Composition taxpayers MUST issue a \'Bill of Supply\', NOT a \'Tax Invoice\'.\n• They must print: \'Composition taxable person, not eligible to collect tax on supplies\'.\n• They CANNOT add separate GST percentages on top of your bill.'**
+  String get gstDocChecklistSec2Body;
+
+  /// No description provided for @gstOptionalPortalNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional external check: Only needed when you want live GSTN fields (Legal Name, Trade Name, Registration Date, Active/Cancelled status, Street Address, e-KYC, Core Activity) via the official CAPTCHA-protected GST portal.'**
+  String get gstOptionalPortalNote;
 }
 
 class _AppLocalizationsDelegate

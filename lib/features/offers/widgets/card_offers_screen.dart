@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/offers/services/card_offers_service.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -53,10 +54,11 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
   }
 
   Future<void> _lookup({String? overrideCard, int? overridePoints}) async {
+    final localizations = AppLocalizations.of(context);
     final cardName = (overrideCard ?? _cardController.text).trim();
     final err = CardOffersService.validateCardName(cardName);
     if (err != null) {
-      setState(() => _validationError = err);
+      setState(() => _validationError = localizations.cardOffersInvalidCard);
       return;
     }
     final points =
@@ -108,10 +110,8 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
     String tip,
     String? sourceUrl,
     String sourceLabel,
-  }) _cardHowToAvail({
-    required CardOffersResult result,
-    String? focusItem,
-  }) {
+  })
+  _cardHowToAvail({required CardOffersResult result, String? focusItem}) {
     final card = result.cardName;
     final lower = (focusItem ?? card).toLowerCase();
     final isPoints =
@@ -140,8 +140,7 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
         'Swipe/tap at the participating domestic or international lounge reception — a small refundable auth fee (₹2–₹25) may be charged.',
         'Keep a screenshot of your available complimentary visit quota before travel.',
       ];
-      tip =
-          'Add-on card lounge access and spend thresholds vary by issuer. Always verify the live lounge list before arriving at the airport.';
+      tip = 'Add-on card lounge access and spend thresholds vary by issuer. Always verify the live lounge list before arriving at the airport.';
     } else if (isFeeWaiver) {
       eligibility =
           'Applicable to $card holders tracking annual/quarterly spend milestones toward renewal fee waiver or bonus vouchers.';
@@ -151,8 +150,7 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
         'Complete remaining eligible spends at least 5–7 days before your anniversary/statement cutoff so transactions settle in time.',
         'Claim milestone vouchers from the Rewards/Benefits section or confirm waiver reflects on the renewal statement.',
       ];
-      tip =
-          'Pending/unsettled authorizations do not count until posted. Refunds or reversals can drop you below the milestone threshold.';
+      tip = 'Pending/unsettled authorizations do not count until posted. Refunds or reversals can drop you below the milestone threshold.';
     } else if (isPoints) {
       eligibility =
           'Active $card with redeemable reward points${result.pointsBalance > 0 ? ' (currently tracking ${result.pointsBalance} pts)' : ''}.';
@@ -162,8 +160,7 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
         'Select your redemption option (partner transfer, travel booking, or voucher) and verify any redemption/convenience fee.',
         'Confirm OTP to redeem and save the confirmation reference until points/credits reflect.',
       ];
-      tip =
-          'Check point expiry dates and monthly transfer/redemption caps before initiating a large transfer.';
+      tip = 'Check point expiry dates and monthly transfer/redemption caps before initiating a large transfer.';
     } else {
       eligibility =
           'Active $card cardholder with eligible retail/online transactions. Some offers require minimum cart value or promo code at checkout.';
@@ -173,8 +170,7 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
         'Select $card at checkout and verify the instant discount or cashback terms appear before paying.',
         'Save the invoice/offer terms until the cashback or reward points post to your statement.',
       ];
-      tip =
-          'Bank offers frequently have per-card monthly caps and end early once quota is exhausted. Double-check on your issuing bank\'s site.';
+      tip = 'Bank offers frequently have per-card monthly caps and end early once quota is exhausted. Double-check on your issuing bank\'s site.';
     }
 
     final matchedSource = result.sources.isNotEmpty
@@ -198,6 +194,7 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
   }) {
     final theme = Theme.of(context);
     final accent = widget.palette.accent;
+    final localizations = AppLocalizations.of(context);
     final guide = _cardHowToAvail(result: result, focusItem: focusItem);
     final fallbackSearchUrl =
         'https://www.google.com/search?q=${Uri.encodeComponent('${result.cardName} official offers redemption guide')}';
@@ -224,7 +221,7 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
                   children: [
                     Text(
-                      'How to Avail',
+                      localizations.cardOffersHowToAvail,
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w800,
                         color: accent,
@@ -261,7 +258,7 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
                     ],
                     const SizedBox(height: 16),
                     Text(
-                      '1. Eligibility & Thresholds',
+                      localizations.cardOffersEligibilityTitle,
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
@@ -276,7 +273,7 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      '2. Step-by-Step Redemption',
+                      localizations.cardOffersRedemptionSteps,
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
@@ -362,7 +359,11 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
                   ),
                   icon: const Icon(Icons.open_in_new_rounded, size: 18),
                   label: Text(
-                    guide.sourceLabel,
+                    guide.sourceUrl == null
+                        ? localizations.cardOffersSearchOfficialBankPage
+                        : localizations.cardOffersOpenOfficialSource(
+                            result.sources.first.title,
+                          ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -378,9 +379,10 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context);
     final accent = widget.palette.accent;
     return Scaffold(
-      appBar: AppBar(title: const Text('Card Offers & Points')),
+      appBar: AppBar(title: Text(localizations.cardOffersTitle)),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 880),
@@ -388,7 +390,7 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 36),
             children: [
               Text(
-                'Card Offers & Points Optimizer',
+                localizations.cardOffersHeading,
                 style: theme.textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w800,
                   color: accent,
@@ -396,7 +398,7 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Check discounts, lounge access rules, fee waivers, and the best redemption paths for your reward points.',
+                localizations.cardOffersDescription,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -430,47 +432,45 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
                           _cardController.text = selection;
                           setState(() => _validationError = null);
                         },
-                        fieldViewBuilder: (
-                          ctx,
-                          controller,
-                          focusNode,
-                          onSubmitted,
-                        ) {
-                          if (controller.text != _cardController.text &&
-                              _cardController.text.isNotEmpty) {
-                            controller.text = _cardController.text;
-                          }
-                          return TextField(
-                            key: const ValueKey('card_offers_card_input'),
-                            controller: controller,
-                            focusNode: focusNode,
-                            onChanged: (v) {
-                              _cardController.text = v;
-                              if (_validationError != null) {
-                                setState(() => _validationError = null);
+                        fieldViewBuilder:
+                            (ctx, controller, focusNode, onSubmitted) {
+                              if (controller.text != _cardController.text &&
+                                  _cardController.text.isNotEmpty) {
+                                controller.text = _cardController.text;
                               }
+                              return TextField(
+                                key: const ValueKey('card_offers_card_input'),
+                                controller: controller,
+                                focusNode: focusNode,
+                                onChanged: (v) {
+                                  _cardController.text = v;
+                                  if (_validationError != null) {
+                                    setState(() => _validationError = null);
+                                  }
+                                },
+                                onSubmitted: (_) => _lookup(),
+                                decoration: InputDecoration(
+                                  labelText: localizations.cardOffersCardLabel,
+                                  hintText: localizations.cardOffersCardHint,
+                                  prefixIcon: const Icon(
+                                    Icons.credit_card_rounded,
+                                  ),
+                                  errorText: _validationError,
+                                  border: const OutlineInputBorder(),
+                                ),
+                              );
                             },
-                            onSubmitted: (_) => _lookup(),
-                            decoration: InputDecoration(
-                              labelText: 'Which card do you have?',
-                              hintText: 'e.g., HDFC Regalia Gold, SBI Cashback',
-                              prefixIcon: const Icon(Icons.credit_card_rounded),
-                              errorText: _validationError,
-                              border: const OutlineInputBorder(),
-                            ),
-                          );
-                        },
                       ),
                       const SizedBox(height: 12),
                       TextField(
                         key: const ValueKey('card_offers_points_input'),
                         controller: _pointsController,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Current reward points (optional)',
-                          hintText: 'e.g., 12500',
-                          prefixIcon: Icon(Icons.stars_rounded),
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: localizations.cardOffersPointsLabel,
+                          hintText: localizations.cardOffersPointsHint,
+                          prefixIcon: const Icon(Icons.stars_rounded),
+                          border: const OutlineInputBorder(),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -512,8 +512,8 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
                             : const Icon(Icons.travel_explore_rounded),
                         label: Text(
                           _loading
-                              ? 'Checking live benefits…'
-                              : 'Find Offers & Best Redemption',
+                              ? localizations.cardOffersLookupLoading
+                              : localizations.cardOffersLookup,
                         ),
                       ),
                     ],
@@ -523,7 +523,7 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
               if (_savedCards.isNotEmpty) ...[
                 const SizedBox(height: 18),
                 Text(
-                  'Your Saved Cards',
+                  localizations.cardOffersSavedCards,
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -538,7 +538,10 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
                           avatar: const Icon(Icons.credit_card, size: 16),
                           label: Text(
                             saved.pointsBalance > 0
-                                ? '${saved.name} • ${saved.pointsBalance} pts'
+                                ? localizations.cardOffersSavedCardPoints(
+                                    saved.name,
+                                    saved.pointsBalance,
+                                  )
                                 : saved.name,
                           ),
                           onPressed: _loading
@@ -559,7 +562,7 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
               ],
               const SizedBox(height: 16),
               Text(
-                'Offers and redemption policies can change — verify with your issuing bank before transacting.',
+                localizations.cardOffersDisclaimer,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
@@ -602,8 +605,11 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
                 Chip(
                   label: Text(
                     result.isLiveGrounded
-                        ? 'Web-grounded'
-                        : (result.isLiveAi ? 'Live AI' : 'Offline Guide'),
+                        ? AppLocalizations.of(context).cardOffersWebGrounded
+                        : (result.isLiveAi
+                              ? AppLocalizations.of(context).cardOffersLiveAi
+                              : AppLocalizations.of(context)
+                                    .cardOffersOfflineGuide),
                     style: const TextStyle(fontSize: 11),
                   ),
                   visualDensity: VisualDensity.compact,
@@ -612,7 +618,9 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
                   key: const ValueKey('card_offers_how_to_avail_btn'),
                   onPressed: () => _showCardHowToAvailSheet(context, result),
                   icon: const Icon(Icons.menu_book_rounded, size: 15),
-                  label: const Text('How to Avail'),
+                  label: Text(
+                    AppLocalizations.of(context).cardOffersHowToAvail,
+                  ),
                 ),
               ],
             ),
@@ -623,7 +631,7 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
               const Divider(height: 1),
               const SizedBox(height: 10),
               Text(
-                'Sources',
+                AppLocalizations.of(context).cardOffersSources,
                 style: theme.textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -731,7 +739,9 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
     final re = RegExp(r'\*\*(.+?)\*\*');
     var idx = 0;
     for (final m in re.allMatches(text)) {
-      if (m.start > idx) spans.add(TextSpan(text: text.substring(idx, m.start)));
+      if (m.start > idx) {
+        spans.add(TextSpan(text: text.substring(idx, m.start)));
+      }
       spans.add(
         TextSpan(
           text: m.group(1),

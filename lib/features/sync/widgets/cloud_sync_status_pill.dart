@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 
 /// Subtle, non-blocking live sync status pill shown in the app header.
 ///
@@ -28,33 +29,42 @@ class CloudSyncStatusPill extends StatelessWidget {
         if (state == CloudSyncState.idle) return const SizedBox.shrink();
 
         final theme = Theme.of(context);
+        final l10n = AppLocalizations.of(context);
         final isDark = theme.brightness == Brightness.dark;
 
         final (label, icon, color) = switch (state) {
           CloudSyncState.syncing => (
-            'Syncing…',
+            l10n.syncStatusSyncing,
             Icons.sync_rounded,
             theme.colorScheme.primary,
           ),
           CloudSyncState.synced => (
-            'Synced',
+            l10n.syncStatusSynced,
             Icons.cloud_done_rounded,
             const Color(0xFF10B981),
           ),
           CloudSyncState.offlineQueued => (
-            'Offline — queued',
+            l10n.syncStatusOfflineQueued,
             Icons.cloud_off_rounded,
             const Color(0xFFF59E0B),
           ),
           CloudSyncState.error => (
-            'Sync paused',
+            l10n.syncStatusPaused,
             Icons.cloud_off_rounded,
             theme.colorScheme.error,
           ),
           CloudSyncState.idle => ('', Icons.cloud_outlined, Colors.transparent),
         };
 
-        final tooltip = syncService.lastStatusMessage ?? label;
+        final lastStatusMessage =
+            syncService.lastStatusMessage?.toLowerCase() ?? '';
+        final tooltip = state != CloudSyncState.error
+            ? label
+            : lastStatusMessage.contains('sign out and sign in')
+            ? l10n.syncErrorAuthentication
+            : lastStatusMessage.contains('too many requests')
+            ? l10n.syncErrorRateLimit
+            : l10n.syncErrorGeneric;
 
         return Tooltip(
           message: tooltip,

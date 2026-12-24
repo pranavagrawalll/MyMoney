@@ -1,8 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/features/account/widgets/account_actions.dart';
+import 'package:mymoney/features/account/widgets/global_account_avatar.dart';
 import 'package:mymoney/features/auth/models/age_calculator.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/auth/services/auth_service.dart';
@@ -30,6 +37,7 @@ class AccountScreen extends StatefulWidget {
   final OtpDeliveryGateway? otpGateway;
   final VoidCallback? onOpenFeedback;
   final VoidCallback? onOpenTerms;
+  final Future<Uint8List?> Function()? avatarPickerOverride;
 
   const AccountScreen({
     super.key,
@@ -38,6 +46,7 @@ class AccountScreen extends StatefulWidget {
     this.otpGateway,
     this.onOpenFeedback,
     this.onOpenTerms,
+    this.avatarPickerOverride,
   });
 
   @override
@@ -88,8 +97,10 @@ class _AccountScreenState extends State<AccountScreen> {
 
   Future<void> _loadSyncConfig() async {
     final cfg = await CloudSyncConfig.load();
+    if (!mounted) return;
     await CloudSyncService.instance.countPendingRecords();
-    if (mounted) setState(() => _syncConfig = cfg);
+    if (!mounted) return;
+    setState(() => _syncConfig = cfg);
   }
 
   void _onNewsPreferenceChanged() {
@@ -246,11 +257,142 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
+  Future<Uint8List?> _pickProfilePhotoBytes() async {
+    final override = widget.avatarPickerOverride;
+    if (override != null) {
+      return override();
+    }
+    final useImagePickerFirst =
+        kIsWeb ||
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    if (useImagePickerFirst) {
+      try {
+        final picked = await ImagePicker().pickImage(
+          source: ImageSource.gallery,
+          maxWidth: 512,
+          maxHeight: 512,
+          imageQuality: 85,
+        );
+        if (picked != null) {
+          return await picked.readAsBytes();
+        }
+        return null;
+      } catch (_) {
+        // Fall through to FilePicker below.
+      }
+    }
+    final files = await FilePicker.pickFiles(type: FileType.image);
+    if (files.isEmpty) return null;
+    final file = files.first;
+    final bytes = await file.readAsBytes();
+    if (bytes.isNotEmpty) return bytes;
+    final path = file.path;
+    if (path != null && path.isNotEmpty) {
+      return await XFile(path).readAsBytes();
+    }
+    return null;
+  }
+
+  Future<void> _chooseAndSaveProfilePhoto(UserAccount account) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final bytes = await _pickProfilePhotoBytes();
+      if (!mounted || bytes == null || bytes.isEmpty) return;
+      if (bytes.lengthInBytes > 2 * 1024 * 1024) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.profilePhotoTooLarge)),
+        );
+        return;
+      }
+      await widget.authService.updateAvatar(
+        avatarBase64: base64Encode(bytes),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.profilePhotoUpdated)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.profilePhotoPickFailed)),
+      );
+    }
+  }
+
+  Future<void> _removeProfilePhoto(UserAccount account) async {
+    final l10n = AppLocalizations.of(context);
+    await widget.authService.updateAvatar(clearAvatar: true);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(l10n.profilePhotoRemoved)),
+    );
+  }
+
+  Future<void> _showAvatarOptions(UserAccount account) async {
+    final l10n = AppLocalizations.of(context);
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                key: const ValueKey('choose_profile_photo_option'),
+                leading: CircleAvatar(
+                  backgroundColor: widget.palette.accent.withValues(alpha: 0.14),
+                  child: Icon(
+                    Icons.photo_library_outlined,
+                    color: widget.palette.accent,
+                  ),
+                ),
+                title: Text(l10n.changeProfilePhoto),
+                onTap: () => Navigator.of(sheetCtx).pop('pick'),
+              ),
+              if (account.hasAvatar)
+                ListTile(
+                  key: const ValueKey('remove_profile_photo_option'),
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFFFEE2E2),
+                    child: Icon(
+                      Icons.delete_outline_rounded,
+                      color: Color(0xFFB91C1C),
+                    ),
+                  ),
+                  title: Text(
+                    l10n.removeProfilePhoto,
+                    style: const TextStyle(color: Color(0xFFB91C1C)),
+                  ),
+                  onTap: () => Navigator.of(sheetCtx).pop('remove'),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'pick') {
+      await _chooseAndSaveProfilePhoto(account);
+    } else if (action == 'remove') {
+      await _removeProfilePhoto(account);
+    }
+  }
+
   Future<void> _openEditProfile(UserAccount account) async {
     try {
       final draft = await showDialog<_ProfileEditDraft>(
         context: context,
-        builder: (_) => _EditProfileDialog(account: account),
+        builder: (_) => _EditProfileDialog(
+          account: account,
+          palette: widget.palette,
+          onPickAvatarBytes: _pickProfilePhotoBytes,
+        ),
       );
 
       if (!mounted || draft == null) return;
@@ -264,6 +406,8 @@ class _AccountScreenState extends State<AccountScreen> {
         phoneNumber: draft.phoneNumber,
         clearPhone: draft.clearPhone,
         bioOrNotes: draft.bioOrNotes,
+        avatarBase64: draft.avatarBase64,
+        clearAvatar: draft.clearAvatar,
       );
       if (!mounted) return;
     } catch (error) {
@@ -387,19 +531,73 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
             child: Column(
               children: [
-                CircleAvatar(
-                  radius: 34,
-                  backgroundColor: palette.accent,
-                  child: Text(
-                    account.initials,
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: theme.colorScheme.onPrimary,
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    GestureDetector(
+                      onTap: () => _showAvatarOptions(account),
+                      child: UserAccountAvatar(
+                        account: account,
+                        radius: 36,
+                        backgroundColor: palette.accent,
+                        foregroundColor: theme.colorScheme.onPrimary,
+                        fontSize: 22,
+                      ),
                     ),
-                  ),
+                    Positioned(
+                      right: -4,
+                      bottom: -4,
+                      child: Material(
+                        color: palette.accent,
+                        shape: CircleBorder(
+                          side: BorderSide(color: palette.card, width: 2),
+                        ),
+                        child: InkWell(
+                          key: const ValueKey('edit_profile_photo_badge_btn'),
+                          customBorder: const CircleBorder(),
+                          onTap: () => _showAvatarOptions(account),
+                          child: Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Icon(
+                              Icons.camera_alt_rounded,
+                              size: 14,
+                              color: theme.colorScheme.onPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    TextButton.icon(
+                      key: const ValueKey('change_profile_photo_btn'),
+                      onPressed: () => _chooseAndSaveProfilePhoto(account),
+                      icon: const Icon(Icons.photo_camera_outlined, size: 16),
+                      label: Text(AppLocalizations.of(context).editProfilePhotoLabel),
+                    ),
+                    if (account.hasAvatar)
+                      TextButton.icon(
+                        key: const ValueKey('remove_profile_photo_btn'),
+                        onPressed: () => _removeProfilePhoto(account),
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 16,
+                          color: Color(0xFFB91C1C),
+                        ),
+                        label: Text(
+                          AppLocalizations.of(context).removeProfilePhoto,
+                          style: const TextStyle(color: Color(0xFFB91C1C)),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
                 Text(
                   account.fullName,
                   style: const TextStyle(
@@ -633,20 +831,16 @@ class _AccountScreenState extends State<AccountScreen> {
                       final isCurrent = item.id == account.id;
                       return ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: CircleAvatar(
+                        leading: UserAccountAvatar(
+                          account: item,
+                          radius: 18,
                           backgroundColor: isCurrent
                               ? palette.accent
                               : palette.accent.withValues(alpha: 0.14),
-                          child: Text(
-                            item.initials,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: isCurrent
-                                  ? theme.colorScheme.onPrimary
-                                  : palette.accent,
-                            ),
-                          ),
+                          foregroundColor: isCurrent
+                              ? theme.colorScheme.onPrimary
+                              : palette.accent,
+                          fontSize: 12,
                         ),
                         title: Text(
                           item.fullName,
@@ -1179,6 +1373,8 @@ class _ProfileEditDraft {
     required this.phoneNumber,
     required this.clearPhone,
     required this.bioOrNotes,
+    this.avatarBase64,
+    this.clearAvatar = false,
   });
 
   final String fullName;
@@ -1188,12 +1384,20 @@ class _ProfileEditDraft {
   final String? phoneNumber;
   final bool clearPhone;
   final String? bioOrNotes;
+  final String? avatarBase64;
+  final bool clearAvatar;
 }
 
 class _EditProfileDialog extends StatefulWidget {
-  const _EditProfileDialog({required this.account});
+  const _EditProfileDialog({
+    required this.account,
+    required this.palette,
+    required this.onPickAvatarBytes,
+  });
 
   final UserAccount account;
+  final ThemePalette palette;
+  final Future<Uint8List?> Function() onPickAvatarBytes;
 
   @override
   State<_EditProfileDialog> createState() => _EditProfileDialogState();
@@ -1207,6 +1411,8 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
   late final TextEditingController _phoneCtrl;
   late final TextEditingController _bioCtrl;
   DateTime? _dateOfBirth;
+  String? _avatarBase64;
+  bool _clearAvatar = false;
 
   @override
   void initState() {
@@ -1219,6 +1425,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
     _phoneCtrl = TextEditingController(text: account.phoneNumber ?? '');
     _bioCtrl = TextEditingController(text: account.bioOrNotes ?? '');
     _dateOfBirth = account.dateOfBirth;
+    _avatarBase64 = account.avatarBase64;
   }
 
   @override
@@ -1230,6 +1437,29 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
     _phoneCtrl.dispose();
     _bioCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickDialogPhoto() async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final bytes = await widget.onPickAvatarBytes();
+      if (!mounted || bytes == null || bytes.isEmpty) return;
+      if (bytes.lengthInBytes > 2 * 1024 * 1024) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.profilePhotoTooLarge)),
+        );
+        return;
+      }
+      setState(() {
+        _avatarBase64 = base64Encode(bytes);
+        _clearAvatar = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.profilePhotoPickFailed)),
+      );
+    }
   }
 
   Future<void> _pickDateOfBirth() async {
@@ -1259,6 +1489,8 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
         phoneNumber: phone.isEmpty ? null : _phoneCtrl.text,
         clearPhone: phone.isEmpty,
         bioOrNotes: bio.isEmpty ? null : bio,
+        avatarBase64: _clearAvatar ? null : _avatarBase64,
+        clearAvatar: _clearAvatar,
       ),
     );
   }
@@ -1267,13 +1499,63 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
   Widget build(BuildContext context) {
     final account = widget.account;
     final dob = _dateOfBirth;
+    final l10n = AppLocalizations.of(context);
+    Uint8List? previewBytes;
+    if (!_clearAvatar && _avatarBase64 != null && _avatarBase64!.isNotEmpty) {
+      try {
+        previewBytes = base64Decode(_avatarBase64!);
+      } catch (_) {
+        previewBytes = null;
+      }
+    }
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      title: Text(AppLocalizations.of(context).editProfileLabel),
+      title: Text(l10n.editProfileLabel),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Row(
+              children: [
+                UserAccountAvatar(
+                  account: account,
+                  radius: 26,
+                  backgroundColor: widget.palette.accent,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                  fontSize: 16,
+                  overrideBytes: previewBytes,
+                  forceInitials: _clearAvatar,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      OutlinedButton.icon(
+                        key: const ValueKey('dialog_change_photo_btn'),
+                        onPressed: _pickDialogPhoto,
+                        icon: const Icon(Icons.photo_camera_outlined, size: 16),
+                        label: Text(l10n.editProfilePhotoLabel),
+                      ),
+                      if (previewBytes != null)
+                        TextButton(
+                          key: const ValueKey('dialog_remove_photo_btn'),
+                          onPressed: () => setState(() {
+                            _avatarBase64 = null;
+                            _clearAvatar = true;
+                          }),
+                          child: Text(
+                            l10n.removeProfilePhoto,
+                            style: const TextStyle(color: Color(0xFFB91C1C)),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
             TextField(
               key: const ValueKey('profile_full_name_field'),
               controller: _fullNameCtrl,

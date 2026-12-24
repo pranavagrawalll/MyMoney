@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -797,6 +798,11 @@ void main() {
     testWidgets(
       'MyMoneyApp shows Welcome screen before sign-in and enters MainScreen after login',
       (tester) async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockStreamHandler(
+              const EventChannel('home_widget/updates'),
+              MockStreamHandler.inline(onListen: (_, _) {}),
+            );
         await tester.binding.setSurfaceSize(const Size(1100, 820));
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -893,6 +899,11 @@ void main() {
         final palette = ThemeController.builtInPresets['Navy']!;
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
             home: AccountScreen(authService: auth, palette: palette),
           ),
         );
@@ -903,7 +914,10 @@ void main() {
 
         expect(find.text('Sample Member'), findsWidgets);
         expect(find.text('@sample_member'), findsOneWidget);
-        expect(find.text('30 yrs'), findsOneWidget);
+        final accountStrings = AppLocalizations.of(
+          tester.element(find.text('Sample Member').first),
+        );
+        expect(find.text(accountStrings.accountAgeYears(30)), findsOneWidget);
         expect(find.text('Test Analyst'), findsOneWidget);
         expect(find.text('member@example.com'), findsOneWidget);
         await tester.scrollUntilVisible(
@@ -1004,6 +1018,11 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Builder(
               builder: (context) => Scaffold(
                 body: Center(
@@ -1271,6 +1290,11 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
             home: AccountScreen(
               authService: auth,
               palette: ThemeController.builtInPresets['Navy']!,

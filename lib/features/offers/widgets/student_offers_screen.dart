@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/offers/data/student_offers_data.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -37,8 +38,37 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
+  String _localizedOfferCategory(
+    String category,
+    AppLocalizations localizations,
+  ) => switch (category) {
+    'AI & Machine Learning' => localizations.studentOffersCategoryAi,
+    'Developer Tools' => localizations.studentOffersCategoryDeveloperTools,
+    'Design & Creativity' => localizations.studentOffersCategoryDesign,
+    'Learning & Education' => localizations.studentOffersCategoryEducation,
+    'Media & Entertainment' => localizations.studentOffersCategoryMedia,
+    'Productivity' => localizations.studentOffersCategoryProductivity,
+    'Science & Research' => localizations.studentOffersCategoryScience,
+    'Security & Privacy' => localizations.studentOffersCategorySecurity,
+    'Shopping & Lifestyle' => localizations.studentOffersCategoryShopping,
+    'Student Memberships' => localizations.studentOffersCategoryMemberships,
+    'Travel & Finance' => localizations.studentOffersCategoryTravel,
+    _ => category,
+  };
+
+  String _localizedOfferLocation(
+    String location,
+    AppLocalizations localizations,
+  ) => switch (location) {
+    'Global' => localizations.studentOffersGlobal,
+    'Limited Countries' => localizations.studentOffersLimitedCountries,
+    'Limited Universities' => localizations.studentOffersLimitedUniversities,
+    _ => location,
+  };
+
   ({String eligibility, List<String> steps, String tip}) _howToAvail(
     StudentOfferItem offer,
+    AppLocalizations localizations,
   ) {
     final nameLower = offer.name.toLowerCase();
     final descLower = '${offer.benefitSummary} ${offer.description}'
@@ -47,39 +77,37 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
 
     String eligibility;
     if (offer.isGithubPack) {
-      eligibility =
-          'Active student (13+) verified on GitHub Education with a valid school/college email, student ID, or enrollment letter.';
+      eligibility = localizations.studentOffersEligibilityGithub;
     } else if (nameLower.contains('jio')) {
-      eligibility =
-          'Eligible Jio 5G subscriber in India on a qualifying prepaid/postpaid plan (check MyJio app for banner eligibility).';
+      eligibility = localizations.studentOffersEligibilityJio;
     } else if (nameLower.contains('internshala')) {
-      eligibility =
-          'Verified Indian college student with an active Internshala account and valid college ID / student email.';
+      eligibility = localizations.studentOffersEligibilityInternshala;
     } else if (isIndia) {
-      eligibility =
-          'Indian resident or student at an accredited Indian university/college. Keep your college ID or .edu/.ac.in email ready.';
+      eligibility = localizations.studentOffersEligibilityIndia;
     } else if (descLower.contains('sheerid')) {
-      eligibility =
-          'Enrolled student verified via SheerID using your college name, email, or enrollment proof.';
+      eligibility = localizations.studentOffersEligibilitySheerId;
     } else if (offer.location != 'Global') {
-      eligibility =
-          'Eligible students located in ${offer.location} with a valid school/university email or student ID card.';
+      eligibility = localizations.studentOffersEligibilityLocation(
+        _localizedOfferLocation(offer.location, localizations),
+      );
     } else {
-      eligibility =
-          'Enrolled student with a valid .edu / institutional email address or accepted student verification (college ID / enrollment letter).';
+      eligibility = localizations.studentOffersEligibilityGeneral;
     }
 
     final steps = <String>[
       offer.isGithubPack
-          ? 'Sign in to GitHub Education and confirm your GitHub Student Developer Pack is active.'
-          : 'Tap "Open Official Offer Link" below to visit ${offer.name}\'s student offer page.',
+          ? localizations.studentOffersGithubStep
+          : localizations.studentOffersOpenLinkStep(offer.name),
       isIndia && nameLower.contains('jio')
-          ? 'Log in with your Jio number in the MyJio app and locate the ${offer.name} benefit banner.'
-          : 'Create an account or sign in using your institutional (.edu / college) email address.',
+          ? localizations.studentOffersJioStep(offer.name)
+          : localizations.studentOffersCreateAccountStep,
       offer.isGithubPack
-          ? 'Authorize your GitHub account on ${offer.name} to automatically unlock: ${offer.benefitSummary}.'
-          : 'Complete student verification (email OTP, SheerID, or student ID upload) if prompted.',
-      'Confirm the discount or credits appear in your billing/account page before adding any payment method.',
+          ? localizations.studentOffersGithubUnlockStep(
+              offer.name,
+              offer.benefitSummary,
+            )
+          : localizations.studentOffersVerifyStep,
+      localizations.studentOffersConfirmBenefitStep,
     ];
 
     String tip;
@@ -88,14 +116,13 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
         descLower.contains('month') ||
         descLower.contains('year') ||
         descLower.contains('trial')) {
-      tip =
-          'Check renewal & auto-pay rules: set a calendar reminder before the promo period ends so you are not charged full price automatically.';
+      tip = localizations.studentOffersRenewalTip;
     } else if (offer.location != 'Global') {
-      tip =
-          'This perk is region-restricted (${offer.location}). Availability and pricing can vary if accessed from another country or via VPN.';
+      tip = localizations.studentOffersRegionTip(
+        _localizedOfferLocation(offer.location, localizations),
+      );
     } else {
-      tip =
-          'Keep a PDF/photo of your student ID handy in case your college domain is not auto-recognized. Offers may change without notice.';
+      tip = localizations.studentOffersGeneralTip;
     }
 
     return (eligibility: eligibility, steps: steps, tip: tip);
@@ -104,7 +131,8 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
   void _showHowToAvailSheet(BuildContext context, StudentOfferItem offer) {
     final theme = Theme.of(context);
     final accent = widget.palette.accent;
-    final guide = _howToAvail(offer);
+    final localizations = AppLocalizations.of(context);
+    final guide = _howToAvail(offer, localizations);
 
     showModalBottomSheet<void>(
       context: context,
@@ -128,7 +156,7 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
                   children: [
                     Text(
-                      'How to Avail',
+                      localizations.studentOffersHowToAvail,
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w800,
                         color: accent,
@@ -149,7 +177,10 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                       children: [
                         Chip(
                           label: Text(
-                            offer.category,
+                            _localizedOfferCategory(
+                              offer.category,
+                              localizations,
+                            ),
                             style: const TextStyle(fontSize: 11),
                           ),
                           visualDensity: VisualDensity.compact,
@@ -157,16 +188,19 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                         Chip(
                           avatar: const Icon(Icons.public_rounded, size: 14),
                           label: Text(
-                            offer.location,
+                            _localizedOfferLocation(
+                              offer.location,
+                              localizations,
+                            ),
                             style: const TextStyle(fontSize: 11),
                           ),
                           visualDensity: VisualDensity.compact,
                         ),
                         if (offer.isGithubPack)
                           Chip(
-                            label: const Text(
-                              'GitHub Pack',
-                              style: TextStyle(fontSize: 11),
+                            label: Text(
+                              localizations.studentOffersGithubPack,
+                              style: const TextStyle(fontSize: 11),
                             ),
                             visualDensity: VisualDensity.compact,
                             backgroundColor:
@@ -206,7 +240,7 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      '1. Eligibility Requirements',
+                      localizations.studentOffersEligibilityTitle,
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
@@ -221,7 +255,7 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      '2. Step-by-Step Redemption',
+                      localizations.studentOffersStepsTitle,
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
@@ -305,7 +339,7 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                     minimumSize: const Size.fromHeight(48),
                   ),
                   icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                  label: const Text('Open Official Offer Link'),
+                  label: Text(localizations.studentOffersOfficialLink),
                 ),
               ),
             ],
@@ -324,16 +358,17 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context);
     final accent = widget.palette.accent;
     final categories = ['All', ...kStudentOfferCategories];
     final filtered = _filteredOffers;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Student Offers'),
+        title: Text(localizations.studentOffersTitle),
         actions: [
           IconButton(
-            tooltip: 'Open studentoffers.co',
+            tooltip: localizations.studentOffersOpenSource,
             icon: const Icon(Icons.open_in_new_rounded),
             onPressed: () => _openUrl(studentOffersSourceUrl),
           ),
@@ -353,7 +388,7 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Curated Student Discounts',
+                            localizations.studentOffersHeading,
                             style: theme.textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.w800,
                               color: accent,
@@ -362,7 +397,10 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                         ),
                         Chip(
                           label: Text(
-                            '${filtered.length} of ${kStudentOffers.length}',
+                            localizations.studentOffersResultCount(
+                              filtered.length,
+                              kStudentOffers.length,
+                            ),
                             style: const TextStyle(fontSize: 11.5),
                           ),
                           visualDensity: VisualDensity.compact,
@@ -371,7 +409,9 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Offline snapshot from studentoffers.co ($studentOffersSnapshotDate). Verify eligibility with your .edu / college email.',
+                      localizations.studentOffersSnapshotNotice(
+                        studentOffersSnapshotDate,
+                      ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -382,11 +422,11 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                       controller: _searchController,
                       onChanged: (v) => setState(() => _query = v),
                       decoration: InputDecoration(
-                        hintText: 'Search GitHub, Notion, AI tools, cloud…',
+                        hintText: localizations.studentOffersSearchHint,
                         prefixIcon: const Icon(Icons.search_rounded),
                         suffixIcon: _query.isNotEmpty
                             ? IconButton(
-                                tooltip: 'Clear search',
+                                tooltip: localizations.studentOffersClearSearch,
                                 icon: const Icon(Icons.close_rounded),
                                 onPressed: () {
                                   _searchController.clear();
@@ -414,7 +454,11 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                     final cat = categories[i];
                     final selected = _selectedCategory == cat;
                     return FilterChip(
-                      label: Text(cat),
+                      label: Text(
+                        cat == 'All'
+                            ? localizations.studentOffersAllCategory
+                            : _localizedOfferCategory(cat, localizations),
+                      ),
                       selected: selected,
                       onSelected: (_) =>
                           setState(() => _selectedCategory = cat),
@@ -427,7 +471,7 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                 child: filtered.isEmpty
                     ? Center(
                         child: Text(
-                          'No offers match "$_query".',
+                          localizations.studentOffersNoMatches(_query),
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -462,148 +506,158 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 6,
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      children: [
-                                        Text(
-                                          offer.name,
-                                          style: theme.textTheme.titleSmall
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w800,
-                                              ),
-                                        ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 3,
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 6,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        children: [
+                                          Text(
+                                            offer.name,
+                                            style: theme.textTheme.titleSmall
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w800,
+                                                ),
                                           ),
-                                          decoration: BoxDecoration(
-                                            color: accent.withValues(
-                                              alpha: 0.1,
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              999,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            offer.category,
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w700,
-                                              color: accent,
-                                            ),
-                                          ),
-                                        ),
-                                        if (offer.isGithubPack)
                                           Container(
                                             padding: const EdgeInsets.symmetric(
                                               horizontal: 8,
                                               vertical: 3,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: theme
-                                                  .colorScheme
-                                                  .secondaryContainer,
+                                              color: accent.withValues(
+                                                alpha: 0.1,
+                                              ),
                                               borderRadius:
                                                   BorderRadius.circular(999),
                                             ),
-                                            child: const Text(
-                                              'GitHub Pack',
+                                            child: Text(
+                                              _localizedOfferCategory(
+                                                offer.category,
+                                                localizations,
+                                              ),
                                               style: TextStyle(
-                                                fontSize: 10.5,
+                                                fontSize: 11,
                                                 fontWeight: FontWeight.w700,
+                                                color: accent,
                                               ),
                                             ),
                                           ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      offer.benefitSummary,
-                                      style: theme.textTheme.bodyMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w600,
-                                            color: accent,
-                                          ),
-                                    ),
-                                    if (offer.description !=
-                                        offer.benefitSummary) ...[
-                                      const SizedBox(height: 4),
+                                          if (offer.isGithubPack)
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 3,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: theme
+                                                    .colorScheme
+                                                    .secondaryContainer,
+                                                borderRadius:
+                                                    BorderRadius.circular(999),
+                                              ),
+                                              child: Text(
+                                                localizations
+                                                    .studentOffersGithubPack,
+                                                style: const TextStyle(
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
                                       Text(
-                                        offer.description,
-                                        style: theme.textTheme.bodySmall
+                                        offer.benefitSummary,
+                                        style: theme.textTheme.bodyMedium
                                             ?.copyWith(
-                                              color: theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                              height: 1.35,
+                                              fontWeight: FontWeight.w600,
+                                              color: accent,
                                             ),
                                       ),
-                                    ],
-                                    const SizedBox(height: 10),
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          Icons.public_rounded,
-                                          size: 14,
-                                          color: theme
-                                              .colorScheme
-                                              .onSurfaceVariant,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Expanded(
-                                          child: Text(
-                                            offer.location,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: theme.textTheme.labelSmall
-                                                ?.copyWith(
-                                                  color: theme
-                                                      .colorScheme
-                                                      .onSurfaceVariant,
-                                                ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 8,
-                                      alignment: WrapAlignment.end,
-                                      children: [
-                                        OutlinedButton.icon(
-                                          key: ValueKey(
-                                            'student_offer_guide_${offer.id}',
-                                          ),
-                                          onPressed: () =>
-                                              _showHowToAvailSheet(
-                                                context,
-                                                offer,
+                                      if (offer.description !=
+                                          offer.benefitSummary) ...[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          offer.description,
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                                height: 1.35,
                                               ),
-                                          icon: const Icon(
-                                            Icons.menu_book_rounded,
-                                            size: 15,
-                                          ),
-                                          label: const Text('How to Avail'),
-                                        ),
-                                        FilledButton.tonalIcon(
-                                          onPressed: () =>
-                                              _openUrl(offer.claimUrl),
-                                          icon: const Icon(
-                                            Icons.open_in_new_rounded,
-                                            size: 16,
-                                          ),
-                                          label: const Text('Open Offer'),
                                         ),
                                       ],
-                                    ),
-                                  ],
+                                      const SizedBox(height: 10),
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            Icons.public_rounded,
+                                            size: 14,
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Expanded(
+                                            child: Text(
+                                              offer.location,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: theme.textTheme.labelSmall
+                                                  ?.copyWith(
+                                                    color: theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                                  ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
+                                        alignment: WrapAlignment.end,
+                                        children: [
+                                          OutlinedButton.icon(
+                                            key: ValueKey(
+                                              'student_offer_guide_${offer.id}',
+                                            ),
+                                            onPressed: () =>
+                                                _showHowToAvailSheet(
+                                                  context,
+                                                  offer,
+                                                ),
+                                            icon: const Icon(
+                                              Icons.menu_book_rounded,
+                                              size: 15,
+                                            ),
+                                            label: Text(
+                                              localizations
+                                                  .studentOffersHowToAvail,
+                                            ),
+                                          ),
+                                          FilledButton.tonalIcon(
+                                            onPressed: () =>
+                                                _openUrl(offer.claimUrl),
+                                            icon: const Icon(
+                                              Icons.open_in_new_rounded,
+                                              size: 16,
+                                            ),
+                                            label: Text(
+                                              localizations
+                                                  .studentOffersOpenOffer,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
                               ),
                             ),
                           );

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:mymoney/features/auth/models/age_calculator.dart';
 
@@ -18,6 +19,7 @@ class UserAccount {
   final bool emailVerified;
   final bool phoneVerified;
   final String? bioOrNotes;
+  final String? avatarBase64;
   final String passwordHash;
   final String passwordSalt;
   final bool legacyMigrated;
@@ -39,6 +41,7 @@ class UserAccount {
     this.emailVerified = false,
     this.phoneVerified = false,
     this.bioOrNotes,
+    this.avatarBase64,
     required this.passwordHash,
     required this.passwordSalt,
     this.legacyMigrated = false,
@@ -50,6 +53,19 @@ class UserAccount {
   });
 
   int? get age => calculateAge(dateOfBirth);
+
+  Uint8List? get avatarBytes {
+    final raw = avatarBase64?.trim();
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = base64Decode(raw);
+      return decoded.isEmpty ? null : decoded;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool get hasAvatar => avatarBytes != null;
 
   String get initials {
     final trimmed = fullName.trim().isNotEmpty
@@ -126,6 +142,8 @@ class UserAccount {
     bool? phoneVerified,
     String? bioOrNotes,
     bool clearBioOrNotes = false,
+    String? avatarBase64,
+    bool clearAvatar = false,
     String? passwordHash,
     String? passwordSalt,
     bool? legacyMigrated,
@@ -148,6 +166,7 @@ class UserAccount {
       emailVerified: emailVerified ?? this.emailVerified,
       phoneVerified: phoneVerified ?? this.phoneVerified,
       bioOrNotes: clearBioOrNotes ? null : (bioOrNotes ?? this.bioOrNotes),
+      avatarBase64: clearAvatar ? null : (avatarBase64 ?? this.avatarBase64),
       passwordHash: passwordHash ?? this.passwordHash,
       passwordSalt: passwordSalt ?? this.passwordSalt,
       legacyMigrated: legacyMigrated ?? this.legacyMigrated,
@@ -173,6 +192,7 @@ class UserAccount {
       'emailVerified': emailVerified,
       'phoneVerified': phoneVerified,
       'bioOrNotes': bioOrNotes,
+      'avatarBase64': avatarBase64,
       'passwordHash': passwordHash,
       'passwordSalt': passwordSalt,
       'legacyMigrated': legacyMigrated,
@@ -199,6 +219,7 @@ class UserAccount {
       emailVerified: map['emailVerified'] as bool? ?? false,
       phoneVerified: map['phoneVerified'] as bool? ?? false,
       bioOrNotes: map['bioOrNotes'] as String?,
+      avatarBase64: map['avatarBase64'] as String?,
       passwordHash: map['passwordHash'] as String? ?? '',
       passwordSalt: map['passwordSalt'] as String? ?? '',
       legacyMigrated: map['legacyMigrated'] as bool? ?? false,

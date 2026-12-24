@@ -66,7 +66,7 @@ class AppDatabase {
     _databasePathOverride = path;
   }
 
-  static const int _databaseVersion = 14;
+  static const int _databaseVersion = 16;
   static const String _databaseName = 'mymoney.db';
 
   static const String retentionSettingKey = 'trash_retention_days';
@@ -157,6 +157,9 @@ class AppDatabase {
         bill_attachment_path TEXT,
         bill_attachment_name TEXT,
         bill_fingerprint TEXT,
+        bill_content_hash TEXT,
+        bill_gstin TEXT,
+        bill_invoice_number TEXT,
         is_bill_scanned INTEGER NOT NULL DEFAULT 0 CHECK (is_bill_scanned IN (0, 1)),
         tags TEXT,
         created_at TEXT NOT NULL,
@@ -398,6 +401,7 @@ class AppDatabase {
         id TEXT PRIMARY KEY,
         transaction_id TEXT,
         bill_fingerprint TEXT,
+        bill_content_hash TEXT,
         delta INTEGER NOT NULL,
         reason TEXT NOT NULL,
         description TEXT,
@@ -421,6 +425,21 @@ class AppDatabase {
         last_alert_for_date TEXT,
         notes TEXT,
         status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'settled')),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      )
+    ''');
+
+    batch.execute('''
+      CREATE TABLE safekeeping_entries (
+        id TEXT PRIMARY KEY,
+        counterparty TEXT NOT NULL CHECK (length(trim(counterparty)) > 0),
+        direction TEXT NOT NULL CHECK (direction IN ('given', 'taken')),
+        amount REAL NOT NULL CHECK (amount > 0),
+        entry_date TEXT NOT NULL,
+        notes TEXT,
+        status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'returned')),
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         deleted_at TEXT
@@ -604,6 +623,10 @@ class AppDatabase {
     batch.execute('''
       CREATE INDEX idx_lending_entries_status_due
       ON lending_entries(status, due_date, deleted_at)
+    ''');
+    batch.execute('''
+      CREATE INDEX idx_safekeeping_status_direction
+      ON safekeeping_entries(status, direction, deleted_at)
     ''');
 
     batch.execute('''
@@ -958,9 +981,7 @@ class AppDatabase {
         );
       }
       if (!existingRefundCols.contains('utr_ref')) {
-        await db.execute(
-          'ALTER TABLE refund_trackers ADD COLUMN utr_ref TEXT',
-        );
+        await db.execute('ALTER TABLE refund_trackers ADD COLUMN utr_ref TEXT');
       }
       if (!existingRefundCols.contains('detection_source')) {
         await db.execute(
@@ -1098,6 +1119,70 @@ class AppDatabase {
         CREATE INDEX IF NOT EXISTS idx_cas_holdings_folio
         ON cas_holdings(folio, deleted_at)
       ''');
+    }
+
+    if (oldVersion < 15) {
+      final txCols = await db.rawQuery(
+        'PRAGMA table_info(finance_transactions)',
+      );
+      final existingTxCols = txCols
+          .map((row) => row['name']?.toString())
+          .whereType<String>()
+          .toSet();
+      if (!existingTxCols.contains('bill_gstin')) {
+        await db.execute(
+          'ALTER TABLE finance_transactions ADD COLUMN bill_gstin TEXT',
+        );
+      }
+      if (!existingTxCols.contains('bill_invoice_number')) {
+        await db.execute(
+          'ALTER TABLE finance_transactions ADD COLUMN bill_invoice_number TEXT',
+        );
+      }
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS safekeeping_entries (
+          id TEXT PRIMARY KEY,
+          counterparty TEXT NOT NULL CHECK (length(trim(counterparty)) > 0),
+          direction TEXT NOT NULL CHECK (direction IN ('given', 'taken')),
+          amount REAL NOT NULL CHECK (amount > 0),
+          entry_date TEXT NOT NULL,
+          notes TEXT,
+          status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'returned')),
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          deleted_at TEXT
+        )
+      ''');
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_safekeeping_status_direction
+        ON safekeeping_entries(status, direction, deleted_at)
+      ''');
+    }
+
+    if (oldVersion < 16) {
+      final txCols = await db.rawQuery(
+        'PRAGMA table_info(finance_transactions)',
+      );
+      final existingTxCols = txCols
+          .map((row) => row['name']?.toString())
+          .whereType<String>()
+          .toSet();
+      if (!existingTxCols.contains('bill_content_hash')) {
+        await db.execute(
+          'ALTER TABLE finance_transactions ADD COLUMN bill_content_hash TEXT',
+        );
+      }
+
+      final coinCols = await db.rawQuery('PRAGMA table_info(coins_ledger)');
+      final existingCoinCols = coinCols
+          .map((row) => row['name']?.toString())
+          .whereType<String>()
+          .toSet();
+      if (!existingCoinCols.contains('bill_content_hash')) {
+        await db.execute(
+          'ALTER TABLE coins_ledger ADD COLUMN bill_content_hash TEXT',
+        );
+      }
     }
   }
 

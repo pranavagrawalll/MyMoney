@@ -25,6 +25,10 @@ class OverviewScreen extends StatelessWidget {
   final double cashBalance;
   final double cardBalance;
   final double upiBalance;
+  final double totalLentReceivable;
+  final double totalBorrowedPayable;
+  final double totalSafekeepingGiven;
+  final double totalSafekeepingTaken;
   final List<FinanceAccount> accounts;
   final BudgetRecord? homeBudget;
   final bool budgetOverviewLoading;
@@ -42,6 +46,9 @@ class OverviewScreen extends StatelessWidget {
   final VoidCallback onViewAllTransactions;
   final VoidCallback onOpenInvestment;
   final VoidCallback onOpenLiveMarkets;
+  final VoidCallback? onOpenLending;
+  final VoidCallback? onOpenSafekeeping;
+  final VoidCallback? onOpenIndividuals;
   final void Function({
     String? category,
     String? method,
@@ -75,6 +82,10 @@ class OverviewScreen extends StatelessWidget {
     required this.cashBalance,
     required this.cardBalance,
     required this.upiBalance,
+    this.totalLentReceivable = 0,
+    this.totalBorrowedPayable = 0,
+    this.totalSafekeepingGiven = 0,
+    this.totalSafekeepingTaken = 0,
     this.accounts = const [],
     required this.homeBudget,
     required this.budgetOverviewLoading,
@@ -92,6 +103,9 @@ class OverviewScreen extends StatelessWidget {
     required this.onViewAllTransactions,
     required this.onOpenInvestment,
     required this.onOpenLiveMarkets,
+    this.onOpenLending,
+    this.onOpenSafekeeping,
+    this.onOpenIndividuals,
     this.onQuickAddTransaction,
     this.onSaveSavingsGoal,
     this.onOpenCustomizeLayout,
@@ -139,6 +153,10 @@ class OverviewScreen extends StatelessWidget {
       cashBalance: cashBalance,
       cardBalance: cardBalance,
       upiBalance: upiBalance,
+      totalLentReceivable: totalLentReceivable,
+      totalBorrowedPayable: totalBorrowedPayable,
+      totalSafekeepingGiven: totalSafekeepingGiven,
+      totalSafekeepingTaken: totalSafekeepingTaken,
       accounts: accounts,
       homeBudget: homeBudget,
       budgetOverviewLoading: budgetOverviewLoading,
@@ -155,6 +173,9 @@ class OverviewScreen extends StatelessWidget {
       onViewAllTransactions: onViewAllTransactions,
       onOpenInvestment: onOpenInvestment,
       onOpenLiveMarkets: onOpenLiveMarkets,
+      onOpenLending: onOpenLending,
+      onOpenSafekeeping: onOpenSafekeeping,
+      onOpenIndividuals: onOpenIndividuals,
       onQuickAddTransaction: onQuickAddTransaction,
       onSaveSavingsGoal: onSaveSavingsGoal,
       onEditEmergency: onEditEmergency,
@@ -247,6 +268,8 @@ class OverviewScreen extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               layoutWidget,
+              const SizedBox(height: 16),
+              DashboardCommitmentsCard(data: viewData),
               const SizedBox(height: 20),
               ScrollReveal(
                 index: 6,

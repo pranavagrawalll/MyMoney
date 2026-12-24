@@ -6,6 +6,7 @@ import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/features/news/models/finance_news_item.dart';
 import 'package:mymoney/features/news/services/finance_news_preferences.dart';
 import 'package:mymoney/features/news/services/finance_news_service.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -21,11 +22,7 @@ class FinanceNewsScreen extends StatefulWidget {
   final FinanceNewsService? service;
   final List<FinanceNewsItem>? initialItems;
 
-  const FinanceNewsScreen({
-    super.key,
-    this.service,
-    this.initialItems,
-  });
+  const FinanceNewsScreen({super.key, this.service, this.initialItems});
 
   @override
   State<FinanceNewsScreen> createState() => _FinanceNewsScreenState();
@@ -155,8 +152,8 @@ class _FinanceNewsScreenState extends State<FinanceNewsScreen> {
       if (!mounted) return;
       setState(() {
         _message = _items.isEmpty
-            ? 'News is temporarily unavailable. Check your connection and try again.'
-            : 'Could not refresh. Showing the last saved headlines.';
+            ? AppLocalizations.of(context).newsUnavailable
+            : AppLocalizations.of(context).newsRefreshShowingSaved;
       });
     } finally {
       if (mounted) setState(() => _refreshing = false);
@@ -175,20 +172,47 @@ class _FinanceNewsScreenState extends State<FinanceNewsScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open this article.')),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).newsCouldNotOpenArticle),
+        ),
       );
     }
   }
 
   String _relativeTime(DateTime value) {
+    final l10n = AppLocalizations.of(context);
     final difference = DateTime.now().difference(value);
-    if (difference.isNegative) return 'just now';
-    if (difference.inMinutes < 1) return 'just now';
-    if (difference.inHours < 1) return '${difference.inMinutes}m ago';
-    if (difference.inDays < 1) return '${difference.inHours}h ago';
-    if (difference.inDays < 30) return '${difference.inDays}d ago';
-    return '${(difference.inDays / 30).floor()}mo ago';
+    if (difference.isNegative || difference.inMinutes < 1) {
+      return l10n.newsJustNow;
+    }
+    if (difference.inHours < 1) {
+      return l10n.newsMinutesAgo(difference.inMinutes);
+    }
+    if (difference.inDays < 1) {
+      return l10n.newsHoursAgo(difference.inHours);
+    }
+    if (difference.inDays < 30) {
+      return l10n.newsDaysAgo(difference.inDays);
+    }
+    return l10n.newsMonthsAgo((difference.inDays / 30).floor());
   }
+
+  String _categoryLabel(String category, AppLocalizations l10n) =>
+      switch (category) {
+        'All' => l10n.newsCategoryAll,
+        'Scam Alerts' => l10n.newsCategoryScamAlerts,
+        'Cyber Crime' => l10n.newsCategoryCyberCrime,
+        'RBI & Policy' => l10n.newsCategoryRbiPolicy,
+        _ => l10n.newsCategoryFinance,
+      };
+
+  String _badgeLabel(String category, AppLocalizations l10n) =>
+      switch (category) {
+        'Scam Alerts' => l10n.newsBadgeScamAlert,
+        'Cyber Crime' => l10n.newsBadgeCyber,
+        'RBI & Policy' => l10n.newsCategoryRbiPolicy,
+        _ => l10n.newsCategoryFinance,
+      };
 
   Color _categoryColor(String category, ThemeData theme) {
     switch (category) {
@@ -206,6 +230,7 @@ class _FinanceNewsScreenState extends State<FinanceNewsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
     final filteredItems = _selectedCategory == 'All'
         ? _items
         : _items.where((item) => item.category == _selectedCategory).toList();
@@ -215,13 +240,13 @@ class _FinanceNewsScreenState extends State<FinanceNewsScreen> {
         automaticallyImplyLeading: false,
         leading: Navigator.of(context).canPop()
             ? IconButton(
-                tooltip: 'Back',
+                tooltip: l10n.newsBackTooltip,
                 onPressed: () => Navigator.of(context).maybePop(),
                 icon: const Icon(Icons.arrow_back),
               )
             : null,
         title: Text(
-          'Finance News',
+          l10n.financeNewsTitle,
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w800,
             color: theme.colorScheme.primary,
@@ -229,7 +254,9 @@ class _FinanceNewsScreenState extends State<FinanceNewsScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: _refreshing ? 'Refreshing news' : 'Refresh news',
+            tooltip: _refreshing
+                ? l10n.newsRefreshingTooltip
+                : l10n.newsRefreshTooltip,
             onPressed: !_preferences.enabled || _refreshing ? null : _refresh,
             icon: _refreshing
                 ? const SizedBox(
@@ -246,131 +273,131 @@ class _FinanceNewsScreenState extends State<FinanceNewsScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 100),
           children: [
-        Card(
-          elevation: 0,
-          child: SwitchListTile.adaptive(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-            title: const Text(
-              'Finance News Feed',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text(
-              _preferences.enabled
-                  ? 'Cyber fraud alerts, scams, daily finance & RBI updates'
-                  : 'Off · no news is fetched in the background',
-            ),
-            value: _preferences.enabled,
-            onChanged: _toggleFeed,
-          ),
-        ),
-        if (!_preferences.enabled) ...[
-          const SizedBox(height: 12),
-          Card(
-            elevation: 0,
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  Icon(
-                    Icons.newspaper_rounded,
-                    size: 36,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'Finance News is turned off',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Turn it on whenever you want a concise Indian finance news feed.',
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: () => _toggleFeed(true),
-                    icon: const Icon(Icons.visibility_outlined),
-                    label: const Text('Turn on Finance News'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ] else ...[
-          if (_lastFetched != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
-              child: Text(
-                'Updated ${_relativeTime(_lastFetched!)}${_message == null ? '' : ' · ${_message!}'}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: _message == null
-                      ? theme.colorScheme.onSurfaceVariant
-                      : theme.colorScheme.error,
-                ),
-              ),
-            )
-          else if (_message != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
-              child: Text(
-                _message!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
-              ),
-            ),
-          const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: financeNewsCategories
-                  .map(
-                    (category) => Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: FilterChip(
-                        label: Text(category),
-                        selected: _selectedCategory == category,
-                        onSelected: (_) =>
-                            setState(() => _selectedCategory = category),
-                      ),
-                    ),
-                  )
-                  .toList(),
-            ),
-          ),
-          const SizedBox(height: 8),
-          if (_loading && _items.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (filteredItems.isEmpty)
             Card(
               elevation: 0,
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Text(
-                  _items.isEmpty && _refreshing
-                      ? 'Loading the latest headlines…'
-                      : _items.isEmpty
-                      ? 'No saved headlines yet. Refresh when you are online.'
-                      : 'No headlines in this category yet.',
-                  textAlign: TextAlign.center,
+              child: SwitchListTile.adaptive(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                title: Text(
+                  l10n.financeNewsFeedLabel,
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  _preferences.enabled
+                      ? l10n.newsFeedEnabledDescription
+                      : l10n.newsFeedDisabledDescription,
+                ),
+                value: _preferences.enabled,
+                onChanged: _toggleFeed,
+              ),
+            ),
+            if (!_preferences.enabled) ...[
+              const SizedBox(height: 12),
+              Card(
+                elevation: 0,
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.newspaper_rounded,
+                        size: 36,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        l10n.newsFeedTurnedOff,
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        l10n.newsFeedTurnedOffDescription,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: () => _toggleFeed(true),
+                        icon: const Icon(Icons.visibility_outlined),
+                        label: Text(l10n.newsTurnOnFeed),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            )
-          else
-            ...filteredItems.map((item) => _newsCard(item, theme)),
-          const SizedBox(height: 12),
-          Text(
-            'News links open the publisher’s site. Headlines are informational and not investment advice.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-        ],
-      ),
+            ] else ...[
+              if (_lastFetched != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+                  child: Text(
+                    '${l10n.newsUpdatedAt(_relativeTime(_lastFetched!))}${_message == null ? '' : ' · ${_message!}'}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: _message == null
+                          ? theme.colorScheme.onSurfaceVariant
+                          : theme.colorScheme.error,
+                    ),
+                  ),
+                )
+              else if (_message != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+                  child: Text(
+                    _message!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: financeNewsCategories
+                      .map(
+                        (category) => Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: FilterChip(
+                            label: Text(_categoryLabel(category, l10n)),
+                            selected: _selectedCategory == category,
+                            onSelected: (_) =>
+                                setState(() => _selectedCategory = category),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (_loading && _items.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (filteredItems.isEmpty)
+                Card(
+                  elevation: 0,
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Text(
+                      _items.isEmpty && _refreshing
+                          ? l10n.newsLoadingHeadlines
+                          : _items.isEmpty
+                          ? l10n.newsNoSavedHeadlines
+                          : l10n.newsNoCategoryHeadlines,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                )
+              else
+                ...filteredItems.map((item) => _newsCard(item, theme)),
+              const SizedBox(height: 12),
+              Text(
+                l10n.newsDisclaimer,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -400,7 +427,7 @@ class _FinanceNewsScreenState extends State<FinanceNewsScreen> {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      item.badgeLabel,
+                      _badgeLabel(item.category, AppLocalizations.of(context)),
                       style: TextStyle(
                         color: accent,
                         fontSize: 10.5,

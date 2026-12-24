@@ -353,6 +353,25 @@ void main() {
   );
 
   test('CopperScrapMarketService falls back to dated India-wide stainless benchmark', () async {
+    final benchmarkDate = DateTime.now().subtract(const Duration(days: 1));
+    const monthNames = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final benchmarkDateText =
+        '${benchmarkDate.day} ${monthNames[benchmarkDate.month - 1]}, ${benchmarkDate.year}';
+    final validFrom =
+        '${benchmarkDate.year}-${benchmarkDate.month.toString().padLeft(2, '0')}-${benchmarkDate.day.toString().padLeft(2, '0')}';
     final mockClient = MockClient((request) async {
       if (request.url.host == 'www.nationalrecycling.in' &&
           request.url.path == '/scrap-rates/') {
@@ -374,9 +393,9 @@ void main() {
             <script type="application/ld+json">
               {"@type":"Product","name":"SS Stainless Steel Scrap India",
                "offers":{"priceCurrency":"INR","price":"148.20",
-                 "validFrom":"2026-12-18"}}
+                 "validFrom":"$validFrom"}}
             </script>
-            <div>Today's live spot benchmark rate was recorded on 21 Dec, 2026.</div>
+            <div>Today's live spot benchmark rate was recorded on $benchmarkDateText.</div>
           '''),
           200,
         );
@@ -391,7 +410,10 @@ void main() {
     );
 
     expect(stainless.pricePerKg, 148.20);
-    expect(stainless.publishedAt, DateTime(2026, 12, 21));
+    expect(
+      stainless.publishedAt,
+      DateTime(benchmarkDate.year, benchmarkDate.month, benchmarkDate.day),
+    );
     expect(stainless.isStale, isFalse);
     expect(stainless.source, contains('India-wide stainless benchmark'));
     service.close();

@@ -25,7 +25,10 @@ import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/autopay_mandate.dart';
 import 'package:mymoney/models/finance_transaction.dart';
 import 'package:mymoney/models/finance_transfer.dart';
+import 'package:mymoney/models/household_group.dart';
 import 'package:mymoney/models/investment_transaction.dart';
+import 'package:mymoney/models/lending_entry.dart';
+import 'package:mymoney/models/safekeeping_entry.dart';
 import 'package:mymoney/models/savings_goal.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/repositories/account_repository.dart';
@@ -33,6 +36,8 @@ import 'package:mymoney/repositories/autopay_repository.dart';
 import 'package:mymoney/repositories/budget_repository.dart';
 import 'package:mymoney/repositories/coins_repository.dart';
 import 'package:mymoney/repositories/investment_repository.dart';
+import 'package:mymoney/repositories/lending_repository.dart';
+import 'package:mymoney/repositories/safekeeping_repository.dart';
 import 'package:mymoney/repositories/savings_goal_repository.dart';
 import 'package:mymoney/repositories/transaction_repository.dart';
 import 'package:mymoney/repositories/transfer_repository.dart';
@@ -45,12 +50,15 @@ import 'package:mymoney/screens/emergency_screen.dart';
 import 'package:mymoney/screens/export_data_screen.dart';
 import 'package:mymoney/screens/feedback_screen.dart';
 import 'package:mymoney/screens/finance_assistant_screen.dart';
+import 'package:mymoney/screens/gst_awareness_screen.dart';
 import 'package:mymoney/screens/household_screen.dart';
+import 'package:mymoney/screens/individuals_screen.dart';
 import 'package:mymoney/screens/investment_screen.dart';
 import 'package:mymoney/screens/lending_screen.dart';
 import 'package:mymoney/screens/more_screen.dart';
 import 'package:mymoney/screens/overview_screen.dart';
 import 'package:mymoney/screens/refund_tracker_screen.dart';
+import 'package:mymoney/screens/safekeeping_screen.dart';
 import 'package:mymoney/screens/smart_calculator_screen.dart';
 import 'package:mymoney/screens/smart_rules_screen.dart';
 import 'package:mymoney/screens/transactions_screen.dart';
@@ -62,6 +70,7 @@ import 'package:mymoney/screens/widget_settings_screen.dart';
 import 'package:mymoney/services/android_tx_detector_service.dart';
 import 'package:mymoney/services/autopay_alert_service.dart';
 import 'package:mymoney/services/budget_alert_service.dart';
+import 'package:mymoney/services/household_sync_service.dart';
 import 'package:mymoney/services/locale_service.dart';
 import 'package:mymoney/services/macos_menubar_service.dart';
 import 'package:mymoney/services/notification_transaction_parser.dart';
@@ -410,6 +419,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   final AutopayRepository _autopayRepository = AutopayRepository();
   final BudgetRepository _budgetRepository = BudgetRepository();
   final CoinsRepository _coinsRepository = CoinsRepository();
+  final LendingRepository _lendingRepository = LendingRepository();
+  final SafekeepingRepository _safekeepingRepository = SafekeepingRepository();
   final BudgetAlertService _budgetAlertService = BudgetAlertService.instance;
   final AutopayAlertService _autopayAlertService = AutopayAlertService.instance;
   int _coinsBalance = 0;
@@ -450,6 +461,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   final List<FinanceAccount> _accounts = [];
   final List<InvestmentHolding> _investmentHoldings = [];
   final List<AutopayMandate> _autopayMandates = [];
+  final List<LendingEntry> _lendingEntries = [];
+  final List<SafekeepingEntry> _safekeepingEntries = [];
+  final List<HouseholdGroup> _householdGroups = [];
   final Map<String, FinanceAccount> _accountsByType = {};
   final Set<String> _seenTxIds = {};
   final Set<String> _seenInvKeys = {};
@@ -459,6 +473,18 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   static const String _prefSeenInvKey = 'mymoney_seen_inv_keys';
 
   double get totalBalance => cashBalance + cardBalance + upiBalance;
+  double get totalLentReceivable => _lendingEntries
+      .where((e) => !e.isSettled && e.direction == LendingDirection.lent)
+      .fold<double>(0, (s, e) => s + e.remainingBalance());
+  double get totalBorrowedPayable => _lendingEntries
+      .where((e) => !e.isSettled && e.direction == LendingDirection.borrowed)
+      .fold<double>(0, (s, e) => s + e.remainingBalance());
+  double get totalSafekeepingGiven => _safekeepingEntries
+      .where((e) => !e.isReturned && e.direction == SafekeepingDirection.given)
+      .fold<double>(0, (s, e) => s + e.finalAmount);
+  double get totalSafekeepingTaken => _safekeepingEntries
+      .where((e) => !e.isReturned && e.direction == SafekeepingDirection.taken)
+      .fold<double>(0, (s, e) => s + e.finalAmount);
   String get currency => '₹';
 
   static const int _newsTabIndex = 5;
@@ -906,6 +932,18 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             .getBalance()
             .then<Object?>((b) => b)
             .catchError((Object _) => 0),
+        _lendingRepository
+            .getEntries()
+            .then<Object?>((items) => items)
+            .catchError((Object _) => <LendingEntry>[]),
+        _safekeepingRepository
+            .getEntries()
+            .then<Object?>((items) => items)
+            .catchError((Object _) => <SafekeepingEntry>[]),
+        HouseholdSyncService.instance
+            .loadGroups()
+            .then<Object?>((items) => items)
+            .catchError((Object _) => <HouseholdGroup>[]),
       ]);
 
       var accounts = loadResults[0] as List<FinanceAccount>;
@@ -918,6 +956,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       final loadedSavingsGoal = loadResults[5] as SavingsGoal?;
       final loadedAutopayMandates = loadResults[6] as List<AutopayMandate>;
       final loadedCoinsBalance = (loadResults[7] as int?) ?? 0;
+      final loadedLending = loadResults[8] as List<LendingEntry>;
+      final loadedSafekeeping = loadResults[9] as List<SafekeepingEntry>;
+      final loadedHouseholdGroups = loadResults[10] as List<HouseholdGroup>;
       final investedTotal = loadedInvestmentHoldings.fold<double>(
         0.0,
         (total, holding) => total + holding.investedAmount,
@@ -1042,6 +1083,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         _autopayMandates
           ..clear()
           ..addAll(loadedAutopayMandates);
+        _lendingEntries
+          ..clear()
+          ..addAll(loadedLending);
+        _safekeepingEntries
+          ..clear()
+          ..addAll(loadedSafekeeping);
+        _householdGroups
+          ..clear()
+          ..addAll(loadedHouseholdGroups);
         _savingsGoal = loadedSavingsGoal;
         _coinsBalance = loadedCoinsBalance;
         _accountsByType
@@ -1117,6 +1167,72 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   isTransfer: true,
                   fromAccountId: trf.fromAccountId,
                   toAccountId: trf.toAccountId,
+                );
+              }),
+              ...loadedLending.expand((entry) {
+                final isLent = entry.direction == LendingDirection.lent;
+                final total = entry.totalPayable();
+                return [
+                  Transaction(
+                    id: 'lending_${entry.id}',
+                    accountId: null,
+                    accountName: entry.counterparty,
+                    title:
+                        '${isLent ? AppLocalizations.of(context).lentShort : AppLocalizations.of(context).borrowedShort} • ${entry.counterparty}',
+                    category: isLent ? 'Lent' : 'Borrowed / Loan',
+                    method: AppLocalizations.of(context).lendingTitle,
+                    amount: total,
+                    isIncome: !isLent,
+                    date: entry.startDate,
+                    isLending: true,
+                    counterparty: entry.counterparty,
+                    principalAmount: entry.principalAmount,
+                    interestRate: entry.interestType == LendingInterestType.none
+                        ? 0
+                        : entry.interestRate,
+                    finalAmount: total,
+                    entryStatus: entry.isSettled ? 'settled' : 'active',
+                  ),
+                  for (final rep in entry.repayments)
+                    Transaction(
+                      id: 'lending_rep_${rep.id}',
+                      accountId: null,
+                      accountName: entry.counterparty,
+                      title:
+                          '${AppLocalizations.of(context).repayLabel} • ${entry.counterparty}',
+                      category: 'Repayment',
+                      method: AppLocalizations.of(context).lendingTitle,
+                      amount: rep.amount,
+                      isIncome: isLent,
+                      date: rep.repaymentDate,
+                      isLending: true,
+                      counterparty: entry.counterparty,
+                      principalAmount: rep.amount,
+                      interestRate: 0,
+                      finalAmount: rep.amount,
+                      entryStatus: 'repaid',
+                    ),
+                ];
+              }),
+              ...loadedSafekeeping.map((entry) {
+                final isGiven = entry.direction == SafekeepingDirection.given;
+                return Transaction(
+                  id: 'safekeeping_${entry.id}',
+                  accountId: null,
+                  accountName: entry.counterparty,
+                  title:
+                      '${isGiven ? AppLocalizations.of(context).safeKeepingGiven : AppLocalizations.of(context).safeKeepingTaken} • ${entry.counterparty}',
+                  category: AppLocalizations.of(context).safeKeepingTitle,
+                  method: AppLocalizations.of(context).safeKeepingTitle,
+                  amount: entry.finalAmount,
+                  isIncome: !isGiven,
+                  date: entry.date,
+                  isSafekeeping: true,
+                  counterparty: entry.counterparty,
+                  principalAmount: entry.principalAmount,
+                  interestRate: 0,
+                  finalAmount: entry.finalAmount,
+                  entryStatus: entry.isReturned ? 'returned' : 'open',
                 );
               }),
             ]..sort((a, b) => b.date.compareTo(a.date)),
@@ -1420,6 +1536,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     String? billAttachmentPath,
     String? billAttachmentName,
     String? billFingerprint,
+    String? billContentHash,
+    String? billGstin,
+    String? billInvoiceNumber,
     bool isBillScanned = false,
   }) async {
     if (isEmergency && !_remoteConfig.emergencyPaymentsEnabled) {
@@ -1463,6 +1582,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       billAttachmentPath: billAttachmentPath,
       billAttachmentName: billAttachmentName,
       billFingerprint: billFingerprint,
+      billContentHash: billContentHash,
+      billGstin: billGstin,
+      billInvoiceNumber: billInvoiceNumber,
       isBillScanned: isBillScanned,
     );
 
@@ -1555,6 +1677,55 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       accounts: _accounts,
       palette: palette,
       onSaveTransaction: addTransaction,
+    );
+  }
+
+  void _openGstTools() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => GstAwarenessScreen(
+          onScanBill: _remoteConfig.billScanAndAttachEnabled
+              ? _startBillScan
+              : null,
+          onOpenCoinsWallet: _remoteConfig.mymoneyCoinsEnabled
+              ? _openCoinsWallet
+              : null,
+        ),
+      ),
+    );
+  }
+
+  void _openSafekeeping() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SafekeepingScreen(onChanged: _loadFinanceData),
+      ),
+    );
+  }
+
+  void _openLending() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LendingScreen(
+          accentColor: palette.accent,
+          onChanged: _loadFinanceData,
+        ),
+      ),
+    );
+  }
+
+  void _openIndividuals() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => IndividualsScreen(
+          accentColor: palette.accent,
+          currency: currency,
+          initialLending: _lendingEntries,
+          initialSafekeeping: _safekeepingEntries,
+          initialHouseholdGroups: _householdGroups,
+          onDataChanged: _loadFinanceData,
+        ),
+      ),
     );
   }
 
@@ -2539,6 +2710,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         cashBalance: cashBalance,
         cardBalance: cardBalance,
         upiBalance: upiBalance,
+        totalLentReceivable: totalLentReceivable,
+        totalBorrowedPayable: totalBorrowedPayable,
+        totalSafekeepingGiven: totalSafekeepingGiven,
+        totalSafekeepingTaken: totalSafekeepingTaken,
         accounts: _accounts,
         homeBudget: _homeBudget,
         budgetOverviewLoading: _budgetOverviewLoading,
@@ -2556,6 +2731,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         onViewAllTransactions: () => _selectTab(1),
         onOpenInvestment: () => _selectTab(3),
         onOpenLiveMarkets: _openLiveMarketsFromHome,
+        onOpenLending: _openLending,
+        onOpenSafekeeping: _openSafekeeping,
+        onOpenIndividuals: _openIndividuals,
         onQuickAddTransaction: showAddTransaction,
         onSaveSavingsGoal: _saveSavingsGoal,
         onOpenCustomizeLayout: showThemeSettings,
@@ -2581,6 +2759,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         onDeleteTransaction: _deleteTransaction,
         onDeleteManyTransactions: _deleteSelectedTransactions,
         onOpenRefunds: _remoteConfig.refundTrackerEnabled ? _openRefunds : null,
+        onOpenLending: _openLending,
+        onOpenSafekeeping: _openSafekeeping,
         duplicateTrackerEnabled: _remoteConfig.duplicateChargeTrackerEnabled,
       ),
       AnalysisScreen(
@@ -2593,6 +2773,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         overallIncome: overallIncome,
         overallExpense: overallExpense,
         totalInvestedAmount: totalInvestedAmount,
+        totalBalance: totalBalance,
+        lendingEntries: _lendingEntries,
+        safekeepingEntries: _safekeepingEntries,
+        householdGroups: _householdGroups,
         initialSection: _analysisInitialSection,
         onAddEmergency: showAddEmergencyTransaction,
         onEditEmergency: _editEmergencyTransaction,
@@ -2685,6 +2869,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         onOpenCoinsWallet: _remoteConfig.mymoneyCoinsEnabled
             ? _openCoinsWallet
             : null,
+        onOpenGstTools: _openGstTools,
         onOpenRefunds: _remoteConfig.refundTrackerEnabled ? _openRefunds : null,
         onOpenAutopay: _remoteConfig.autopayRemindersEnabled
             ? _openAutopay
@@ -2694,17 +2879,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             : null,
         onOpenWidgetSettings: _openWidgetSettings,
         onOpenBudget: _remoteConfig.budgetPlannerEnabled ? _openBudget : null,
-        onOpenLending: () {
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => LendingScreen(accentColor: palette.accent),
-            ),
-          );
-        },
+        onOpenLending: _openLending,
+        onOpenSafekeeping: _openSafekeeping,
+        onOpenIndividuals: _openIndividuals,
         onOpenHousehold: () {
           Navigator.of(context).push(
             MaterialPageRoute<void>(
-              builder: (_) => HouseholdScreen(accentColor: palette.accent),
+              builder: (_) => HouseholdScreen(
+                accentColor: palette.accent,
+                onChanged: _loadFinanceData,
+              ),
             ),
           );
         },

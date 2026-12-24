@@ -39,6 +39,8 @@
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSCameraUsageDescription</key>
 	<string>MyMoney uses the camera to scan bills and receipts with OCR.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>MyMoney accesses your photo library to attach and scan receipts.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>MyMoney uses your approximate region solely to suggest default language and currency.</string>
 	<key>NSMainNibFile</key>

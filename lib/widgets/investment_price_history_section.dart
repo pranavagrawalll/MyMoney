@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
@@ -93,7 +95,7 @@ class _InvestmentPriceHistorySectionState
   bool _showGridLines = true;
   bool _hollowBullish = false;
   bool _showCanvasTooltip = false;
-  bool _showAverageLine = false;
+  bool _showAverageLine = true;
   bool _showAreaFill = true;
   final Set<TechnicalIndicator> _enabledIndicators = {};
   DateTime _liveClock = DateTime.now();
@@ -1246,42 +1248,68 @@ class _InvestmentPriceHistorySectionState
     final hasAnyOhlc = fullPoints.any((p) => p.hasOhlc);
     final points = fullPoints;
 
+    final useWarmupSource =
+        !(_range == '1D' && _isGrowwAsset) &&
+        fullPoints.isNotEmpty &&
+        _allPoints.length > fullPoints.length &&
+        _allPoints[_allPoints.length - fullPoints.length].date ==
+            fullPoints.first.date;
+    final indicatorPoints = useWarmupSource ? _allPoints : fullPoints;
+    final indicatorPrices = indicatorPoints.map((p) => p.price).toList();
+    final indicatorOffset = indicatorPoints.length - fullPoints.length;
+    List<T?> sliceToVisible<T>(List<T?> values) =>
+        indicatorOffset <= 0 ? values : values.sublist(indicatorOffset);
+
     final fullOverlays = <MarketOverlaySeries>[
       if (_enabledIndicators.contains(TechnicalIndicator.sma20))
         MarketOverlaySeries(
           label: 'SMA20',
           color: _indicatorColor(TechnicalIndicator.sma20),
-          values: TechnicalIndicators.sma(fullPrices, 20),
+          values: sliceToVisible(TechnicalIndicators.sma(indicatorPrices, 20)),
         ),
       if (_enabledIndicators.contains(TechnicalIndicator.ema9))
         MarketOverlaySeries(
           label: 'EMA9',
           color: _indicatorColor(TechnicalIndicator.ema9),
-          values: TechnicalIndicators.ema(fullPrices, 9),
+          values: sliceToVisible(TechnicalIndicators.ema(indicatorPrices, 9)),
         ),
       if (_enabledIndicators.contains(TechnicalIndicator.ema20))
         MarketOverlaySeries(
           label: 'EMA20',
           color: _indicatorColor(TechnicalIndicator.ema20),
-          values: TechnicalIndicators.ema(fullPrices, 20),
+          values: sliceToVisible(TechnicalIndicators.ema(indicatorPrices, 20)),
         ),
       if (_enabledIndicators.contains(TechnicalIndicator.vwap))
         MarketOverlaySeries(
           label: 'VWAP',
           color: _indicatorColor(TechnicalIndicator.vwap),
-          values: TechnicalIndicators.vwap(fullPoints),
+          values: sliceToVisible(TechnicalIndicators.vwap(indicatorPoints)),
         ),
     ];
-    final fullBollinger =
+    final rawBollinger =
         _enabledIndicators.contains(TechnicalIndicator.bollinger)
-        ? TechnicalIndicators.bollingerBands(fullPrices)
+        ? TechnicalIndicators.bollingerBands(indicatorPrices)
         : null;
+    final fullBollinger = rawBollinger == null
+        ? null
+        : BollingerBandsResult(
+            upper: sliceToVisible(rawBollinger.upper),
+            middle: sliceToVisible(rawBollinger.middle),
+            lower: sliceToVisible(rawBollinger.lower),
+          );
     final fullRsi = _enabledIndicators.contains(TechnicalIndicator.rsi14)
-        ? TechnicalIndicators.rsi(fullPrices)
+        ? sliceToVisible(TechnicalIndicators.rsi(indicatorPrices))
         : null;
-    final fullMacd = _enabledIndicators.contains(TechnicalIndicator.macd)
-        ? TechnicalIndicators.macd(fullPrices)
+    final rawMacd = _enabledIndicators.contains(TechnicalIndicator.macd)
+        ? TechnicalIndicators.macd(indicatorPrices)
         : null;
+    final fullMacd = rawMacd == null
+        ? null
+        : MacdResult(
+            macdLine: sliceToVisible(rawMacd.macdLine),
+            signalLine: sliceToVisible(rawMacd.signalLine),
+            histogram: sliceToVisible(rawMacd.histogram),
+          );
     final months = _monthlyAverages;
     final moves = _dailyMoves;
     final weeks = _weeklyAverages;
@@ -1876,6 +1904,15 @@ class _InvestmentPriceHistorySectionState
                               fontWeight: FontWeight.w700,
                               color: series.color,
                             ),
+                          )
+                        else
+                          Text(
+                            '${series.label}: ${localizations.indicatorWarmingUp(indicatorPoints.length)}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: series.color.withValues(alpha: 0.8),
+                            ),
                           ),
                       if (fullBollinger != null &&
                           activeIdx >= 0 &&
@@ -1891,6 +1928,17 @@ class _InvestmentPriceHistorySectionState
                             color: _indicatorColor(
                               TechnicalIndicator.bollinger,
                             ),
+                          ),
+                        )
+                      else if (fullBollinger != null)
+                        Text(
+                          'BB: ${localizations.indicatorWarmingUp(indicatorPoints.length)}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: _indicatorColor(
+                              TechnicalIndicator.bollinger,
+                            ).withValues(alpha: 0.8),
                           ),
                         ),
                     ],
@@ -2067,179 +2115,202 @@ class _InvestmentPriceHistorySectionState
                 AnimatedChartReveal(
                   revealKey:
                       'main_${_asset}_${_selectedEtfSymbol}_${_selectedStockSymbol}_${_purity}_${_range}_$_chartType',
-                  builder: (context, progress) => Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 520),
-                      child: AspectRatio(
-                        aspectRatio: 1.0,
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            final squareSide = constraints.maxWidth;
-                            final isZoomedOut = _mainZoom.isZoomedOut;
-                            final scrollCanvasWidth = isZoomedOut
-                                ? squareSide
-                                : math.max(squareSide, fullPoints.length * 6.5);
-                            return SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              physics: isZoomedOut
-                                  ? const NeverScrollableScrollPhysics()
-                                  : const BouncingScrollPhysics(),
-                              child: SizedBox(
-                                width: scrollCanvasWidth,
-                                height: squareSide,
-                                child: InteractiveChartViewport(
-                                  controller: _mainZoom,
-                                  showZoomControls: false,
-                                  itemCount: fullPoints.length,
-                                  minVisibleItems: math.min(
-                                    5,
-                                    fullPoints.length,
-                                  ),
-                                  height: squareSide,
-                                  leftPlotInset: 6,
-                                  rightPlotInset: 72,
-                                  onGlobalIndexChanged: (globalIdx) {
-                                    if (globalIdx != _selectedIndex) {
-                                      setState(
-                                        () => _selectedIndex = globalIdx,
-                                      );
-                                    }
-                                  },
-                                  tooltipBuilder: (context, window, visIdx, anchorX) {
-                                    final globalIdx =
-                                        window.startIndex + visIdx;
-                                    if (globalIdx < 0 ||
-                                        globalIdx >= fullPoints.length) {
-                                      return const SizedBox.shrink();
-                                    }
-                                    final p = fullPoints[globalIdx];
-                                    final prev = globalIdx > 0
-                                        ? fullPoints[globalIdx - 1].price
-                                        : (p.open ?? p.price);
-                                    final deltaPct = prev > 0
-                                        ? ((p.price - prev) / prev) * 100
-                                        : null;
-                                    return ChartFloatingTooltip(
-                                      title: _date(
-                                        p.date,
-                                        includeTime: p.isIntraday,
+                  builder: (context, progress) {
+                    final isMobilePlatform =
+                        !kIsWeb &&
+                        (defaultTargetPlatform == TargetPlatform.android ||
+                            defaultTargetPlatform == TargetPlatform.iOS);
+                    Widget buildViewport({
+                      required double width,
+                      required double height,
+                      required bool isZoomedOut,
+                    }) {
+                      final scrollCanvasWidth = isZoomedOut
+                          ? width
+                          : math.max(width, fullPoints.length * 6.5);
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        physics: isZoomedOut
+                            ? const NeverScrollableScrollPhysics()
+                            : const BouncingScrollPhysics(),
+                        child: SizedBox(
+                          width: scrollCanvasWidth,
+                          child: InteractiveChartViewport(
+                            controller: _mainZoom,
+                            showZoomControls: false,
+                            itemCount: fullPoints.length,
+                            minVisibleItems: math.min(5, fullPoints.length),
+                            height: height,
+                            leftPlotInset: 6,
+                            rightPlotInset: 72,
+                            onGlobalIndexChanged: (globalIdx) {
+                              if (globalIdx != _selectedIndex) {
+                                setState(() => _selectedIndex = globalIdx);
+                              }
+                            },
+                            tooltipBuilder: (context, window, visIdx, anchorX) {
+                              final globalIdx = window.startIndex + visIdx;
+                              if (globalIdx < 0 ||
+                                  globalIdx >= fullPoints.length) {
+                                return const SizedBox.shrink();
+                              }
+                              final p = fullPoints[globalIdx];
+                              final prev = globalIdx > 0
+                                  ? fullPoints[globalIdx - 1].price
+                                  : (p.open ?? p.price);
+                              final deltaPct = prev > 0
+                                  ? ((p.price - prev) / prev) * 100
+                                  : null;
+                              return ChartFloatingTooltip(
+                                title: _date(p.date, includeTime: p.isIntraday),
+                                anchorFractionX: anchorX,
+                                deltaPercent: deltaPct,
+                                rows: [
+                                  if (p.hasOhlc) ...[
+                                    (
+                                      label: localizations.marketOhlLabel,
+                                      value:
+                                          '₹${p.open!.toStringAsFixed(2)} / ₹${p.high!.toStringAsFixed(2)}',
+                                      color: null,
+                                    ),
+                                    (
+                                      label: localizations.marketLcLabel,
+                                      value:
+                                          '₹${p.low!.toStringAsFixed(2)} / ₹${p.price.toStringAsFixed(2)}',
+                                      color: p.price >= p.open!
+                                          ? Colors.green.shade700
+                                          : Colors.red.shade700,
+                                    ),
+                                  ] else
+                                    (
+                                      label: localizations.marketPriceLabel,
+                                      value:
+                                          '₹${p.price.toStringAsFixed(2)} / ${_localizedUnit(localizations)}',
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                ],
+                              );
+                            },
+                            builder: (context, window, _) {
+                              final s = window.startIndex;
+                              final e = window.endIndex;
+                              final visiblePoints = fullPoints.sublist(
+                                s,
+                                e + 1,
+                              );
+                              final visibleOverlays = fullOverlays
+                                  .map(
+                                    (o) => MarketOverlaySeries(
+                                      label: o.label,
+                                      color: o.color,
+                                      values: o.values.sublist(s, e + 1),
+                                    ),
+                                  )
+                                  .toList();
+                              final visibleBollinger = fullBollinger == null
+                                  ? null
+                                  : BollingerBandsResult(
+                                      upper: fullBollinger.upper.sublist(
+                                        s,
+                                        e + 1,
                                       ),
-                                      anchorFractionX: anchorX,
-                                      deltaPercent: deltaPct,
-                                      rows: [
-                                        if (p.hasOhlc) ...[
-                                          (
-                                            label: localizations.marketOhlLabel,
-                                            value:
-                                                '₹${p.open!.toStringAsFixed(2)} / ₹${p.high!.toStringAsFixed(2)}',
-                                            color: null,
-                                          ),
-                                          (
-                                            label: localizations.marketLcLabel,
-                                            value:
-                                                '₹${p.low!.toStringAsFixed(2)} / ₹${p.price.toStringAsFixed(2)}',
-                                            color: p.price >= p.open!
-                                                ? Colors.green.shade700
-                                                : Colors.red.shade700,
-                                          ),
-                                        ] else
-                                          (
-                                            label:
-                                                localizations.marketPriceLabel,
-                                            value:
-                                                '₹${p.price.toStringAsFixed(2)} / ${_localizedUnit(localizations)}',
-                                            color: theme.colorScheme.primary,
-                                          ),
-                                      ],
+                                      middle: fullBollinger.middle.sublist(
+                                        s,
+                                        e + 1,
+                                      ),
+                                      lower: fullBollinger.lower.sublist(
+                                        s,
+                                        e + 1,
+                                      ),
                                     );
-                                  },
-                                  builder: (context, window, _) {
-                                    final s = window.startIndex;
-                                    final e = window.endIndex;
-                                    final visiblePoints = fullPoints.sublist(
-                                      s,
-                                      e + 1,
-                                    );
-                                    final visibleOverlays = fullOverlays
-                                        .map(
-                                          (o) => MarketOverlaySeries(
-                                            label: o.label,
-                                            color: o.color,
-                                            values: o.values.sublist(s, e + 1),
-                                          ),
-                                        )
-                                        .toList();
-                                    final visibleBollinger =
-                                        fullBollinger == null
-                                        ? null
-                                        : BollingerBandsResult(
-                                            upper: fullBollinger.upper.sublist(
-                                              s,
-                                              e + 1,
-                                            ),
-                                            middle: fullBollinger.middle
-                                                .sublist(s, e + 1),
-                                            lower: fullBollinger.lower.sublist(
-                                              s,
-                                              e + 1,
-                                            ),
-                                          );
-                                    final visSelected =
-                                        _selectedIndex != null &&
-                                            _selectedIndex! >= s &&
-                                            _selectedIndex! <= e
-                                        ? _selectedIndex! - s
-                                        : null;
-                                    return CustomPaint(
-                                      painter: _chartType == 'Candles'
-                                          ? MarketCandlestickChartPainter(
-                                              points: visiblePoints,
-                                              gridColor: theme.dividerColor,
-                                              labelColor: theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                              selectedIndex: visSelected,
-                                              isIntraday:
-                                                  _range == '1D' &&
-                                                  _isGrowwAsset,
-                                              overlays: visibleOverlays,
-                                              bollinger: visibleBollinger,
-                                              showVolume: _showVolumeBars,
-                                              showGrid: _showGridLines,
-                                              hollowBullish: _hollowBullish,
-                                              showTooltip: _showCanvasTooltip,
-                                              revealProgress: progress,
-                                            )
-                                          : MarketLineChartPainter(
-                                              points: visiblePoints,
-                                              average: average,
-                                              gridColor: theme.dividerColor,
-                                              labelColor: theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                              selectedIndex: visSelected,
-                                              isIntraday:
-                                                  _range == '1D' &&
-                                                  _isGrowwAsset,
-                                              overlays: visibleOverlays,
-                                              bollinger: visibleBollinger,
-                                              showGrid: _showGridLines,
-                                              showAverageLine: _showAverageLine,
-                                              showAreaFill: _showAreaFill,
-                                              showTooltip: _showCanvasTooltip,
-                                              revealProgress: progress,
-                                            ),
-                                      child: const SizedBox.expand(),
-                                    );
-                                  },
-                                ),
-                              ),
-                            );
-                          },
+                              final visSelected =
+                                  _selectedIndex != null &&
+                                      _selectedIndex! >= s &&
+                                      _selectedIndex! <= e
+                                  ? _selectedIndex! - s
+                                  : null;
+                              return CustomPaint(
+                                painter: _chartType == 'Candles'
+                                    ? MarketCandlestickChartPainter(
+                                        points: visiblePoints,
+                                        gridColor: theme.dividerColor,
+                                        labelColor:
+                                            theme.colorScheme.onSurfaceVariant,
+                                        selectedIndex: visSelected,
+                                        isIntraday:
+                                            _range == '1D' && _isGrowwAsset,
+                                        overlays: visibleOverlays,
+                                        bollinger: visibleBollinger,
+                                        showVolume: _showVolumeBars,
+                                        showGrid: _showGridLines,
+                                        hollowBullish: _hollowBullish,
+                                        showTooltip: _showCanvasTooltip,
+                                        revealProgress: progress,
+                                      )
+                                    : MarketLineChartPainter(
+                                        points: visiblePoints,
+                                        average: average,
+                                        gridColor: theme.dividerColor,
+                                        labelColor:
+                                            theme.colorScheme.onSurfaceVariant,
+                                        selectedIndex: visSelected,
+                                        isIntraday:
+                                            _range == '1D' && _isGrowwAsset,
+                                        overlays: visibleOverlays,
+                                        bollinger: visibleBollinger,
+                                        showGrid: _showGridLines,
+                                        showAverageLine: _showAverageLine,
+                                        showAreaFill: _showAreaFill,
+                                        showTooltip: _showCanvasTooltip,
+                                        revealProgress: progress,
+                                      ),
+                                child: const SizedBox.expand(),
+                              );
+                            },
+                          ),
+                        ),
+                      );
+                    }
+
+                    if (isMobilePlatform) {
+                      return LayoutBuilder(
+                        builder: (context, constraints) {
+                          final media = MediaQuery.of(context);
+                          final safeScreenHeight = math.max(
+                            220.0,
+                            media.size.height -
+                                media.viewPadding.vertical -
+                                media.viewInsets.vertical,
+                          );
+                          final maxMobileHeight = (safeScreenHeight * 0.44)
+                              .clamp(210.0, 360.0);
+                          final mobileHeight = (constraints.maxWidth * 0.78)
+                              .clamp(210.0, maxMobileHeight);
+                          return buildViewport(
+                            width: constraints.maxWidth,
+                            height: mobileHeight,
+                            isZoomedOut: _mainZoom.isZoomedOut,
+                          );
+                        },
+                      );
+                    }
+
+                    return Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 520),
+                        child: AspectRatio(
+                          aspectRatio: 1.0,
+                          child: LayoutBuilder(
+                            builder: (context, constraints) => buildViewport(
+                              width: constraints.maxWidth,
+                              height: constraints.maxWidth,
+                              isZoomedOut: _mainZoom.isZoomedOut,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
+                    );
+                  },
                 ),
               ],
               if (fullRsi != null) ...[
@@ -2252,18 +2323,28 @@ class _InvestmentPriceHistorySectionState
                           activeIdx < fullRsi.length &&
                           fullRsi[activeIdx] != null
                       ? fullRsi[activeIdx]!.toStringAsFixed(2)
-                      : 'Need ≥15 bars',
+                      : localizations.indicatorNeedBars(15),
                   accentColor: _indicatorColor(TechnicalIndicator.rsi14),
                 ),
                 LayoutBuilder(
                   builder: (context, constraints) {
-                    final scrollWidth = math.max(
-                      constraints.maxWidth * 1.35,
-                      fullRsi.length * 10.0,
-                    );
+                    final isMobilePlatform =
+                        !kIsWeb &&
+                        (defaultTargetPlatform == TargetPlatform.android ||
+                            defaultTargetPlatform == TargetPlatform.iOS);
+                    final oscHeight = isMobilePlatform ? 165.0 : 220.0;
+                    final isZoomedOut = _mainZoom.isZoomedOut;
+                    final scrollWidth = isZoomedOut
+                        ? constraints.maxWidth
+                        : math.max(
+                            constraints.maxWidth * 1.15,
+                            fullRsi.length * 8.0,
+                          );
                     return SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
-                      physics: const BouncingScrollPhysics(),
+                      physics: isZoomedOut
+                          ? const NeverScrollableScrollPhysics()
+                          : const BouncingScrollPhysics(),
                       child: SizedBox(
                         width: scrollWidth,
                         child: InteractiveChartViewport(
@@ -2271,9 +2352,9 @@ class _InvestmentPriceHistorySectionState
                           showZoomControls: false,
                           itemCount: fullRsi.length,
                           minVisibleItems: math.min(5, fullRsi.length),
-                          height: 220,
+                          height: oscHeight,
                           leftPlotInset: 6,
-                          rightPlotInset: 64,
+                          rightPlotInset: 72,
                           onGlobalIndexChanged: (g) {
                             if (g != _selectedIndex) {
                               setState(() => _selectedIndex = g);
@@ -2319,18 +2400,28 @@ class _InvestmentPriceHistorySectionState
                       ? 'M ${fullMacd.macdLine[activeIdx]!.toStringAsFixed(2)}'
                             '${fullMacd.signalLine[activeIdx] != null ? ' • S ${fullMacd.signalLine[activeIdx]!.toStringAsFixed(2)}' : ''}'
                             '${fullMacd.histogram[activeIdx] != null ? ' • H ${fullMacd.histogram[activeIdx]!.toStringAsFixed(2)}' : ''}'
-                      : 'Need ≥26 bars',
+                      : localizations.indicatorNeedBars(26),
                   accentColor: _indicatorColor(TechnicalIndicator.macd),
                 ),
                 LayoutBuilder(
                   builder: (context, constraints) {
-                    final scrollWidth = math.max(
-                      constraints.maxWidth * 1.35,
-                      fullMacd.macdLine.length * 10.0,
-                    );
+                    final isMobilePlatform =
+                        !kIsWeb &&
+                        (defaultTargetPlatform == TargetPlatform.android ||
+                            defaultTargetPlatform == TargetPlatform.iOS);
+                    final oscHeight = isMobilePlatform ? 175.0 : 230.0;
+                    final isZoomedOut = _mainZoom.isZoomedOut;
+                    final scrollWidth = isZoomedOut
+                        ? constraints.maxWidth
+                        : math.max(
+                            constraints.maxWidth * 1.15,
+                            fullMacd.macdLine.length * 8.0,
+                          );
                     return SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
-                      physics: const BouncingScrollPhysics(),
+                      physics: isZoomedOut
+                          ? const NeverScrollableScrollPhysics()
+                          : const BouncingScrollPhysics(),
                       child: SizedBox(
                         width: scrollWidth,
                         child: InteractiveChartViewport(
@@ -2341,9 +2432,9 @@ class _InvestmentPriceHistorySectionState
                             5,
                             fullMacd.macdLine.length,
                           ),
-                          height: 230,
+                          height: oscHeight,
                           leftPlotInset: 6,
-                          rightPlotInset: 64,
+                          rightPlotInset: 72,
                           onGlobalIndexChanged: (g) {
                             if (g != _selectedIndex) {
                               setState(() => _selectedIndex = g);
@@ -2429,8 +2520,8 @@ class _InvestmentPriceHistorySectionState
                             itemCount: months.length,
                             minVisibleItems: math.min(2, months.length),
                             height: 240,
-                            leftPlotInset: 4,
-                            rightPlotInset: 4,
+                            leftPlotInset: marketAggregationPlotInset,
+                            rightPlotInset: marketAggregationPlotInset,
                             title: localizations.monthlyAverageLabel,
                             subtitle: localizations.marketAverageChartHint,
                             tooltipBuilder: (context, window, visIdx, anchorX) {
@@ -2523,8 +2614,8 @@ class _InvestmentPriceHistorySectionState
                             itemCount: moves.length,
                             minVisibleItems: math.min(3, moves.length),
                             height: 240,
-                            leftPlotInset: 4,
-                            rightPlotInset: 4,
+                            leftPlotInset: marketAggregationPlotInset,
+                            rightPlotInset: marketAggregationPlotInset,
                             title: _range == '1D'
                                 ? localizations.marketIntradayMovementTitle
                                 : localizations.marketDailyMovementTitle,
@@ -2610,8 +2701,8 @@ class _InvestmentPriceHistorySectionState
                             itemCount: weeks.length,
                             minVisibleItems: math.min(2, weeks.length),
                             height: 240,
-                            leftPlotInset: 4,
-                            rightPlotInset: 4,
+                            leftPlotInset: marketAggregationPlotInset,
+                            rightPlotInset: marketAggregationPlotInset,
                             title: localizations.weeklyAverageLabel,
                             subtitle: localizations.marketOverallWeeklyAverage(
                               (weeks
@@ -2695,8 +2786,8 @@ class _InvestmentPriceHistorySectionState
                       itemCount: histogram.length,
                       minVisibleItems: math.min(2, histogram.length),
                       height: 240,
-                      leftPlotInset: 4,
-                      rightPlotInset: 4,
+                      leftPlotInset: marketAggregationPlotInset,
+                      rightPlotInset: marketAggregationPlotInset,
                       title: localizations.priceDistributionHistogram,
                       subtitle: localizations.marketHistogramRecordCount(
                         _points.length,
