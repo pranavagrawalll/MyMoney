@@ -69,6 +69,7 @@ import 'package:mymoney/screens/tx_detector_settings_screen.dart';
 import 'package:mymoney/screens/widget_settings_screen.dart';
 import 'package:mymoney/services/android_tx_detector_service.dart';
 import 'package:mymoney/services/autopay_alert_service.dart';
+import 'package:mymoney/services/bill_scan_service.dart';
 import 'package:mymoney/services/budget_alert_service.dart';
 import 'package:mymoney/services/household_sync_service.dart';
 import 'package:mymoney/services/locale_service.dart';
@@ -1671,8 +1672,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _startBillScan() async {
-    await handleBillScanFlow(
+  Future<BillScanResult?> _startBillScan() async {
+    return handleBillScanFlow(
       context: context,
       accounts: _accounts,
       palette: palette,
@@ -1685,6 +1686,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       MaterialPageRoute<void>(
         builder: (_) => GstAwarenessScreen(
           onScanBill: _remoteConfig.billScanAndAttachEnabled
+              ? _startBillScan
+              : null,
+          onScanBillResult: _remoteConfig.billScanAndAttachEnabled
               ? _startBillScan
               : null,
           onOpenCoinsWallet: _remoteConfig.mymoneyCoinsEnabled

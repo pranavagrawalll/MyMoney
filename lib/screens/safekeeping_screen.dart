@@ -1,10 +1,14 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/safekeeping_entry.dart';
 import 'package:mymoney/repositories/safekeeping_repository.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
+import 'package:mymoney/widgets/app_animations.dart';
+import 'package:mymoney/widgets/undo_delete_toast.dart';
 
 class SafekeepingScreen extends StatefulWidget {
   final SafekeepingRepository? repository;
@@ -21,12 +25,22 @@ class _SafekeepingScreenState extends State<SafekeepingScreen> {
   List<SafekeepingEntry> _entries = const [];
   SafekeepingTotals _totals = const SafekeepingTotals(given: 0, taken: 0);
   bool _loading = true;
+  SafekeepingEntry? _pendingDeleteEntry;
+  int _undoToken = 0;
 
   @override
   void initState() {
     super.initState();
     _repository = widget.repository ?? SafekeepingRepository();
     _load();
+  }
+
+  @override
+  void dispose() {
+    if (_pendingDeleteEntry != null) {
+      unawaited(_commitPendingDelete(_pendingDeleteEntry!, reload: false));
+    }
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -90,110 +104,183 @@ class _SafekeepingScreenState extends State<SafekeepingScreen> {
     await _load();
   }
 
-  Future<void> _deleteEntry(SafekeepingEntry entry) async {
-    await _repository.deleteEntry(entry.id);
-    widget.onChanged?.call();
-    await _load();
-    if (!mounted) return;
-    final l10n = AppLocalizations.of(context);
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          persist: false,
-          duration: const Duration(seconds: 4),
-          behavior: SnackBarBehavior.floating,
-          showCloseIcon: true,
-          dismissDirection: DismissDirection.horizontal,
-          content: Text(l10n.safeKeepingDeleted),
-          action: SnackBarAction(
-            label: l10n.safeKeepingUndo,
-            onPressed: () async {
-              await _repository.restoreEntry(entry.id);
-              widget.onChanged?.call();
-              await _load();
-            },
+  Future<void> _commitPendingDelete(
+    SafekeepingEntry entry, {
+    bool reload = true,
+  }) async {
+    try {
+      await _repository.deleteEntry(entry.id);
+      widget.onChanged?.call();
+      if (reload && mounted) {
+        await _load();
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 3),
+            content: Text(error.toString()),
           ),
-        ),
-      );
+        );
+    }
+  }
+
+  Future<void> _deleteEntry(SafekeepingEntry entry) async {
+    final prev = _pendingDeleteEntry;
+    if (prev != null && prev.id != entry.id) {
+      await _commitPendingDelete(prev, reload: false);
+    }
+    if (!mounted) return;
+    setState(() {
+      _pendingDeleteEntry = entry;
+      _undoToken++;
+    });
+  }
+
+  void _undoPendingDelete() {
+    if (_pendingDeleteEntry == null) return;
+    setState(() => _pendingDeleteEntry = null);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.safeKeepingTitle)),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addEntry,
-        icon: const Icon(Icons.add_rounded),
-        label: Text(l10n.safeKeepingAddEntry),
-      ),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) => Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 920),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
-                children: [
-                  _InfoCard(
-                    icon: Icons.lock_outline_rounded,
-                    title: l10n.safeKeepingSubtitle,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      _BalanceCard(
-                        width: math.min(420, (constraints.maxWidth - 52) / 2),
-                        title: l10n.safeKeepingGivenOpenBalance,
-                        amount: _totals.given,
-                        icon: Icons.call_made_rounded,
-                        color: theme.colorScheme.primary,
-                      ),
-                      _BalanceCard(
-                        width: math.min(420, (constraints.maxWidth - 52) / 2),
-                        title: l10n.safeKeepingTakenOpenBalance,
-                        amount: _totals.taken,
-                        icon: Icons.call_received_rounded,
-                        color: theme.colorScheme.tertiary,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    l10n.safeKeepingHistoryTitle,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
+    final pending = _pendingDeleteEntry;
+    final visibleEntries = pending == null
+        ? _entries
+        : _entries.where((e) => e.id != pending.id).toList();
+    final displayedGiven =
+        pending != null &&
+            !pending.isReturned &&
+            pending.direction == SafekeepingDirection.given
+        ? math.max(0.0, _totals.given - pending.amount)
+        : _totals.given;
+    final displayedTaken =
+        pending != null &&
+            !pending.isReturned &&
+            pending.direction == SafekeepingDirection.taken
+        ? math.max(0.0, _totals.taken - pending.amount)
+        : _totals.taken;
+
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyZ, meta: true):
+            _undoPendingDelete,
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
+            _undoPendingDelete,
+      },
+      child: Scaffold(
+        appBar: AppBar(title: Text(l10n.safeKeepingTitle)),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: _addEntry,
+          icon: const Icon(Icons.add_rounded),
+          label: Text(l10n.safeKeepingAddEntry),
+        ),
+        body: SafeArea(
+          child: Stack(
+            children: [
+              LayoutBuilder(
+                builder: (context, constraints) => Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 920),
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
+                      children: [
+                        _InfoCard(
+                          icon: Icons.lock_outline_rounded,
+                          title: l10n.safeKeepingSubtitle,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(height: 16),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: [
+                            _BalanceCard(
+                              width: math.min(
+                                420,
+                                (constraints.maxWidth - 52) / 2,
+                              ),
+                              title: l10n.safeKeepingGivenOpenBalance,
+                              amount: displayedGiven,
+                              icon: Icons.call_made_rounded,
+                              color: theme.colorScheme.primary,
+                            ),
+                            _BalanceCard(
+                              width: math.min(
+                                420,
+                                (constraints.maxWidth - 52) / 2,
+                              ),
+                              title: l10n.safeKeepingTakenOpenBalance,
+                              amount: displayedTaken,
+                              icon: Icons.call_received_rounded,
+                              color: theme.colorScheme.tertiary,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 24),
+                        Text(
+                          l10n.safeKeepingHistoryTitle,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        if (_loading)
+                          const Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(28),
+                              child: CircularProgressIndicator(),
+                            ),
+                          )
+                        else if (visibleEntries.isEmpty)
+                          _EmptyState(
+                            title: l10n.safeKeepingNoEntries,
+                            icon: Icons.inventory_2_outlined,
+                          )
+                        else
+                          for (final entry in _entries)
+                            AnimatedDeletableItem(
+                              isDeleted: pending?.id == entry.id,
+                              child: _EntryCard(
+                                entry: entry,
+                                onEdit: () => _editEntry(entry),
+                                onMarkReturned: () => _markReturned(entry),
+                                onDelete: () => _deleteEntry(entry),
+                              ),
+                            ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  if (_loading)
-                    const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(28),
-                        child: CircularProgressIndicator(),
-                      ),
-                    )
-                  else if (_entries.isEmpty)
-                    _EmptyState(
-                      title: l10n.safeKeepingNoEntries,
-                      icon: Icons.inventory_2_outlined,
-                    )
-                  else
-                    for (final entry in _entries)
-                      _EntryCard(
-                        entry: entry,
-                        onEdit: () => _editEntry(entry),
-                        onMarkReturned: () => _markReturned(entry),
-                        onDelete: () => _deleteEntry(entry),
-                      ),
-                ],
+                ),
               ),
-            ),
+              if (pending != null)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 92,
+                  child: Center(
+                    child: UndoDeleteBanner(
+                      key: ValueKey('safekeeping_undo_$_undoToken'),
+                      duration: const Duration(seconds: 4),
+                      message: l10n.safeKeepingDeleted,
+                      accentColor: theme.colorScheme.primary,
+                      onUndo: _undoPendingDelete,
+                      onTimeout: () {
+                        final entry = _pendingDeleteEntry;
+                        if (entry != null) {
+                          setState(() => _pendingDeleteEntry = null);
+                          unawaited(_commitPendingDelete(entry));
+                        }
+                      },
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),

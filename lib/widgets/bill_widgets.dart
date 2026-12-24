@@ -485,7 +485,7 @@ Future<void> showCoinsWalletSheet({
 
 enum _BillScanInputSource { camera, gallery, file }
 
-Future<void> handleBillScanFlow({
+Future<BillScanResult?> handleBillScanFlow({
   required BuildContext context,
   required List<FinanceAccount> accounts,
   required ThemePalette palette,
@@ -554,17 +554,17 @@ Future<void> handleBillScanFlow({
         ),
       ),
     );
-    if (source == null || !context.mounted) return;
+    if (source == null || !context.mounted) return null;
     final attachment = switch (source) {
       _BillScanInputSource.camera => await service.pickBillFromCamera(),
       _BillScanInputSource.gallery => await service.pickBillFromGallery(),
       _BillScanInputSource.file => await service.pickBillAttachment(),
     };
-    if (attachment == null || !context.mounted) return;
+    if (attachment == null || !context.mounted) return null;
     final scan = await service.scanBill(attachment: attachment);
-    if (!context.mounted) return;
+    if (!context.mounted) return scan;
 
-    await showDialog<void>(
+    final confirmed = await showDialog<BillScanResult>(
       context: context,
       barrierDismissible: false,
       builder: (_) => _DetectedBillDialog(
@@ -574,18 +574,21 @@ Future<void> handleBillScanFlow({
         onSave: onSaveTransaction,
       ),
     );
+    return confirmed ?? scan;
   } catch (error) {
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          error
-              .toString()
-              .replaceFirst('Invalid argument(s): ', '')
-              .replaceFirst('Bad state: ', ''),
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error
+                .toString()
+                .replaceFirst('Invalid argument(s): ', '')
+                .replaceFirst('Bad state: ', ''),
+          ),
         ),
-      ),
-    );
+      );
+    }
+    return null;
   }
 }
 
@@ -714,6 +717,12 @@ class _DetectedBillDialogState extends State<_DetectedBillDialog> {
           balance: 0,
         ),
       );
+      final cleanGstin = _gstinController.text.trim().isEmpty
+          ? null
+          : _gstinController.text.trim().toUpperCase();
+      final cleanInvoice = _invoiceNumberController.text.trim().isEmpty
+          ? null
+          : _invoiceNumberController.text.trim();
       await widget.onSave(
         title: merchant,
         category: _category,
@@ -726,16 +735,28 @@ class _DetectedBillDialogState extends State<_DetectedBillDialog> {
         billAttachmentName: widget.scan.attachment.name,
         billFingerprint: fp,
         billContentHash: widget.scan.contentHash,
-        billGstin: _gstinController.text.trim().isEmpty
-            ? null
-            : _gstinController.text.trim().toUpperCase(),
-        billInvoiceNumber: _invoiceNumberController.text.trim().isEmpty
-            ? null
-            : _invoiceNumberController.text.trim(),
+        billGstin: cleanGstin,
+        billInvoiceNumber: cleanInvoice,
         isBillScanned: true,
       );
       if (!mounted) return;
-      Navigator.of(context).pop();
+      Navigator.of(context).pop(
+        BillScanResult(
+          attachment: widget.scan.attachment,
+          merchant: merchant,
+          amount: amount,
+          date: _date,
+          category: _category,
+          fingerprint: fp,
+          contentHash: widget.scan.contentHash,
+          alreadyScanned: duplicate || _alreadyScanned,
+          gstin: cleanGstin,
+          invoiceNumber: cleanInvoice,
+          ocrEngine: widget.scan.ocrEngine,
+          lineItems: widget.scan.lineItems,
+          rawText: widget.scan.rawText,
+        ),
+      );
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(

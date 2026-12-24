@@ -4845,5 +4845,14 @@
   "gstDocChecklistSec1Body": "• शीर्षकावर स्पष्टपणे 'Tax Invoice' लिहिलेले असावे.\n• विक्रेत्याचा 15-अंकी GSTIN, कायदेशीर/व्यावसायिक नाव आणि क्रमिक इनव्हॉइस क्रमांक.\n• करपात्र रक्कम आणि CGST + SGST (राज्यांतर्गत) किंवा IGST (आंतर-राज्य) विभाजन.\n• लागू असल्यास HSN (वस्तू) किंवा SAC (सेवा) कोड.",
   "gstDocChecklistSec2Heading": "कंपोझिशन डीलर धोक्याचे संकेत",
   "gstDocChecklistSec2Body": "• कंपोझिशन करदात्यांनी 'Tax Invoice' नाही तर 'Bill of Supply' देणे बंधनकारक आहे.\n• बिलावर 'Composition taxable person, not eligible to collect tax on supplies' असा उल्लेख असावा.\n• ते बिलावर वेगळा GST टक्का आकारू शकत नाहीत.",
-  "gstOptionalPortalNote": "ऐच्छिक बाह्य तपासणी: केवळ जेव्हा आपल्याला अधिकृत CAPTCHA-संरक्षित GST पोर्टलवरून थेट GSTN तपशील (कायदेशीर नाव, व्यावसायिक नाव, नोंदणी तारीख, सक्रिय स्थिती, पत्ता, ई-KYC, मुख्य उपक्रम) हवा असेल तेव्हाच आवश्यक."
+  "gstOptionalPortalNote": "ऐच्छिक बाह्य तपासणी: केवळ जेव्हा आपल्याला अधिकृत CAPTCHA-संरक्षित GST पोर्टलवरून थेट GSTN तपशील (कायदेशीर नाव, व्यावसायिक नाव, नोंदणी तारीख, सक्रिय स्थिती, पत्ता, ई-KYC, मुख्य उपक्रम) हवा असेल तेव्हाच आवश्यक.",
+  "gstScanBillHeadline": "GSTIN आपोआप भरण्यासाठी बिल स्कॅन करा",
+  "gstScanBillPrimaryHint": "पावती किंवा PDF मधून 15-अक्षरी GSTIN ओळखा आणि लगेच GST तपासणी चालवा.",
+  "gstTradeNameInputLabel": "व्यापार / विक्रेत्याचे नाव (ऐच्छिक)",
+  "gstTradeNameInputHint": "स्कॅन केलेल्या बिलातून भरले जाते किंवा स्वतः लिहा",
+  "gstScannedBillSummary": "स्कॅन केलेले बिल: {merchant} · GSTIN {gstin}",
+  "gstScannedBillNoGstin": "बिल स्कॅन झाले ({merchant}), पण वैध 15-अक्षरी GSTIN सापडले नाही. तपासण्यासाठी खाली प्रविष्ट करा.",
+  "gstFieldInvoiceNumber": "चलन / बिल क्रमांक",
+  "gstFromScannedBillTag": "{value} (स्कॅन केलेल्या बिलातून)",
+  "gstUserEnteredTag": "{value} (आपण प्रविष्ट केलेले)"
 }
