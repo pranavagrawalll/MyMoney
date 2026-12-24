@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:mymoney/features/news/models/finance_news_item.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
+import 'package:mymoney/services/circuit_breaker.dart';
 
 class FinanceNewsService {
   final http.Client _client;
+  final CircuitBreaker _circuitBreaker = CircuitBreaker();
 
   FinanceNewsService({http.Client? client}) : _client = client ?? http.Client();
 
@@ -19,15 +21,18 @@ class FinanceNewsService {
     final uri = Uri.parse(
       '${config.normalizedSupabaseUrl}/functions/v1/news-proxy',
     );
-    final response = await _client
-        .get(
-          uri,
-          headers: {
-            'apikey': config.supabaseAnonKey.trim(),
-            'Accept': 'application/json',
-          },
-        )
-        .timeout(const Duration(seconds: 25));
+    final response = await _circuitBreaker.run(
+      () => _client
+          .get(
+            uri,
+            headers: {
+              'apikey': config.supabaseAnonKey.trim(),
+              'Accept': 'application/json',
+            },
+          )
+          .timeout(const Duration(seconds: 25)),
+      isFailure: (response) => response.statusCode >= 500,
+    );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw FinanceNewsException(
         'News feed returned HTTP ${response.statusCode}.',

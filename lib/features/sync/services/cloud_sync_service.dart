@@ -53,6 +53,9 @@ class CloudSyncResult {
 /// - Live cross-device updates via Supabase Realtime `postgres_changes`.
 /// - Offline retry queue with exponential backoff and lifecycle flush support.
 class CloudSyncService extends ChangeNotifier {
+  static const int _pullPageSize = 500;
+  static const int _existingRowLookupBatchSize = 400;
+
   CloudSyncService({
     AppDatabase? database,
     http.Client? client,
@@ -280,7 +283,8 @@ class CloudSyncService extends ChangeNotifier {
     if (target == null) return;
     if (account != null) _activeAccount = account;
 
-    final config = configOverride ?? _activeConfigOverride ?? await CloudSyncConfig.load();
+    final config =
+        configOverride ?? _activeConfigOverride ?? await CloudSyncConfig.load();
     if (!config.hasSupabase || !config.autoSyncEnabled) return;
 
     final session = await _sessionStorage.readCloudSession(target.id);
@@ -379,14 +383,11 @@ class CloudSyncService extends ChangeNotifier {
       );
     }
     if (_realtimeFallbackTimer?.isActive == true) return;
-    _realtimeFallbackTimer = Timer.periodic(
-      _realtimeFallbackPollInterval,
-      (_) {
-        final target = _activeAccount;
-        if (target == null || _isSyncing) return;
-        scheduleAutoSync(account: target, delay: _realtimePullDelay);
-      },
-    );
+    _realtimeFallbackTimer = Timer.periodic(_realtimeFallbackPollInterval, (_) {
+      final target = _activeAccount;
+      if (target == null || _isSyncing) return;
+      scheduleAutoSync(account: target, delay: _realtimePullDelay);
+    });
   }
 
   /// Closes the active Supabase Realtime channel and WebSocket connection.
@@ -478,7 +479,9 @@ class CloudSyncService extends ChangeNotifier {
 
     try {
       final config =
-          configOverride ?? _activeConfigOverride ?? await CloudSyncConfig.load();
+          configOverride ??
+          _activeConfigOverride ??
+          await CloudSyncConfig.load();
       if (!config.hasSupabase) {
         const msg =
             'Cloud sync is not active yet. Your data remains safely saved on this device.';
@@ -592,12 +595,12 @@ class CloudSyncService extends ChangeNotifier {
       final validExplicitFilter = tablesFilter
           ?.where(_syncedTables.contains)
           .toSet();
-      final targetTables = (validExplicitFilter != null &&
-              validExplicitFilter.isNotEmpty)
+      final targetTables =
+          (validExplicitFilter != null && validExplicitFilter.isNotEmpty)
           ? _syncedTables.where(validExplicitFilter.contains).toList()
           : (useIncrementalCursor &&
-                  !_hasQueuedChanges &&
-                  queuedRealtimeTables.isNotEmpty)
+                !_hasQueuedChanges &&
+                queuedRealtimeTables.isNotEmpty)
           ? _syncedTables.where(queuedRealtimeTables.contains).toList()
           : _syncedTables;
       final isPartialTablePull = targetTables.length < _syncedTables.length;
@@ -637,31 +640,40 @@ class CloudSyncService extends ChangeNotifier {
 
       final pullResults = await Future.wait(
         targetTables.map((table) async {
-          final queryParams = <String, String>{
-            'owner_account_id': 'eq.$ownerId',
-            'select': '*',
-          };
-          if (cursorIso != null) {
-            queryParams['updated_at'] = 'gte.$cursorIso';
-          }
-          final uri = Uri.parse(
-            '${config.normalizedSupabaseUrl}/rest/v1/$table',
-          ).replace(queryParameters: queryParams);
+          final rows = <dynamic>[];
+          var offset = 0;
+          while (true) {
+            final queryParams = <String, String>{
+              'owner_account_id': 'eq.$ownerId',
+              'select': '*',
+              'limit': '$_pullPageSize',
+              'offset': '$offset',
+            };
+            if (cursorIso != null) {
+              queryParams['updated_at'] = 'gte.$cursorIso';
+            }
+            final uri = Uri.parse(
+              '${config.normalizedSupabaseUrl}/rest/v1/$table',
+            ).replace(queryParameters: queryParams);
 
-          final res = await sendWithRefresh(
-            (jwt) => _client
-                .get(uri, headers: readHeaders(jwt))
-                .timeout(const Duration(seconds: 20)),
-          );
-
-          if (res.statusCode < 200 || res.statusCode >= 300) {
-            throw StateError(
-              'Cloud pull failed for $table (HTTP ${res.statusCode}): ${res.body}',
+            final res = await sendWithRefresh(
+              (jwt) => _client
+                  .get(uri, headers: readHeaders(jwt))
+                  .timeout(const Duration(seconds: 20)),
             );
-          }
 
-          final list = jsonDecode(res.body) as List<dynamic>;
-          return (table: table, rows: list);
+            if (res.statusCode < 200 || res.statusCode >= 300) {
+              throw StateError(
+                'Cloud pull failed for $table (HTTP ${res.statusCode}): ${res.body}',
+              );
+            }
+
+            final page = jsonDecode(res.body) as List<dynamic>;
+            rows.addAll(page);
+            if (page.length < _pullPageSize) break;
+            offset += _pullPageSize;
+          }
+          return (table: table, rows: rows);
         }),
       );
       await profileSyncFuture;
@@ -674,52 +686,84 @@ class CloudSyncService extends ChangeNotifier {
           final remoteMap = <String, Map<String, dynamic>>{};
           remoteByTableAndId[table] = remoteMap;
 
-          for (final item in entry.rows.whereType<Map<String, dynamic>>()) {
-            final clean = Map<String, dynamic>.from(item)
-              ..remove('owner_account_id');
-            final id = clean['id']?.toString();
-            if (id == null || id.trim().isEmpty) {
-              throw FormatException(
-                'Cloud row in $table is missing its stable id.',
-              );
-            }
-            clean['id'] = id;
-            remoteMap[id] = clean;
-
-            if (table == 'finance_transactions' ||
-                table == 'transfers' ||
-                table == 'investment_transactions') {
-              clean['sync_status'] = 'synced';
-            }
-
-            final existing = await txn.query(
-              table,
-              where: 'id = ?',
-              whereArgs: [id],
-              limit: 1,
+          for (
+            var start = 0;
+            start < entry.rows.length;
+            start += _existingRowLookupBatchSize
+          ) {
+            final pageEnd = (start + _existingRowLookupBatchSize).clamp(
+              0,
+              entry.rows.length,
             );
-            if (existing.isEmpty) {
-              await txn.insert(
-                table,
-                clean,
-                conflictAlgorithm: ConflictAlgorithm.replace,
-              );
-              _lastSyncedRowHashes['$table:$id'] = _computeRowHash(clean);
-              recordLocalDataChange();
-              pulled++;
-            } else {
-              final localRow = existing.first;
-              final isSeededDefaultAccount =
-                  isFirstSync &&
-                  table == 'accounts' &&
-                  AccountRepository.starterAccountIds.contains(id) &&
-                  (localRow['balance'] as num?)?.toDouble() == 0;
-              if (isSeededDefaultAccount || _shouldRemoteWin(localRow, clean)) {
-                await txn.update(table, clean, where: 'id = ?', whereArgs: [id]);
-                pulledFromRemoteKeys.add('$table:$id');
+            final rows = entry.rows
+                .sublist(start, pageEnd)
+                .whereType<Map<String, dynamic>>()
+                .map((item) {
+                  final clean = Map<String, dynamic>.from(item)
+                    ..remove('owner_account_id');
+                  final id = clean['id']?.toString();
+                  if (id == null || id.trim().isEmpty) {
+                    throw FormatException(
+                      'Cloud row in $table is missing its stable id.',
+                    );
+                  }
+                  clean['id'] = id;
+                  remoteMap[id] = clean;
+
+                  if (table == 'finance_transactions' ||
+                      table == 'transfers' ||
+                      table == 'investment_transactions') {
+                    clean['sync_status'] = 'synced';
+                  }
+                  return clean;
+                })
+                .toList();
+            if (rows.isEmpty) continue;
+
+            final ids = rows.map((row) => row['id'] as String).toSet().toList();
+            final placeholders = List.filled(ids.length, '?').join(', ');
+            final existingRows = await txn.query(
+              table,
+              where: 'id IN ($placeholders)',
+              whereArgs: ids,
+            );
+            final existingById = <String, Map<String, Object?>>{
+              for (final row in existingRows) row['id'].toString(): row,
+            };
+
+            for (final clean in rows) {
+              final id = clean['id'] as String;
+              final localRow = existingById[id];
+              if (localRow == null) {
+                await txn.insert(
+                  table,
+                  clean,
+                  conflictAlgorithm: ConflictAlgorithm.replace,
+                );
+                existingById[id] = Map<String, Object?>.from(clean);
                 _lastSyncedRowHashes['$table:$id'] = _computeRowHash(clean);
                 recordLocalDataChange();
                 pulled++;
+              } else {
+                final isSeededDefaultAccount =
+                    isFirstSync &&
+                    table == 'accounts' &&
+                    AccountRepository.starterAccountIds.contains(id) &&
+                    (localRow['balance'] as num?)?.toDouble() == 0;
+                if (isSeededDefaultAccount ||
+                    _shouldRemoteWin(localRow, clean)) {
+                  await txn.update(
+                    table,
+                    clean,
+                    where: 'id = ?',
+                    whereArgs: [id],
+                  );
+                  existingById[id] = {...localRow, ...clean};
+                  pulledFromRemoteKeys.add('$table:$id');
+                  _lastSyncedRowHashes['$table:$id'] = _computeRowHash(clean);
+                  recordLocalDataChange();
+                  pulled++;
+                }
               }
             }
           }
@@ -738,9 +782,10 @@ class CloudSyncService extends ChangeNotifier {
         final operation = qRow['operation']?.toString().toLowerCase() ?? '';
         final table = _entityTypeToTable[entityType];
         if (operation == 'delete' && table != null && entityId.isNotEmpty) {
-          deletesByTable
-              .putIfAbsent(table, () => [])
-              .add((qId: qId ?? '', entityId: entityId));
+          deletesByTable.putIfAbsent(table, () => []).add((
+            qId: qId ?? '',
+            entityId: entityId,
+          ));
         } else if (qId != null) {
           processedQueueIds.add(qId);
         }
@@ -758,14 +803,14 @@ class CloudSyncService extends ChangeNotifier {
             );
             final uniqueIds = chunk.map((e) => e.entityId).toSet().toList();
             final inExpr = uniqueIds.map(_formatPostgrestInValue).join(',');
-            final deleteUri = Uri.parse(
-              '${config.normalizedSupabaseUrl}/rest/v1/$table',
-            ).replace(
-              queryParameters: {
-                'owner_account_id': 'eq.$ownerId',
-                'id': 'in.($inExpr)',
-              },
-            );
+            final deleteUri =
+                Uri.parse('${config.normalizedSupabaseUrl}/rest/v1/$table')
+                    .replace(
+                      queryParameters: {
+                        'owner_account_id': 'eq.$ownerId',
+                        'id': 'in.($inExpr)',
+                      },
+                    );
             deleteTasks.add(() async {
               final delRes = await sendWithRefresh(
                 (jwt) => _client
@@ -811,7 +856,13 @@ class CloudSyncService extends ChangeNotifier {
       // 3. Push local rows that are missing remotely or not older than remote.
       // Payloads are prepared from local SQLite and sent concurrently per table.
       final pushPayloads =
-          <({String table, List<Map<String, dynamic>> rows, Map<String, String> hashes})>[];
+          <
+            ({
+              String table,
+              List<Map<String, dynamic>> rows,
+              Map<String, String> hashes,
+            })
+          >[];
       final tablesToPush = isPartialTablePull ? targetTables : _syncedTables;
       for (final table in tablesToPush) {
         final rows = await db.query(table);
@@ -832,8 +883,8 @@ class CloudSyncService extends ChangeNotifier {
               remoteRow != null &&
               row['deleted_at'] == null &&
               (((row['balance'] as num?)?.toDouble() ?? 0.0) -
-                      ((remoteRow['balance'] as num?)?.toDouble() ?? 0.0))
-                  .abs() >
+                          ((remoteRow['balance'] as num?)?.toDouble() ?? 0.0))
+                      .abs() >
                   0.001;
 
           if (!forcePushCorrectedAccount &&
@@ -1180,24 +1231,25 @@ class CloudSyncService extends ChangeNotifier {
 
   static String _computeRowHash(Map<String, dynamic> row) {
     final normalized = <String, dynamic>{};
-    final keys = row.keys
-        .where(
-          (k) =>
-              k != 'sync_status' &&
-              k != 'owner_account_id' &&
-              k != 'bill_attachment_path' &&
-              k != 'bill_attachment_name' &&
-              k != 'bill_fingerprint' &&
-              k != 'is_bill_scanned' &&
-              k != 'refund_type' &&
-              k != 'source_transaction_id' &&
-              k != 'expected_eta_date' &&
-              k != 'utr_ref' &&
-              k != 'detection_source' &&
-              k != 'duplicate_group_id',
-        )
-        .toList()
-      ..sort();
+    final keys =
+        row.keys
+            .where(
+              (k) =>
+                  k != 'sync_status' &&
+                  k != 'owner_account_id' &&
+                  k != 'bill_attachment_path' &&
+                  k != 'bill_attachment_name' &&
+                  k != 'bill_fingerprint' &&
+                  k != 'is_bill_scanned' &&
+                  k != 'refund_type' &&
+                  k != 'source_transaction_id' &&
+                  k != 'expected_eta_date' &&
+                  k != 'utr_ref' &&
+                  k != 'detection_source' &&
+                  k != 'duplicate_group_id',
+            )
+            .toList()
+          ..sort();
     for (final key in keys) {
       final value = row[key];
       if (value is num) {
