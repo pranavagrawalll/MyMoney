@@ -71,7 +71,7 @@ jobs:
 
       - name: Set up x64 JDK for JNI plugin
         if: matrix.arch == 'arm64'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
