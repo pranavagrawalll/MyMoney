@@ -1,0 +1,246 @@
+name: Release & Deploy MyMoney
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      deploy_web:
+        description: "Build and deploy the main public web app (build/web)"
+        required: false
+        type: boolean
+        default: true
+      attach_to_release:
+        description: "Upload/update MyMoney-Windows-x64-release.zip on a GitHub Release"
+        required: false
+        type: boolean
+        default: false
+      release_tag:
+        description: "Target GitHub Release tag (used when attach_to_release is true)"
+        required: false
+        type: string
+        default: "v1.0.0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+
+jobs:
+  build-windows:
+    name: Build Windows (x64)
+    runs-on: windows-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Enable Windows desktop support
+        run: flutter config --enable-windows-desktop
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Verify static analysis
+        run: flutter analyze
+
+      - name: Build Windows release (x64)
+        shell: pwsh
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          OTP_WEBHOOK_URL: ${{ secrets.OTP_WEBHOOK_URL }}
+          WHATSAPP_BUSINESS_NUMBER: ${{ secrets.WHATSAPP_BUSINESS_NUMBER }}
+        run: |
+          $buildArgs = @("build", "windows", "--release")
+          if (-not [string]::IsNullOrWhiteSpace($env:SUPABASE_URL)) {
+            $buildArgs += "--dart-define=SUPABASE_URL=$($env:SUPABASE_URL)"
+          }
+          if (-not [string]::IsNullOrWhiteSpace($env:SUPABASE_ANON_KEY)) {
+            $buildArgs += "--dart-define=SUPABASE_ANON_KEY=$($env:SUPABASE_ANON_KEY)"
+          }
+          if (-not [string]::IsNullOrWhiteSpace($env:OTP_WEBHOOK_URL)) {
+            $buildArgs += "--dart-define=OTP_WEBHOOK_URL=$($env:OTP_WEBHOOK_URL)"
+          }
+          if (-not [string]::IsNullOrWhiteSpace($env:WHATSAPP_BUSINESS_NUMBER)) {
+            $buildArgs += "--dart-define=WHATSAPP_BUSINESS_NUMBER=$($env:WHATSAPP_BUSINESS_NUMBER)"
+          }
+          flutter @buildArgs
+
+      - name: Package MyMoney-Windows-x64-release.zip
+        shell: pwsh
+        run: |
+          $releaseDir = "build\windows\x64\runner\Release"
+          if (-not (Test-Path $releaseDir)) {
+            throw "Windows release output not found at $releaseDir"
+          }
+
+          $stageDir = "build\windows_package_x64"
+          if (Test-Path $stageDir) {
+            Remove-Item -Recurse -Force $stageDir
+          }
+          New-Item -ItemType Directory -Path $stageDir | Out-Null
+
+          Copy-Item -Path "$releaseDir\*" -Destination $stageDir -Recurse -Force
+
+          # Bundle x64 VC++ runtime DLLs if not already present alongside mymoney.exe
+          $vcDlls = @(
+            "vcruntime140.dll",
+            "vcruntime140_1.dll",
+            "msvcp140.dll",
+            "msvcp140_1.dll",
+            "msvcp140_2.dll"
+          )
+          $vcRedistDirs = Get-ChildItem -Path "C:\Program Files\Microsoft Visual Studio" -Recurse -Directory -Filter "Microsoft.VC*.CRT" -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match "x64" } |
+            Select-Object -ExpandProperty FullName
+
+          foreach ($dll in $vcDlls) {
+            $dest = Join-Path $stageDir $dll
+            if (-not (Test-Path $dest)) {
+              $found = $null
+              foreach ($dir in $vcRedistDirs) {
+                $candidate = Join-Path $dir $dll
+                if (Test-Path $candidate) {
+                  $found = $candidate
+                  break
+                }
+              }
+              if (-not $found) {
+                $sysCandidate = Join-Path "$env:SystemRoot\System32" $dll
+                if (Test-Path $sysCandidate) {
+                  $found = $sysCandidate
+                }
+              }
+              if ($found) {
+                Copy-Item -Path $found -Destination $dest -Force
+              }
+            }
+          }
+
+          $zipPath = "MyMoney-Windows-x64-release.zip"
+          if (Test-Path $zipPath) {
+            Remove-Item -Force $zipPath
+          }
+          Compress-Archive -Path "$stageDir\*" -DestinationPath $zipPath -CompressionLevel Optimal
+          Write-Host "Created $zipPath ($((Get-Item $zipPath).Length) bytes)"
+
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyMoney-Windows-x64-release
+          path: MyMoney-Windows-x64-release.zip
+          retention-days: 30
+
+      - name: Upload/update asset on GitHub Release
+        if: >-
+          github.event_name == 'release' ||
+          (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) ||
+          (github.event_name == 'workflow_dispatch' && inputs.attach_to_release == true)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+        shell: pwsh
+        run: |
+          if ($env:EVENT_NAME -eq 'release' -or $env:EVENT_NAME -eq 'push') {
+            $tag = $env:REF_NAME
+          } elseif (-not [string]::IsNullOrWhiteSpace($env:INPUT_TAG)) {
+            $tag = $env:INPUT_TAG
+          } else {
+            $tag = "v1.0.0"
+          }
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "GitHub Release '$tag' does not exist yet; skipping release upload (zip is available in workflow artifacts)."
+            exit 0
+          }
+
+          gh release upload $tag "MyMoney-Windows-x64-release.zip" --clobber
+          Write-Host "Uploaded MyMoney-Windows-x64-release.zip to GitHub Release '$tag'."
+
+  build-and-deploy-web:
+    name: Build & Deploy Web
+    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.deploy_web != false)
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Verify static analysis
+        run: flutter analyze
+
+      - name: Build main public Flutter Web app
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          OTP_WEBHOOK_URL: ${{ secrets.OTP_WEBHOOK_URL }}
+          WHATSAPP_BUSINESS_NUMBER: ${{ secrets.WHATSAPP_BUSINESS_NUMBER }}
+        run: |
+          ARGS=(build web --release)
+          if [ -n "$SUPABASE_URL" ]; then
+            ARGS+=("--dart-define=SUPABASE_URL=$SUPABASE_URL")
+          fi
+          if [ -n "$SUPABASE_ANON_KEY" ]; then
+            ARGS+=("--dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY")
+          fi
+          if [ -n "$OTP_WEBHOOK_URL" ]; then
+            ARGS+=("--dart-define=OTP_WEBHOOK_URL=$OTP_WEBHOOK_URL")
+          fi
+          if [ -n "$WHATSAPP_BUSINESS_NUMBER" ]; then
+            ARGS+=("--dart-define=WHATSAPP_BUSINESS_NUMBER=$WHATSAPP_BUSINESS_NUMBER")
+          fi
+          # Note: If deploying to GitHub Pages under /MyMoney/, add:
+          # ARGS+=("--base-href" "/MyMoney/")
+          flutter "${ARGS[@]}"
+
+      - name: Deploy web app to Vercel
+        uses: amondnet/vercel-action@v25
+        with:
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
+          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
+          working-directory: ./build/web
+          vercel-args: '--prod'
+
+      # --- Alternative: Deploy to GitHub Pages ---
+      # To use GitHub Pages instead of Vercel:
+      # 1. Uncomment `--base-href "/MyMoney/"` in the build step above (for project pages).
+      # 2. Add `pages: write` and `id-token: write` to this job's `permissions:`.
+      # 3. Replace the Vercel step above with:
+      #
+      # - name: Upload Pages artifact
+      #   uses: actions/upload-pages-artifact@v3
+      #   with:
+      #     path: build/web
+      #
+      # - name: Deploy to GitHub Pages
+      #   id: deployment
+      #   uses: actions/deploy-pages@v4
