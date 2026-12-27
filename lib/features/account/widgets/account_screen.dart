@@ -27,6 +27,7 @@ import 'package:mymoney/features/sync/services/supabase_auth_bridge.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/features/news/services/finance_news_preferences.dart';
+import 'package:mymoney/services/refund_mode_preferences.dart';
 import 'package:mymoney/theme/app_theme.dart';
 
 /// Account profile, verification badges, multi-account switcher,
@@ -61,6 +62,8 @@ class _AccountScreenState extends State<AccountScreen> {
   bool _profileSettingsSyncSaving = false;
   bool _newsPreferenceSaving = false;
   bool _newsEnabled = false;
+  bool _refundModeSaving = false;
+  RefundTrackingMode _refundMode = RefundTrackingMode.standard;
   bool _appLockBusy = false;
 
   @override
@@ -70,9 +73,11 @@ class _AccountScreenState extends State<AccountScreen> {
     CloudSyncService.instance.addListener(_onSyncChanged);
     AppRemoteConfig.instance.addListener(_onSyncChanged);
     FinanceNewsPreferences.instance.addListener(_onNewsPreferenceChanged);
+    RefundModePreferences.instance.addListener(_onRefundModeChanged);
     AppLockService.instance.addListener(_onSyncChanged);
     _loadSyncConfig();
     _loadNewsPreference();
+    _loadRefundMode();
     _loadTotp();
     unawaited(
       AppLockService.instance.load(
@@ -87,6 +92,7 @@ class _AccountScreenState extends State<AccountScreen> {
     CloudSyncService.instance.removeListener(_onSyncChanged);
     AppRemoteConfig.instance.removeListener(_onSyncChanged);
     FinanceNewsPreferences.instance.removeListener(_onNewsPreferenceChanged);
+    RefundModePreferences.instance.removeListener(_onRefundModeChanged);
     AppLockService.instance.removeListener(_onSyncChanged);
     super.dispose();
   }
@@ -106,6 +112,49 @@ class _AccountScreenState extends State<AccountScreen> {
   void _onNewsPreferenceChanged() {
     if (mounted) {
       setState(() => _newsEnabled = FinanceNewsPreferences.instance.enabled);
+    }
+  }
+
+  void _onRefundModeChanged() {
+    if (mounted) {
+      setState(() => _refundMode = RefundModePreferences.instance.mode);
+    }
+  }
+
+  Future<void> _loadRefundMode() async {
+    final accountId = widget.authService.currentAccount?.id;
+    await RefundModePreferences.instance.load(accountId: accountId);
+    if (mounted) {
+      setState(() => _refundMode = RefundModePreferences.instance.mode);
+    }
+  }
+
+  Future<void> _setRefundMode(RefundTrackingMode mode) async {
+    final account = widget.authService.currentAccount;
+    setState(() => _refundModeSaving = true);
+    try {
+      await RefundModePreferences.instance.setMode(
+        mode,
+        accountId: account?.id,
+      );
+      if (account != null &&
+          _syncConfig.profileSettingsSyncEnabled &&
+          AppRemoteConfig.instance.cloudSyncEnabled) {
+        final synced = await CloudSyncService.instance.syncProfileSettings(
+          account: account,
+        );
+        if (!synced && mounted && _syncConfig.hasSupabase) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                AppLocalizations.of(context).settingsSavedCloudSyncUnavailable,
+              ),
+            ),
+          );
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _refundModeSaving = false);
     }
   }
 
@@ -1105,6 +1154,88 @@ class _AccountScreenState extends State<AccountScreen> {
               ),
               value: _newsEnabled,
               onChanged: _newsPreferenceSaving ? null : _setNewsEnabled,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            color: palette.card,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      _refundModeSaving
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.shield_outlined),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppLocalizations.of(
+                                context,
+                              ).refundModeSettingsTitle,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              AppLocalizations.of(
+                                context,
+                              ).refundModeSettingsSubtitle,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<RefundTrackingMode>(
+                      key: const ValueKey('account_refund_mode_segmented'),
+                      segments: [
+                        ButtonSegment<RefundTrackingMode>(
+                          value: RefundTrackingMode.standard,
+                          icon: const Icon(
+                            Icons.receipt_long_outlined,
+                            size: 16,
+                          ),
+                          label: Text(
+                            AppLocalizations.of(
+                              context,
+                            ).refundModeStandardLabel,
+                          ),
+                        ),
+                        ButtonSegment<RefundTrackingMode>(
+                          value: RefundTrackingMode.rbiProtection,
+                          icon: const Icon(Icons.shield_outlined, size: 16),
+                          label: Text(
+                            AppLocalizations.of(context).refundModeRbiLabel,
+                          ),
+                        ),
+                      ],
+                      selected: {_refundMode},
+                      onSelectionChanged: _refundModeSaving
+                          ? null
+                          : (selection) => _setRefundMode(selection.first),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
 

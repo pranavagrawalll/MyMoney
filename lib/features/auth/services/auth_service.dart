@@ -12,6 +12,8 @@ import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/features/auth/services/password_hasher.dart';
 import 'package:mymoney/features/auth/services/secure_session_storage.dart';
 import 'package:mymoney/features/news/services/finance_news_preferences.dart';
+import 'package:mymoney/services/refund_mode_preferences.dart';
+import 'package:mymoney/services/tutorial_preferences.dart';
 import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
@@ -479,8 +481,17 @@ class AuthService extends ChangeNotifier {
           if (config.profileSettingsSyncEnabled) {
             final rawSettings = remoteProfile?['profile_settings'];
             if (rawSettings is Map) {
+              final settingsMap = Map<String, dynamic>.from(rawSettings);
               await FinanceNewsPreferences.instance.applyProfileSettings(
-                Map<String, dynamic>.from(rawSettings),
+                settingsMap,
+                accountId: match.id,
+              );
+              await RefundModePreferences.instance.applyProfileSettings(
+                settingsMap,
+                accountId: match.id,
+              );
+              await TutorialPreferences.instance.applyProfileSettings(
+                settingsMap,
                 accountId: match.id,
               );
             }
@@ -583,8 +594,17 @@ class AuthService extends ChangeNotifier {
         );
         final rawSettings = remoteProfile?['profile_settings'];
         if (rawSettings is Map) {
+          final settingsMap = Map<String, dynamic>.from(rawSettings);
           await FinanceNewsPreferences.instance.applyProfileSettings(
-            Map<String, dynamic>.from(rawSettings),
+            settingsMap,
+            accountId: match.id,
+          );
+          await RefundModePreferences.instance.applyProfileSettings(
+            settingsMap,
+            accountId: match.id,
+          );
+          await TutorialPreferences.instance.applyProfileSettings(
+            settingsMap,
             accountId: match.id,
           );
         }
@@ -707,8 +727,17 @@ class AuthService extends ChangeNotifier {
         );
         final rawSettings = remoteProfile?['profile_settings'];
         if (rawSettings is Map) {
+          final settingsMap = Map<String, dynamic>.from(rawSettings);
           await FinanceNewsPreferences.instance.applyProfileSettings(
-            Map<String, dynamic>.from(rawSettings),
+            settingsMap,
+            accountId: match.id,
+          );
+          await RefundModePreferences.instance.applyProfileSettings(
+            settingsMap,
+            accountId: match.id,
+          );
+          await TutorialPreferences.instance.applyProfileSettings(
+            settingsMap,
             accountId: match.id,
           );
         }

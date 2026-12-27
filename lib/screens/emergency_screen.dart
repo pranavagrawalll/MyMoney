@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/theme/app_theme.dart';
+import 'package:mymoney/widgets/page_tutorial_overlay.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
 import 'package:mymoney/widgets/charts/chart_zoom_controller.dart';
@@ -153,58 +154,64 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 10,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (!widget.embedded)
+          TutorialAnchor(
+            id: 'emergency.header',
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (!widget.embedded)
+                      Text(
+                        AppLocalizations.of(context).emergencySpendingTitle,
+                        style: TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.bold,
+                          color: widget.palette.accent,
+                        ),
+                      ),
                     Text(
-                      AppLocalizations.of(context).emergencySpendingTitle,
+                      AppLocalizations.of(context).emergencySpendingSubtitle,
                       style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                        color: widget.palette.accent,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                  Text(
-                    AppLocalizations.of(context).emergencySpendingSubtitle,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-              FilledButton.icon(
-                onPressed: widget.onAddEmergency,
-                icon: const Icon(Icons.add),
-                label: Text(AppLocalizations.of(context).addEmergencyBtn),
-              ),
-            ],
+                  ],
+                ),
+                FilledButton.icon(
+                  onPressed: widget.onAddEmergency,
+                  icon: const Icon(Icons.add),
+                  label: Text(AppLocalizations.of(context).addEmergencyBtn),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: _statBox(
-                  'This month',
-                  '${widget.currency}${monthlyTotal.toStringAsFixed(0)}',
-                  theme,
+          TutorialAnchor(
+            id: 'emergency.list',
+            child: Row(
+              children: [
+                Expanded(
+                  child: _statBox(
+                    'This month',
+                    '${widget.currency}${monthlyTotal.toStringAsFixed(0)}',
+                    theme,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _statBox(
-                  'All emergency spend',
-                  '${widget.currency}${total.toStringAsFixed(0)}',
-                  theme,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _statBox(
+                    'All emergency spend',
+                    '${widget.currency}${total.toStringAsFixed(0)}',
+                    theme,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           if (series.isNotEmpty) ...[
             const SizedBox(height: 16),

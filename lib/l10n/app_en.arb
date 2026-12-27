@@ -5692,5 +5692,103 @@
   "splitSaveSplits": "Save Splits",
   "casPasswordTitle": "CAS PDF Password (Optional)",
   "casPasswordLabel": "Enter PDF password if encrypted",
-  "casSkipLabel": "Skip"
+  "casSkipLabel": "Skip",
+  "refundModeStandardLabel": "Standard",
+  "refundModeRbiLabel": "RBI Protection",
+  "refundModeSettingsTitle": "Refund Tracking Mode",
+  "refundModeSettingsSubtitle": "Switch between Standard tracking and RBI Protection (T+1/T+5 deadlines & ₹100/day estimates)",
+  "refundModeStandardSubtitle": "Standard refund tracking workflow",
+  "refundModeRbiSubtitle": "Auto-deadlines & delay compensation (RBI/DPSS/2026-27/484)",
+  "rbiTxTypeLabel": "Transaction Type (RBI Deadline)",
+  "rbiTxTypeNone": "Not specified (skip RBI deadline)",
+  "rbiTxTypeUpiP2p": "UPI P2P Transfer (T+1)",
+  "rbiTxTypeImps": "IMPS Transfer (T+1)",
+  "rbiTxTypeCardToCard": "Card-to-Card Transfer (T+1)",
+  "rbiTxTypeUpiMerchant": "UPI Merchant Payment (T+5)",
+  "rbiTxTypeAtmCash": "ATM Cash Withdrawal (T+5)",
+  "rbiTxTypeCardPosEcom": "Card PoS / E-commerce (T+5)",
+  "rbiGroupT1": "T + 1 calendar day deadline",
+  "rbiGroupT5": "T + 5 calendar days deadline",
+  "rbiDueDateLabel": "RBI Due Date",
+  "rbiDeadlineDaysLabel": "T+{days} Deadline",
+  "@rbiDeadlineDaysLabel": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "rbiStatusWithinDeadline": "Within Deadline",
+  "rbiStatusOverdue": "Delayed / Overdue",
+  "rbiStatusRefundedOnTime": "Refunded • On Time",
+  "rbiStatusRefundedLate": "Refunded • {days}d Late",
+  "@rbiStatusRefundedLate": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "rbiDueToday": "Due today",
+  "rbiDueTomorrow": "Due tomorrow",
+  "rbiDaysLeft": "{days} days left",
+  "@rbiDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "rbiDaysOverdueCount": "{days}d overdue",
+  "@rbiDaysOverdueCount": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "rbiEstCompensationLabel": "Est. RBI Compensation",
+  "rbiEstCompensationValue": "{amount} ({days}d × ₹100)",
+  "@rbiEstCompensationValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "rbiDisclaimerNote": "Estimated under RBI Directions 2026 (₹100/day after T+{days}). Actual credit depends on bank eligibility & domestic transaction rules.",
+  "@rbiDisclaimerNote": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "rbiSummaryTitle": "RBI Protection Overview",
+  "rbiSummarySubtitle": "RBI/DPSS/2026-27/484 • Effective Dec 24, 2026",
+  "rbiSummaryTotalComp": "Est. Compensation",
+  "rbiSummaryOverdue": "Overdue Cases",
+  "rbiSummaryWithinDeadline": "Within Deadline",
+  "rbiSummaryLateSettled": "Settled Late",
+  "rbiUntaggedHint": "Edit an entry to select its transaction type for T+1 / T+5 deadline tracking.",
+  "rbiUntaggedCount": "{count} without transaction type",
+  "@rbiUntaggedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "userManualTitle": "User Manual",
+  "userManualSubtitle": "Complete step-by-step guide to every MyMoney feature",
+  "userManualSearchHint": "Search topics, rules, formulas, or tips...",
+  "userManualClearSearch": "Clear search",
+  "userManualExpandAll": "Expand all",
+  "userManualCollapseAll": "Collapse all",
+  "userManualNoMatches": "No manual sections match your search.",
+  "userManualClearFilters": "Clear search & filters",
+  "userManualFooter": "MyMoney User Manual • Local-first personal finance guide"
 }

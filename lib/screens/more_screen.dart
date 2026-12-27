@@ -1,16 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
+import 'package:mymoney/screens/user_manual_screen.dart';
+import 'package:mymoney/services/tutorial_preferences.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/app_animations.dart';
+import 'package:mymoney/widgets/page_tutorial_overlay.dart';
 
 class _MoreMenuItem {
+  final Key? key;
   final String title;
   final String subtitle;
   final IconData icon;
   final VoidCallback onTap;
 
   const _MoreMenuItem({
+    this.key,
     required this.title,
     required this.subtitle,
     required this.icon,
@@ -52,6 +58,7 @@ class MoreScreen extends StatelessWidget {
   final VoidCallback? onOpenLiveMarkets;
   final VoidCallback? onOpenEmergency;
   final VoidCallback? onOpenCalendar;
+  final VoidCallback? onOpenUserManual;
   final VoidCallback onOpenTrash;
   final VoidCallback onOpenThemeSettings;
   final VoidCallback onConfirmExit;
@@ -91,6 +98,7 @@ class MoreScreen extends StatelessWidget {
     this.onOpenLiveMarkets,
     this.onOpenEmergency,
     this.onOpenCalendar,
+    this.onOpenUserManual,
     required this.onOpenTrash,
     required this.onOpenThemeSettings,
     required this.onConfirmExit,
@@ -357,6 +365,20 @@ class MoreScreen extends StatelessWidget {
                 icon: Icons.palette_outlined,
                 onTap: onOpenThemeSettings,
               ),
+              _MoreMenuItem(
+                key: const ValueKey('more_user_manual_tile'),
+                title: l10n.userManualTitle,
+                subtitle: l10n.userManualSubtitle,
+                icon: Icons.menu_book_outlined,
+                onTap: onOpenUserManual ??
+                    () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => UserManualScreen(palette: palette),
+                        ),
+                      );
+                    },
+              ),
               if (openHelpOrFeedback != null)
                 _MoreMenuItem(
                   title: l10n.helpAndFeedback,
@@ -398,6 +420,8 @@ class MoreScreen extends StatelessWidget {
           style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 16),
+        _buildTutorialsToggleCard(context, theme),
+        const SizedBox(height: 12),
         ...sections
             .where((s) => s.items.isNotEmpty)
             .toList()
@@ -462,7 +486,115 @@ class MoreScreen extends StatelessWidget {
     );
   }
 
+  Widget _buildTutorialsToggleCard(BuildContext context, ThemeData theme) {
+    final prefs = TutorialPreferences.instance;
+    return ListenableBuilder(
+      listenable: prefs,
+      builder: (context, _) {
+        final enabled = prefs.isGlobalEnabled;
+        final dismissed = prefs.dismissedCount;
+        final subtitle = !enabled
+            ? 'Off globally — turn on to show page guides again'
+            : dismissed == 0
+            ? 'On — guided tips active across all pages'
+            : 'On — $dismissed ${dismissed == 1 ? 'page' : 'pages'} skipped';
+
+        return TutorialAnchor(
+          id: 'more.tutorials',
+          child: Card(
+            key: const ValueKey('more_tutorials_card'),
+          color: palette.card,
+          margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(
+              color: (enabled ? palette.accent : theme.colorScheme.outline)
+                  .withValues(alpha: enabled ? 0.34 : 0.28),
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: palette.accent.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        Icons.school_outlined,
+                        size: 20,
+                        color: palette.accent,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Tutorials',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            subtitle,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Switch.adaptive(
+                      key: const ValueKey('more_tutorials_toggle'),
+                      value: enabled,
+                      onChanged: (value) async {
+                        await prefs.setGlobalEnabled(value);
+                        CloudSyncService.instance.notifyLocalChange();
+                      },
+                    ),
+                  ],
+                ),
+                if (dismissed > 0 || !enabled) ...[
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const ValueKey('more_tutorials_reset_button'),
+                      onPressed: () async {
+                        await prefs.resetAllPages();
+                        CloudSyncService.instance.notifyLocalChange();
+                      },
+                      icon: const Icon(Icons.refresh_rounded, size: 16),
+                      label: const Text('Reset all page tutorials'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: palette.accent,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        );
+      },
+    );
+  }
+
   Widget _buildTile(ThemeData theme, _MoreMenuItem item) => ListTile(
+    key: item.key,
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
     leading: CircleAvatar(
       radius: 18,

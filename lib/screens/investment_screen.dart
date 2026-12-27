@@ -21,11 +21,13 @@ import 'package:mymoney/widgets/charts/chart_zoom_controller.dart';
 import 'package:mymoney/widgets/charts/interactive_chart_viewport.dart';
 import 'package:mymoney/widgets/cas_portfolio_section.dart';
 import 'package:mymoney/widgets/investment_market_watch.dart';
+import 'package:mymoney/widgets/page_tutorial_overlay.dart';
 import 'package:mymoney/widgets/undo_delete_toast.dart';
 
 class InvestmentScreen extends StatefulWidget {
   final Future<void> Function()? onChanged;
   final String? initialSectionMode;
+  final ValueChanged<String>? onSectionModeChanged;
   final String? initialSearchQuery;
   final int navigationRequestId;
   final bool marketWatchEnabled;
@@ -34,6 +36,7 @@ class InvestmentScreen extends StatefulWidget {
     super.key,
     this.onChanged,
     this.initialSectionMode,
+    this.onSectionModeChanged,
     this.initialSearchQuery,
     this.navigationRequestId = 0,
     this.marketWatchEnabled = true,
@@ -396,52 +399,59 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              SegmentedButton<String>(
-                showSelectedIcon: false,
-                style: const ButtonStyle(
-                  visualDensity: VisualDensity.compact,
-                  padding: WidgetStatePropertyAll(
-                    EdgeInsets.symmetric(horizontal: 10),
+              TutorialAnchor(
+                id: 'investment.modes',
+                child: SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    padding: WidgetStatePropertyAll(
+                      EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  segments: [
+                    ButtonSegment(
+                      value: 'Portfolio',
+                      icon: const Icon(Icons.pie_chart_outline_rounded, size: 17),
+                      label: Text(
+                        AppLocalizations.of(context).tabPortfolio,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (widget.marketWatchEnabled)
+                      ButtonSegment(
+                        value: 'Market Watch',
+                        icon: const Icon(Icons.price_change_outlined, size: 17),
+                        label: Text(
+                          AppLocalizations.of(context).tabMarketWatch,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    if (widget.marketWatchEnabled)
+                      ButtonSegment(
+                        value: 'Analytical Graphs',
+                        icon: const Icon(Icons.show_chart_rounded, size: 17),
+                        label: Text(
+                          AppLocalizations.of(context).tabAnalyticalGraphs,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  selected: {_sectionMode},
+                  onSelectionChanged: (sel) {
+                    final next = sel.first;
+                    if (_sectionMode == next) return;
+                    setState(() => _sectionMode = next);
+                    widget.onSectionModeChanged?.call(next);
+                  },
                 ),
-                segments: [
-                  ButtonSegment(
-                    value: 'Portfolio',
-                    icon: const Icon(Icons.pie_chart_outline_rounded, size: 17),
-                    label: Text(
-                      AppLocalizations.of(context).tabPortfolio,
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (widget.marketWatchEnabled)
-                    ButtonSegment(
-                      value: 'Market Watch',
-                      icon: const Icon(Icons.price_change_outlined, size: 17),
-                      label: Text(
-                        AppLocalizations.of(context).tabMarketWatch,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  if (widget.marketWatchEnabled)
-                    ButtonSegment(
-                      value: 'Analytical Graphs',
-                      icon: const Icon(Icons.show_chart_rounded, size: 17),
-                      label: Text(
-                        AppLocalizations.of(context).tabAnalyticalGraphs,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                selected: {_sectionMode},
-                onSelectionChanged: (sel) =>
-                    setState(() => _sectionMode = sel.first),
               ),
             ],
           ),
@@ -571,21 +581,26 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                             _portfolioQuery.trim(),
                           ),
                         ),
-                        onPressed: () =>
-                            setState(() => _sectionMode = 'Market Watch'),
+                        onPressed: () {
+                          setState(() => _sectionMode = 'Market Watch');
+                          widget.onSectionModeChanged?.call('Market Watch');
+                        },
                       ),
                     ),
                   ],
                   const SizedBox(height: 12),
                   AnimatedEntrance(
                     index: 0,
-                    child: _PortfolioSummary(
-                      totalInvested: _totalInvested,
-                      holdingsCount: _holdings.length,
-                      currentValue: _pricedPortfolioValue,
-                      pricedCost: _pricedPortfolioCost,
-                      hasPricedHoldings: _holdings.any(
-                        (holding) => _currentValueFor(holding) != null,
+                    child: TutorialAnchor(
+                      id: 'investment.summary',
+                      child: _PortfolioSummary(
+                        totalInvested: _totalInvested,
+                        holdingsCount: _holdings.length,
+                        currentValue: _pricedPortfolioValue,
+                        pricedCost: _pricedPortfolioCost,
+                        hasPricedHoldings: _holdings.any(
+                          (holding) => _currentValueFor(holding) != null,
+                        ),
                       ),
                     ),
                   ),
@@ -618,24 +633,27 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                     ),
                   ],
                   const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: () => _openEntryForm(isBuy: true),
-                          icon: const Icon(Icons.add),
-                          label: Text(AppLocalizations.of(context).buyLabel),
+                  TutorialAnchor(
+                    id: 'investment.actions',
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: () => _openEntryForm(isBuy: true),
+                            icon: const Icon(Icons.add),
+                            label: Text(AppLocalizations.of(context).buyLabel),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => _openEntryForm(isBuy: false),
-                          icon: const Icon(Icons.sell_outlined),
-                          label: Text(AppLocalizations.of(context).sellLabel),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _openEntryForm(isBuy: false),
+                            icon: const Icon(Icons.sell_outlined),
+                            label: Text(AppLocalizations.of(context).sellLabel),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 24),
                   _sectionTitle(
@@ -649,29 +667,36 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                           ),
                   ),
                   const SizedBox(height: 10),
-                  const CasPortfolioSection(),
+                  const TutorialAnchor(
+                    id: 'investment.charts',
+                    child: CasPortfolioSection(),
+                  ),
                   const SizedBox(height: 8),
-                  if (filteredHoldings.isEmpty)
-                    _EmptyInvestmentCard(
-                      icon: Icons.account_balance_wallet_outlined,
-                      title: query.isEmpty
-                          ? localizations.investmentPortfolioEmpty
-                          : localizations.investmentNoMatchingHoldings,
-                      message: query.isEmpty
-                          ? localizations.investmentAddFirst
-                          : localizations.investmentTryAnotherSearch,
-                    )
-                  else
-                    ...filteredHoldings.asMap().entries.map(
-                      (e) => AnimatedEntrance(
-                        index: e.key + 1,
-                        child: _HoldingTile(
-                          holding: e.value,
-                          currentValue: _currentValueFor(e.value),
-                          profitLoss: _profitFor(e.value),
-                        ),
-                      ),
-                    ),
+                  TutorialAnchor(
+                    id: 'investment.holdings',
+                    child: filteredHoldings.isEmpty
+                        ? _EmptyInvestmentCard(
+                            icon: Icons.account_balance_wallet_outlined,
+                            title: query.isEmpty
+                                ? localizations.investmentPortfolioEmpty
+                                : localizations.investmentNoMatchingHoldings,
+                            message: query.isEmpty
+                                ? localizations.investmentAddFirst
+                                : localizations.investmentTryAnotherSearch,
+                          )
+                        : Column(
+                            children: filteredHoldings.asMap().entries.map(
+                              (e) => AnimatedEntrance(
+                                index: e.key + 1,
+                                child: _HoldingTile(
+                                  holding: e.value,
+                                  currentValue: _currentValueFor(e.value),
+                                  profitLoss: _profitFor(e.value),
+                                ),
+                              ),
+                            ).toList(),
+                          ),
+                  ),
                   const SizedBox(height: 24),
                   _sectionTitle(
                     localizations.investmentActivityTitle,

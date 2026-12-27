@@ -12,6 +12,7 @@ import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
+import 'package:mymoney/widgets/page_tutorial_overlay.dart';
 import 'package:mymoney/widgets/transaction_tile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -292,27 +293,29 @@ class DashboardHeroBalanceCard extends StatelessWidget {
         ? Color.lerp(palette.background, palette.chart, 0.25)!
         : Color.lerp(palette.accent, const Color(0xFF0A1628), 0.32)!;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [heroStart, heroEnd],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: glassBorder
-            ? Border.all(
-                color: palette.accent.withValues(alpha: 0.45),
-                width: 1.2,
-              )
-            : null,
-        boxShadow: [
-          BoxShadow(
-            color: heroStart.withValues(alpha: isDark ? 0.3 : 0.18),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+    return TutorialAnchor(
+      id: 'overview.balance',
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [heroStart, heroEnd],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(22),
+          border: glassBorder
+              ? Border.all(
+                  color: palette.accent.withValues(alpha: 0.45),
+                  width: 1.2,
+                )
+              : null,
+          boxShadow: [
+            BoxShadow(
+              color: heroStart.withValues(alpha: isDark ? 0.3 : 0.18),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
           ),
         ],
       ),
@@ -440,6 +443,7 @@ class DashboardHeroBalanceCard extends StatelessWidget {
           ],
         ],
       ),
+    ),
     );
   }
 }
@@ -861,36 +865,39 @@ class _DashboardQuickActionsBarState extends State<DashboardQuickActionsBar> {
     final palette = data.palette;
     final l10n = AppLocalizations.of(context);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        DashboardSectionHeading(
-          title: AppLocalizations.of(context).quickAddTitle,
-          accent: palette.accent,
-          actionLabel: AppLocalizations.of(context).edit,
-          onAction: _openShortcutManager,
-        ),
-        const SizedBox(height: 10),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 280),
-          curve: Curves.easeOutCubic,
-          child: Wrap(
-            spacing: 9,
-            runSpacing: 9,
-            children: [
-              for (final shortcut in _shortcuts.where((item) => item.visible))
-                _ActionPill(
-                  key: ValueKey(shortcut.id),
-                  icon: _icons[shortcut.iconKey]!,
-                  label: _dashboardShortcutLabel(l10n, shortcut),
-                  color: shortcut.isIncome ? incomeColor : palette.accent,
-                  cardColor: palette.card,
-                  onTap: () => _activate(shortcut),
-                ),
-            ],
+    return TutorialAnchor(
+      id: 'overview.actions',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DashboardSectionHeading(
+            title: AppLocalizations.of(context).quickAddTitle,
+            accent: palette.accent,
+            actionLabel: AppLocalizations.of(context).edit,
+            onAction: _openShortcutManager,
           ),
-        ),
-      ],
+          const SizedBox(height: 10),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutCubic,
+            child: Wrap(
+              spacing: 9,
+              runSpacing: 9,
+              children: [
+                for (final shortcut in _shortcuts.where((item) => item.visible))
+                  _ActionPill(
+                    key: ValueKey(shortcut.id),
+                    icon: _icons[shortcut.iconKey]!,
+                    label: _dashboardShortcutLabel(l10n, shortcut),
+                    color: shortcut.isIncome ? incomeColor : palette.accent,
+                    cardColor: palette.card,
+                    onTap: () => _activate(shortcut),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1474,24 +1481,29 @@ class DashboardBudgetCard extends StatelessWidget {
     final budget = data.homeBudget;
 
     if (data.budgetOverviewLoading) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: palette.card,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: theme.colorScheme.outline.withValues(alpha: 0.35),
+      return TutorialAnchor(
+        id: 'overview.budget',
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: palette.card,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: theme.colorScheme.outline.withValues(alpha: 0.35),
+            ),
           ),
+          child: const LinearProgressIndicator(minHeight: 6),
         ),
-        child: const LinearProgressIndicator(minHeight: 6),
       );
     }
 
     if (budget == null) {
-      return InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: data.onOpenBudget,
+      return TutorialAnchor(
+        id: 'overview.budget',
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: data.onOpenBudget,
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.all(18),
@@ -1536,6 +1548,7 @@ class DashboardBudgetCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
       );
     }
 
@@ -1571,9 +1584,11 @@ class DashboardBudgetCard extends StatelessWidget {
         ? l10n.dashboardBudgetStartsLater
         : l10n.dashboardBudgetEnded;
 
-    return LimitWarningPulse(
-      active: budget.isOverspent || isNearLimit,
-      warningColor: statusColor,
+    return TutorialAnchor(
+      id: 'overview.budget',
+      child: LimitWarningPulse(
+        active: budget.isOverspent || isNearLimit,
+        warningColor: statusColor,
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: data.onOpenBudget,
@@ -1672,6 +1687,7 @@ class DashboardBudgetCard extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -2211,15 +2227,17 @@ class DashboardAccountsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = data.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        DashboardSectionHeading(
-          title: AppLocalizations.of(context).myAccountsAndCards,
-          actionLabel: AppLocalizations.of(context).manageLabel,
-          accent: palette.accent,
-          onAction: data.onManageAccounts,
-        ),
+    return TutorialAnchor(
+      id: 'overview.accounts',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DashboardSectionHeading(
+            title: AppLocalizations.of(context).myAccountsAndCards,
+            actionLabel: AppLocalizations.of(context).manageLabel,
+            accent: palette.accent,
+            onAction: data.onManageAccounts,
+          ),
         const SizedBox(height: 12),
         if (data.accounts.isEmpty)
           Row(
@@ -2297,6 +2315,7 @@ class DashboardAccountsSection extends StatelessWidget {
             }).toList(),
           ),
       ],
+    ),
     );
   }
 }
@@ -2372,15 +2391,17 @@ class DashboardRecentSection extends StatelessWidget {
     final theme = Theme.of(context);
     final palette = data.palette;
     final l10n = AppLocalizations.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        DashboardSectionHeading(
-          title: l10n.recentTransactions,
-          actionLabel: l10n.viewAll,
-          accent: palette.accent,
-          onAction: data.onViewAllTransactions,
-        ),
+    return TutorialAnchor(
+      id: 'overview.recent',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DashboardSectionHeading(
+            title: l10n.recentTransactions,
+            actionLabel: l10n.viewAll,
+            accent: palette.accent,
+            onAction: data.onViewAllTransactions,
+          ),
         const SizedBox(height: 10),
         if (data.recentTransactions.isEmpty)
           Container(
@@ -2412,6 +2433,7 @@ class DashboardRecentSection extends StatelessWidget {
                 ),
               ),
       ],
+    ),
     );
   }
 }

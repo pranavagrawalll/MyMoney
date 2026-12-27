@@ -28,6 +28,7 @@ import 'package:mymoney/screens/safekeeping_screen.dart';
 import 'package:mymoney/screens/transactions_screen.dart';
 import 'package:mymoney/services/household_sync_service.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
+import 'package:mymoney/services/tutorial_preferences.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/charts/chart_zoom_controller.dart';
 import 'package:mymoney/widgets/charts/interactive_chart_viewport.dart';
@@ -181,6 +182,7 @@ void main() {
     tester,
   ) async {
     final lendingRepo = LendingRepository();
+    await TutorialPreferences.instance.skipPage('analysis_lending');
     await tester.runAsync(() async {
       await lendingRepo.addEntry(
         LendingEntry(
@@ -234,6 +236,7 @@ void main() {
     tester,
   ) async {
     final repo = SafekeepingRepository();
+    await TutorialPreferences.instance.skipPage('analysis_safekeeping');
     await tester.runAsync(() async {
       await repo.addEntry(
         SafekeepingEntry(

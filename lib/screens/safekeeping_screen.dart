@@ -4,17 +4,29 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
+import 'package:mymoney/models/page_tutorial.dart';
 import 'package:mymoney/models/safekeeping_entry.dart';
 import 'package:mymoney/repositories/safekeeping_repository.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
+import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
+import 'package:mymoney/widgets/page_tutorial_overlay.dart';
 import 'package:mymoney/widgets/undo_delete_toast.dart';
 
 class SafekeepingScreen extends StatefulWidget {
+  final Color? accentColor;
+  final bool embedded;
   final SafekeepingRepository? repository;
   final VoidCallback? onChanged;
 
-  const SafekeepingScreen({super.key, this.repository, this.onChanged});
+  const SafekeepingScreen({
+    super.key,
+    this.accentColor,
+    this.embedded = false,
+    this.repository,
+    this.onChanged,
+  });
 
   @override
   State<SafekeepingScreen> createState() => _SafekeepingScreenState();
@@ -166,6 +178,197 @@ class _SafekeepingScreenState extends State<SafekeepingScreen> {
         ? math.max(0.0, _totals.taken - pending.amount)
         : _totals.taken;
 
+    final accent = widget.accentColor ?? theme.colorScheme.primary;
+    final palette = ThemePalette(
+      accent: accent,
+      background: theme.scaffoldBackgroundColor,
+      card: theme.colorScheme.surface,
+      chart: theme.colorScheme.secondary,
+    );
+
+    final bodyStack = Stack(
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) => Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 920),
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  widget.embedded ? 0 : 20,
+                  widget.embedded ? 4 : 16,
+                  widget.embedded ? 0 : 20,
+                  96,
+                ),
+                children: [
+                  if (widget.embedded) ...[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l10n.safeKeepingTitle,
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: accent,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                l10n.safeKeepingSubtitle,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        TutorialAnchor(
+                          id: 'safekeeping.add',
+                          child: ElevatedButton.icon(
+                            onPressed: _addEntry,
+                            icon: const Icon(Icons.add_rounded, size: 18),
+                            label: Text(l10n.safeKeepingAddEntry),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: accent,
+                              foregroundColor: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                  ] else ...[
+                    TutorialAnchor(
+                      id: 'safekeeping.info',
+                      child: _InfoCard(
+                        icon: Icons.lock_outline_rounded,
+                        title: l10n.safeKeepingSubtitle,
+                        color: accent,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  TutorialAnchor(
+                    id: 'safekeeping.summary',
+                    child: Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        _BalanceCard(
+                          width: math.min(
+                            420,
+                            (constraints.maxWidth - (widget.embedded ? 16 : 52)) /
+                                2,
+                          ),
+                          title: l10n.safeKeepingGivenOpenBalance,
+                          amount: displayedGiven,
+                          icon: Icons.call_made_rounded,
+                          color: accent,
+                        ),
+                        _BalanceCard(
+                          width: math.min(
+                            420,
+                            (constraints.maxWidth - (widget.embedded ? 16 : 52)) /
+                                2,
+                          ),
+                          title: l10n.safeKeepingTakenOpenBalance,
+                          amount: displayedTaken,
+                          icon: Icons.call_received_rounded,
+                          color: theme.colorScheme.tertiary,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  TutorialAnchor(
+                    id: 'safekeeping.history',
+                    child: Text(
+                      l10n.safeKeepingHistoryTitle,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  if (_loading)
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(28),
+                        child: CircularProgressIndicator(),
+                      ),
+                    )
+                  else if (visibleEntries.isEmpty)
+                    _EmptyState(
+                      title: l10n.safeKeepingNoEntries,
+                      icon: Icons.inventory_2_outlined,
+                    )
+                  else
+                    for (final entry in _entries)
+                      AnimatedDeletableItem(
+                        isDeleted: pending?.id == entry.id,
+                        child: _EntryCard(
+                          entry: entry,
+                          onEdit: () => _editEntry(entry),
+                          onMarkReturned: () => _markReturned(entry),
+                          onDelete: () => _deleteEntry(entry),
+                        ),
+                      ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (!widget.embedded && pending == null)
+          Positioned.fill(
+            child: PageTutorialOverlay(
+              pageKey: PageTutorials.safekeepingKey,
+              palette: palette,
+              onChanged: () => CloudSyncService.instance.notifyLocalChange(),
+            ),
+          ),
+        if (pending != null)
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: widget.embedded ? 18 : 92,
+            child: Center(
+              child: UndoDeleteBanner(
+                key: ValueKey('safekeeping_undo_$_undoToken'),
+                duration: const Duration(seconds: 4),
+                message: l10n.safeKeepingDeleted,
+                accentColor: accent,
+                onUndo: _undoPendingDelete,
+                onTimeout: () {
+                  final entry = _pendingDeleteEntry;
+                  if (entry != null) {
+                    setState(() => _pendingDeleteEntry = null);
+                    unawaited(_commitPendingDelete(entry));
+                  }
+                },
+              ),
+            ),
+          ),
+      ],
+    );
+
+    final withShortcuts = CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyZ, meta: true):
+            _undoPendingDelete,
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
+            _undoPendingDelete,
+      },
+      child: bodyStack,
+    );
+
+    if (widget.embedded) return withShortcuts;
+
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyZ, meta: true):
@@ -175,114 +378,15 @@ class _SafekeepingScreenState extends State<SafekeepingScreen> {
       },
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.safeKeepingTitle)),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: _addEntry,
-          icon: const Icon(Icons.add_rounded),
-          label: Text(l10n.safeKeepingAddEntry),
-        ),
-        body: SafeArea(
-          child: Stack(
-            children: [
-              LayoutBuilder(
-                builder: (context, constraints) => Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 920),
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
-                      children: [
-                        _InfoCard(
-                          icon: Icons.lock_outline_rounded,
-                          title: l10n.safeKeepingSubtitle,
-                          color: theme.colorScheme.primary,
-                        ),
-                        const SizedBox(height: 16),
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 12,
-                          children: [
-                            _BalanceCard(
-                              width: math.min(
-                                420,
-                                (constraints.maxWidth - 52) / 2,
-                              ),
-                              title: l10n.safeKeepingGivenOpenBalance,
-                              amount: displayedGiven,
-                              icon: Icons.call_made_rounded,
-                              color: theme.colorScheme.primary,
-                            ),
-                            _BalanceCard(
-                              width: math.min(
-                                420,
-                                (constraints.maxWidth - 52) / 2,
-                              ),
-                              title: l10n.safeKeepingTakenOpenBalance,
-                              amount: displayedTaken,
-                              icon: Icons.call_received_rounded,
-                              color: theme.colorScheme.tertiary,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 24),
-                        Text(
-                          l10n.safeKeepingHistoryTitle,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        if (_loading)
-                          const Center(
-                            child: Padding(
-                              padding: EdgeInsets.all(28),
-                              child: CircularProgressIndicator(),
-                            ),
-                          )
-                        else if (visibleEntries.isEmpty)
-                          _EmptyState(
-                            title: l10n.safeKeepingNoEntries,
-                            icon: Icons.inventory_2_outlined,
-                          )
-                        else
-                          for (final entry in _entries)
-                            AnimatedDeletableItem(
-                              isDeleted: pending?.id == entry.id,
-                              child: _EntryCard(
-                                entry: entry,
-                                onEdit: () => _editEntry(entry),
-                                onMarkReturned: () => _markReturned(entry),
-                                onDelete: () => _deleteEntry(entry),
-                              ),
-                            ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              if (pending != null)
-                Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: 92,
-                  child: Center(
-                    child: UndoDeleteBanner(
-                      key: ValueKey('safekeeping_undo_$_undoToken'),
-                      duration: const Duration(seconds: 4),
-                      message: l10n.safeKeepingDeleted,
-                      accentColor: theme.colorScheme.primary,
-                      onUndo: _undoPendingDelete,
-                      onTimeout: () {
-                        final entry = _pendingDeleteEntry;
-                        if (entry != null) {
-                          setState(() => _pendingDeleteEntry = null);
-                          unawaited(_commitPendingDelete(entry));
-                        }
-                      },
-                    ),
-                  ),
-                ),
-            ],
+        floatingActionButton: TutorialAnchor(
+          id: 'safekeeping.add',
+          child: FloatingActionButton.extended(
+            onPressed: _addEntry,
+            icon: const Icon(Icons.add_rounded),
+            label: Text(l10n.safeKeepingAddEntry),
           ),
         ),
+        body: SafeArea(child: bodyStack),
       ),
     );
   }

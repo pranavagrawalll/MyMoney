@@ -9,6 +9,7 @@ import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
 import 'package:mymoney/widgets/charts/chart_zoom_controller.dart';
 import 'package:mymoney/widgets/charts/interactive_chart_viewport.dart';
+import 'package:mymoney/widgets/page_tutorial_overlay.dart';
 import 'package:mymoney/widgets/undo_delete_toast.dart';
 
 String _budgetCategoryLabel(AppLocalizations l10n, String category) =>
@@ -182,90 +183,105 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   ? const EdgeInsets.only(bottom: 100)
                   : const EdgeInsets.fromLTRB(18, 12, 18, 100),
               children: [
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primaryContainer.withValues(
-                      alpha: 0.45,
-                    ),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.2),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              AppLocalizations.of(context)
-                                  .planYourSpendingTitle,
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              AppLocalizations.of(context).budgetDescription,
-                            ),
-                          ],
-                        ),
+                TutorialAnchor(
+                  id: 'budgets.header',
+                  child: Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primaryContainer.withValues(
+                        alpha: 0.45,
                       ),
-                      if (widget.embedded) ...[
-                        const SizedBox(width: 12),
-                        FilledButton.icon(
-                          onPressed: () => _openForm(),
-                          icon: const Icon(Icons.add),
-                          label: Text(
-                            AppLocalizations.of(context).addBudgetBtn,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: theme.colorScheme.primary.withValues(alpha: 0.2),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppLocalizations.of(context)
+                                    .planYourSpendingTitle,
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                AppLocalizations.of(context).budgetDescription,
+                              ),
+                            ],
                           ),
                         ),
+                        if (widget.embedded) ...[
+                          const SizedBox(width: 12),
+                          FilledButton.icon(
+                            onPressed: () => _openForm(),
+                            icon: const Icon(Icons.add),
+                            label: Text(
+                              AppLocalizations.of(context).addBudgetBtn,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 18),
-                if (_analytics != null) _analyticsSection(_analytics!),
-                const SizedBox(height: 18),
-                if (_budgets.where((b) => _pendingDelete?.id != b.id).isEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(28),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      children: [
-                        BreathingAccentIcon(
-                          icon: Icons.account_balance_wallet_outlined,
-                          color: theme.colorScheme.primary,
-                          size: 36,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          AppLocalizations.of(context).noBudgetsYet,
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          AppLocalizations.of(context).budgetEmptyHint,
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  ..._budgets.asMap().entries.map(
-                    (e) => AnimatedDeletableItem(
-                      isDeleted: _pendingDelete?.id == e.value.id,
-                      child: AnimatedEntrance(
-                        index: e.key,
-                        child: _budgetCard(e.value),
-                      ),
-                    ),
+                if (_analytics != null)
+                  TutorialAnchor(
+                    id: 'budgets.summary',
+                    child: _analyticsSection(_analytics!),
                   ),
+                const SizedBox(height: 18),
+                TutorialAnchor(
+                  id: 'budgets.list',
+                  child: _budgets
+                          .where((b) => _pendingDelete?.id != b.id)
+                          .isEmpty
+                      ? Container(
+                          padding: const EdgeInsets.all(28),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Column(
+                            children: [
+                              BreathingAccentIcon(
+                                icon: Icons.account_balance_wallet_outlined,
+                                color: theme.colorScheme.primary,
+                                size: 36,
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                AppLocalizations.of(context).noBudgetsYet,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                AppLocalizations.of(context).budgetEmptyHint,
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
+                          ),
+                        )
+                      : Column(
+                          children: _budgets.asMap().entries.map(
+                            (e) => AnimatedDeletableItem(
+                              isDeleted: _pendingDelete?.id == e.value.id,
+                              child: AnimatedEntrance(
+                                index: e.key,
+                                child: _budgetCard(e.value),
+                              ),
+                            ),
+                          ).toList(),
+                        ),
+                ),
               ],
             ),
           );

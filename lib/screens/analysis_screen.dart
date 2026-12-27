@@ -16,6 +16,7 @@ import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/financial_analysis_charts.dart';
+import 'package:mymoney/widgets/page_tutorial_overlay.dart';
 
 class AnalysisScreen extends StatefulWidget {
   final List<Transaction> transactions;
@@ -32,6 +33,7 @@ class AnalysisScreen extends StatefulWidget {
   final List<SafekeepingEntry> safekeepingEntries;
   final List<HouseholdGroup> householdGroups;
   final String? initialSection;
+  final ValueChanged<String>? onSectionChanged;
   final VoidCallback onAddEmergency;
   final Future<void> Function(Transaction) onEditEmergency;
   final Future<void> Function(Transaction) onDeleteTransaction;
@@ -60,6 +62,7 @@ class AnalysisScreen extends StatefulWidget {
     this.safekeepingEntries = const [],
     this.householdGroups = const [],
     this.initialSection,
+    this.onSectionChanged,
     required this.onAddEmergency,
     required this.onEditEmergency,
     required this.onDeleteTransaction,
@@ -88,6 +91,12 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         widget.initialSection != oldWidget.initialSection) {
       _section = widget.initialSection!;
     }
+  }
+
+  void _selectSection(String section) {
+    if (_section == section) return;
+    setState(() => _section = section);
+    widget.onSectionChanged?.call(section);
   }
 
   Widget _metricCard(
@@ -536,7 +545,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 ),
               ),
               TextButton.icon(
-                onPressed: () => setState(() => _section = 'Individuals'),
+                onPressed: () => _selectSection('Individuals'),
                 icon: const Icon(Icons.people_outline_rounded, size: 16),
                 label: Text(l10n.individualsTitle),
               ),
@@ -696,48 +705,26 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: sections.map((sec) {
-              final selected = _section == sec.key;
-              return ChoiceChip(
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                avatar: Icon(sec.icon, size: 15),
-                label: Text(sec.label),
-                labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-                selected: selected,
-                onSelected: (_) {
-                  if (sec.key == 'Lending') {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => LendingScreen(
-                          accentColor: widget.palette.accent,
-                          onChanged: () {
-                            widget.onDataChanged();
-                          },
-                        ),
-                      ),
-                    );
-                    return;
-                  }
-                  if (sec.key == 'Safekeeping') {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => SafekeepingScreen(
-                          onChanged: () {
-                            widget.onDataChanged();
-                          },
-                        ),
-                      ),
-                    );
-                    return;
-                  }
-                  setState(() => _section = sec.key);
-                },
-              );
-            }).toList(),
+          TutorialAnchor(
+            id: 'analysis.sections',
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: sections.map((sec) {
+                final selected = _section == sec.key;
+                return ChoiceChip(
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  avatar: Icon(sec.icon, size: 15),
+                  label: Text(sec.label),
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  selected: selected,
+                  onSelected: (_) {
+                    _selectSection(sec.key);
+                  },
+                );
+              }).toList(),
+            ),
           ),
         ],
       ),
@@ -788,6 +775,26 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
               accounts: widget.accounts,
             ),
           ),
+          'Lending' => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            child: LendingScreen(
+              accentColor: widget.palette.accent,
+              embedded: true,
+              onChanged: () {
+                widget.onDataChanged();
+              },
+            ),
+          ),
+          'Safekeeping' => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            child: SafekeepingScreen(
+              accentColor: widget.palette.accent,
+              embedded: true,
+              onChanged: () {
+                widget.onDataChanged();
+              },
+            ),
+          ),
           'Individuals' => Padding(
             padding: const EdgeInsets.symmetric(horizontal: 22),
             child: IndividualsScreen(
@@ -800,6 +807,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
               onDataChanged: () {
                 widget.onDataChanged();
               },
+              onOpenLending: () => _selectSection('Lending'),
+              onOpenSafekeeping: () => _selectSection('Safekeeping'),
             ),
           ),
           _ => SingleChildScrollView(
@@ -807,48 +816,59 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: _metricCard(
-                        context,
-                        AppLocalizations.of(context).monthlySavingsTitle,
-                        monthlyNet,
-                        AppLocalizations.of(context).monthlySavingsSubtitle,
-                        monthlyNet >= 0 ? incomeColor : expenseColor,
+                TutorialAnchor(
+                  id: 'analysis.savings',
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _metricCard(
+                          context,
+                          AppLocalizations.of(context).monthlySavingsTitle,
+                          monthlyNet,
+                          AppLocalizations.of(context).monthlySavingsSubtitle,
+                          monthlyNet >= 0 ? incomeColor : expenseColor,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _metricCard(
-                        context,
-                        AppLocalizations.of(context).overallSavingsTitle,
-                        overallNet,
-                        AppLocalizations.of(context).overallSavingsSubtitle,
-                        overallNet >= 0 ? incomeColor : expenseColor,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _metricCard(
+                          context,
+                          AppLocalizations.of(context).overallSavingsTitle,
+                          overallNet,
+                          AppLocalizations.of(context).overallSavingsSubtitle,
+                          overallNet >= 0 ? incomeColor : expenseColor,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: _metricCard(
-                    context,
-                    AppLocalizations.of(context).investedAmountSeparateTitle,
-                    widget.totalInvestedAmount,
-                    AppLocalizations.of(context).investedAmountSeparateSubtitle,
-                    widget.palette.accent,
+                TutorialAnchor(
+                  id: 'analysis.invested',
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: _metricCard(
+                      context,
+                      AppLocalizations.of(context).investedAmountSeparateTitle,
+                      widget.totalInvestedAmount,
+                      AppLocalizations.of(context).investedAmountSeparateSubtitle,
+                      widget.palette.accent,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 14),
-                _buildCommitmentsSummaryCard(
-                  context,
-                  incomeColor: incomeColor,
-                  expenseColor: expenseColor,
+                TutorialAnchor(
+                  id: 'analysis.commitments',
+                  child: _buildCommitmentsSummaryCard(
+                    context,
+                    incomeColor: incomeColor,
+                    expenseColor: expenseColor,
+                  ),
                 ),
                 const SizedBox(height: 18),
-                Container(
+                TutorialAnchor(
+                  id: 'analysis.cashflow',
+                  child: Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     color: widget.palette.card,
@@ -919,6 +939,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     ],
                   ),
                 ),
+                ),
                 const SizedBox(height: 20),
                 Text(
                   AppLocalizations.of(context).analysisCardsAccountsBreakdown,
@@ -939,12 +960,15 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 const SizedBox(height: 10),
                 _buildAccountBreakdown(context, incomeColor, expenseColor),
                 const SizedBox(height: 18),
-                FinancialAnalysisCharts(
-                  transactions: chartData,
-                  accentColor: widget.palette.accent,
-                  cardColor: widget.palette.card,
-                  chartColor: widget.palette.chart,
-                  currency: widget.currency,
+                TutorialAnchor(
+                  id: 'analysis.charts',
+                  child: FinancialAnalysisCharts(
+                    transactions: chartData,
+                    accentColor: widget.palette.accent,
+                    cardColor: widget.palette.card,
+                    chartColor: widget.palette.chart,
+                    currency: widget.currency,
+                  ),
                 ),
                 const SizedBox(height: 24),
                 Text(

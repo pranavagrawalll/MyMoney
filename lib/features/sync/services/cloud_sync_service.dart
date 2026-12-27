@@ -11,6 +11,8 @@ import 'package:mymoney/features/auth/services/local_fs.dart';
 import 'package:mymoney/features/auth/services/secure_session_storage.dart';
 import 'package:mymoney/features/config/app_remote_config.dart';
 import 'package:mymoney/features/news/services/finance_news_preferences.dart';
+import 'package:mymoney/services/refund_mode_preferences.dart';
+import 'package:mymoney/services/tutorial_preferences.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
 import 'package:mymoney/features/sync/services/supabase_auth_bridge.dart';
 import 'package:mymoney/repositories/account_repository.dart';
@@ -628,8 +630,14 @@ class CloudSyncService extends ChangeNotifier {
                   accessToken: token,
                   config: config,
                   profileSettings: config.profileSettingsSyncEnabled
-                      ? await FinanceNewsPreferences.instance
-                            .profileSettingsForSync(account.id)
+                      ? {
+                          ...await FinanceNewsPreferences.instance
+                              .profileSettingsForSync(account.id),
+                          ...await RefundModePreferences.instance
+                              .profileSettingsForSync(account.id),
+                          ...await TutorialPreferences.instance
+                              .profileSettingsForSync(account.id),
+                        }
                       : null,
                 );
               } catch (_) {
@@ -1154,8 +1162,14 @@ class CloudSyncService extends ChangeNotifier {
       if (session == null || session.userId.isEmpty) return false;
 
       final bridge = SupabaseAuthBridge(client: _client);
-      final settings = await FinanceNewsPreferences.instance
-          .profileSettingsForSync(account.id);
+      final settings = {
+        ...await FinanceNewsPreferences.instance
+            .profileSettingsForSync(account.id),
+        ...await RefundModePreferences.instance
+            .profileSettingsForSync(account.id),
+        ...await TutorialPreferences.instance
+            .profileSettingsForSync(account.id),
+      };
       var synced = await bridge.upsertUserProfile(
         account: account,
         cloudUserId: session.userId,

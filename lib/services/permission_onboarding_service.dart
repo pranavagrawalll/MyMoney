@@ -43,6 +43,31 @@ class PermissionOnboardingService {
   static const MethodChannel _platformChannel =
       MethodChannel('mymoney/permissions');
 
+  final ValueNotifier<bool> _promptActive = ValueNotifier<bool>(false);
+  int _activePromptDepth = 0;
+
+  /// Emits `true` while a sequential permission onboarding flow is checking or
+  /// displaying a permission dialog so page tutorials never overlap it.
+  ValueListenable<bool> get promptActiveListenable => _promptActive;
+
+  bool get isPromptActive => _promptActive.value;
+
+  void beginPromptFlow() {
+    _activePromptDepth++;
+    if (!_promptActive.value) {
+      _promptActive.value = true;
+    }
+  }
+
+  void endPromptFlow() {
+    if (_activePromptDepth > 0) {
+      _activePromptDepth--;
+    }
+    if (_activePromptDepth == 0 && _promptActive.value) {
+      _promptActive.value = false;
+    }
+  }
+
   static bool get isAndroid => !kIsWeb && Platform.isAndroid;
 
   static const List<PermissionItemSpec> allSpecs = [

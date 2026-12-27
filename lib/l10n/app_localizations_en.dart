@@ -8634,4 +8634,163 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get casSkipLabel => 'Skip';
+
+  @override
+  String get refundModeStandardLabel => 'Standard';
+
+  @override
+  String get refundModeRbiLabel => 'RBI Protection';
+
+  @override
+  String get refundModeSettingsTitle => 'Refund Tracking Mode';
+
+  @override
+  String get refundModeSettingsSubtitle =>
+      'Switch between Standard tracking and RBI Protection (T+1/T+5 deadlines & ₹100/day estimates)';
+
+  @override
+  String get refundModeStandardSubtitle => 'Standard refund tracking workflow';
+
+  @override
+  String get refundModeRbiSubtitle =>
+      'Auto-deadlines & delay compensation (RBI/DPSS/2026-27/484)';
+
+  @override
+  String get rbiTxTypeLabel => 'Transaction Type (RBI Deadline)';
+
+  @override
+  String get rbiTxTypeNone => 'Not specified (skip RBI deadline)';
+
+  @override
+  String get rbiTxTypeUpiP2p => 'UPI P2P Transfer (T+1)';
+
+  @override
+  String get rbiTxTypeImps => 'IMPS Transfer (T+1)';
+
+  @override
+  String get rbiTxTypeCardToCard => 'Card-to-Card Transfer (T+1)';
+
+  @override
+  String get rbiTxTypeUpiMerchant => 'UPI Merchant Payment (T+5)';
+
+  @override
+  String get rbiTxTypeAtmCash => 'ATM Cash Withdrawal (T+5)';
+
+  @override
+  String get rbiTxTypeCardPosEcom => 'Card PoS / E-commerce (T+5)';
+
+  @override
+  String get rbiGroupT1 => 'T + 1 calendar day deadline';
+
+  @override
+  String get rbiGroupT5 => 'T + 5 calendar days deadline';
+
+  @override
+  String get rbiDueDateLabel => 'RBI Due Date';
+
+  @override
+  String rbiDeadlineDaysLabel(int days) {
+    return 'T+$days Deadline';
+  }
+
+  @override
+  String get rbiStatusWithinDeadline => 'Within Deadline';
+
+  @override
+  String get rbiStatusOverdue => 'Delayed / Overdue';
+
+  @override
+  String get rbiStatusRefundedOnTime => 'Refunded • On Time';
+
+  @override
+  String rbiStatusRefundedLate(int days) {
+    return 'Refunded • ${days}d Late';
+  }
+
+  @override
+  String get rbiDueToday => 'Due today';
+
+  @override
+  String get rbiDueTomorrow => 'Due tomorrow';
+
+  @override
+  String rbiDaysLeft(int days) {
+    return '$days days left';
+  }
+
+  @override
+  String rbiDaysOverdueCount(int days) {
+    return '${days}d overdue';
+  }
+
+  @override
+  String get rbiEstCompensationLabel => 'Est. RBI Compensation';
+
+  @override
+  String rbiEstCompensationValue(String amount, int days) {
+    return '$amount (${days}d × ₹100)';
+  }
+
+  @override
+  String rbiDisclaimerNote(int days) {
+    return 'Estimated under RBI Directions 2026 (₹100/day after T+$days). Actual credit depends on bank eligibility & domestic transaction rules.';
+  }
+
+  @override
+  String get rbiSummaryTitle => 'RBI Protection Overview';
+
+  @override
+  String get rbiSummarySubtitle =>
+      'RBI/DPSS/2026-27/484 • Effective Dec 24, 2026';
+
+  @override
+  String get rbiSummaryTotalComp => 'Est. Compensation';
+
+  @override
+  String get rbiSummaryOverdue => 'Overdue Cases';
+
+  @override
+  String get rbiSummaryWithinDeadline => 'Within Deadline';
+
+  @override
+  String get rbiSummaryLateSettled => 'Settled Late';
+
+  @override
+  String get rbiUntaggedHint =>
+      'Edit an entry to select its transaction type for T+1 / T+5 deadline tracking.';
+
+  @override
+  String rbiUntaggedCount(int count) {
+    return '$count without transaction type';
+  }
+
+  @override
+  String get userManualTitle => 'User Manual';
+
+  @override
+  String get userManualSubtitle =>
+      'Complete step-by-step guide to every MyMoney feature';
+
+  @override
+  String get userManualSearchHint =>
+      'Search topics, rules, formulas, or tips...';
+
+  @override
+  String get userManualClearSearch => 'Clear search';
+
+  @override
+  String get userManualExpandAll => 'Expand all';
+
+  @override
+  String get userManualCollapseAll => 'Collapse all';
+
+  @override
+  String get userManualNoMatches => 'No manual sections match your search.';
+
+  @override
+  String get userManualClearFilters => 'Clear search & filters';
+
+  @override
+  String get userManualFooter =>
+      'MyMoney User Manual • Local-first personal finance guide';
 }

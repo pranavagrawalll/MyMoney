@@ -10,6 +10,7 @@ import 'package:mymoney/repositories/safekeeping_repository.dart';
 import 'package:mymoney/screens/gst_awareness_screen.dart';
 import 'package:mymoney/screens/safekeeping_screen.dart';
 import 'package:mymoney/services/bill_scan_service.dart';
+import 'package:mymoney/services/tutorial_preferences.dart';
 import 'package:mymoney/widgets/charts/interactive_chart_viewport.dart';
 import 'package:mymoney/widgets/investment_price_history_section.dart';
 import 'package:mymoney/widgets/market_charts/market_price_painters.dart';
@@ -55,6 +56,7 @@ void main() {
     tester,
   ) async {
     final repo = SafekeepingRepository();
+    await TutorialPreferences.instance.skipPage('analysis_safekeeping');
     await tester.runAsync(() async {
       await repo.addEntry(
         SafekeepingEntry(

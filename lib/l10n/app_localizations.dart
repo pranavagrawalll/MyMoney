@@ -14617,6 +14617,282 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skip'**
   String get casSkipLabel;
+
+  /// No description provided for @refundModeStandardLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get refundModeStandardLabel;
+
+  /// No description provided for @refundModeRbiLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'RBI Protection'**
+  String get refundModeRbiLabel;
+
+  /// No description provided for @refundModeSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund Tracking Mode'**
+  String get refundModeSettingsTitle;
+
+  /// No description provided for @refundModeSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch between Standard tracking and RBI Protection (T+1/T+5 deadlines & ₹100/day estimates)'**
+  String get refundModeSettingsSubtitle;
+
+  /// No description provided for @refundModeStandardSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard refund tracking workflow'**
+  String get refundModeStandardSubtitle;
+
+  /// No description provided for @refundModeRbiSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-deadlines & delay compensation (RBI/DPSS/2026-27/484)'**
+  String get refundModeRbiSubtitle;
+
+  /// No description provided for @rbiTxTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction Type (RBI Deadline)'**
+  String get rbiTxTypeLabel;
+
+  /// No description provided for @rbiTxTypeNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Not specified (skip RBI deadline)'**
+  String get rbiTxTypeNone;
+
+  /// No description provided for @rbiTxTypeUpiP2p.
+  ///
+  /// In en, this message translates to:
+  /// **'UPI P2P Transfer (T+1)'**
+  String get rbiTxTypeUpiP2p;
+
+  /// No description provided for @rbiTxTypeImps.
+  ///
+  /// In en, this message translates to:
+  /// **'IMPS Transfer (T+1)'**
+  String get rbiTxTypeImps;
+
+  /// No description provided for @rbiTxTypeCardToCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Card-to-Card Transfer (T+1)'**
+  String get rbiTxTypeCardToCard;
+
+  /// No description provided for @rbiTxTypeUpiMerchant.
+  ///
+  /// In en, this message translates to:
+  /// **'UPI Merchant Payment (T+5)'**
+  String get rbiTxTypeUpiMerchant;
+
+  /// No description provided for @rbiTxTypeAtmCash.
+  ///
+  /// In en, this message translates to:
+  /// **'ATM Cash Withdrawal (T+5)'**
+  String get rbiTxTypeAtmCash;
+
+  /// No description provided for @rbiTxTypeCardPosEcom.
+  ///
+  /// In en, this message translates to:
+  /// **'Card PoS / E-commerce (T+5)'**
+  String get rbiTxTypeCardPosEcom;
+
+  /// No description provided for @rbiGroupT1.
+  ///
+  /// In en, this message translates to:
+  /// **'T + 1 calendar day deadline'**
+  String get rbiGroupT1;
+
+  /// No description provided for @rbiGroupT5.
+  ///
+  /// In en, this message translates to:
+  /// **'T + 5 calendar days deadline'**
+  String get rbiGroupT5;
+
+  /// No description provided for @rbiDueDateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'RBI Due Date'**
+  String get rbiDueDateLabel;
+
+  /// No description provided for @rbiDeadlineDaysLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'T+{days} Deadline'**
+  String rbiDeadlineDaysLabel(int days);
+
+  /// No description provided for @rbiStatusWithinDeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Within Deadline'**
+  String get rbiStatusWithinDeadline;
+
+  /// No description provided for @rbiStatusOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Delayed / Overdue'**
+  String get rbiStatusOverdue;
+
+  /// No description provided for @rbiStatusRefundedOnTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Refunded • On Time'**
+  String get rbiStatusRefundedOnTime;
+
+  /// No description provided for @rbiStatusRefundedLate.
+  ///
+  /// In en, this message translates to:
+  /// **'Refunded • {days}d Late'**
+  String rbiStatusRefundedLate(int days);
+
+  /// No description provided for @rbiDueToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Due today'**
+  String get rbiDueToday;
+
+  /// No description provided for @rbiDueTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Due tomorrow'**
+  String get rbiDueTomorrow;
+
+  /// No description provided for @rbiDaysLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days left'**
+  String rbiDaysLeft(int days);
+
+  /// No description provided for @rbiDaysOverdueCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{days}d overdue'**
+  String rbiDaysOverdueCount(int days);
+
+  /// No description provided for @rbiEstCompensationLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Est. RBI Compensation'**
+  String get rbiEstCompensationLabel;
+
+  /// No description provided for @rbiEstCompensationValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} ({days}d × ₹100)'**
+  String rbiEstCompensationValue(String amount, int days);
+
+  /// No description provided for @rbiDisclaimerNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated under RBI Directions 2026 (₹100/day after T+{days}). Actual credit depends on bank eligibility & domestic transaction rules.'**
+  String rbiDisclaimerNote(int days);
+
+  /// No description provided for @rbiSummaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'RBI Protection Overview'**
+  String get rbiSummaryTitle;
+
+  /// No description provided for @rbiSummarySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'RBI/DPSS/2026-27/484 • Effective Dec 24, 2026'**
+  String get rbiSummarySubtitle;
+
+  /// No description provided for @rbiSummaryTotalComp.
+  ///
+  /// In en, this message translates to:
+  /// **'Est. Compensation'**
+  String get rbiSummaryTotalComp;
+
+  /// No description provided for @rbiSummaryOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue Cases'**
+  String get rbiSummaryOverdue;
+
+  /// No description provided for @rbiSummaryWithinDeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Within Deadline'**
+  String get rbiSummaryWithinDeadline;
+
+  /// No description provided for @rbiSummaryLateSettled.
+  ///
+  /// In en, this message translates to:
+  /// **'Settled Late'**
+  String get rbiSummaryLateSettled;
+
+  /// No description provided for @rbiUntaggedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit an entry to select its transaction type for T+1 / T+5 deadline tracking.'**
+  String get rbiUntaggedHint;
+
+  /// No description provided for @rbiUntaggedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} without transaction type'**
+  String rbiUntaggedCount(int count);
+
+  /// No description provided for @userManualTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'User Manual'**
+  String get userManualTitle;
+
+  /// No description provided for @userManualSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete step-by-step guide to every MyMoney feature'**
+  String get userManualSubtitle;
+
+  /// No description provided for @userManualSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search topics, rules, formulas, or tips...'**
+  String get userManualSearchHint;
+
+  /// No description provided for @userManualClearSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get userManualClearSearch;
+
+  /// No description provided for @userManualExpandAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand all'**
+  String get userManualExpandAll;
+
+  /// No description provided for @userManualCollapseAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse all'**
+  String get userManualCollapseAll;
+
+  /// No description provided for @userManualNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No manual sections match your search.'**
+  String get userManualNoMatches;
+
+  /// No description provided for @userManualClearFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search & filters'**
+  String get userManualClearFilters;
+
+  /// No description provided for @userManualFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'MyMoney User Manual • Local-first personal finance guide'**
+  String get userManualFooter;
 }
 
 class _AppLocalizationsDelegate

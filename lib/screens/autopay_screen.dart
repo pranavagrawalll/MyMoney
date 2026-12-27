@@ -5,9 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/autopay_mandate.dart';
 import 'package:mymoney/models/finance_account.dart';
+import 'package:mymoney/models/page_tutorial.dart';
 import 'package:mymoney/repositories/autopay_repository.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/app_animations.dart';
+import 'package:mymoney/widgets/page_tutorial_overlay.dart';
 import 'package:mymoney/widgets/undo_delete_toast.dart';
 
 class AutopayScreen extends StatefulWidget {
@@ -587,71 +590,85 @@ class _AutopayScreenState extends State<AutopayScreen> {
                 96,
               ),
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            localizations.autopayScreenTitle,
-                            style: TextStyle(
-                              fontSize: widget.embedded ? 20 : 24,
-                              fontWeight: FontWeight.bold,
-                              color: palette.accent,
+                TutorialAnchor(
+                  id: 'autopay.header',
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              localizations.autopayScreenTitle,
+                              style: TextStyle(
+                                fontSize: widget.embedded ? 20 : 24,
+                                fontWeight: FontWeight.bold,
+                                color: palette.accent,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            localizations.autopayScreenSubtitle,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: theme.colorScheme.onSurfaceVariant,
+                            const SizedBox(height: 2),
+                            Text(
+                              localizations.autopayScreenSubtitle,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    ElevatedButton.icon(
-                      onPressed: () => _openMandateForm(),
-                      icon: const Icon(Icons.add_alert_rounded, size: 18),
-                      label: Text(localizations.autopayAddButton),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: palette.accent,
-                        foregroundColor: Colors.white,
+                      const SizedBox(width: 10),
+                      ElevatedButton.icon(
+                        onPressed: () => _openMandateForm(),
+                        icon: const Icon(Icons.add_alert_rounded, size: 18),
+                        label: Text(localizations.autopayAddButton),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: palette.accent,
+                          foregroundColor: Colors.white,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 14),
-                _buildSummaryStrip(
-                  context,
-                  palette,
-                  activeCount: activeMandates.length,
-                  upcomingCount: upcomingAlerts.length,
-                  totalScheduled: activeTotal,
+                TutorialAnchor(
+                  id: 'autopay.summary',
+                  child: _buildSummaryStrip(
+                    context,
+                    palette,
+                    activeCount: activeMandates.length,
+                    upcomingCount: upcomingAlerts.length,
+                    totalScheduled: activeTotal,
+                  ),
                 ),
                 if (upcomingAlerts.isNotEmpty) ...[
                   const SizedBox(height: 14),
                   _buildUpcomingAlertsBanner(context, palette, upcomingAlerts),
                 ],
                 const SizedBox(height: 14),
-                if (visibleMandates.isEmpty)
-                  FintechEmptyStateMotion(
-                    child: _buildEmptyState(context, palette),
-                  )
-                else
-                  ..._mandates.asMap().entries.map(
-                    (e) => AnimatedDeletableItem(
-                      isDeleted: _pendingDelete?.id == e.value.id,
-                      child: AnimatedEntrance(
-                        index: e.key,
-                        child: _buildMandateCard(context, palette, e.value),
-                      ),
-                    ),
-                  ),
+                TutorialAnchor(
+                  id: 'autopay.list',
+                  child: visibleMandates.isEmpty
+                      ? FintechEmptyStateMotion(
+                          child: _buildEmptyState(context, palette),
+                        )
+                      : Column(
+                          children: _mandates.asMap().entries.map(
+                            (e) => AnimatedDeletableItem(
+                              isDeleted: _pendingDelete?.id == e.value.id,
+                              child: AnimatedEntrance(
+                                index: e.key,
+                                child: _buildMandateCard(
+                                  context,
+                                  palette,
+                                  e.value,
+                                ),
+                              ),
+                            ),
+                          ).toList(),
+                        ),
+                ),
               ],
             ),
           );
@@ -666,6 +683,14 @@ class _AutopayScreenState extends State<AutopayScreen> {
       child: Stack(
         children: [
           body,
+          if (!widget.embedded && _pendingDelete == null)
+            Positioned.fill(
+              child: PageTutorialOverlay(
+                pageKey: PageTutorials.autopayKey,
+                palette: palette,
+                onChanged: () => CloudSyncService.instance.notifyLocalChange(),
+              ),
+            ),
           if (_pendingDelete != null)
             Positioned(
               left: 16,

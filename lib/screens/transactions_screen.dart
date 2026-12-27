@@ -11,6 +11,7 @@ import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/utils/transaction_selection_logic.dart';
 import 'package:mymoney/widgets/app_animations.dart';
+import 'package:mymoney/widgets/page_tutorial_overlay.dart';
 import 'package:mymoney/widgets/transaction_tile.dart';
 
 class TransactionsScreen extends StatefulWidget {
@@ -1128,10 +1129,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     color: widget.palette.accent,
                   ),
                 ),
-                Wrap(
-                  spacing: 0,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                TutorialAnchor(
+                  id: 'transactions.actions',
+                  child: Wrap(
+                    spacing: 0,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     if (_selectionMode) ...[
                       TextButton.icon(
@@ -1199,12 +1202,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         visualDensity: VisualDensity.compact,
                         tooltip: AppLocalizations.of(context)
                             .transactionImportStatementTooltip,
-                        onPressed: widget.onImportStatement,
-                        icon: Icon(
-                          Icons.upload_file_rounded,
-                          color: widget.palette.accent,
+                          onPressed: widget.onImportStatement,
+                          icon: Icon(
+                            Icons.upload_file_rounded,
+                            color: widget.palette.accent,
+                          ),
                         ),
-                      ),
                       if (_viewMode == 'List') ...[
                         IconButton(
                           visualDensity: VisualDensity.compact,
@@ -1269,12 +1272,15 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     ],
                   ],
                 ),
+                ),
               ],
             ),
             const SizedBox(height: 10),
-            TextField(
-              controller: _searchController,
-              onChanged: (value) => setState(() => _searchQuery = value),
+            TutorialAnchor(
+              id: 'transactions.search',
+              child: TextField(
+                controller: _searchController,
+                onChanged: (value) => setState(() => _searchQuery = value),
               decoration: InputDecoration(
                 isDense: true,
                 filled: true,
@@ -1297,6 +1303,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
+            ),
             ),
             const SizedBox(height: 10),
             Wrap(

@@ -3,21 +3,27 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/lending_entry.dart';
+import 'package:mymoney/models/page_tutorial.dart';
 import 'package:mymoney/repositories/lending_repository.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/services/lending_alert_service.dart';
+import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/utils/time_unit.dart';
+import 'package:mymoney/widgets/page_tutorial_overlay.dart';
 
 /// Dedicated Lending & Borrowing (IOU) & Loan Tracker screen.
 /// Strictly separate from Total Balance (Cash + Card + UPI).
 /// Ethical rule: Never displays personal loan ads or BNPL promotions.
 class LendingScreen extends StatefulWidget {
   final Color accentColor;
+  final bool embedded;
   final LendingRepository? repository;
   final VoidCallback? onChanged;
   const LendingScreen({
     super.key,
     this.accentColor = const Color(0xFF064635),
+    this.embedded = false,
     this.repository,
     this.onChanged,
   });
@@ -543,68 +549,161 @@ class _LendingScreenState extends State<LendingScreen>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: widget.accentColor,
-        foregroundColor: Colors.white,
-        onPressed: () => _showAddEntryDialog(),
-        icon: const Icon(Icons.add_rounded),
-        label: Text(AppLocalizations.of(context).newIouLabel),
-      ),
-      body: NestedScrollView(
-        headerSliverBuilder: (context, _) => [
-          SliverAppBar(
-            title: Text(AppLocalizations.of(context).lendingTitle),
-            floating: true,
-            snap: true,
-            pinned: false,
-            bottom: TabBar(
-              controller: _tabController,
-              indicatorColor: widget.accentColor,
-              labelColor: widget.accentColor,
-              tabs: [
-                Tab(
-                  text: AppLocalizations.of(context).tabLentBorrowed,
-                  icon: const Icon(Icons.swap_horiz_rounded),
-                ),
-                Tab(
-                  text: AppLocalizations.of(context).tabLoanCalculator,
-                  icon: const Icon(Icons.calculate_outlined),
-                ),
-              ],
-            ),
+    final l10n = AppLocalizations.of(context);
+    final palette = ThemePalette(
+      accent: widget.accentColor,
+      background: theme.scaffoldBackgroundColor,
+      card: theme.colorScheme.surface,
+      chart: theme.colorScheme.secondary,
+    );
+
+    final tabBar = TutorialAnchor(
+      id: 'lending.tabs',
+      child: TabBar(
+        controller: _tabController,
+        indicatorColor: widget.accentColor,
+        labelColor: widget.accentColor,
+        tabs: [
+          Tab(
+            text: l10n.tabLentBorrowed,
+            icon: const Icon(Icons.swap_horiz_rounded),
           ),
-          SliverToBoxAdapter(
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              color: widget.accentColor.withValues(alpha: 0.08),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.shield_outlined,
-                    size: 16,
-                    color: widget.accentColor,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      AppLocalizations.of(context).noAdsLoanNotice,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: widget.accentColor,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
+          Tab(
+            text: l10n.tabLoanCalculator,
+            icon: const Icon(Icons.calculate_outlined),
+          ),
+        ],
+      ),
+    );
+
+    final noticeBanner = Container(
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(
+        horizontal: widget.embedded ? 12 : 16,
+        vertical: 8,
+      ),
+      decoration: BoxDecoration(
+        color: widget.accentColor.withValues(alpha: 0.08),
+        borderRadius: widget.embedded ? BorderRadius.circular(12) : null,
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.shield_outlined,
+            size: 16,
+            color: widget.accentColor,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              l10n.noAdsLoanNotice,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: widget.accentColor,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
         ],
-        body: TabBarView(
-          controller: _tabController,
-          children: [_buildLedgerTab(theme), _buildCalculatorTab(theme)],
+      ),
+    );
+
+    final tabViews = TabBarView(
+      controller: _tabController,
+      children: [_buildLedgerTab(theme), _buildCalculatorTab(theme)],
+    );
+
+    if (widget.embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.lendingTitle,
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: widget.accentColor,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        l10n.noAdsLoanNotice,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                TutorialAnchor(
+                  id: 'lending.add',
+                  child: ElevatedButton.icon(
+                    onPressed: () => _showAddEntryDialog(),
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: Text(l10n.newIouLabel),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: widget.accentColor,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          tabBar,
+          const SizedBox(height: 6),
+          Expanded(child: tabViews),
+        ],
+      );
+    }
+
+    return Scaffold(
+      floatingActionButton: TutorialAnchor(
+        id: 'lending.add',
+        child: FloatingActionButton.extended(
+          backgroundColor: widget.accentColor,
+          foregroundColor: Colors.white,
+          onPressed: () => _showAddEntryDialog(),
+          icon: const Icon(Icons.add_rounded),
+          label: Text(l10n.newIouLabel),
         ),
+      ),
+      body: Stack(
+        children: [
+          NestedScrollView(
+            headerSliverBuilder: (context, _) => [
+              SliverAppBar(
+                title: Text(l10n.lendingTitle),
+                floating: true,
+                snap: true,
+                pinned: false,
+                bottom: PreferredSize(
+                  preferredSize: const Size.fromHeight(72),
+                  child: tabBar,
+                ),
+              ),
+              SliverToBoxAdapter(child: noticeBanner),
+            ],
+            body: tabViews,
+          ),
+          Positioned.fill(
+            child: PageTutorialOverlay(
+              pageKey: PageTutorials.lendingKey,
+              palette: palette,
+              onChanged: () => CloudSyncService.instance.notifyLocalChange(),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -648,7 +747,12 @@ class _LendingScreenState extends State<LendingScreen>
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+        padding: EdgeInsets.fromLTRB(
+          widget.embedded ? 0 : 16,
+          widget.embedded ? 8 : 12,
+          widget.embedded ? 0 : 16,
+          96,
+        ),
         children: [
           if (_dueAlerts.isNotEmpty) ...[
             for (final alert in _dueAlerts)
@@ -693,62 +797,75 @@ class _LendingScreenState extends State<LendingScreen>
               ),
             const SizedBox(height: 6),
           ],
-          Row(
-            children: [
-              Expanded(
-                child: _summaryCard(
-                  theme,
-                  label: 'To Receive (Lent)',
-                  amount: totalLent,
-                  color: const Color(0xFF064635),
-                  icon: Icons.call_made_rounded,
+          TutorialAnchor(
+            id: 'lending.summary',
+            child: Row(
+              children: [
+                Expanded(
+                  child: _summaryCard(
+                    theme,
+                    label: 'To Receive (Lent)',
+                    amount: totalLent,
+                    color: const Color(0xFF064635),
+                    icon: Icons.call_made_rounded,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _summaryCard(
-                  theme,
-                  label: 'To Pay (Borrowed)',
-                  amount: totalBorrowed,
-                  color: Colors.deepOrange.shade700,
-                  icon: Icons.call_received_rounded,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _summaryCard(
+                    theme,
+                    label: 'To Pay (Borrowed)',
+                    amount: totalBorrowed,
+                    color: Colors.deepOrange.shade700,
+                    icon: Icons.call_received_rounded,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 16),
-          if (_entries.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(28),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: theme.colorScheme.outline.withValues(alpha: 0.25),
-                ),
-              ),
-              child: Column(
-                children: [
-                  Icon(
-                    Icons.handshake_outlined,
-                    size: 42,
-                    color: widget.accentColor.withValues(alpha: 0.7),
+          TutorialAnchor(
+            id: 'lending.entries',
+            child: _entries.isEmpty
+                ? Container(
+                    padding: const EdgeInsets.all(28),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: theme.colorScheme.outline.withValues(alpha: 0.25),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.handshake_outlined,
+                          size: 42,
+                          color: widget.accentColor.withValues(alpha: 0.7),
+                        ),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'No Lent or Borrowed entries yet',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Track money given or taken from friends/family with optional interest, partial repayments, and custom reminders.',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  )
+                : Column(
+                    children: [
+                      for (final entry in _entries)
+                        _buildEntryCard(theme, entry),
+                    ],
                   ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'No Lent or Borrowed entries yet',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Track money given or taken from friends/family with optional interest, partial repayments, and custom reminders.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            )
-          else
-            for (final entry in _entries) _buildEntryCard(theme, entry),
+          ),
         ],
       ),
     );

@@ -28,6 +28,7 @@ import 'package:mymoney/models/finance_transfer.dart';
 import 'package:mymoney/models/household_group.dart';
 import 'package:mymoney/models/investment_transaction.dart';
 import 'package:mymoney/models/lending_entry.dart';
+import 'package:mymoney/models/page_tutorial.dart';
 import 'package:mymoney/models/safekeeping_entry.dart';
 import 'package:mymoney/models/savings_goal.dart';
 import 'package:mymoney/models/ui_transaction.dart';
@@ -43,6 +44,9 @@ import 'package:mymoney/repositories/transaction_repository.dart';
 import 'package:mymoney/repositories/transfer_repository.dart';
 import 'package:mymoney/screens/accounts_manager_sheet.dart';
 import 'package:mymoney/screens/analysis_screen.dart';
+import 'package:mymoney/services/tutorial_preferences.dart';
+import 'package:mymoney/widgets/bottom_nav_bar.dart';
+import 'package:mymoney/widgets/page_tutorial_overlay.dart';
 import 'package:mymoney/screens/autopay_screen.dart';
 import 'package:mymoney/screens/budget_screen.dart';
 import 'package:mymoney/screens/calendar_screen.dart';
@@ -52,13 +56,10 @@ import 'package:mymoney/screens/feedback_screen.dart';
 import 'package:mymoney/screens/finance_assistant_screen.dart';
 import 'package:mymoney/screens/gst_awareness_screen.dart';
 import 'package:mymoney/screens/household_screen.dart';
-import 'package:mymoney/screens/individuals_screen.dart';
 import 'package:mymoney/screens/investment_screen.dart';
-import 'package:mymoney/screens/lending_screen.dart';
 import 'package:mymoney/screens/more_screen.dart';
 import 'package:mymoney/screens/overview_screen.dart';
 import 'package:mymoney/screens/refund_tracker_screen.dart';
-import 'package:mymoney/screens/safekeeping_screen.dart';
 import 'package:mymoney/screens/smart_calculator_screen.dart';
 import 'package:mymoney/screens/smart_rules_screen.dart';
 import 'package:mymoney/screens/transactions_screen.dart';
@@ -439,9 +440,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   SavingsGoal? _savingsGoal;
   bool _budgetOverviewLoading = true;
   String? _analysisInitialSection;
+  String _activeAnalysisSection = 'Overview';
   String? _txSearchSeed;
   String? _investmentSearchSeed;
   String? _investmentInitialSectionMode;
+  String _activeInvestmentMode = 'Portfolio';
   int _investmentNavigationRequestId = 0;
 
   bool _isLoadingFinanceData = true;
@@ -538,6 +541,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _remoteConfig.addListener(_onNewsPreferenceChanged);
     unawaited(
       _newsPreferences.load(accountId: _authService.currentAccount?.id),
+    );
+    unawaited(
+      TutorialPreferences.instance.load(
+        accountId: _authService.currentAccount?.id,
+      ),
     );
     _cloudSyncDataRevision = _cloudSyncService.dataRevision;
     _cloudSyncService.addListener(_onCloudSyncChanged);
@@ -1699,38 +1707,24 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     );
   }
 
+  void _openAnalysisSection(String section) {
+    setState(() {
+      _analysisInitialSection = section;
+      _activeAnalysisSection = section;
+    });
+    _selectTab(2);
+  }
+
   void _openSafekeeping() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => SafekeepingScreen(onChanged: _loadFinanceData),
-      ),
-    );
+    _openAnalysisSection('Safekeeping');
   }
 
   void _openLending() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => LendingScreen(
-          accentColor: palette.accent,
-          onChanged: _loadFinanceData,
-        ),
-      ),
-    );
+    _openAnalysisSection('Lending');
   }
 
   void _openIndividuals() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => IndividualsScreen(
-          accentColor: palette.accent,
-          currency: currency,
-          initialLending: _lendingEntries,
-          initialSafekeeping: _safekeepingEntries,
-          initialHouseholdGroups: _householdGroups,
-          onDataChanged: _loadFinanceData,
-        ),
-      ),
-    );
+    _openAnalysisSection('Individuals');
   }
 
   Future<void> _addTransfer({
@@ -2603,8 +2597,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         _markTransactionsSeen();
       } else if (hit.targetTab == 2) {
         _analysisInitialSection = hit.subSectionHint ?? 'Overview';
+        _activeAnalysisSection = _analysisInitialSection!;
       } else if (hit.targetTab == 3) {
         _investmentInitialSectionMode = hit.subSectionHint ?? 'Portfolio';
+        _activeInvestmentMode = _investmentInitialSectionMode!;
         _investmentSearchSeed = hit.queryHint;
         _markInvestmentsSeen();
       }
@@ -2672,6 +2668,33 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       onImportStatement: _openStatementImport,
       onOpenTrash: _openTrash,
     );
+  }
+
+  String _pageKeyForSelectedTab(int index) {
+    if (index == 0) return PageTutorials.overviewKey;
+    if (index == 1) return PageTutorials.transactionsKey;
+    if (index == 2) {
+      return switch (_activeAnalysisSection) {
+        'Budgets' => PageTutorials.budgetsKey,
+        'Emergency' => PageTutorials.emergencyKey,
+        'Refunds' => PageTutorials.refundTrackerKey,
+        'Autopay' => PageTutorials.autopayKey,
+        'Lending' => PageTutorials.lendingKey,
+        'Safekeeping' => PageTutorials.safekeepingKey,
+        'Individuals' => PageTutorials.individualsKey,
+        _ => PageTutorials.analysisKey,
+      };
+    }
+    if (index == 3) {
+      return switch (_activeInvestmentMode) {
+        'Market Watch' => PageTutorials.marketWatchKey,
+        'Analytical Graphs' => PageTutorials.analyticalGraphsKey,
+        _ => PageTutorials.investmentKey,
+      };
+    }
+    if (index == 4) return PageTutorials.suggestionsKey;
+    if (_newsEnabled && index == _newsTabIndex) return PageTutorials.newsKey;
+    return PageTutorials.moreKey;
   }
 
   List<Transaction> get visibleTransactions {
@@ -2782,6 +2805,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         safekeepingEntries: _safekeepingEntries,
         householdGroups: _householdGroups,
         initialSection: _analysisInitialSection,
+        onSectionChanged: (section) {
+          if (_activeAnalysisSection == section) return;
+          setState(() => _activeAnalysisSection = section);
+        },
         onAddEmergency: showAddEmergencyTransaction,
         onEditEmergency: _editEmergencyTransaction,
         onDeleteTransaction: _deleteTransaction,
@@ -2793,6 +2820,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               onChanged: _loadFinanceData,
               marketWatchEnabled: _remoteConfig.marketWatchEnabled,
               initialSectionMode: _investmentInitialSectionMode,
+              onSectionModeChanged: (mode) {
+                if (_activeInvestmentMode == mode) return;
+                setState(() => _activeInvestmentMode = mode);
+              },
               initialSearchQuery: _investmentSearchSeed,
               navigationRequestId: _investmentNavigationRequestId,
             )
@@ -2842,6 +2873,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             ? () {
                 setState(() {
                   _investmentInitialSectionMode = 'Market Watch';
+                  _activeInvestmentMode = 'Market Watch';
                   _investmentNavigationRequestId++;
                 });
                 _selectTab(3);
@@ -2990,6 +3022,29 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                             ),
                           ],
                         ),
+                        if (_pendingDeleteTx == null &&
+                            (_pendingBulkDeleteIds == null ||
+                                _pendingBulkDeleteIds!.isEmpty) &&
+                            !_widgetQuickAddPopupActive)
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              ignoring: false,
+                              child: PageTutorialOverlay(
+                                pageKey: _pageKeyForSelectedTab(selectedIndex),
+                                palette: palette,
+                                onChanged: () =>
+                                    _cloudSyncService.notifyLocalChange(),
+                                margin: EdgeInsets.fromLTRB(
+                                  16,
+                                  12,
+                                  16,
+                                  (selectedIndex == 0 || selectedIndex == 1)
+                                      ? 84
+                                      : 16,
+                                ),
+                              ),
+                            ),
+                          ),
                         if (_pendingDeleteTx != null ||
                             (_pendingBulkDeleteIds != null &&
                                 _pendingBulkDeleteIds!.isNotEmpty))
@@ -3057,37 +3112,31 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   ),
                   bottomNavigationBar: isDesktop
                       ? null
-                      : NavigationBar(
+                      : MyMoneyBottomNavBar(
                           selectedIndex: selectedIndex < 4 ? selectedIndex : 4,
-                          labelBehavior: NavigationDestinationLabelBehavior
-                              .onlyShowSelected,
-                          animationDuration: const Duration(milliseconds: 360),
+                          palette: palette,
                           onDestinationSelected: (idx) =>
                               _selectTab(idx == 4 ? _moreTabIndex : idx),
-                          backgroundColor: palette.card,
-                          indicatorColor: palette.accent.withValues(
-                            alpha: 0.14,
-                          ),
                           destinations: [
-                            NavigationDestination(
-                              icon: const Icon(Icons.home_rounded),
+                            BottomNavDestinationItem(
+                              icon: Icons.home_rounded,
                               label: AppLocalizations.of(context).navHome,
                             ),
-                            NavigationDestination(
-                              icon: const Icon(Icons.receipt_long_rounded),
+                            BottomNavDestinationItem(
+                              icon: Icons.receipt_long_rounded,
                               label: AppLocalizations.of(context)
                                   .navTransactions,
                             ),
-                            NavigationDestination(
-                              icon: const Icon(Icons.analytics_rounded),
+                            BottomNavDestinationItem(
+                              icon: Icons.analytics_rounded,
                               label: AppLocalizations.of(context).navAnalysis,
                             ),
-                            NavigationDestination(
-                              icon: const Icon(Icons.trending_up_rounded),
+                            BottomNavDestinationItem(
+                              icon: Icons.trending_up_rounded,
                               label: AppLocalizations.of(context).navInvestment,
                             ),
-                            NavigationDestination(
-                              icon: const Icon(Icons.grid_view_rounded),
+                            BottomNavDestinationItem(
+                              icon: Icons.grid_view_rounded,
                               label: AppLocalizations.of(context).navMore,
                             ),
                           ],

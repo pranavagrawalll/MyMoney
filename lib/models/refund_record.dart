@@ -1,10 +1,52 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+/// Transaction categories mapped to settlement deadlines under the
+/// RBI Digital Payments – Customer Protection Directions, 2026
+/// (`RBI/DPSS/2026-27/484`, effective Dec 24, 2026).
+enum RbiTransactionType {
+  // T + 1 calendar day
+  upiP2p('upi_p2p', 1, 'UPI P2P Transfer'),
+  imps('imps', 1, 'IMPS Transfer'),
+  cardToCard('card_to_card', 1, 'Card-to-Card Transfer'),
+
+  // T + 5 calendar days
+  upiMerchant('upi_merchant', 5, 'UPI Merchant Payment'),
+  atmCash('atm_cash', 5, 'ATM Cash Withdrawal'),
+  cardPosEcom('card_pos_ecom', 5, 'Card PoS / E-commerce');
+
+  final String storageKey;
+  final int deadlineDays;
+  final String displayLabel;
+
+  const RbiTransactionType(
+    this.storageKey,
+    this.deadlineDays,
+    this.displayLabel,
+  );
+
+  static RbiTransactionType? fromStorageKey(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    for (final value in RbiTransactionType.values) {
+      if (value.storageKey == raw) return value;
+    }
+    return null;
+  }
+}
+
+/// Lifecycle status of a refund under RBI Protection Mode.
+enum RbiRefundStatus {
+  withinDeadline,
+  overdue,
+  refundedOnTime,
+  refundedLate,
+}
+
 class RefundRecord {
   static const String typeGeneral = 'general';
   static const String typeDuplicateCharge = 'duplicate_charge';
   static const int defaultDuplicateEtaDays = 7;
+  static const double rbiDailyCompensationInr = 100.0;
 
   static final RegExp _metaMarkerRegex = RegExp(
     r'\n?<!--mm_dup:(\{.*?\})-->',
@@ -28,6 +70,7 @@ class RefundRecord {
   final String? utrRef;
   final String? detectionSource; // 'auto_detect' | 'manual' | 'upi_sms_merge'
   final String? duplicateGroupId;
+  final RbiTransactionType? rbiTransactionType;
 
   const RefundRecord({
     required this.id,
@@ -47,11 +90,15 @@ class RefundRecord {
     this.utrRef,
     this.detectionSource,
     this.duplicateGroupId,
+    this.rbiTransactionType,
   });
 
   bool get isReceived => status == 'received' && receivedDate != null;
 
   bool get isDuplicateCharge => refundType == typeDuplicateCharge;
+
+  /// Whether this record is tracked under RBI Protection Mode guidelines.
+  bool get isRbiTracked => rbiTransactionType != null;
 
   /// Clean notes text with any internal sync metadata marker removed.
   String? get displayNotes {
@@ -120,8 +167,67 @@ class RefundRecord {
     return expectedAmount * (annualInterestRate / 100.0) * (days / 365.0);
   }
 
-  double finalExpectedAmount({DateTime? asOf}) =>
-      expectedAmount + estimatedInterest(asOf: asOf);
+  /// Expected refund before interest:
+  /// - Standard Mode: `expectedAmount` (original blocked amount).
+  /// - RBI Protection Mode: `expectedAmount + rbiEstimatedCompensation`
+  ///   (no interest is added to Expected Refund).
+  double effectiveExpectedRefund({DateTime? asOf}) {
+    if (isRbiTracked) {
+      return expectedAmount + rbiEstimatedCompensation(asOf: asOf);
+    }
+    return expectedAmount;
+  }
+
+  /// Final expected amount:
+  /// - Standard Mode: `expectedAmount + estimatedInterest`.
+  /// - RBI Protection Mode: `expectedAmount + rbiEstimatedCompensation`
+  ///   (interest is NOT added into Expected Refund).
+  double finalExpectedAmount({DateTime? asOf}) {
+    if (isRbiTracked) {
+      return effectiveExpectedRefund(asOf: asOf);
+    }
+    return expectedAmount + estimatedInterest(asOf: asOf);
+  }
+
+  /// Daily compound interest calculated on the increasing daily amount across
+  /// the tracked period.
+  ///
+  /// For RBI-tracked entries, the principal starts at [expectedAmount] and
+  /// grows by [rbiDailyCompensationInr] (`₹100/day`) for each overdue calendar
+  /// day past the RBI settlement deadline (`T+1` or `T+5`). Interest compounds
+  /// daily at `annualInterestRate / 100 / 365`.
+  ///
+  /// Safely returns `0.0` for non-positive/non-finite inputs.
+  double compoundInterestOnIncreasingDailyAmount({DateTime? asOf}) {
+    final days = daysBlocked(asOf: asOf);
+    if (days <= 0 ||
+        !expectedAmount.isFinite ||
+        expectedAmount <= 0 ||
+        !annualInterestRate.isFinite ||
+        annualInterestRate <= 0) {
+      return 0.0;
+    }
+
+    final dailyRate = (annualInterestRate / 100.0) / 365.0;
+    if (!dailyRate.isFinite || dailyRate <= 0) return 0.0;
+
+    final deadline = rbiTransactionType?.deadlineDays;
+    var balance = expectedAmount;
+    var principalWithComp = expectedAmount;
+
+    for (var day = 1; day <= days; day++) {
+      if (deadline != null && day > deadline) {
+        balance += rbiDailyCompensationInr;
+        principalWithComp += rbiDailyCompensationInr;
+      }
+      balance *= (1.0 + dailyRate);
+      if (!balance.isFinite) return 0.0;
+    }
+
+    final interest = balance - principalWithComp;
+    if (!interest.isFinite || interest < 0) return 0.0;
+    return interest;
+  }
 
   /// Difference vs expected + estimated interest (positive = bonus, negative = shortfall).
   double? differenceVsExpectedWithInterest({DateTime? asOf}) {
@@ -133,6 +239,69 @@ class RefundRecord {
   double? differenceVsPrincipal() {
     if (actualReceivedAmount == null) return null;
     return actualReceivedAmount! - expectedAmount;
+  }
+
+  /// Calendar deadline days (`1` for T+1, `5` for T+5) if an RBI transaction
+  /// type is assigned.
+  int? get rbiDeadlineDays => rbiTransactionType?.deadlineDays;
+
+  /// Calendar due date (`blockedDate + deadlineDays`) normalized to midnight,
+  /// or `null` if no RBI transaction type is set.
+  DateTime? get rbiDueDate {
+    final days = rbiDeadlineDays;
+    if (days == null) return null;
+    final startDay = DateTime(
+      blockedDate.year,
+      blockedDate.month,
+      blockedDate.day,
+    );
+    return DateTime(startDay.year, startDay.month, startDay.day + days);
+  }
+
+  /// Days remaining until the RBI due date (`0` = due today, negative = overdue).
+  /// Returns `null` if no RBI transaction type is set.
+  int? rbiDaysRemaining({DateTime? asOf}) {
+    final due = rbiDueDate;
+    if (due == null) return null;
+    final ref = receivedDate ?? asOf ?? DateTime.now();
+    final refDay = DateTime(ref.year, ref.month, ref.day);
+    return due.difference(refDay).inDays;
+  }
+
+  /// Number of calendar days past the RBI due date.
+  /// For unsettled refunds this compares `asOf` (or today) vs `rbiDueDate`.
+  /// For settled refunds this compares `receivedDate` vs `rbiDueDate`.
+  int rbiOverdueDays({DateTime? asOf}) {
+    final remaining = rbiDaysRemaining(asOf: asOf);
+    if (remaining == null || remaining >= 0) return 0;
+    return -remaining;
+  }
+
+  /// Estimated delay compensation under RBI Directions 2026 (`overdueDays * ₹100`).
+  double rbiEstimatedCompensation({DateTime? asOf}) {
+    return rbiOverdueDays(asOf: asOf) * rbiDailyCompensationInr;
+  }
+
+  /// RBI Protection Mode status badge category, or `null` if no RBI
+  /// transaction type is set on this refund.
+  RbiRefundStatus? rbiStatus({DateTime? asOf}) {
+    final due = rbiDueDate;
+    if (due == null) return null;
+    if (isReceived && receivedDate != null) {
+      final recDay = DateTime(
+        receivedDate!.year,
+        receivedDate!.month,
+        receivedDate!.day,
+      );
+      return recDay.isAfter(due)
+          ? RbiRefundStatus.refundedLate
+          : RbiRefundStatus.refundedOnTime;
+    }
+    final now = asOf ?? DateTime.now();
+    final nowDay = DateTime(now.year, now.month, now.day);
+    return nowDay.isAfter(due)
+        ? RbiRefundStatus.overdue
+        : RbiRefundStatus.withinDeadline;
   }
 
   RefundRecord copyWith({
@@ -152,6 +321,8 @@ class RefundRecord {
     String? utrRef,
     String? detectionSource,
     String? duplicateGroupId,
+    RbiTransactionType? rbiTransactionType,
+    bool clearRbiTransactionType = false,
   }) {
     return RefundRecord(
       id: id,
@@ -171,11 +342,15 @@ class RefundRecord {
       utrRef: utrRef ?? this.utrRef,
       detectionSource: detectionSource ?? this.detectionSource,
       duplicateGroupId: duplicateGroupId ?? this.duplicateGroupId,
+      rbiTransactionType: clearRbiTransactionType
+          ? null
+          : (rbiTransactionType ?? this.rbiTransactionType),
     );
   }
 
-  /// Embeds duplicate metadata inside `notes` as a hidden marker so existing
-  /// Supabase `refund_trackers` rows sync cleanly without remote schema errors.
+  /// Embeds duplicate and RBI metadata inside `notes` as a hidden marker so
+  /// existing SQLite schemas and Supabase `refund_trackers` rows sync cleanly
+  /// without remote schema errors or migration risk.
   String? _encodeNotesWithMeta() {
     final clean = displayNotes;
     if (!isDuplicateCharge &&
@@ -183,7 +358,8 @@ class RefundRecord {
         expectedEtaDate == null &&
         utrRef == null &&
         detectionSource == null &&
-        duplicateGroupId == null) {
+        duplicateGroupId == null &&
+        rbiTransactionType == null) {
       return clean;
     }
     final meta = <String, dynamic>{
@@ -193,6 +369,7 @@ class RefundRecord {
       if (utrRef != null && utrRef!.isNotEmpty) 'utr': utrRef,
       if (detectionSource != null) 'src': detectionSource,
       if (duplicateGroupId != null) 'grp': duplicateGroupId,
+      if (rbiTransactionType != null) 'rbi': rbiTransactionType!.storageKey,
     };
     final marker = '<!--mm_dup:${jsonEncode(meta)}-->';
     return clean == null ? marker : '$clean\n$marker';
@@ -275,6 +452,10 @@ class RefundRecord {
       duplicateGroupId:
           (map['duplicate_group_id'] as String?) ??
           (noteMeta?['grp'] as String?),
+      rbiTransactionType: RbiTransactionType.fromStorageKey(
+        (map['rbi_transaction_type'] as String?) ??
+            (noteMeta?['rbi'] as String?),
+      ),
     );
   }
 }
@@ -311,7 +492,7 @@ class RefundPortfolioSummary {
     var settled = 0;
 
     for (final r in records) {
-      expected += r.expectedAmount;
+      expected += r.effectiveExpectedRefund(asOf: asOf);
       days += r.daysBlocked(asOf: asOf);
       interest += r.estimatedInterest(asOf: asOf);
       if (r.isReceived && r.actualReceivedAmount != null) {
@@ -416,6 +597,79 @@ class DuplicateRefundMonthlySummary {
       pendingRefundCount: pendingCount,
       overdueCount: overdueCount,
       earliestPendingEta: earliestEta,
+    );
+  }
+}
+
+class RbiRefundSummary {
+  final int trackedCount;
+  final int untaggedCount;
+  final int withinDeadlineCount;
+  final int overdueCount;
+  final int refundedOnTimeCount;
+  final int refundedLateCount;
+  final double totalEstimatedCompensation;
+  final double activeOverdueCompensation;
+
+  const RbiRefundSummary({
+    required this.trackedCount,
+    required this.untaggedCount,
+    required this.withinDeadlineCount,
+    required this.overdueCount,
+    required this.refundedOnTimeCount,
+    required this.refundedLateCount,
+    required this.totalEstimatedCompensation,
+    required this.activeOverdueCompensation,
+  });
+
+  factory RbiRefundSummary.fromRecords(
+    List<RefundRecord> records, {
+    DateTime? asOf,
+  }) {
+    var tracked = 0;
+    var untagged = 0;
+    var withinDeadline = 0;
+    var overdue = 0;
+    var onTime = 0;
+    var late = 0;
+    var totalComp = 0.0;
+    var activeComp = 0.0;
+
+    for (final r in records) {
+      final status = r.rbiStatus(asOf: asOf);
+      if (status == null) {
+        untagged++;
+        continue;
+      }
+      tracked++;
+      final comp = r.rbiEstimatedCompensation(asOf: asOf);
+      totalComp += comp;
+      switch (status) {
+        case RbiRefundStatus.withinDeadline:
+          withinDeadline++;
+          break;
+        case RbiRefundStatus.overdue:
+          overdue++;
+          activeComp += comp;
+          break;
+        case RbiRefundStatus.refundedOnTime:
+          onTime++;
+          break;
+        case RbiRefundStatus.refundedLate:
+          late++;
+          break;
+      }
+    }
+
+    return RbiRefundSummary(
+      trackedCount: tracked,
+      untaggedCount: untagged,
+      withinDeadlineCount: withinDeadline,
+      overdueCount: overdue,
+      refundedOnTimeCount: onTime,
+      refundedLateCount: late,
+      totalEstimatedCompensation: totalComp,
+      activeOverdueCompensation: activeComp,
     );
   }
 }

@@ -9,6 +9,7 @@ import 'package:mymoney/features/auth/services/otp_delivery_service.dart';
 import 'package:mymoney/features/auth/widgets/auth_motion_header.dart';
 import 'package:mymoney/features/auth/widgets/key_lock_painters.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 
 enum _OtpVisualPhase { entering, verifying, error, success }
 
@@ -646,6 +647,16 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
                             codeLength: codeText.length,
                           ),
                         ),
+                        if (widget.mode == OtpChannelMode.verifyEmail &&
+                            _phase != _OtpVisualPhase.success &&
+                            _deliveryError == null) ...[
+                          const SizedBox(height: 12),
+                          _buildEmailSpamFolderNotice(
+                            context: context,
+                            isDark: isDark,
+                            primaryAccent: primaryAccent,
+                          ),
+                        ],
                         const SizedBox(height: 14),
 
                         _buildResendFooter(
@@ -929,6 +940,57 @@ class _KeyLockOtpScreenState extends State<KeyLockOtpScreen>
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildEmailSpamFolderNotice({
+    required BuildContext context,
+    required bool isDark,
+    required Color primaryAccent,
+  }) {
+    final theme = Theme.of(context);
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final message = l10n?.localeName == 'hi'
+        ? 'यदि ईमेल इनबॉक्स में तुरंत न दिखे, तो कृपया अपना स्पैम / जंक फ़ोल्डर भी जाँचें।'
+        : l10n?.localeName == 'mr'
+        ? 'ईमेल इनबॉक्समध्ये लगेच न दिसल्यास, कृपया तुमचा स्पॅम / जंक फोल्डर देखील तपासा.'
+        : "Don't see it in your inbox? Please check your Spam / Junk folder as well.";
+
+    return Container(
+      key: const ValueKey('otp_email_spam_notice'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : primaryAccent.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: primaryAccent.withValues(alpha: isDark ? 0.24 : 0.18),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.mark_email_unread_outlined,
+            size: 16,
+            color: primaryAccent,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.35,
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

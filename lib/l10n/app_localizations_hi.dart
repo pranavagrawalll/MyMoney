@@ -8612,4 +8612,162 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get casSkipLabel => 'छोड़ें';
+
+  @override
+  String get refundModeStandardLabel => 'सामान्य';
+
+  @override
+  String get refundModeRbiLabel => 'RBI सुरक्षा';
+
+  @override
+  String get refundModeSettingsTitle => 'रिफंड ट्रैकिंग मोड';
+
+  @override
+  String get refundModeSettingsSubtitle =>
+      'सामान्य ट्रैकिंग और RBI सुरक्षा (T+1/T+5 समयसीमा व ₹100/दिन अनुमान) के बीच स्विच करें';
+
+  @override
+  String get refundModeStandardSubtitle => 'सामान्य रिफंड ट्रैकिंग वर्कफ़्लो';
+
+  @override
+  String get refundModeRbiSubtitle =>
+      'स्वचालित समयसीमा व विलंब मुआवज़ा (RBI/DPSS/2026-27/484)';
+
+  @override
+  String get rbiTxTypeLabel => 'लेन-देन का प्रकार (RBI समयसीमा)';
+
+  @override
+  String get rbiTxTypeNone => 'निर्दिष्ट नहीं (RBI समयसीमा छोड़ें)';
+
+  @override
+  String get rbiTxTypeUpiP2p => 'UPI P2P ट्रांसफर (T+1)';
+
+  @override
+  String get rbiTxTypeImps => 'IMPS ट्रांसफर (T+1)';
+
+  @override
+  String get rbiTxTypeCardToCard => 'कार्ड-टू-कार्ड ट्रांसफर (T+1)';
+
+  @override
+  String get rbiTxTypeUpiMerchant => 'UPI मर्चेंट भुगतान (T+5)';
+
+  @override
+  String get rbiTxTypeAtmCash => 'ATM नकद निकासी (T+5)';
+
+  @override
+  String get rbiTxTypeCardPosEcom => 'कार्ड PoS / ई-कॉमर्स (T+5)';
+
+  @override
+  String get rbiGroupT1 => 'T + 1 कैलेंडर दिन की समयसीमा';
+
+  @override
+  String get rbiGroupT5 => 'T + 5 कैलेंडर दिन की समयसीमा';
+
+  @override
+  String get rbiDueDateLabel => 'RBI देय तिथि';
+
+  @override
+  String rbiDeadlineDaysLabel(int days) {
+    return 'T+$days समयसीमा';
+  }
+
+  @override
+  String get rbiStatusWithinDeadline => 'समयसीमा के भीतर';
+
+  @override
+  String get rbiStatusOverdue => 'विलंबित / अतिदेय';
+
+  @override
+  String get rbiStatusRefundedOnTime => 'रिफंड हुआ • समय पर';
+
+  @override
+  String rbiStatusRefundedLate(int days) {
+    return 'रिफंड हुआ • $days दिन देरी से';
+  }
+
+  @override
+  String get rbiDueToday => 'आज देय';
+
+  @override
+  String get rbiDueTomorrow => 'कल देय';
+
+  @override
+  String rbiDaysLeft(int days) {
+    return '$days दिन शेष';
+  }
+
+  @override
+  String rbiDaysOverdueCount(int days) {
+    return '$days दिन अतिदेय';
+  }
+
+  @override
+  String get rbiEstCompensationLabel => 'अनुमानित RBI मुआवज़ा';
+
+  @override
+  String rbiEstCompensationValue(String amount, int days) {
+    return '$amount ($days दिन × ₹100)';
+  }
+
+  @override
+  String rbiDisclaimerNote(int days) {
+    return 'RBI निर्देश 2026 के तहत अनुमानित (T+$days के बाद ₹100/दिन)। वास्तविक क्रेडिट बैंक पात्रता और घरेलू लेन-देन नियमों पर निर्भर करता है।';
+  }
+
+  @override
+  String get rbiSummaryTitle => 'RBI सुरक्षा अवलोकन';
+
+  @override
+  String get rbiSummarySubtitle =>
+      'RBI/DPSS/2026-27/484 • 24 दिसंबर 2026 से प्रभावी';
+
+  @override
+  String get rbiSummaryTotalComp => 'अनुमानित मुआवज़ा';
+
+  @override
+  String get rbiSummaryOverdue => 'अतिदेय मामले';
+
+  @override
+  String get rbiSummaryWithinDeadline => 'समयसीमा के भीतर';
+
+  @override
+  String get rbiSummaryLateSettled => 'देरी से निपटान';
+
+  @override
+  String get rbiUntaggedHint =>
+      'T+1 / T+5 समयसीमा ट्रैकिंग के लिए लेन-देन का प्रकार चुनने हेतु किसी प्रविष्टि को संपादित करें।';
+
+  @override
+  String rbiUntaggedCount(int count) {
+    return '$count बिना लेन-देन प्रकार के';
+  }
+
+  @override
+  String get userManualTitle => 'उपयोगकर्ता पुस्तिका';
+
+  @override
+  String get userManualSubtitle =>
+      'MyMoney के हर फ़ीचर की विस्तृत चरण-दर-चरण मार्गदर्शिका';
+
+  @override
+  String get userManualSearchHint => 'विषय, नियम, सूत्र या सुझाव खोजें...';
+
+  @override
+  String get userManualClearSearch => 'खोज साफ़ करें';
+
+  @override
+  String get userManualExpandAll => 'सभी खोलें';
+
+  @override
+  String get userManualCollapseAll => 'सभी बंद करें';
+
+  @override
+  String get userManualNoMatches => 'आपकी खोज से कोई अनुभाग मेल नहीं खाता।';
+
+  @override
+  String get userManualClearFilters => 'खोज और फ़िल्टर साफ़ करें';
+
+  @override
+  String get userManualFooter =>
+      'MyMoney उपयोगकर्ता पुस्तिका • लोकल-फ़र्स्ट व्यक्तिगत वित्त गाइड';
 }

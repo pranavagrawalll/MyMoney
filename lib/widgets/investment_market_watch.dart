@@ -10,6 +10,7 @@ import 'package:mymoney/services/market_usage_telemetry.dart';
 import 'package:mymoney/services/investment_price_refresh_manager.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/investment_price_history_section.dart';
+import 'package:mymoney/widgets/page_tutorial_overlay.dart';
 import 'package:mymoney/widgets/copper_scrap_market_section.dart';
 import 'package:mymoney/widgets/physical_copper_benchmark_section.dart';
 
@@ -322,7 +323,9 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Market Watch Universal Asset & Stock Search Bar
-          Card(
+          TutorialAnchor(
+            id: 'market.search',
+            child: Card(
             elevation: 0,
             child: Padding(
               padding: const EdgeInsets.all(12),
@@ -433,9 +436,12 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
               ),
             ),
           ),
+          ),
           if (showQuotes) ...[
             const SizedBox(height: 14),
-            Card(
+            TutorialAnchor(
+              id: 'market.list',
+              child: Card(
               elevation: 0,
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -594,6 +600,7 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                 ),
               ),
             ),
+            ),
             const SizedBox(height: 16),
             if (_visibleGraphItems.contains('copper'))
               ScrollReveal(
@@ -617,28 +624,31 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
               const SizedBox(height: 12),
             ScrollReveal(
               index: showQuotes ? 3 : 0,
-              child: Card(
-                key: _historyKey,
-                elevation: 0,
-                child: ExpansionTile(
-                  initiallyExpanded: true,
-                  tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-                  childrenPadding: const EdgeInsets.only(bottom: 8),
-                  title: Text(
-                    l10n.marketHistoricalAnalysis,
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: Text(l10n.marketHistoricalAnalysisSubtitle),
-                  children: [
-                    InvestmentPriceHistorySection(
-                      reloadToken: _historyReloadKey,
-                      externalAsset: _selectedChartAsset,
-                      externalSymbol: _selectedChartSymbol,
-                      externalSelectionToken: _selectionToken,
-                      visibleItems: _visibleGraphItems,
-                      onVisibilityChanged: _onVisibleGraphItemsChanged,
+              child: TutorialAnchor(
+                id: showQuotes ? 'market.history' : 'market.list',
+                child: Card(
+                  key: _historyKey,
+                  elevation: 0,
+                  child: ExpansionTile(
+                    initiallyExpanded: true,
+                    tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+                    childrenPadding: const EdgeInsets.only(bottom: 8),
+                    title: Text(
+                      l10n.marketHistoricalAnalysis,
+                      style: TextStyle(fontWeight: FontWeight.w700),
                     ),
-                  ],
+                    subtitle: Text(l10n.marketHistoricalAnalysisSubtitle),
+                    children: [
+                      InvestmentPriceHistorySection(
+                        reloadToken: _historyReloadKey,
+                        externalAsset: _selectedChartAsset,
+                        externalSymbol: _selectedChartSymbol,
+                        externalSelectionToken: _selectionToken,
+                        visibleItems: _visibleGraphItems,
+                        onVisibilityChanged: _onVisibleGraphItemsChanged,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

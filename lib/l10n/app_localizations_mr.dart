@@ -8589,4 +8589,163 @@ class AppLocalizationsMr extends AppLocalizations {
 
   @override
   String get casSkipLabel => 'वगळा';
+
+  @override
+  String get refundModeStandardLabel => 'सामान्य';
+
+  @override
+  String get refundModeRbiLabel => 'RBI संरक्षण';
+
+  @override
+  String get refundModeSettingsTitle => 'परतावा ट्रॅकिंग मोड';
+
+  @override
+  String get refundModeSettingsSubtitle =>
+      'सामान्य ट्रॅकिंग आणि RBI संरक्षण (T+1/T+5 मुदत व ₹100/दिवस अंदाज) दरम्यान बदला';
+
+  @override
+  String get refundModeStandardSubtitle =>
+      'सामान्य परतावा ट्रॅकिंग कार्यप्रवाह';
+
+  @override
+  String get refundModeRbiSubtitle =>
+      'स्वयंचलित मुदत व विलंब भरपाई (RBI/DPSS/2026-27/484)';
+
+  @override
+  String get rbiTxTypeLabel => 'व्यवहाराचा प्रकार (RBI मुदत)';
+
+  @override
+  String get rbiTxTypeNone => 'नमूद नाही (RBI मुदत वगळा)';
+
+  @override
+  String get rbiTxTypeUpiP2p => 'UPI P2P ट्रान्सफर (T+1)';
+
+  @override
+  String get rbiTxTypeImps => 'IMPS ट्रान्सफर (T+1)';
+
+  @override
+  String get rbiTxTypeCardToCard => 'कार्ड-टू-कार्ड ट्रान्सफर (T+1)';
+
+  @override
+  String get rbiTxTypeUpiMerchant => 'UPI मर्चंट पेमेंट (T+5)';
+
+  @override
+  String get rbiTxTypeAtmCash => 'ATM रोख काढणे (T+5)';
+
+  @override
+  String get rbiTxTypeCardPosEcom => 'कार्ड PoS / ई-कॉमर्स (T+5)';
+
+  @override
+  String get rbiGroupT1 => 'T + 1 कॅलेंडर दिवसाची मुदत';
+
+  @override
+  String get rbiGroupT5 => 'T + 5 कॅलेंडर दिवसांची मुदत';
+
+  @override
+  String get rbiDueDateLabel => 'RBI देय तारीख';
+
+  @override
+  String rbiDeadlineDaysLabel(int days) {
+    return 'T+$days मुदत';
+  }
+
+  @override
+  String get rbiStatusWithinDeadline => 'मुदतीत';
+
+  @override
+  String get rbiStatusOverdue => 'विलंबित / थकीत';
+
+  @override
+  String get rbiStatusRefundedOnTime => 'परतावा मिळाला • वेळेवर';
+
+  @override
+  String rbiStatusRefundedLate(int days) {
+    return 'परतावा मिळाला • $days दिवस उशिरा';
+  }
+
+  @override
+  String get rbiDueToday => 'आज देय';
+
+  @override
+  String get rbiDueTomorrow => 'उद्या देय';
+
+  @override
+  String rbiDaysLeft(int days) {
+    return '$days दिवस बाकी';
+  }
+
+  @override
+  String rbiDaysOverdueCount(int days) {
+    return '$days दिवस थकीत';
+  }
+
+  @override
+  String get rbiEstCompensationLabel => 'अंदाजित RBI भरपाई';
+
+  @override
+  String rbiEstCompensationValue(String amount, int days) {
+    return '$amount ($days दिवस × ₹100)';
+  }
+
+  @override
+  String rbiDisclaimerNote(int days) {
+    return 'RBI निर्देश 2026 अंतर्गत अंदाजित (T+$days नंतर ₹100/दिवस). प्रत्यक्ष जमा रक्कम बँकेची पात्रता व देशांतर्गत व्यवहार नियमांवर अवलंबून असते.';
+  }
+
+  @override
+  String get rbiSummaryTitle => 'RBI संरक्षण आढावा';
+
+  @override
+  String get rbiSummarySubtitle =>
+      'RBI/DPSS/2026-27/484 • 24 डिसेंबर 2026 पासून लागू';
+
+  @override
+  String get rbiSummaryTotalComp => 'अंदाजित भरपाई';
+
+  @override
+  String get rbiSummaryOverdue => 'थकीत प्रकरणे';
+
+  @override
+  String get rbiSummaryWithinDeadline => 'मुदतीत';
+
+  @override
+  String get rbiSummaryLateSettled => 'उशिरा निपटारा';
+
+  @override
+  String get rbiUntaggedHint =>
+      'T+1 / T+5 मुदत ट्रॅकिंगसाठी व्यवहाराचा प्रकार निवडण्याकरिता नोंद संपादित करा.';
+
+  @override
+  String rbiUntaggedCount(int count) {
+    return '$count व्यवहाराचा प्रकार नसलेल्या';
+  }
+
+  @override
+  String get userManualTitle => 'वापरकर्ता पुस्तिका';
+
+  @override
+  String get userManualSubtitle =>
+      'MyMoney च्या प्रत्येक वैशिष्ट्याचे सविस्तर टप्प्याटप्प्याने मार्गदर्शन';
+
+  @override
+  String get userManualSearchHint => 'विषय, नियम, सूत्रे किंवा टिपा शोधा...';
+
+  @override
+  String get userManualClearSearch => 'शोध साफ करा';
+
+  @override
+  String get userManualExpandAll => 'सर्व उघडा';
+
+  @override
+  String get userManualCollapseAll => 'सर्व बंद करा';
+
+  @override
+  String get userManualNoMatches => 'तुमच्या शोधाशी कोणताही विभाग जुळत नाही.';
+
+  @override
+  String get userManualClearFilters => 'शोध व फिल्टर साफ करा';
+
+  @override
+  String get userManualFooter =>
+      'MyMoney वापरकर्ता पुस्तिका • लोकल-फर्स्ट वैयक्तिक वित्त मार्गदर्शक';
 }

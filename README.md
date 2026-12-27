@@ -1,8 +1,8 @@
 # MyMoney
 
 <p align="center">
-  <strong>Cross-platform personal finance & market-tracking app built with Flutter and Supabase.</strong><br/>
-  Deep Emerald (<code>#064635</code>) identity • English, Hindi & Marathi • Native performance across platforms • Zero ads & zero bloat
+  <strong>Cross-platform personal finance, wealth &amp; market-tracking suite built with Flutter and Supabase.</strong><br/>
+  Deep Emerald (<code>#064635</code>) identity • English, Hindi &amp; Marathi • Local-first SQLite + Cloud Sync • Zero ads &amp; zero bloat
 </p>
 
 <p align="center">
@@ -12,41 +12,92 @@
 
 ---
 
-## Key Features
+## Overview & Supported Platforms
 
-- **Multi-Account Tracking & Hardened Cloud Sync:** Track Cash, Card, and UPI accounts separately from investments, with local-first **SQLite** storage and **Supabase** (Auth & PostgreSQL) cloud sync hardened with circuit breakers and duplicate detection.
-- **Multilingual UI (`en` / `hi` / `mr`):** Full localization support for **English**, **Hindi (हिन्दी)**, and **Marathi (मराठी)** with an in-app language picker.
-- **Switchable Dashboard Layouts & Global Search:** Choose between `Clean Bento`, `Portal Glass`, `Analytics Suite`, and `Split Summary` layouts, with animated motion tokens and global in-app search.
-- **Home Screen, Desktop & Menu-Bar Widgets:**
-  - **Quick-Add & Balance (`Small / Medium`):** Displays total balance (Cash + Card + UPI) with 1-tap `+ Expense`, `+ Income`, `Calculator`, and in-app quick-log dialog deep links.
-  - **Monthly Summary & Mini Graph (`Medium / Large`):** Shows Income vs Expense vs Net Savings with a 7-day emerald bar chart.
-  - **Live Market Rates (`Medium`):** Watchlist rates (`GOLD`, `SILVER`, `USDINR`, `EURINR`, `GBPINR`, `AEDINR`, `SGDINR`, `JPYINR`) pulled from local cache with % delta.
-  - **Recent Transactions (`Large`):** Displays the latest entries with quick-add access.
-  - **Windows System Tray Quick-Add:** Live balance tooltip and instant taskbar shortcuts for adding expenses/income, transfers, markets, analytics, and the calculator.
-  - **macOS Menu-Bar Quick Access:** Native menu-bar status item showing live balance with quick actions for Expense, Income, Market Watch, and opening MyMoney.
-- **In-App Widget Settings:** Toggle auto-sync, manually trigger refreshes with last-synced timestamps, pin widgets, and select up to 4 market symbols under **Settings → Widgets & Quick Access**.
-- **Interactive Charts & Market Watch:** Dedicated **Market Watch** and **Graphs** views featuring zoomable/scrollable chart viewports, universal `TimeUnit` selector, technical indicators, copper/scrap market sections, and cached currency/commodity rates.
-- **Complete Personal Finance Suite:**
-  - **Smart Analytics, Budgeting & Emergency Fund:** Monthly summaries, category breakdowns, calendar view, budget alerts, and a dedicated emergency fund ledger (excluded from standard budgets).
-  - **Safekeeping, Lending & Refunds:** Track safekeeping entries (with undo), lending entries with alerts, and refund tracking with interest calculation.
-  - **Autopay, Savings Goals & Coins:** Realtime autopay mandate alerts, savings goals, and a bill/coin ledger.
-  - **Household Groups:** Shared household sync across members.
-  - **GST Awareness & Bill Scan:** Built-in GSTIN validator and bill scanning with native OCR/permissions bridges.
-  - **Smart Rules, Calculator, News & Offers:** Automated categorization rules, built-in smart calculator, finance news, personalized suggestions / smart allocation planner, finance assistant, and card/student offers.
-- **Bank Statement Import & Data Export:** Import transactions from **PDF** and **Excel** bank statements (plus CAS PDF portfolio parsing), and export your records anytime.
-- **Security & Account Management:** Profile photo editing, persistent **App Lock** (biometric & password unlock), **TOTP**, phone linking, reverse WhatsApp OTP verification, secure session storage, and **Trash / Undo Delete**.
-- **SMS / Notification Auto-Detect (Android only):** Automatic transaction parsing on Android. *(Not available on iOS due to OS-level privacy restrictions.)*
-- **Admin Web Console:** Separate `admin_app/` deployed on Vercel.
+**MyMoney** is a privacy-focused, local-first personal finance suite designed to run seamlessly across:
+
+- **Android** & **iOS** (mobile bottom navigation with always-visible word-wise wrapping labels)
+- **macOS** & **Windows** (desktop shell, resizable sidebar, menu-bar / system-tray quick access)
+- **Web** (CanvasKit / responsive browser experience)
+
+All accounts remain strictly isolated in local SQLite (`mymoney.db`) with account-scoped preferences and optional **Supabase** cloud sync hardened with circuit breakers and automatic polling fallback if realtime drops.
+
+Full localization is included for **English (`en`)**, **Hindi (`hi` — हिन्दी)**, and **Marathi (`mr` — मराठी)** with an in-app language picker.
 
 ---
 
-## Accounting Principles
+## Core Features & Embedded Workspace Tools
 
-- **Total Balance = Cash + Card + UPI only.** Investment holdings and market values are tracked separately and never added to Total Balance.
-- **Investment BUY:** Reduces the selected money account and counts as an investment expense without double-counting.
-- **Investment SELL:** Credits proceeds to the selected money account and reduces holding quantity (over-selling is blocked).
-- **Transfers:** Move money between Cash/Card/UPI without inflating income/expense or changing Total Balance.
-- **Emergency Transactions:** Deduct from the selected account, require a reason, and are excluded from standard budget limits/usage.
+- **Home / Overview:** Liquid **Total Balance** (`Cash + Card + UPI`), quick actions (Add Transaction, Transfer, Emergency, Import Statement), monthly budget & savings goal progress, individual account cards, and recent activity. Supports switchable layouts (`Clean Bento`, `Portal Glass`, `Analytics Suite`, `Split Summary`) and global search.
+- **Transactions:** Multi-filter search (type, method, account, category, date range, amount), **List** and **Calendar** views, bank statement import (**PDF / Excel**), receipt / bill scanning with GSTIN validation, automatic duplicate-charge detection, bulk selection, and safe **Undo** / **Trash** recovery.
+- **Analysis (Unified Embedded Workspace):** All sub-tabs stay integrated inside the main app shell—no jarring full-screen detours:
+  - **Analytics:** Monthly & overall savings, invested principal (kept separate), commitments snapshot, income vs. expense ratio bars, account & category breakdowns, and interactive charts.
+  - **Budgets:** Overall monthly limits and per-category caps with overspending alerts.
+  - **Emergency:** Dedicated log of emergency expenses requiring a reason and strictly excluded from standard budgets.
+  - **Refunds:** Standard & **RBI Protection Mode** tracker for failed or delayed reversals.
+  - **Autopay:** Recurring mandates, EMIs, and subscriptions with upcoming alerts.
+  - **Lending & Borrowing:** Embedded IOU ledger (lent/borrowed, partial repayments, reminders) plus built-in Loan EMI Calculator.
+  - **Safekeeping:** Embedded ledger for money kept with/for others with Mark Returned and Undo.
+  - **Individuals:** Unified per-person net balance across Lending, Safekeeping, and Household entries.
+- **Investment & Market Watch:** Portfolio tracking (Gold, Silver, Stocks, Mutual Funds, ETFs, CAS PDF import), live free public market quotes (no paid APIs, no synthetic quotes), **Market Watch**, and zoomable **Analytical Graphs** with technical indicators.
+- **Suggestions & What-If Simulator:** Practical expense-saving insights, percentage cutback simulator, Smart Allocation planner, and educational growth notes with risk disclosures.
+- **Finance News:** Optional toggleable personal finance and market headlines.
+- **More:** Language picker, Account & Security (App Lock, password, biometric, TOTP, phone linking), AI Finance Assistant, Smart Calculator & FX, GST Tools, Household Groups, Smart Rules, Offers, Export Data, Trash recovery, **Guided Tutorials** toggle / reset, and the searchable in-app **User Manual**.
+
+---
+
+## Non-Negotiable Accounting Rules
+
+- **Total Balance = Cash + Card + UPI only.** Investment holdings and market values are strictly separate and are **never** added to Total Balance.
+- **Investment BUY:** Reduces the selected money account and counts as an investment expense (never counted as savings).
+- **Investment SELL:** Credits sale proceeds to the selected money account and reduces holding quantity (over-selling is blocked).
+- **Transfers:** Move money between Cash, Card, and UPI without inflating income, expenses, or Total Balance.
+- **Emergency Transactions:** Deduct from the selected account, require a non-empty reason, and are strictly excluded from standard budget limits/usage.
+
+---
+
+## Refunds & RBI Protection Mode (`RBI/DPSS/2026-27/484`)
+
+MyMoney includes switchable **Standard Mode** and **RBI Protection Mode** (`RBI/DPSS/2026-27/484`, effective Dec 24, 2026) inside **Analysis → Refunds** (and the standalone Refund Tracker route):
+
+- **`T + 1` Deadline:** P2P UPI, IMPS, and Card-to-Card reversals.
+- **`T + 5` Deadline:** Merchant UPI, failed ATM withdrawals, and PoS / E-commerce failed transactions.
+- **Delay Compensation:** Automatically estimates **`₹100/day`** for each day overdue past `T + 1` or `T + 5`.
+- **Expected Refund Formula:**
+  - `Expected Refund = Original Amount + Compensation` (**no interest added**).
+- **Interest Breakdown Dropdown (Optional Opportunity Cost):**
+  - **Est. Interest (Simple):** Calculated on the original blocked amount over the days held.
+  - **Compound Interest (Daily):** Calculated on the increasing daily balance so users can compare opportunity cost fairly without distorting Expected Refund totals.
+
+---
+
+## Onboarding, UX & Help
+
+- **Mobile Bottom Navigation:** Always displays every icon label on mobile widths and wraps multi-word labels word-wise (`maxLines: 2`) without mid-word breaks.
+- **Permission-First Guided Tutorials:**
+  - Tutorials **never** precede or overlap an active permission prompt.
+  - Spotlight cutouts use 4 non-overlapping scrim bands so the active control stays bright and re-dims cleanly when tapping **Next**.
+  - Enabled by default on **both main tabs and sub-tabs** (*Budgets*, *Emergency*, *Refunds*, *Autopay*, *Lending & Borrowing*, *Safekeeping*, *Individuals*, *Market Watch*, *Analytical Graphs*).
+  - **Skip** disables the tutorial **only** for that specific page/sub-tab.
+  - Re-enable globally or **Reset all** anytime under **More → Tutorials**.
+- **In-App User Manual (`More → User Manual`):**
+  - Detailed 6-chapter guide covering Navigation, Balance Separation, Refunds & RBI Rules, Investments & Suggestions, Tutorials & Permissions, and Security/Sync/Troubleshooting.
+  - Searchable with live filtering, category chips, Expand/Collapse All, and localized `en` / `hi` / `mr` content.
+- **Email OTP Spam / Junk Notice:** Localized (`en`, `hi`, `mr`) reminder displayed during email OTP verification instructing users to check their **Spam / Junk** folder before requesting a resend.
+
+---
+
+## Home Screen, Desktop & Menu-Bar Widgets
+
+- **Android & iOS/macOS Widgets (`home_widget` / WidgetKit):** Quick-Add & Balance, Monthly Summary & Mini Graph, Live Market Rates, and Recent Transactions.
+- **Windows System Tray & macOS Menu Bar:** Live balance status and instant shortcuts for Expense, Income, Transfer, Live Markets, Analytics, and Calculator.
+- **Deep Links:**
+  - `mymoney://add?type=expense`
+  - `mymoney://add?type=income`
+  - `mymoney://add?type=transfer`
+  - `mymoney://markets`
+  - `mymoney://analytics`
+  - `mymoney://calculator`
 
 ---
 
@@ -56,24 +107,11 @@
 | :--- | :--- | :--- | :--- |
 | **Android** | `MyMoney-Android-release.apk` | Universal | Download and open to install (enable *Install unknown apps* if prompted). |
 | **macOS** | `MyMoney-macOS-release.zip` | Universal / `arm64` | Extract and drag `mymoney.app` into `/Applications`. |
-| **Windows (64-bit)** | `MyMoney-Windows-x64-release.zip` | `x64` | Extract the full archive and run `mymoney.exe`. *(ARM64 builds are also produced by GitHub Actions; Flutter does not support 32-bit `x86` Windows.)* |
-| **iOS** | `MyMoney-iOS-release.zip` | `arm64` | Pre-built archive (unsigned/source build via Xcode to attach `MyMoneyWidgets` and sign with your Apple Developer Team). |
+| **Windows (64-bit)** | `MyMoney-Windows-x64-release.zip` | `x64` | Extract the full archive and run `mymoney.exe`. |
+| **iOS** | `MyMoney-iOS-release.zip` | `arm64` | Unsigned build; sign via Xcode to attach `MyMoneyWidgets`. |
 | **Web (Static)** | `MyMoney-Web-release.zip` | Browser | Pre-built bundle configured with `--base-href /MyMoney/`. |
 
 > **Live Web App:** [https://pranavagrawalll.github.io/MyMoney/](https://pranavagrawalll.github.io/MyMoney/)
-
----
-
-## Widget Deep Links
-
-All native widgets, the macOS menu bar, and the Windows system tray support direct navigation into the app:
-
-- `mymoney://add?type=expense` — Quick-add expense
-- `mymoney://add?type=income` — Quick-add income
-- `mymoney://add?type=transfer` — Transfer funds
-- `mymoney://markets` — Live Market Rates
-- `mymoney://analytics` — Analytics & Summary
-- `mymoney://calculator` — Smart Calculator
 
 ---
 
@@ -81,81 +119,39 @@ All native widgets, the macOS menu bar, and the Windows system tray support dire
 
 - **Frontend:** Flutter (Android, iOS, macOS, Windows, Web) with `flutter_localizations` (`en`, `hi`, `mr`)
 - **Local Storage:** SQLite (`sqflite`, `sqflite_common_ffi`, `sqflite_common_ffi_web`) + `flutter_secure_storage`
-- **Backend & Sync:** Supabase (Auth & PostgreSQL)
-- **Widgets & Desktop Integration:**
-  - `home_widget` (`^0.11.0`) for Android & iOS/macOS WidgetKit data sharing
-  - Android native `AppWidgetProvider`s & XML layouts (`#064635` Deep Emerald theme)
-  - SwiftUI `WidgetKit` extensions (`MyMoneyWidgets`) for iOS & macOS via App Group `group.com.mymoney.widgets`
-  - `tray_manager` (`^0.9.2`) & `window_manager` (`^0.7.2`) for Windows System Tray & macOS Menu Bar
-- **Documents & Media:** `syncfusion_flutter_pdf`, `pdf`, `excel`, `file_picker`, `image_picker`, `qr_flutter`
-- **Security:** `local_auth`, `crypto`, `flutter_secure_storage`
-- **CI/CD:** GitHub Actions (automated multi-arch Windows `x64`/`arm64` matrix & GitHub Pages Web deployment)
-- **Admin Console:** Separate `admin_app/` hosted on Vercel
+- **Backend & Cloud Sync:** Supabase (Auth & PostgreSQL)
+- **Desktop & Widgets:** `home_widget`, `tray_manager`, `window_manager`, SwiftUI `WidgetKit`, Android `AppWidgetProvider`
+- **Documents & Security:** `syncfusion_flutter_pdf`, `pdf`, `excel`, `file_picker`, `image_picker`, `local_auth`, `crypto`
 
 ---
 
-## Building from Source
+## Development, Testing & Release Builds
 
 ```bash
+# 1. Clone and install dependencies
 git clone https://github.com/pranavagrawalll/MyMoney.git
 cd MyMoney
 flutter pub get
+
+# 2. Regenerate localizations (after editing lib/l10n/*.arb)
+flutter gen-l10n
+
+# 3. Run locally
 flutter run
-```
 
-### Verification Commands
-
-```bash
+# 4. Static analysis & tests
 flutter analyze
 flutter test
+
+# 5. Release builds
+flutter build apk --release
+flutter build web --release --base-href /MyMoney/
+flutter build macos --release
+flutter build windows --release
 flutter build ios --release --no-codesign
 ```
 
-### iOS & macOS WidgetKit Setup (One-Time in Xcode)
+### Configuration & Security
 
-1. Open `ios/Runner.xcworkspace` (or `macos/Runner.xcworkspace`).
-2. **File → New → Target → Widget Extension** → name it `MyMoneyWidgets` (uncheck *Include Configuration App Intent*).
-3. Replace the generated Swift file, `Info.plist`, and `.entitlements` with the ready-made files under `ios/MyMoneyWidgets/` (or `macos/MyMoneyWidgets/`).
-4. Under **Signing & Capabilities** for both **Runner** and **MyMoneyWidgets**:
-   - Select your Apple Developer **Team**.
-   - Ensure **App Groups** contains `group.com.mymoney.widgets` (if changed, update `WidgetSyncService.appGroupId` in `lib/services/widget_sync_service.dart` and `MyMoneyWidgetConfig.appGroupId` in `MyMoneyWidgets.swift` to match).
-5. Build and run on your device or simulator.
-
----
-
-## Repository Structure
-
-```text
-mymoney/
-├── lib/
-│   ├── main.dart
-│   ├── core/motion/                     # Motion tokens, transitions & scroll reveal
-│   ├── database/                        # SQLite app database & deduplication helpers
-│   ├── features/                        # Auth, Account, Sync, Security, GST, News, Offers, Suggestions, Config, Feedback
-│   ├── l10n/                            # English (en), Hindi (hi), Marathi (mr) ARB & generated localizations
-│   ├── models/                          # Domain & ledger models
-│   ├── repositories/                    # Atomic SQLite repositories
-│   ├── screens/                         # 27+ feature screens (Overview, Markets, Safekeeping, Lending, Household, GST, Widgets, etc.)
-│   ├── services/                        # Sync, OCR/Bill Scan, Widgets, Windows Tray, macOS Menu Bar, Market & Indicator services
-│   ├── theme/                           # Deep Emerald app theme
-│   ├── utils/                           # Currency formatter, TimeUnit, selection helpers
-│   └── widgets/                         # Dashboard layouts, interactive charts, quick-log dialog & shared UI
-├── android/app/src/main/
-│   ├── kotlin/com/example/mymoney/      # AppWidgetProviders, OCR/permissions bridges & helpers
-│   └── res/                             # Emerald widget layouts & metadata
-├── ios/MyMoneyWidgets/                  # SwiftUI WidgetKit extension files
-├── macos/MyMoneyWidgets/                # macOS WidgetKit extension files
-├── windows/                             # Windows runner & CMakeLists.txt
-├── admin_app/                           # Vercel-deployed Admin Web Console
-├── supabase/                            # Supabase backend config & migrations
-├── test/                                # Unit, repository, localization & widget regression tests
-└── .github/workflows/
-    ├── build-windows.yml                # Multi-arch x64 / arm64 matrix
-    └── deploy-web.yml                   # GitHub Pages Web deployment
-```
-
----
-
-## Disclaimer
-
-MyMoney is for educational, personal tracking, and informational purposes only. It is not financial or investment advice and is not SEBI-registered. Always verify live market rates, card terms, and offer eligibility directly with official providers.
+- Configure Supabase connection parameters via `--dart-define` / environment configuration at build time.
+- Never commit API keys, service-role secrets, signing certificates, or private local files.

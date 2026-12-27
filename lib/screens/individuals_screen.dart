@@ -2,13 +2,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/household_group.dart';
 import 'package:mymoney/models/lending_entry.dart';
+import 'package:mymoney/models/page_tutorial.dart';
 import 'package:mymoney/models/safekeeping_entry.dart';
 import 'package:mymoney/repositories/lending_repository.dart';
 import 'package:mymoney/repositories/safekeeping_repository.dart';
 import 'package:mymoney/screens/lending_screen.dart';
 import 'package:mymoney/screens/safekeeping_screen.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/services/household_sync_service.dart';
+import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
+import 'package:mymoney/widgets/page_tutorial_overlay.dart';
 
 class _IndividualLedger {
   final String displayName;
@@ -48,6 +52,8 @@ class IndividualsScreen extends StatefulWidget {
   final List<SafekeepingEntry>? initialSafekeeping;
   final List<HouseholdGroup>? initialHouseholdGroups;
   final VoidCallback? onDataChanged;
+  final VoidCallback? onOpenLending;
+  final VoidCallback? onOpenSafekeeping;
 
   const IndividualsScreen({
     super.key,
@@ -58,6 +64,8 @@ class IndividualsScreen extends StatefulWidget {
     this.initialSafekeeping,
     this.initialHouseholdGroups,
     this.onDataChanged,
+    this.onOpenLending,
+    this.onOpenSafekeeping,
   });
 
   @override
@@ -163,6 +171,10 @@ class _IndividualsScreenState extends State<IndividualsScreen> {
   }
 
   Future<void> _openLending() async {
+    if (widget.onOpenLending != null) {
+      widget.onOpenLending!();
+      return;
+    }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => LendingScreen(
@@ -179,6 +191,10 @@ class _IndividualsScreenState extends State<IndividualsScreen> {
   }
 
   Future<void> _openSafekeeping() async {
+    if (widget.onOpenSafekeeping != null) {
+      widget.onOpenSafekeeping!();
+      return;
+    }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => SafekeepingScreen(
@@ -216,52 +232,58 @@ class _IndividualsScreenState extends State<IndividualsScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
               children: [
-                TextField(
-                  controller: _searchCtrl,
-                  onChanged: (v) => setState(() => _query = v),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                    hintText: l10n.individualsSearchHint,
-                    suffixIcon: _query.isNotEmpty
-                        ? IconButton(
-                            onPressed: () {
-                              _searchCtrl.clear();
-                              setState(() => _query = '');
-                            },
-                            icon: const Icon(Icons.close, size: 18),
-                          )
-                        : null,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
+                TutorialAnchor(
+                  id: 'individuals.search',
+                  child: TextField(
+                    controller: _searchCtrl,
+                    onChanged: (v) => setState(() => _query = v),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                      hintText: l10n.individualsSearchHint,
+                      suffixIcon: _query.isNotEmpty
+                          ? IconButton(
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                setState(() => _query = '');
+                              },
+                              icon: const Icon(Icons.close, size: 18),
+                            )
+                          : null,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 12),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    _SummaryChipCard(
-                      label: l10n.toReceiveLabel,
-                      amount: totalReceive,
-                      currency: widget.currency,
-                      color: green,
-                    ),
-                    _SummaryChipCard(
-                      label: l10n.toPayLabel,
-                      amount: totalPay,
-                      currency: widget.currency,
-                      color: red,
-                    ),
-                    _SummaryChipCard(
-                      label: l10n.netPositionLabel,
-                      amount: netAll,
-                      currency: widget.currency,
-                      color: netAll >= 0 ? green : red,
-                      showPositiveSign: true,
-                    ),
-                  ],
+                TutorialAnchor(
+                  id: 'individuals.summary',
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      _SummaryChipCard(
+                        label: l10n.toReceiveLabel,
+                        amount: totalReceive,
+                        currency: widget.currency,
+                        color: green,
+                      ),
+                      _SummaryChipCard(
+                        label: l10n.toPayLabel,
+                        amount: totalPay,
+                        currency: widget.currency,
+                        color: red,
+                      ),
+                      _SummaryChipCard(
+                        label: l10n.netPositionLabel,
+                        amount: netAll,
+                        currency: widget.currency,
+                        color: netAll >= 0 ? green : red,
+                        showPositiveSign: true,
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -316,9 +338,28 @@ class _IndividualsScreenState extends State<IndividualsScreen> {
           );
 
     if (widget.embedded) return body;
+    final palette = ThemePalette(
+      accent: widget.accentColor,
+      background: theme.scaffoldBackgroundColor,
+      card: theme.colorScheme.surface,
+      chart: theme.colorScheme.secondary,
+    );
     return Scaffold(
       appBar: AppBar(title: Text(l10n.individualsTitle)),
-      body: SafeArea(child: body),
+      body: SafeArea(
+        child: Stack(
+          children: [
+            body,
+            Positioned.fill(
+              child: PageTutorialOverlay(
+                pageKey: PageTutorials.individualsKey,
+                palette: palette,
+                onChanged: () => CloudSyncService.instance.notifyLocalChange(),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

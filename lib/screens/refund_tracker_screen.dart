@@ -5,12 +5,16 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/finance_account.dart';
+import 'package:mymoney/models/page_tutorial.dart';
 import 'package:mymoney/models/refund_record.dart';
 import 'package:mymoney/repositories/refund_repository.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/services/refund_interest_service.dart';
+import 'package:mymoney/services/refund_mode_preferences.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
+import 'package:mymoney/widgets/page_tutorial_overlay.dart';
 import 'package:mymoney/widgets/undo_delete_toast.dart';
 
 class RefundTrackerScreen extends StatefulWidget {
@@ -54,8 +58,11 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
   bool _fetchingRate = false;
   String? _error;
   String _statusFilter = 'All'; // All | pending | received
+  RefundTrackingMode _trackingMode = RefundModePreferences.instance.mode;
   RefundRecord? _pendingDelete;
   int _undoToken = 0;
+
+  bool get _isRbiMode => _trackingMode.isRbiProtection;
 
   @override
   void initState() {
@@ -73,11 +80,13 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
       _interestService = RefundInterestService();
       _ownsInterestService = true;
     }
+    RefundModePreferences.instance.addListener(_onModePreferenceChanged);
     _loadData();
   }
 
   @override
   void dispose() {
+    RefundModePreferences.instance.removeListener(_onModePreferenceChanged);
     if (_pendingDelete != null) {
       unawaited(_commitPendingDelete(_pendingDelete!, reload: false));
     }
@@ -85,6 +94,29 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
       _interestService.close();
     }
     super.dispose();
+  }
+
+  void _onModePreferenceChanged() {
+    if (!mounted) return;
+    setState(() {
+      _trackingMode = RefundModePreferences.instance.mode;
+      if (!_isRbiMode && _statusFilter == 'overdue') {
+        final hasDupOverdue = _records.any((r) => r.isOverdue());
+        if (!hasDupOverdue) _statusFilter = 'All';
+      }
+    });
+  }
+
+  Future<void> _setTrackingMode(RefundTrackingMode mode) async {
+    setState(() {
+      _trackingMode = mode;
+      if (!mode.isRbiProtection && _statusFilter == 'overdue') {
+        final hasDupOverdue = _records.any((r) => r.isOverdue());
+        if (!hasDupOverdue) _statusFilter = 'All';
+      }
+    });
+    await RefundModePreferences.instance.setMode(mode);
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   ThemePalette _effectivePalette(BuildContext context) {
@@ -107,11 +139,13 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
       final results = await Future.wait([
         _repo.getRefunds(),
         _interestService.getSavedOrIndicativeRate(),
+        RefundModePreferences.instance.load(),
       ]);
       if (!mounted) return;
       setState(() {
         _records = results[0] as List<RefundRecord>;
         _rateQuote = results[1] as ReferenceInterestRateQuote;
+        _trackingMode = RefundModePreferences.instance.mode;
         _loading = false;
       });
     } catch (e) {
@@ -221,6 +255,9 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
   String _fmtAmount(double v) =>
       CurrencyFormatter.format(v, currency: widget.currency, decimals: 2);
 
+  String _fmtInr(double v) =>
+      CurrencyFormatter.format(v, currency: '₹', decimals: 0);
+
   Future<void> _openRefundForm({
     RefundRecord? existing,
     bool forceReceivedMode = false,
@@ -255,6 +292,8 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
     String? selectedAccountId = widget.accounts.isNotEmpty
         ? widget.accounts.first.id
         : null;
+    RbiTransactionType? selectedRbiType = existing?.rbiTransactionType;
+    final showRbiSelector = _isRbiMode || existing?.rbiTransactionType != null;
     String? validationError;
 
     final saved = await showModalBottomSheet<bool>(
@@ -422,6 +461,84 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                         ),
                       ),
                       const SizedBox(height: 10),
+                      if (showRbiSelector) ...[
+                        DropdownButtonFormField<String>(
+                          key: const ValueKey('refund_rbi_tx_type_dropdown'),
+                          initialValue:
+                              selectedRbiType?.storageKey ?? '__rbi_none__',
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: AppLocalizations.of(ctx).rbiTxTypeLabel,
+                            border: const OutlineInputBorder(),
+                            prefixIcon: const Icon(
+                              Icons.shield_outlined,
+                              size: 18,
+                            ),
+                          ),
+                          items: [
+                            DropdownMenuItem<String>(
+                              value: '__rbi_none__',
+                              child: Text(
+                                AppLocalizations.of(ctx).rbiTxTypeNone,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            DropdownMenuItem<String>(
+                              enabled: false,
+                              value: '__rbi_hdr_t1__',
+                              child: Text(
+                                AppLocalizations.of(ctx).rbiGroupT1,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: palette.accent,
+                                ),
+                              ),
+                            ),
+                            ...RbiTransactionType.values
+                                .where((t) => t.deadlineDays == 1)
+                                .map(
+                                  (t) => DropdownMenuItem<String>(
+                                    value: t.storageKey,
+                                    child: Text(
+                                      _rbiTypeLabel(ctx, t),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ),
+                            DropdownMenuItem<String>(
+                              enabled: false,
+                              value: '__rbi_hdr_t5__',
+                              child: Text(
+                                AppLocalizations.of(ctx).rbiGroupT5,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: palette.accent,
+                                ),
+                              ),
+                            ),
+                            ...RbiTransactionType.values
+                                .where((t) => t.deadlineDays == 5)
+                                .map(
+                                  (t) => DropdownMenuItem<String>(
+                                    value: t.storageKey,
+                                    child: Text(
+                                      _rbiTypeLabel(ctx, t),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ),
+                          ],
+                          onChanged: (val) => setModalState(() {
+                            selectedRbiType =
+                                (val == null || val.startsWith('__rbi_'))
+                                ? null
+                                : RbiTransactionType.fromStorageKey(val);
+                          }),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.all(12),
@@ -442,14 +559,130 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Text(
-                              AppLocalizations.of(context)
-                                  .refundPreviewInterestAndExpected(
-                                    _fmtAmount(previewInterest),
-                                    _fmtAmount(previewFinalExpected),
-                                  ),
-                              style: const TextStyle(fontSize: 12.5),
-                            ),
+                            if (showRbiSelector && selectedRbiType != null) ...[
+                              Builder(
+                                builder: (previewCtx) {
+                                  final previewRec = RefundRecord(
+                                    id: 'preview',
+                                    source: 'preview',
+                                    reason: 'preview',
+                                    expectedAmount: parsedExpected > 0
+                                        ? parsedExpected
+                                        : 0.0,
+                                    blockedDate: blockedDate,
+                                    annualInterestRate: parsedRate,
+                                    receivedDate: isReceived
+                                        ? receivedDate
+                                        : null,
+                                    status: isReceived ? 'received' : 'pending',
+                                    rbiTransactionType: selectedRbiType,
+                                  );
+                                  final due = previewRec.rbiDueDate!;
+                                  final overdueDays = previewRec
+                                      .rbiOverdueDays();
+                                  final estComp = previewRec
+                                      .rbiEstimatedCompensation();
+                                  final rbiExpectedRefund = previewRec
+                                      .effectiveExpectedRefund();
+                                  final rbiSimpleInterest = previewRec
+                                      .estimatedInterest();
+                                  final rbiCompoundInterest = previewRec
+                                      .compoundInterestOnIncreasingDailyAmount();
+                                  final statusInfo = _rbiStatusDisplay(
+                                    previewCtx,
+                                    previewRec,
+                                    palette,
+                                  );
+                                  final l10n = AppLocalizations.of(previewCtx);
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Expected Refund (incl. RBI comp, no interest): ${_fmtAmount(rbiExpectedRefund)}',
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'Est. Interest (on Original Amount ${_fmtAmount(parsedExpected > 0 ? parsedExpected : 0.0)}): ${_fmtAmount(rbiSimpleInterest)}',
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'Compound Interest (on Increasing Daily Amount): ${_fmtAmount(rbiCompoundInterest)}',
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Divider(
+                                        height: 1,
+                                        color: palette.accent.withValues(
+                                          alpha: 0.18,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 4,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        children: [
+                                          Text(
+                                            '${l10n.rbiDueDateLabel}: ${_fmtDate(due)} (T+${selectedRbiType!.deadlineDays})',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: statusInfo.color
+                                                  .withValues(alpha: 0.14),
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                            ),
+                                            child: Text(
+                                              statusInfo.label,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w700,
+                                                color: statusInfo.color,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      if (overdueDays > 0) ...[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '${l10n.rbiEstCompensationLabel}: ${l10n.rbiEstCompensationValue(_fmtInr(estComp), overdueDays)}',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFFDC2626),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  );
+                                },
+                              ),
+                            ] else ...[
+                              Text(
+                                AppLocalizations.of(context)
+                                    .refundPreviewInterestAndExpected(
+                                      _fmtAmount(previewInterest),
+                                      _fmtAmount(previewFinalExpected),
+                                    ),
+                                style: const TextStyle(fontSize: 12.5),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -658,6 +891,18 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                               notes: notesCtrl.text.trim().isEmpty
                                   ? null
                                   : notesCtrl.text.trim(),
+                              refundType:
+                                  existing?.refundType ??
+                                  RefundRecord.typeGeneral,
+                              sourceTransactionId:
+                                  existing?.sourceTransactionId,
+                              expectedEtaDate: existing?.expectedEtaDate,
+                              utrRef: existing?.utrRef,
+                              detectionSource: existing?.detectionSource,
+                              duplicateGroupId: existing?.duplicateGroupId,
+                              rbiTransactionType: showRbiSelector
+                                  ? selectedRbiType
+                                  : existing?.rbiTransactionType,
                             );
 
                             if (existing == null) {
@@ -773,13 +1018,25 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
     final dupSummary = DuplicateRefundMonthlySummary.fromRecords(
       visibleRecords,
     );
+    final rbiSummary = RbiRefundSummary.fromRecords(visibleRecords);
     final duplicateCount = visibleRecords
         .where((r) => r.isDuplicateCharge)
         .length;
+    final overdueFilterCount = _isRbiMode
+        ? visibleRecords
+              .where(
+                (r) =>
+                    r.isOverdue() || r.rbiStatus() == RbiRefundStatus.overdue,
+              )
+              .length
+        : dupSummary.overdueCount;
     final filtered = _records.where((r) {
       if (_statusFilter == 'All') return true;
       if (_statusFilter == 'duplicates') return r.isDuplicateCharge;
-      if (_statusFilter == 'overdue') return r.isOverdue();
+      if (_statusFilter == 'overdue') {
+        return r.isOverdue() ||
+            (_isRbiMode && r.rbiStatus() == RbiRefundStatus.overdue);
+      }
       return r.status == _statusFilter;
     }).toList();
     final hasVisibleFiltered = filtered.any((r) => r.id != _pendingDelete?.id);
@@ -840,19 +1097,45 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    ElevatedButton.icon(
-                      onPressed: () => _openRefundForm(),
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      label: Text(AppLocalizations.of(context).addRefundLabel),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: palette.accent,
-                        foregroundColor: Colors.white,
+                    TutorialAnchor(
+                      id: 'refund.add',
+                      child: ElevatedButton.icon(
+                        onPressed: () => _openRefundForm(),
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        label: Text(AppLocalizations.of(context).addRefundLabel),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: palette.accent,
+                          foregroundColor: Colors.white,
+                        ),
                       ),
                     ),
                   ],
                 ),
+                const SizedBox(height: 12),
+                TutorialAnchor(
+                  id: 'refund.mode',
+                  child: _buildModeSwitcher(context, palette),
+                ),
                 const SizedBox(height: 14),
-                _buildSummaryDashboard(context, palette, summary),
+                TutorialAnchor(
+                  id: 'refund.summary',
+                  child: _buildSummaryDashboard(context, palette, summary),
+                ),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: _isRbiMode
+                      ? Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: _buildRbiSummarySection(
+                            context,
+                            palette,
+                            rbiSummary,
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
                 const SizedBox(height: 12),
                 _buildDuplicateMonthlySection(context, palette, dupSummary),
                 const SizedBox(height: 12),
@@ -898,12 +1181,12 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                       onSelected: (_) =>
                           setState(() => _statusFilter = 'received'),
                     ),
-                    if (dupSummary.overdueCount > 0)
+                    if (overdueFilterCount > 0)
                       ChoiceChip(
                         label: Text(
                           AppLocalizations.of(
                             context,
-                          ).refundFilterOverdueCount(dupSummary.overdueCount),
+                          ).refundFilterOverdueCount(overdueFilterCount),
                         ),
                         selected: _statusFilter == 'overdue',
                         selectedColor: const Color(0xFFDC2626)
@@ -942,6 +1225,14 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
       child: Stack(
         children: [
           body,
+          if (!widget.embedded && _pendingDelete == null)
+            Positioned.fill(
+              child: PageTutorialOverlay(
+                pageKey: PageTutorials.refundTrackerKey,
+                palette: palette,
+                onChanged: () => CloudSyncService.instance.notifyLocalChange(),
+              ),
+            ),
           if (_pendingDelete != null)
             Positioned(
               left: 16,
@@ -986,6 +1277,435 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
         ],
       ),
       body: withUndo,
+    );
+  }
+
+  String _rbiTypeLabel(BuildContext context, RbiTransactionType type) {
+    final l10n = AppLocalizations.of(context);
+    switch (type) {
+      case RbiTransactionType.upiP2p:
+        return l10n.rbiTxTypeUpiP2p;
+      case RbiTransactionType.imps:
+        return l10n.rbiTxTypeImps;
+      case RbiTransactionType.cardToCard:
+        return l10n.rbiTxTypeCardToCard;
+      case RbiTransactionType.upiMerchant:
+        return l10n.rbiTxTypeUpiMerchant;
+      case RbiTransactionType.atmCash:
+        return l10n.rbiTxTypeAtmCash;
+      case RbiTransactionType.cardPosEcom:
+        return l10n.rbiTxTypeCardPosEcom;
+    }
+  }
+
+  ({String label, String detail, Color color, IconData icon}) _rbiStatusDisplay(
+    BuildContext context,
+    RefundRecord r,
+    ThemePalette palette,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final status = r.rbiStatus() ?? RbiRefundStatus.withinDeadline;
+    final remaining = r.rbiDaysRemaining() ?? 0;
+    final overdueDays = r.rbiOverdueDays();
+
+    switch (status) {
+      case RbiRefundStatus.withinDeadline:
+        final countdown = remaining == 0
+            ? l10n.rbiDueToday
+            : remaining == 1
+            ? l10n.rbiDueTomorrow
+            : l10n.rbiDaysLeft(remaining);
+        return (
+          label: l10n.rbiStatusWithinDeadline,
+          detail: countdown,
+          color: remaining == 0 ? const Color(0xFFD97706) : palette.accent,
+          icon: Icons.schedule_rounded,
+        );
+      case RbiRefundStatus.overdue:
+        return (
+          label: l10n.rbiStatusOverdue,
+          detail: l10n.rbiDaysOverdueCount(overdueDays),
+          color: const Color(0xFFDC2626),
+          icon: Icons.warning_amber_rounded,
+        );
+      case RbiRefundStatus.refundedOnTime:
+        return (
+          label: l10n.rbiStatusRefundedOnTime,
+          detail: '',
+          color: const Color(0xFF10B981),
+          icon: Icons.check_circle_rounded,
+        );
+      case RbiRefundStatus.refundedLate:
+        return (
+          label: l10n.rbiStatusRefundedLate(overdueDays),
+          detail: '',
+          color: const Color(0xFFD97706),
+          icon: Icons.history_rounded,
+        );
+    }
+  }
+
+  Widget _buildModeSwitcher(BuildContext context, ThemePalette palette) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: (_isRbiMode ? palette.accent : theme.colorScheme.outline)
+              .withValues(alpha: _isRbiMode ? 0.42 : 0.28),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<RefundTrackingMode>(
+              key: const ValueKey('refund_mode_segmented_toggle'),
+              segments: [
+                ButtonSegment<RefundTrackingMode>(
+                  value: RefundTrackingMode.standard,
+                  icon: const Icon(Icons.receipt_long_outlined, size: 16),
+                  label: Text(l10n.refundModeStandardLabel),
+                ),
+                ButtonSegment<RefundTrackingMode>(
+                  value: RefundTrackingMode.rbiProtection,
+                  icon: const Icon(Icons.shield_outlined, size: 16),
+                  label: Text(l10n.refundModeRbiLabel),
+                ),
+              ],
+              selected: {_trackingMode},
+              onSelectionChanged: (selection) =>
+                  _setTrackingMode(selection.first),
+            ),
+          ),
+          const SizedBox(height: 8),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            child: Row(
+              key: ValueKey(_trackingMode),
+              children: [
+                Icon(
+                  _isRbiMode
+                      ? Icons.verified_user_outlined
+                      : Icons.info_outline_rounded,
+                  size: 14,
+                  color: _isRbiMode
+                      ? palette.accent
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _isRbiMode
+                        ? l10n.refundModeRbiSubtitle
+                        : l10n.refundModeStandardSubtitle,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRbiSummarySection(
+    BuildContext context,
+    ThemePalette palette,
+    RbiRefundSummary rbi,
+  ) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final hasOverdue = rbi.overdueCount > 0;
+    final borderColor = hasOverdue ? const Color(0xFFDC2626) : palette.accent;
+
+    Widget tile(String label, String value, Color color) {
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: theme.colorScheme.outline.withValues(alpha: 0.28),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: borderColor.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.verified_user_rounded,
+                size: 18,
+                color: borderColor,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.rbiSummaryTitle,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    Text(
+                      l10n.rbiSummarySubtitle,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (rbi.untaggedCount > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    l10n.rbiUntaggedCount(rbi.untaggedCount),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cols = constraints.maxWidth >= 680 ? 4 : 2;
+              const spacing = 8.0;
+              final width =
+                  (constraints.maxWidth - spacing * (cols - 1)) / cols;
+              return Wrap(
+                spacing: spacing,
+                runSpacing: spacing,
+                children: [
+                  SizedBox(
+                    width: width,
+                    child: tile(
+                      l10n.rbiSummaryTotalComp,
+                      _fmtInr(rbi.totalEstimatedCompensation),
+                      rbi.totalEstimatedCompensation > 0
+                          ? const Color(0xFFDC2626)
+                          : const Color(0xFF10B981),
+                    ),
+                  ),
+                  SizedBox(
+                    width: width,
+                    child: tile(
+                      l10n.rbiSummaryOverdue,
+                      '${rbi.overdueCount}',
+                      rbi.overdueCount > 0
+                          ? const Color(0xFFDC2626)
+                          : theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  SizedBox(
+                    width: width,
+                    child: tile(
+                      l10n.rbiSummaryWithinDeadline,
+                      '${rbi.withinDeadlineCount}',
+                      palette.accent,
+                    ),
+                  ),
+                  SizedBox(
+                    width: width,
+                    child: tile(
+                      l10n.rbiSummaryLateSettled,
+                      '${rbi.refundedLateCount}',
+                      rbi.refundedLateCount > 0
+                          ? const Color(0xFFD97706)
+                          : theme.colorScheme.onSurface,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+          if (rbi.untaggedCount > 0) ...[
+            const SizedBox(height: 8),
+            Text(
+              l10n.rbiUntaggedHint,
+              style: TextStyle(
+                fontSize: 11.5,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRbiCardPanel(
+    BuildContext context,
+    ThemePalette palette,
+    RefundRecord r,
+  ) {
+    final type = r.rbiTransactionType;
+    final due = r.rbiDueDate;
+    if (type == null || due == null) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final statusInfo = _rbiStatusDisplay(context, r, palette);
+    final overdueDays = r.rbiOverdueDays();
+    final comp = r.rbiEstimatedCompensation();
+
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: statusInfo.color.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: statusInfo.color.withValues(alpha: 0.28),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: statusInfo.color.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(statusInfo.icon, size: 13, color: statusInfo.color),
+                    const SizedBox(width: 4),
+                    Text(
+                      statusInfo.detail.isEmpty
+                          ? statusInfo.label
+                          : '${statusInfo.label} • ${statusInfo.detail}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: statusInfo.color,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surface.withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  _rbiTypeLabel(context, type),
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 12,
+            runSpacing: 6,
+            children: [
+              _detailChip(
+                l10n.rbiDueDateLabel,
+                _fmtDate(due),
+              ),
+              if (overdueDays > 0)
+                _detailChip(
+                  l10n.rbiEstCompensationLabel,
+                  l10n.rbiEstCompensationValue(_fmtInr(comp), overdueDays),
+                  valueColor: r.isReceived
+                      ? const Color(0xFFD97706)
+                      : const Color(0xFFDC2626),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          _RbiInterestBreakdownDropdown(
+            key: ValueKey('rbi_interest_breakdown_${r.id}'),
+            record: r,
+            palette: palette,
+            formatAmount: _fmtAmount,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            l10n.rbiDisclaimerNote(type.deadlineDays),
+            style: TextStyle(
+              fontSize: 10.5,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1466,9 +2186,11 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
     final localizations = AppLocalizations.of(context);
     final days = r.daysBlocked();
     final interest = r.estimatedInterest();
+    final effectiveExpected = r.effectiveExpectedRefund();
     final finalExpected = r.finalExpectedAmount();
     final diff = r.differenceVsExpectedWithInterest();
     final received = r.isReceived;
+    final isRbi = r.isRbiTracked;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -1611,6 +2333,8 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
               ],
             ),
           ],
+          if (isRbi)
+            _buildRbiCardPanel(context, palette, r),
           const SizedBox(height: 12),
           Wrap(
             spacing: 14,
@@ -1624,20 +2348,38 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                 localizations.refundDaysBlockedLabel,
                 localizations.refundDaysBlocked(days),
               ),
-              _detailChip(
-                localizations.refundExpectedRefundLabel,
-                _fmtAmount(r.expectedAmount),
-              ),
-              _detailChip(
-                localizations.refundInterestAtRate(
-                  r.annualInterestRate.toStringAsFixed(2),
+              if (isRbi) ...[
+                _detailChip(
+                  'Original Amount',
+                  _fmtAmount(r.expectedAmount),
                 ),
-                _fmtAmount(interest),
-              ),
-              _detailChip(
-                localizations.refundFinalExpectedLabel,
-                _fmtAmount(finalExpected),
-              ),
+                _detailChip(
+                  localizations.refundInterestAtRate(
+                    r.annualInterestRate.toStringAsFixed(2),
+                  ),
+                  _fmtAmount(interest),
+                ),
+                _detailChip(
+                  localizations.refundExpectedRefundLabel,
+                  _fmtAmount(effectiveExpected),
+                  valueColor: palette.accent,
+                ),
+              ] else ...[
+                _detailChip(
+                  localizations.refundExpectedRefundLabel,
+                  _fmtAmount(r.expectedAmount),
+                ),
+                _detailChip(
+                  localizations.refundInterestAtRate(
+                    r.annualInterestRate.toStringAsFixed(2),
+                  ),
+                  _fmtAmount(interest),
+                ),
+                _detailChip(
+                  localizations.refundFinalExpectedLabel,
+                  _fmtAmount(finalExpected),
+                ),
+              ],
               if (received && r.receivedDate != null)
                 _detailChip(
                   localizations.refundReceivedDateLabel,
@@ -1741,6 +2483,208 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _RbiInterestBreakdownDropdown extends StatefulWidget {
+  final RefundRecord record;
+  final ThemePalette palette;
+  final String Function(double) formatAmount;
+
+  const _RbiInterestBreakdownDropdown({
+    super.key,
+    required this.record,
+    required this.palette,
+    required this.formatAmount,
+  });
+
+  @override
+  State<_RbiInterestBreakdownDropdown> createState() =>
+      _RbiInterestBreakdownDropdownState();
+}
+
+class _RbiInterestBreakdownDropdownState
+    extends State<_RbiInterestBreakdownDropdown> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final r = widget.record;
+    final fmt = widget.formatAmount;
+    final days = r.daysBlocked();
+    final comp = r.rbiEstimatedCompensation();
+    final expectedRefund = r.effectiveExpectedRefund();
+    final simpleInterest = r.estimatedInterest();
+    final compoundInterest = r.compoundInterestOnIncreasingDailyAmount();
+    final rateLabel = r.annualInterestRate.toStringAsFixed(2);
+    final referenceTotalWithCompound = expectedRefund + compoundInterest;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: widget.palette.accent.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.calculate_outlined,
+                    size: 16,
+                    color: widget.palette.accent,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Interest & Daily Compounding Breakdown',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    fmt(compoundInterest),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: widget.palette.chart,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    _expanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    size: 18,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedCrossFade(
+            firstChild: const SizedBox.shrink(),
+            secondChild: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Divider(
+                    height: 1,
+                    color: theme.colorScheme.outline.withValues(alpha: 0.22),
+                  ),
+                  const SizedBox(height: 8),
+                  _breakdownRow(
+                    theme,
+                    label:
+                        'Est. Interest (on Original Amount ${fmt(r.expectedAmount)})',
+                    sublabel: '$rateLabel% p.a. simple • ${days}d',
+                    value: fmt(simpleInterest),
+                    valueColor: theme.colorScheme.onSurface,
+                  ),
+                  const SizedBox(height: 8),
+                  _breakdownRow(
+                    theme,
+                    label: 'Compound Interest (on Increasing Daily Amount)',
+                    sublabel:
+                        '$rateLabel% p.a. daily compounded • ${fmt(r.expectedAmount)} → ${fmt(expectedRefund)}',
+                    value: fmt(compoundInterest),
+                    valueColor: widget.palette.chart,
+                  ),
+                  const SizedBox(height: 8),
+                  Divider(
+                    height: 1,
+                    color: theme.colorScheme.outline.withValues(alpha: 0.18),
+                  ),
+                  const SizedBox(height: 6),
+                  _breakdownRow(
+                    theme,
+                    label: 'Expected Refund (no interest added)',
+                    sublabel: comp > 0
+                        ? '${fmt(r.expectedAmount)} + ${fmt(comp)} RBI compensation'
+                        : 'Original blocked amount',
+                    value: fmt(expectedRefund),
+                    valueColor: widget.palette.accent,
+                    bold: true,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Reference incl. daily compound interest: ${fmt(referenceTotalWithCompound)}',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            crossFadeState: _expanded
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            duration: const Duration(milliseconds: 200),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _breakdownRow(
+    ThemeData theme, {
+    required String label,
+    required String sublabel,
+    required String value,
+    required Color valueColor,
+    bool bold = false,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                sublabel,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: bold ? FontWeight.w800 : FontWeight.w700,
+            color: valueColor,
+          ),
+        ),
+      ],
     );
   }
 }

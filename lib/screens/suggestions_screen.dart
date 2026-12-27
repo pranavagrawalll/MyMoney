@@ -7,6 +7,7 @@ import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/app_animations.dart';
+import 'package:mymoney/widgets/page_tutorial_overlay.dart';
 
 enum _SuggestionSection { save, grow }
 
@@ -234,30 +235,33 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                 ),
               ),
               const SizedBox(height: 18),
-              SegmentedButton<_SuggestionSection>(
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(
-                    value: _SuggestionSection.save,
-                    icon: Icon(Icons.savings_outlined),
-                    label: Text(_l10n.suggestionsSaveMore),
-                  ),
-                  ButtonSegment(
-                    value: _SuggestionSection.grow,
-                    icon: Icon(Icons.trending_up_rounded),
-                    label: Text(_l10n.suggestionsGrowMoney),
-                  ),
-                ],
-                selected: {_section},
-                onSelectionChanged: (value) {
-                  setState(() {
-                    _section = value.first;
-                    if (_section == _SuggestionSection.grow &&
-                        !_historyLoaded) {
-                      _loadHistoricalTrends();
-                    }
-                  });
-                },
+              TutorialAnchor(
+                id: 'suggestions.tabs',
+                child: SegmentedButton<_SuggestionSection>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: _SuggestionSection.save,
+                      icon: Icon(Icons.savings_outlined),
+                      label: Text(_l10n.suggestionsSaveMore),
+                    ),
+                    ButtonSegment(
+                      value: _SuggestionSection.grow,
+                      icon: Icon(Icons.trending_up_rounded),
+                      label: Text(_l10n.suggestionsGrowMoney),
+                    ),
+                  ],
+                  selected: {_section},
+                  onSelectionChanged: (value) {
+                    setState(() {
+                      _section = value.first;
+                      if (_section == _SuggestionSection.grow &&
+                          !_historyLoaded) {
+                        _loadHistoricalTrends();
+                      }
+                    });
+                  },
+                ),
               ),
               const SizedBox(height: 16),
               _buildPersonalizedSuggestions(),
