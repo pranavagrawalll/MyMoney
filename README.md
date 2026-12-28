@@ -163,17 +163,16 @@ flutter build ios --release --no-codesign
 The workflow at [`.github/workflows/release-and-deploy.yml`](.github/workflows/release-and-deploy.yml) automates:
 
 1. **Windows (`x64`) Release Build (`windows-latest`):** Runs `flutter pub get`, `flutter analyze`, `flutter build windows --release`, packages `build\windows\x64\runner\Release` into `MyMoney-Windows-x64-release.zip`, uploads it as a workflow artifact, and optionally uploads/updates it on a GitHub Release (on `release` published, `v*` tag pushes, or manual dispatch with `attach_to_release` enabled).
-2. **Main Public Web Build & Deploy (`ubuntu-latest`):** Builds `build/web` on pushes to `main` (or manual dispatch with `deploy_web` enabled) and deploys it to Vercel (with a commented GitHub Pages alternative). Internal `admin_app/` files are excluded via `.gitignore` and never deployed.
+2. **Main Public Web Build & Deploy (`ubuntu-latest` → GitHub Pages):** Builds `build/web` with `--base-href "/MyMoney/"` on pushes to `main` (or manual dispatch with `deploy_web` enabled) and deploys it automatically to **GitHub Pages** (`actions/upload-pages-artifact@v3` + `actions/deploy-pages@v4`).
 
-### Required & Optional GitHub Secrets
+> **Note:** Vercel is used exclusively for the internal **Admin site** (`admin_app/`), which is excluded from this public repository via `.gitignore`. No `VERCEL_*` secrets are required in GitHub Actions.
 
-Configure these under **Settings → Secrets and variables → Actions**:
+### Optional GitHub Secrets
+
+No secrets are required for GitHub Pages deployment—`GITHUB_TOKEN` and Pages OIDC permissions are provided automatically by GitHub Actions. You can optionally add these under **Settings → Secrets and variables → Actions** to override defaults at build time:
 
 | Secret | Required For | Description |
 | :--- | :--- | :--- |
-| `VERCEL_TOKEN` | Web deploy (Vercel) | Vercel personal/team access token. |
-| `VERCEL_ORG_ID` | Web deploy (Vercel) | Vercel organization/account ID. |
-| `VERCEL_PROJECT_ID` | Web deploy (Vercel) | Target Vercel project ID for the public web app. |
 | `SUPABASE_URL` | Optional `--dart-define` | Override the default Supabase project URL at build time. |
 | `SUPABASE_ANON_KEY` | Optional `--dart-define` | Override the default Supabase publishable/anon key at build time. |
 | `OTP_WEBHOOK_URL` | Optional `--dart-define` | Optional webhook URL for OTP delivery. |
@@ -183,6 +182,6 @@ Configure these under **Settings → Secrets and variables → Actions**:
 
 ### Triggering & Checking the Workflow
 
-- **Automatic:** Push to `main` (builds Windows `x64` artifact + deploys web), push a `v*` tag, or publish a GitHub Release (builds & attaches `MyMoney-Windows-x64-release.zip` if the release exists).
+- **Automatic:** Push to `main` (builds Windows `x64` artifact + deploys public web to GitHub Pages), push a `v*` tag, or publish a GitHub Release (builds & attaches `MyMoney-Windows-x64-release.zip` if the release exists).
 - **Manual:** Go to **Actions → Release & Deploy MyMoney → Run workflow** to toggle `deploy_web`, `attach_to_release`, and `release_tag`.
 - **Inspect:** View build logs and download `MyMoney-Windows-x64-release` directly from the workflow run's **Artifacts** section.

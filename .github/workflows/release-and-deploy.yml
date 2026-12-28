@@ -174,8 +174,8 @@ jobs:
           gh release upload $tag "MyMoney-Windows-x64-release.zip" --clobber
           Write-Host "Uploaded MyMoney-Windows-x64-release.zip to GitHub Release '$tag'."
 
-  build-and-deploy-web:
-    name: Build & Deploy Web
+  build-web:
+    name: Build Public Web
     runs-on: ubuntu-latest
     if: >-
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
@@ -204,7 +204,7 @@ jobs:
           OTP_WEBHOOK_URL: ${{ secrets.OTP_WEBHOOK_URL }}
           WHATSAPP_BUSINESS_NUMBER: ${{ secrets.WHATSAPP_BUSINESS_NUMBER }}
         run: |
-          ARGS=(build web --release)
+          ARGS=(build web --release --base-href "/MyMoney/")
           if [ -n "$SUPABASE_URL" ]; then
             ARGS+=("--dart-define=SUPABASE_URL=$SUPABASE_URL")
           fi
@@ -217,30 +217,24 @@ jobs:
           if [ -n "$WHATSAPP_BUSINESS_NUMBER" ]; then
             ARGS+=("--dart-define=WHATSAPP_BUSINESS_NUMBER=$WHATSAPP_BUSINESS_NUMBER")
           fi
-          # Note: If deploying to GitHub Pages under /MyMoney/, add:
-          # ARGS+=("--base-href" "/MyMoney/")
           flutter "${ARGS[@]}"
 
-      - name: Deploy web app to Vercel
-        uses: amondnet/vercel-action@v25
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
         with:
-          vercel-token: ${{ secrets.VERCEL_TOKEN }}
-          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
-          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
-          working-directory: ./build/web
-          vercel-args: '--prod'
+          path: build/web
 
-      # --- Alternative: Deploy to GitHub Pages ---
-      # To use GitHub Pages instead of Vercel:
-      # 1. Uncomment `--base-href "/MyMoney/"` in the build step above (for project pages).
-      # 2. Add `pages: write` and `id-token: write` to this job's `permissions:`.
-      # 3. Replace the Vercel step above with:
-      #
-      # - name: Upload Pages artifact
-      #   uses: actions/upload-pages-artifact@v3
-      #   with:
-      #     path: build/web
-      #
-      # - name: Deploy to GitHub Pages
-      #   id: deployment
-      #   uses: actions/deploy-pages@v4
+  deploy-web:
+    name: Deploy Public Web to GitHub Pages
+    needs: build-web
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
