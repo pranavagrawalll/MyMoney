@@ -5,7 +5,7 @@ import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/dashboard_layouts/dashboard_shared_widgets.dart';
 
-/// Preset 4: Split Summary Panel (Admin V30)
+/// Preset 4: Split Summary Panel
 /// Desktop: Wide left analytics & activity canvas paired with a pinned right summary panel.
 /// Mobile (< 860 px): Stacks smoothly into clean vertical cards.
 class SplitSummaryDashboardLayout extends StatelessWidget {
