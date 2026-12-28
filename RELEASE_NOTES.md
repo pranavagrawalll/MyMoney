@@ -23,7 +23,7 @@
 | **Windows (64-bit)** | `MyMoney-Windows-x64-release.zip` | `x64` | 18 MB | Extract the entire archive and run `mymoney.exe`. Built on `windows-latest` CI with VC++ runtime DLLs bundled if missing. Includes System Tray quick-access menu. |
 | **iOS** | `MyMoney-iOS-release.zip` | `arm64` | 13 MB | Unsigned build; sign via Xcode to install and attach the `MyMoneyWidgets` WidgetKit extension. |
 | **Web (Public)** | `MyMoney-Web-release.zip` | Browser (CanvasKit + WASM SQLite) | 15 MB | Static web bundle built with `--base-href "/MyMoney/"`. Live at [https://pranavagrawalll.github.io/MyMoney/](https://pranavagrawalll.github.io/MyMoney/). |
-| **Admin Web (Internal)** | `MyMoney-Admin-Web-release.zip` | Browser (Internal Portal) | 14 MB | Separate internal admin portal (`admin_app/` excluded from public repo via `.gitignore`; deployed separately to Vercel). |
+| **Admin Web (Internal)** | `MyMoney-Admin-Web-release.zip` | Browser (Internal Portal) | 14 MB | Separate internal admin portal release archive. |
 
 ---
 
@@ -146,14 +146,6 @@ Full support for the **RBI Digital Payments – Customer Protection Directions, 
 
 ### 13. Full Localization (`en`, `hi`, `mr`)
 - Complete translations in `lib/l10n/app_en.arb`, `lib/l10n/app_hi.arb`, and `lib/l10n/app_mr.arb` generated via `flutter gen-l10n`, switchable in-app with `LanguagePickerSheet`.
-
----
-
-## CI/CD & Deployment Architecture
-
-- **Public Website:** Automatically built (`flutter build web --release --base-href "/MyMoney/"`) and deployed to **GitHub Pages** (`actions/upload-pages-artifact@v3` + `actions/deploy-pages@v4`) via [`.github/workflows/release-and-deploy.yml`](.github/workflows/release-and-deploy.yml) on pushes to `main`.
-- **Windows (`x64`) Release:** Automatically built on `windows-latest`, packaged into `MyMoney-Windows-x64-release.zip`, uploaded as a workflow artifact, and optionally attached/updated on GitHub Releases (`release` published, `v*` tag pushes, or manual `attach_to_release` dispatch).
-- **Admin Portal (`admin_app/`):** Excluded from the public repository via `.gitignore` and deployed **separately to Vercel**. No `VERCEL_*` secrets are required in GitHub Actions.
 
 ---
 

@@ -37,7 +37,6 @@
 - [Tech Stack](#tech-stack)
 - [Repository Folder Layout](#repository-folder-layout)
 - [Local Development, Testing & Release Builds](#local-development-testing--release-builds)
-- [CI/CD Release & GitHub Pages Workflow](#cicd-release--github-pages-workflow)
 - [Disclaimer](#disclaimer)
 
 ---
@@ -259,10 +258,6 @@ Users can switch languages anytime via `LanguagePickerSheet` (`LocaleService`). 
 
 ```text
 MyMoney/
-├── .github/workflows/
-│   ├── release-and-deploy.yml   # Windows x64 build + GitHub Pages auto-deploy
-│   ├── build-windows.yml        # Legacy Windows matrix workflow
-│   └── deploy-web.yml           # Legacy GitHub Pages deploy workflow
 ├── android/                     # Android app + 4 AppWidgetProvider widgets
 ├── ios/                         # iOS app + MyMoneyWidgets (WidgetKit)
 ├── macos/                       # macOS app + MyMoneyWidgets (WidgetKit)
@@ -293,7 +288,7 @@ MyMoney/
 └── README.md                    # This file
 ```
 
-> **Excluded Internal Folders (`.gitignore`):** `admin_app/` (internal Admin portal deployed **separately to Vercel**), `release_artifacts/`, `.env` / `.env.*` (except `.env.example`), local `backups/`, `.nexus/`, and `supabase/.temp/` are intentionally excluded from the public repository.
+> **Excluded Local Folders (`.gitignore`):** `release_artifacts/`, `.env` / `.env.*` (except `.env.example`), local `backups/`, `.nexus/`, and `supabase/.temp/` are excluded from the repository.
 
 ---
 
@@ -331,41 +326,6 @@ You can optionally override defaults via `--dart-define` at build time (never co
 - `SUPABASE_ANON_KEY`
 - `OTP_WEBHOOK_URL`
 - `WHATSAPP_BUSINESS_NUMBER`
-
----
-
-## CI/CD Release & GitHub Pages Workflow
-
-The workflow at [`.github/workflows/release-and-deploy.yml`](.github/workflows/release-and-deploy.yml) automates:
-
-1. **Windows (`x64`) Release Build (`windows-latest`):**
-   - Sets up Flutter (`subosito/flutter-action@v2`, `channel: stable`, `cache: true`) and enables Windows desktop support.
-   - Runs `flutter pub get`, `flutter analyze`, and `flutter build windows --release` (injecting optional `--dart-define` secrets only when non-empty).
-   - Packages `build\windows\x64\runner\Release` (plus `x64` VC++ runtime DLLs if missing) into `MyMoney-Windows-x64-release.zip` using PowerShell `Compress-Archive`.
-   - Uploads `MyMoney-Windows-x64-release.zip` via `actions/upload-artifact@v4`.
-   - Uploads/updates the asset on a GitHub Release (`gh release upload --clobber`) on `release` published, `v*` tag pushes, or manual `workflow_dispatch` with `attach_to_release: true` (using automatic `GITHUB_TOKEN` with `contents: write`).
-2. **Main Public Web Build & Deploy (`ubuntu-latest` → GitHub Pages):**
-   - Runs `flutter pub get`, `flutter analyze`, and `flutter build web --release --base-href "/MyMoney/"` on pushes to `main` (or manual dispatch with `deploy_web` enabled).
-   - Uploads `build/web` via `actions/upload-pages-artifact@v3` and deploys automatically to the `github-pages` environment via `actions/deploy-pages@v4` with `pages: write` and `id-token: write` permissions.
-
-> **Note:** Vercel is used exclusively for the internal **Admin site** (`admin_app/`), which is excluded from this public repository via `.gitignore`. **No `VERCEL_*` secrets are required in GitHub Actions.**
-
-### Optional GitHub Secrets
-
-No secrets are required for GitHub Pages deployment—`GITHUB_TOKEN` and Pages OIDC permissions are provided automatically by GitHub Actions. Optionally configure under **Settings → Secrets and variables → Actions**:
-
-| Secret | Required For | Description |
-| :--- | :--- | :--- |
-| `SUPABASE_URL` | Optional `--dart-define` | Override the default Supabase project URL at build time. |
-| `SUPABASE_ANON_KEY` | Optional `--dart-define` | Override the default Supabase publishable/anon key at build time. |
-| `OTP_WEBHOOK_URL` | Optional `--dart-define` | Optional webhook URL for OTP delivery. |
-| `WHATSAPP_BUSINESS_NUMBER` | Optional `--dart-define` | Optional public WhatsApp Business number for reverse-OTP flows. |
-
-### Triggering & Checking the Workflow
-
-- **Automatic:** Push to `main` (builds Windows `x64` artifact + deploys public web to GitHub Pages), push a `v*` tag, or publish a GitHub Release (builds & attaches `MyMoney-Windows-x64-release.zip` if the release exists).
-- **Manual:** Go to **Actions → Release & Deploy MyMoney → Run workflow** to toggle `deploy_web`, `attach_to_release`, and `release_tag`.
-- **Inspect:** View logs and download `MyMoney-Windows-x64-release` from the workflow run's **Artifacts** section.
 
 ---
 
