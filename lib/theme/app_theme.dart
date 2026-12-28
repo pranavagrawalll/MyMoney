@@ -642,10 +642,8 @@ class ThemeController extends ChangeNotifier {
     }
 
     var nextGlobalPalette = ThemeController.builtInPresets['Emerald Green']!;
-    final global = _readScopedOrGlobalString(
-      prefs,
-      _globalPaletteKey,
-      accountId: targetAccountId,
+    final global = prefs.getString(
+      _k(_globalPaletteKey, accountId: targetAccountId),
     );
     if (global != null) {
       try {
@@ -656,10 +654,8 @@ class ThemeController extends ChangeNotifier {
     }
 
     final nextTabOverrides = <int, ThemePalette>{};
-    final overrides = _readScopedOrGlobalString(
-      prefs,
-      _tabOverridesKey,
-      accountId: targetAccountId,
+    final overrides = prefs.getString(
+      _k(_tabOverridesKey, accountId: targetAccountId),
     );
     if (overrides != null) {
       try {
@@ -675,10 +671,8 @@ class ThemeController extends ChangeNotifier {
     }
 
     final nextCustomPresets = <String, ThemePalette>{};
-    final customs = _readScopedOrGlobalString(
-      prefs,
-      _customPresetsKey,
-      accountId: targetAccountId,
+    final customs = prefs.getString(
+      _k(_customPresetsKey, accountId: targetAccountId),
     );
     if (customs != null) {
       try {
@@ -692,11 +686,7 @@ class ThemeController extends ChangeNotifier {
     }
 
     final nextActivePreset =
-        _readScopedOrGlobalString(
-          prefs,
-          _activePresetKey,
-          accountId: targetAccountId,
-        ) ??
+        prefs.getString(_k(_activePresetKey, accountId: targetAccountId)) ??
         'Emerald Green';
 
     var nextLayout = DashboardLayoutPreset.cleanBento;
@@ -795,8 +785,10 @@ class ThemeController extends ChangeNotifier {
       );
       final scopedPresetKey = _k(_activePresetKey, accountId: targetAccountId);
 
-      // Write both account-scoped and global keys so theme & Liquid Glass
-      // settings survive native restarts, web reloads, and auth transitions.
+      // Write both account-scoped and global keys for shell/appearance toggles
+      // so Liquid Glass, mode, layout, and sidebar style survive restarts and
+      // auth transitions, while keeping palette/preset selections strictly
+      // isolated per account.
       await prefs.setString(scopedModeKey, snapshotMode);
       await prefs.setString(_themeModeKey, snapshotMode);
       await prefs.setString(scopedLayoutKey, snapshotLayout);
@@ -806,13 +798,9 @@ class ThemeController extends ChangeNotifier {
       await prefs.setBool(scopedGlassKey, snapshotLiquidGlass);
       await prefs.setBool(_liquidGlassGlobalKey, snapshotLiquidGlass);
       await prefs.setString(scopedPaletteKey, snapshotGlobalPalette);
-      await prefs.setString(_globalPaletteKey, snapshotGlobalPalette);
       await prefs.setString(scopedOverridesKey, snapshotTabOverrides);
-      await prefs.setString(_tabOverridesKey, snapshotTabOverrides);
       await prefs.setString(scopedCustomsKey, snapshotCustomPresets);
-      await prefs.setString(_customPresetsKey, snapshotCustomPresets);
       await prefs.setString(scopedPresetKey, snapshotActivePreset);
-      await prefs.setString(_activePresetKey, snapshotActivePreset);
     });
     return _persistChain;
   }
