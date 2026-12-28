@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/core/motion/motion_page_transitions.dart';
 import 'package:mymoney/features/auth/services/account_storage_service.dart';
@@ -327,6 +329,7 @@ class ThemeController extends ChangeNotifier {
   ThemeMode mode = ThemeMode.light;
   DashboardLayoutPreset dashboardLayout = DashboardLayoutPreset.cleanBento;
   SidebarStyle sidebarStyle = SidebarStyle.collapsibleFlyOut;
+  bool liquidGlass = false;
   ThemePalette globalPalette = ThemeController.builtInPresets['Emerald Green']!;
   final Map<int, ThemePalette> tabOverrides = {};
   final Map<String, ThemePalette> customPresets = {};
@@ -455,6 +458,7 @@ class ThemeController extends ChangeNotifier {
     mode = ThemeMode.light;
     dashboardLayout = DashboardLayoutPreset.cleanBento;
     sidebarStyle = SidebarStyle.collapsibleFlyOut;
+    liquidGlass = false;
     globalPalette = ThemeController.builtInPresets['Emerald Green']!;
     tabOverrides.clear();
     customPresets.clear();
@@ -523,6 +527,8 @@ class ThemeController extends ChangeNotifier {
         orElse: () => SidebarStyle.collapsibleFlyOut,
       );
     }
+    liquidGlass =
+        prefs.getBool(_k('mymoney_liquid_glass', accountId: accountId)) ?? false;
     notifyListeners();
   }
 
@@ -531,6 +537,7 @@ class ThemeController extends ChangeNotifier {
     await prefs.setString(_k('mymoney_theme_mode'), mode.name);
     await prefs.setString(_k('mymoney_dashboard_layout'), dashboardLayout.name);
     await prefs.setString(_k('mymoney_sidebar_style'), sidebarStyle.name);
+    await prefs.setBool(_k('mymoney_liquid_glass'), liquidGlass);
     await prefs.setString(
       _k('mymoney_global_palette'),
       jsonEncode(globalPalette.toMap()),
@@ -566,6 +573,13 @@ class ThemeController extends ChangeNotifier {
 
   void setSidebarStyle(SidebarStyle value) {
     sidebarStyle = value;
+    notifyListeners();
+    _persist();
+  }
+
+  void setLiquidGlass(bool value) {
+    if (liquidGlass == value) return;
+    liquidGlass = value;
     notifyListeners();
     _persist();
   }
@@ -870,6 +884,43 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                     selected: {widget.controller.mode},
                     onSelectionChanged: (value) =>
                         widget.controller.setMode(value.first),
+                  ),
+                  const SizedBox(height: 10),
+                  Material(
+                    color: widget.controller.liquidGlass
+                        ? preview.accent.withValues(alpha: 0.08)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                    child: SwitchListTile(
+                      key: const ValueKey('theme_liquid_glass_toggle'),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 2,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(
+                          color: widget.controller.liquidGlass
+                              ? preview.accent.withValues(alpha: 0.45)
+                              : Theme.of(context).colorScheme.outline
+                                    .withValues(alpha: 0.35),
+                        ),
+                      ),
+                      secondary: Icon(
+                        Icons.blur_on_rounded,
+                        color: widget.controller.liquidGlass
+                            ? preview.accent
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      title: Text(
+                        l10n.themeLiquidGlassTitle,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text(l10n.themeLiquidGlassSubtitle),
+                      value: widget.controller.liquidGlass,
+                      activeThumbColor: preview.accent,
+                      onChanged: widget.controller.setLiquidGlass,
+                    ),
                   ),
                   const SizedBox(height: 10),
                   ListTile(
@@ -1375,6 +1426,150 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Propagates whether optional **Liquid Glass / Translucent** mode is enabled
+/// across dashboard surfaces and cards without altering layout constructors.
+class LiquidGlassScope extends InheritedWidget {
+  final bool enabled;
+
+  const LiquidGlassScope({
+    super.key,
+    required this.enabled,
+    required super.child,
+  });
+
+  static bool of(BuildContext context) {
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<LiquidGlassScope>();
+    return scope?.enabled ?? false;
+  }
+
+  @override
+  bool updateShouldNotify(LiquidGlassScope oldWidget) =>
+      enabled != oldWidget.enabled;
+}
+
+/// High-legibility translucent / frosted glass container with crisp hairline
+/// borders, soft specular edge highlight, and automatic fallback when backdrop
+/// blur is expensive or disabled (e.g., Web or reduced-motion accessibility).
+///
+/// Wraps [child] in a transparent [Material] so nested [ListTile] / [InkWell]
+/// ink splashes render without framework assertions.
+class LiquidGlassSurface extends StatelessWidget {
+  final Widget child;
+  final BorderRadius borderRadius;
+  final EdgeInsetsGeometry? padding;
+  final Color? tintColor;
+  final Color? accentColor;
+  final double blurSigma;
+  final bool? enabledOverride;
+  final bool? enableBlurOverride;
+  final List<BoxShadow>? shadows;
+
+  const LiquidGlassSurface({
+    super.key,
+    required this.child,
+    this.borderRadius = const BorderRadius.all(Radius.circular(20)),
+    this.padding,
+    this.tintColor,
+    this.accentColor,
+    this.blurSigma = 14.0,
+    this.enabledOverride,
+    this.enableBlurOverride,
+    this.shadows,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final enabled = enabledOverride ?? LiquidGlassScope.of(context);
+    final baseSurface = tintColor ?? theme.colorScheme.surface;
+    final accent = accentColor ?? theme.colorScheme.primary;
+
+    if (!enabled) {
+      return Container(
+        decoration: BoxDecoration(
+          color: baseSurface,
+          borderRadius: borderRadius,
+          border: Border.all(
+            color: theme.colorScheme.outline.withValues(alpha: 0.35),
+          ),
+          boxShadow: shadows,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: borderRadius,
+          clipBehavior: Clip.antiAlias,
+          child: padding != null
+              ? Padding(padding: padding!, child: child)
+              : child,
+        ),
+      );
+    }
+
+    final disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final useBlur = enableBlurOverride ?? (!kIsWeb && !disableAnimations);
+
+    // Higher opacity when falling back without blur to preserve crisp legibility.
+    final fillAlpha = useBlur ? (isDark ? 0.68 : 0.78) : (isDark ? 0.88 : 0.92);
+    final highlightTop = isDark
+        ? Colors.white.withValues(alpha: 0.10)
+        : Colors.white.withValues(alpha: 0.55);
+    final highlightBottom = isDark
+        ? accent.withValues(alpha: 0.08)
+        : accent.withValues(alpha: 0.04);
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.18)
+        : accent.withValues(alpha: 0.28);
+
+    final inner = Container(
+      decoration: BoxDecoration(
+        color: baseSurface.withValues(alpha: fillAlpha),
+        borderRadius: borderRadius,
+        border: Border.all(color: borderColor, width: 1.1),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.alphaBlend(highlightTop, baseSurface.withValues(alpha: fillAlpha)),
+            Color.alphaBlend(highlightBottom, baseSurface.withValues(alpha: fillAlpha)),
+          ],
+        ),
+        boxShadow: shadows ??
+            [
+              BoxShadow(
+                color: (isDark ? Colors.black : accent)
+                    .withValues(alpha: isDark ? 0.26 : 0.08),
+                blurRadius: 18,
+                offset: const Offset(0, 8),
+              ),
+            ],
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: borderRadius,
+        clipBehavior: Clip.antiAlias,
+        child: padding != null
+            ? Padding(padding: padding!, child: child)
+            : child,
+      ),
+    );
+
+    if (!useBlur) {
+      return ClipRRect(borderRadius: borderRadius, child: inner);
+    }
+
+    return ClipRRect(
+      borderRadius: borderRadius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+        child: inner,
+      ),
     );
   }
 }

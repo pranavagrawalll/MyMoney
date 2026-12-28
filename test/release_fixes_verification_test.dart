@@ -212,7 +212,9 @@ void main() {
       );
       await secondAuth.initialize();
       expect(secondAuth.lastSignedInAccountId, account.id);
-      expect(secondAuth.currentAccount?.id, account.id);
+      expect(secondAuth.rememberedAccount?.id, account.id);
+      // Cold restart intentionally keeps the session locked until credentials pass.
+      expect(secondAuth.currentAccount, isNull);
       expect(await sessionStorage.hasSessionToken(account.id), isTrue);
     });
   });

@@ -233,7 +233,7 @@
   "dashboardStreakPending": "Pending",
   "dashboardStartStreak": "Start streak",
   "dashboardStreakTooltip": "View logging streak summary",
-  "dashboardStreakPill": "{count, plural, one{# day streak} other{# day streak}}",
+  "dashboardStreakPill": "{count, plural, one{{count} day streak} other{{count} day streak}}",
   "@dashboardStreakPill": {
     "placeholders": {
       "count": {
@@ -5790,5 +5790,18 @@
   "userManualCollapseAll": "Collapse all",
   "userManualNoMatches": "No manual sections match your search.",
   "userManualClearFilters": "Clear search & filters",
-  "userManualFooter": "MyMoney User Manual • Local-first personal finance guide"
+  "userManualFooter": "MyMoney User Manual • Local-first personal finance guide",
+  "exportReportTypeLabel": "Report Type",
+  "exportReportRegularTitle": "Regular Report",
+  "exportReportRegularSubtitle": "Standard MyMoney export with selectable sections",
+  "exportReportCaTitle": "CA Report",
+  "exportReportCaSubtitle": "Chartered Accountant-grade pack with schedules, transfer reconciliation & audit checklist",
+  "exportFormatLabel": "Export Format",
+  "exportFormatTxt": "Text (.txt)",
+  "exportSaveDestinationNote": "You will choose where to save this file using your system save dialog.",
+  "exportCaDisclaimerShort": "Note: Organizes ledger data for CA review; does not replace statutory audit, tax filing, or CA/SEBI certification.",
+  "exportCaSchedulesTitle": "Included CA Schedules",
+  "exportCaSchedulesList": "Executive & Accounting Summary • Cash/Card/UPI Balances • Categorized Ledger • Internal Transfer Reconciliation • GSTIN & Bill Scans • Refunds & RBI Status • Lending, Safekeeping & Autopay • Audit Checklist",
+  "themeLiquidGlassTitle": "Liquid Glass / Translucent",
+  "themeLiquidGlassSubtitle": "Subtle frosted blur, crisp hairline edges, and high-contrast translucent surfaces (with smooth fallback)"
 }

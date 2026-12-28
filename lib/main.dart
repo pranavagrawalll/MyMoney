@@ -231,7 +231,9 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
             .platformDispatcher
             .accessibilityFeatures
             .disableAnimations;
-        return MaterialApp(
+        return LiquidGlassScope(
+          enabled: controller.liquidGlass,
+          child: MaterialApp(
           navigatorKey: _rootNavKey,
           debugShowCheckedModeBanner: false,
           title: 'MyMoney',
@@ -268,6 +270,7 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
               authService: _authService,
             ),
           ),
+        ),
         );
       },
     );

@@ -30,6 +30,7 @@ import 'package:mymoney/services/autopay_alert_service.dart';
 import 'package:mymoney/services/bank_statement_parser_service.dart';
 import 'package:mymoney/services/notification_transaction_parser.dart';
 import 'package:mymoney/services/refund_interest_service.dart';
+import 'package:mymoney/services/tutorial_preferences.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/detected_transaction_dialog.dart';
 import 'package:mymoney/widgets/statement_import_flow.dart';
@@ -64,6 +65,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    await TutorialPreferences.instance.setGlobalEnabled(false);
     final db = await AppDatabase.instance.database;
     for (final table in [
       'detected_notifications',

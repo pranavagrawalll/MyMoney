@@ -6,6 +6,7 @@ import 'package:mymoney/features/suggestions/models/finance_personalized_suggest
 import 'package:mymoney/features/suggestions/models/finance_suggestion_snapshot.dart';
 import 'package:mymoney/features/suggestions/models/smart_allocation_plan.dart';
 import 'package:mymoney/models/investment_transaction.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/screens/transactions_screen.dart';
 import 'package:mymoney/services/copper_benchmark_service.dart';
@@ -43,6 +44,8 @@ void main() {
       final palette = ThemeController.builtInPresets['Emerald Green']!;
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           theme: buildAppTheme(palette, Brightness.light),
           home: Scaffold(
             body: TransactionsScreen(

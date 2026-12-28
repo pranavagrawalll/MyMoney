@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
+import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/dashboard_layouts/dashboard_shared_widgets.dart';
@@ -45,20 +46,11 @@ class PortalGlassDashboardLayout extends StatelessWidget {
         ? expenseColor
         : (budgetPct > 75 ? Colors.orange.shade600 : palette.accent);
 
-    final risingBarCard = Container(
+    final risingBarCard = LiquidGlassSurface(
+      tintColor: palette.card,
+      accentColor: palette.accent,
+      borderRadius: BorderRadius.circular(20),
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: palette.accent.withValues(alpha: 0.35)),
-        boxShadow: [
-          BoxShadow(
-            color: palette.accent.withValues(alpha: isDark ? 0.14 : 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -127,17 +119,16 @@ class PortalGlassDashboardLayout extends StatelessWidget {
       ),
     );
 
-    final progressRingCard = InkWell(
+    final progressRingCard = LiquidGlassSurface(
+      tintColor: palette.card,
+      accentColor: palette.accent,
       borderRadius: BorderRadius.circular(20),
-      onTap: data.onOpenBudget,
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: palette.card,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: palette.accent.withValues(alpha: 0.35)),
-        ),
-        child: Column(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: data.onOpenBudget,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
           children: [
             Text(
               data.homeBudget != null
@@ -201,6 +192,7 @@ class PortalGlassDashboardLayout extends StatelessWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );
@@ -293,41 +285,41 @@ class PortalGlassDashboardLayout extends StatelessWidget {
           SizedBox(width: double.infinity, child: progressRingCard),
         ],
         const SizedBox(height: 16),
-        InkWell(
+        LiquidGlassSurface(
+          tintColor: palette.card,
+          accentColor: palette.accent,
           borderRadius: BorderRadius.circular(18),
-          onTap: data.onOpenInvestment,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-            decoration: BoxDecoration(
-              color: palette.card,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: palette.accent.withValues(alpha: 0.35)),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.trending_up_rounded, color: palette.accent),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'Invested Portfolio (Separate from Total Balance)',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13.5,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: data.onOpenInvestment,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              child: Row(
+                children: [
+                  Icon(Icons.trending_up_rounded, color: palette.accent),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      'Invested Portfolio (Separate from Total Balance)',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13.5,
+                      ),
                     ),
                   ),
-                ),
-                AnimatedMetricValue(
-                  value: data.totalInvestedAmount,
-                  builder: (context, v) => Text(
-                    CurrencyFormatter.format(v, currency: data.currency),
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: palette.accent,
-                      fontSize: 15,
+                  AnimatedMetricValue(
+                    value: data.totalInvestedAmount,
+                    builder: (context, v) => Text(
+                      CurrencyFormatter.format(v, currency: data.currency),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: palette.accent,
+                        fontSize: 15,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

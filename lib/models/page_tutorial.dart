@@ -135,6 +135,7 @@ abstract final class PageTutorials {
         description:
             'Open Refunds, Autopay, Lending, Safekeeping, or Live Markets, and check your latest transactions below.',
         icon: Icons.insights_rounded,
+        tip: 'Try Liquid Glass / Translucent mode in Appearance Studio for subtle frosted glass cards.',
         targetId: 'overview.recent',
         fallbackAlignment: Alignment(0, 0.68),
         preferAbove: true,
@@ -375,7 +376,7 @@ abstract final class PageTutorials {
       TutorialStep(
         title: 'Account & Language Settings',
         description:
-            'Manage your profile, cloud sync status, app lock security, theme customization, and language preferences.',
+            'Manage your profile, cloud sync status, app lock security, theme customization (including Liquid Glass / Translucent mode), and language preferences.',
         icon: Icons.manage_accounts_outlined,
         targetId: 'more.account',
         fallbackAlignment: Alignment(0, -0.58),
@@ -391,7 +392,7 @@ abstract final class PageTutorials {
       TutorialStep(
         title: 'Tools, Trackers & Exports',
         description:
-            'Access Budgets, Lending, Safekeeping, Individuals, Household, Refunds, Autopay, GST, Smart Calculator, and Export.',
+            'Access Budgets, Lending, Safekeeping, Individuals, Household, Refunds, Autopay, GST, Smart Calculator, and Export Data (choose Regular Report or CA Report in your preferred format & save location).',
         icon: Icons.grid_view_rounded,
         targetId: 'more.tools',
         fallbackAlignment: Alignment(0, 0.22),

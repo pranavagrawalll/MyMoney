@@ -5616,5 +5616,18 @@
   "userManualCollapseAll": "सभी बंद करें",
   "userManualNoMatches": "आपकी खोज से कोई अनुभाग मेल नहीं खाता।",
   "userManualClearFilters": "खोज और फ़िल्टर साफ़ करें",
-  "userManualFooter": "MyMoney उपयोगकर्ता पुस्तिका • लोकल-फ़र्स्ट व्यक्तिगत वित्त गाइड"
+  "userManualFooter": "MyMoney उपयोगकर्ता पुस्तिका • लोकल-फ़र्स्ट व्यक्तिगत वित्त गाइड",
+  "exportReportTypeLabel": "रिपोर्ट प्रकार",
+  "exportReportRegularTitle": "सामान्य रिपोर्ट",
+  "exportReportRegularSubtitle": "चुनने योग्य अनुभागों के साथ मौजूदा MyMoney एक्सपोर्ट",
+  "exportReportCaTitle": "CA रिपोर्ट",
+  "exportReportCaSubtitle": "चार्टर्ड अकाउंटेंट समीक्षा हेतु अनुसूचियाँ, ट्रांसफर मिलान और ऑडिट चेकलिस्ट",
+  "exportFormatLabel": "एक्सपोर्ट फ़ॉर्मैट",
+  "exportFormatTxt": "टेक्स्ट (.txt)",
+  "exportSaveDestinationNote": "फ़ाइल कहाँ सेव करनी है, यह आप सिस्टम सेव डायलॉग में चुनेंगे।",
+  "exportCaDisclaimerShort": "नोट: यह CA समीक्षा के लिए लेज़र डेटा व्यवस्थित करता है; औपचारिक ऑडिट, टैक्स फ़ाइलिंग या CA/SEBI प्रमाणन का विकल्प नहीं है।",
+  "exportCaSchedulesTitle": "शामिल CA अनुसूचियाँ",
+  "exportCaSchedulesList": "कार्यकारी सारांश • नकद/कार्ड/UPI शेष • श्रेणीबद्ध लेज़र • ट्रांसफर मिलान • GSTIN और बिल स्कैन • रिफ़ंड व RBI स्थिति • उधार, सुरक्षित राशि और ऑटोपे • ऑडिट चेकलिस्ट",
+  "themeLiquidGlassTitle": "लिक्विड ग्लास / पारभासी",
+  "themeLiquidGlassSubtitle": "हल्का फ़्रॉस्टेड ब्लर, महीन बॉर्डर और स्पष्ट कंट्रास्ट (स्मूथ फ़ॉलबैक सहित)"
 }

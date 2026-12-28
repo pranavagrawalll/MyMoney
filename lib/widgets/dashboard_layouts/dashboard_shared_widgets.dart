@@ -285,6 +285,7 @@ class DashboardHeroBalanceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final liquidGlass = LiquidGlassScope.of(context);
     final palette = data.palette;
     final heroStart = isDark
         ? Color.lerp(palette.card, palette.accent, 0.35)!
@@ -292,6 +293,7 @@ class DashboardHeroBalanceCard extends StatelessWidget {
     final heroEnd = isDark
         ? Color.lerp(palette.background, palette.chart, 0.25)!
         : Color.lerp(palette.accent, const Color(0xFF0A1628), 0.32)!;
+    final showGlassEdge = glassBorder || liquidGlass;
 
     return TutorialAnchor(
       id: 'overview.balance',
@@ -300,25 +302,32 @@ class DashboardHeroBalanceCard extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: [heroStart, heroEnd],
+            colors: liquidGlass
+                ? [
+                    heroStart.withValues(alpha: isDark ? 0.84 : 0.90),
+                    heroEnd.withValues(alpha: isDark ? 0.78 : 0.86),
+                  ]
+                : [heroStart, heroEnd],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
           borderRadius: BorderRadius.circular(22),
-          border: glassBorder
+          border: showGlassEdge
               ? Border.all(
-                  color: palette.accent.withValues(alpha: 0.45),
+                  color: liquidGlass
+                      ? Colors.white.withValues(alpha: isDark ? 0.24 : 0.32)
+                      : palette.accent.withValues(alpha: 0.45),
                   width: 1.2,
                 )
               : null,
           boxShadow: [
             BoxShadow(
               color: heroStart.withValues(alpha: isDark ? 0.3 : 0.18),
-              blurRadius: 18,
+              blurRadius: liquidGlass ? 22 : 18,
               offset: const Offset(0, 8),
-          ),
-        ],
-      ),
+            ),
+          ],
+        ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -468,16 +477,11 @@ class DashboardCommitmentsCard extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    return Container(
-      width: double.infinity,
+    return LiquidGlassSurface(
+      tintColor: data.palette.card,
+      accentColor: data.palette.accent,
+      borderRadius: BorderRadius.circular(20),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: data.palette.card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: theme.colorScheme.outline.withValues(alpha: 0.35),
-        ),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

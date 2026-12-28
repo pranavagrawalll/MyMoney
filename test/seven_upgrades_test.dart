@@ -8,6 +8,7 @@ import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:mymoney/features/security/widgets/app_lock_screen.dart';
 import 'package:mymoney/features/suggestions/models/asset_education_profile.dart';
 import 'package:mymoney/features/suggestions/models/finance_suggestion_snapshot.dart';
+import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/investment_transaction.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/theme/app_theme.dart';
@@ -187,8 +188,13 @@ void main() {
       expect(data.loggedToday, isTrue);
 
       await tester.pumpWidget(
-        MaterialApp(home: Scaffold(body: DashboardStreakPill(data: data))),
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: DashboardStreakPill(data: data)),
+        ),
       );
+      await tester.pumpAndSettle();
 
       expect(find.text('2 day streak'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('home_streak_pill')));
@@ -220,6 +226,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: StudentOffersScreen(
             palette: ThemeController.builtInPresets['Emerald Green']!,
           ),

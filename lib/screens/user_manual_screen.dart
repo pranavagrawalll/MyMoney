@@ -835,6 +835,23 @@ const List<ManualSection> _englishSections = [
         tip: 'Also double-check that your email address has no typos if no OTP arrives in Inbox or Spam / Junk.',
       ),
       ManualTopic(
+        heading: 'Full Report Export: Regular vs. CA Report',
+        steps: [
+          'Open More → Export Data and choose Complete Export to see two report types: Regular Report (existing selectable-section export) and CA Report (Chartered Accountant–grade pack).',
+          'Choose your preferred export format (PDF, Excel .xlsx, CSV, JSON, or Text .txt) and pick exactly where to save the file via your system save dialog.',
+          'The CA Report organizes Executive & Accounting Summary, Cash/Card/UPI liquid balances, categorized income/expense ledger, internal transfer reconciliation, GSTIN & bill-scan references, Refunds & RBI Protection status, Lending/Safekeeping/Autopay schedules, and an Audit & Reconciliation Checklist.',
+          'Disclaimer: The CA Report organizes user ledger data for convenience/CA review and does not replace statutory audit, tax filing, or formal CA/SEBI certification.',
+        ],
+      ),
+      ManualTopic(
+        heading: 'Liquid Glass / Translucent UI Option',
+        steps: [
+          'Open Appearance Studio from the theme button to toggle Liquid Glass / Translucent mode on or off.',
+          'It adds subtle frosted backdrop blur, crisp hairline edges, and high-contrast translucent surfaces while preserving Deep Emerald (#064635) branding and all four dashboard layouts.',
+          'On Web or reduced-motion devices, MyMoney automatically uses a smooth high-legibility translucent fallback without heavy blur.',
+        ],
+      ),
+      ManualTopic(
         heading: 'Quick Troubleshooting Tips',
         steps: [
           'Tutorial not showing? Check More → Tutorials and tap Reset all, or confirm no permission prompt is active.',
@@ -983,7 +1000,8 @@ const List<ManualSection> _hindiSections = [
           'हर खाते का डेटा mymoney.db और सेटिंग्स में पूरी तरह अलग रहता है।',
           'ईमेल OTP सत्यापन के समय इनबॉक्स के साथ Spam / Junk फ़ोल्डर भी ज़रूर जांचें।',
           'क्लाउड सिंक (Supabase) अस्थायी रूप से रुकने पर ऐप अपने आप पीरियोडिक सिंक पर स्विच हो जाता है।',
-          'हटाए गए लेन-देन के लिए More → Trash देखें और बैकअप के लिए More → Export Data उपयोग करें।',
+          'हटाए गए लेन-देन के लिए More → Trash देखें और बैकअप या CA समीक्षा के लिए More → Export Data में सामान्य रिपोर्ट या CA रिपोर्ट (मनचाहा फ़ॉर्मैट व सेव लोकेशन) चुनें।',
+          'Appearance Studio से Liquid Glass / Translucent (लिक्विड ग्लास / पारभासी) मोड चालू या बंद करें; यह सभी डैशबोर्ड लेआउट और Deep Emerald थीम के साथ स्मूथ फ़ॉलबैक देता है।',
         ],
       ),
     ],
@@ -1106,7 +1124,8 @@ const List<ManualSection> _marathiSections = [
         steps: [
           'प्रत्येक खात्याचा डेटा mymoney.db आणि सेटिंग्जमध्ये स्वतंत्र राहतो.',
           'ईमेल OTP पडताळणी करताना इनबॉक्ससोबत Spam / Junk फोल्डर देखील तपासा.',
-          'हटवलेले व्यवहार More → Trash मधून परत मिळवा आणि बॅकअपसाठी More → Export Data वापरा.',
+          'हटवलेले व्यवहार More → Trash मधून परत मिळवा आणि बॅकअप किंवा CA पुनरावलोकनासाठी More → Export Data मधून नियमित अहवाल किंवा CA अहवाल (तुमच्या आवडीचे स्वरूप व सेव्ह लोकेशन) निवडा.',
+          'Appearance Studio मधून Liquid Glass / Translucent (लिक्विड ग्लास / अर्धपारदर्शक) मोड चालू किंवा बंद करा; हे सर्व डॅशबोर्ड लेआउट व Deep Emerald थीमसह स्मूथ फॉलबॅक देते.',
         ],
       ),
     ],

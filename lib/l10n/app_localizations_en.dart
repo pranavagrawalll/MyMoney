@@ -354,8 +354,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '# day streak',
-      one: '# day streak',
+      other: '$count day streak',
+      one: '$count day streak',
     );
     return '$_temp0';
   }
@@ -8793,4 +8793,49 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get userManualFooter =>
       'MyMoney User Manual • Local-first personal finance guide';
+
+  @override
+  String get exportReportTypeLabel => 'Report Type';
+
+  @override
+  String get exportReportRegularTitle => 'Regular Report';
+
+  @override
+  String get exportReportRegularSubtitle =>
+      'Standard MyMoney export with selectable sections';
+
+  @override
+  String get exportReportCaTitle => 'CA Report';
+
+  @override
+  String get exportReportCaSubtitle =>
+      'Chartered Accountant-grade pack with schedules, transfer reconciliation & audit checklist';
+
+  @override
+  String get exportFormatLabel => 'Export Format';
+
+  @override
+  String get exportFormatTxt => 'Text (.txt)';
+
+  @override
+  String get exportSaveDestinationNote =>
+      'You will choose where to save this file using your system save dialog.';
+
+  @override
+  String get exportCaDisclaimerShort =>
+      'Note: Organizes ledger data for CA review; does not replace statutory audit, tax filing, or CA/SEBI certification.';
+
+  @override
+  String get exportCaSchedulesTitle => 'Included CA Schedules';
+
+  @override
+  String get exportCaSchedulesList =>
+      'Executive & Accounting Summary • Cash/Card/UPI Balances • Categorized Ledger • Internal Transfer Reconciliation • GSTIN & Bill Scans • Refunds & RBI Status • Lending, Safekeeping & Autopay • Audit Checklist';
+
+  @override
+  String get themeLiquidGlassTitle => 'Liquid Glass / Translucent';
+
+  @override
+  String get themeLiquidGlassSubtitle =>
+      'Subtle frosted blur, crisp hairline edges, and high-contrast translucent surfaces (with smooth fallback)';
 }

@@ -22,6 +22,7 @@ import 'package:mymoney/screens/budget_screen.dart';
 import 'package:mymoney/screens/emergency_screen.dart';
 import 'package:mymoney/screens/refund_tracker_screen.dart';
 import 'package:mymoney/services/refund_interest_service.dart';
+import 'package:mymoney/services/tutorial_preferences.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/transaction_sheets.dart';
@@ -37,6 +38,7 @@ void main() {
 
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
+    await TutorialPreferences.instance.setGlobalEnabled(false);
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     testDir = await Directory.systemTemp.createTemp('mymoney_undo_anim_');

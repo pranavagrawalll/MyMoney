@@ -8770,4 +8770,49 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get userManualFooter =>
       'MyMoney उपयोगकर्ता पुस्तिका • लोकल-फ़र्स्ट व्यक्तिगत वित्त गाइड';
+
+  @override
+  String get exportReportTypeLabel => 'रिपोर्ट प्रकार';
+
+  @override
+  String get exportReportRegularTitle => 'सामान्य रिपोर्ट';
+
+  @override
+  String get exportReportRegularSubtitle =>
+      'चुनने योग्य अनुभागों के साथ मौजूदा MyMoney एक्सपोर्ट';
+
+  @override
+  String get exportReportCaTitle => 'CA रिपोर्ट';
+
+  @override
+  String get exportReportCaSubtitle =>
+      'चार्टर्ड अकाउंटेंट समीक्षा हेतु अनुसूचियाँ, ट्रांसफर मिलान और ऑडिट चेकलिस्ट';
+
+  @override
+  String get exportFormatLabel => 'एक्सपोर्ट फ़ॉर्मैट';
+
+  @override
+  String get exportFormatTxt => 'टेक्स्ट (.txt)';
+
+  @override
+  String get exportSaveDestinationNote =>
+      'फ़ाइल कहाँ सेव करनी है, यह आप सिस्टम सेव डायलॉग में चुनेंगे।';
+
+  @override
+  String get exportCaDisclaimerShort =>
+      'नोट: यह CA समीक्षा के लिए लेज़र डेटा व्यवस्थित करता है; औपचारिक ऑडिट, टैक्स फ़ाइलिंग या CA/SEBI प्रमाणन का विकल्प नहीं है।';
+
+  @override
+  String get exportCaSchedulesTitle => 'शामिल CA अनुसूचियाँ';
+
+  @override
+  String get exportCaSchedulesList =>
+      'कार्यकारी सारांश • नकद/कार्ड/UPI शेष • श्रेणीबद्ध लेज़र • ट्रांसफर मिलान • GSTIN और बिल स्कैन • रिफ़ंड व RBI स्थिति • उधार, सुरक्षित राशि और ऑटोपे • ऑडिट चेकलिस्ट';
+
+  @override
+  String get themeLiquidGlassTitle => 'लिक्विड ग्लास / पारभासी';
+
+  @override
+  String get themeLiquidGlassSubtitle =>
+      'हल्का फ़्रॉस्टेड ब्लर, महीन बॉर्डर और स्पष्ट कंट्रास्ट (स्मूथ फ़ॉलबैक सहित)';
 }

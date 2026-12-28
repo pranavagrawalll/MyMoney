@@ -13,7 +13,9 @@ import 'package:mymoney/features/news/services/finance_news_preferences.dart';
 import 'package:mymoney/main.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/repositories/account_repository.dart';
+import 'package:mymoney/services/tutorial_preferences.dart';
 import 'package:mymoney/theme/app_theme.dart';
+import 'package:mymoney/widgets/bottom_nav_bar.dart';
 import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
 import 'package:mymoney/widgets/charts/chart_zoom_controller.dart';
 import 'package:mymoney/widgets/charts/interactive_chart_viewport.dart';
@@ -476,6 +478,10 @@ void main() {
       await repo.addAccount(
         const FinanceAccount(id: 'c3', name: 'UPI', type: 'UPI', balance: 3000),
       );
+      await TutorialPreferences.instance.setGlobalEnabled(
+        false,
+        accountId: AuthService.instance.currentAccount?.id,
+      );
       debugDefaultTargetPlatformOverride = null;
     });
 
@@ -595,8 +601,14 @@ void main() {
           if (find.text('Good day! 👋').evaluate().isNotEmpty) break;
         }
 
-        expect(find.byType(NavigationBar), findsOneWidget);
-        expect(find.byType(NavigationDestination), findsNWidgets(5));
+        expect(find.byType(MyMoneyBottomNavBar), findsOneWidget);
+        expect(
+          tester
+              .widget<MyMoneyBottomNavBar>(find.byType(MyMoneyBottomNavBar))
+              .destinations
+              .length,
+          5,
+        );
 
         for (final tab in [
           'Transactions',
@@ -605,7 +617,12 @@ void main() {
           'More',
           'Home',
         ]) {
-          await tester.tap(find.widgetWithText(NavigationDestination, tab));
+          await tester.tap(
+            find.descendant(
+              of: find.byType(MyMoneyBottomNavBar),
+              matching: find.text(tab),
+            ),
+          );
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 80)),
           );
@@ -614,7 +631,10 @@ void main() {
 
         // Verify Analysis -> Budgets and Emergency sub-tabs + Transactions -> Calendar on 390px mobile
         await tester.tap(
-          find.widgetWithText(NavigationDestination, 'Analysis'),
+          find.descendant(
+            of: find.byType(MyMoneyBottomNavBar),
+            matching: find.text('Analysis'),
+          ),
         );
         await tester.pump();
         await tester.tap(find.text('Budgets'));
@@ -626,7 +646,10 @@ void main() {
         await tester.pump();
 
         await tester.tap(
-          find.widgetWithText(NavigationDestination, 'Transactions'),
+          find.descendant(
+            of: find.byType(MyMoneyBottomNavBar),
+            matching: find.text('Transactions'),
+          ),
         );
         await tester.pump();
         await tester.tap(find.text('Calendar'));
@@ -661,7 +684,12 @@ void main() {
         if (find.text('Good day! 👋').evaluate().isNotEmpty) break;
       }
 
-      await tester.tap(find.widgetWithText(NavigationDestination, 'More'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(MyMoneyBottomNavBar),
+          matching: find.text('More'),
+        ),
+      );
       await tester.pump(const Duration(milliseconds: 400));
       const moreSubtitle =
           'Organized shortcuts to every MyMoney tool, offer, and setting.';
@@ -670,15 +698,12 @@ void main() {
       await newsPreferences.setEnabled(true, accountId: accountId);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      var navigationBar = tester.widget<NavigationBar>(
-        find.byType(NavigationBar),
+      var navigationBar = tester.widget<MyMoneyBottomNavBar>(
+        find.byType(MyMoneyBottomNavBar),
       );
       expect(navigationBar.selectedIndex, 4);
       expect(
-        tester
-            .widgetList<NavigationDestination>(
-              find.byType(NavigationDestination),
-            )
+        navigationBar.destinations
             .map((destination) => destination.label)
             .toList(),
         ['Home', 'Transactions', 'Analysis', 'Investment', 'More'],
@@ -688,13 +713,12 @@ void main() {
       await newsPreferences.setEnabled(false, accountId: accountId);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      navigationBar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+      navigationBar = tester.widget<MyMoneyBottomNavBar>(
+        find.byType(MyMoneyBottomNavBar),
+      );
       expect(navigationBar.selectedIndex, 4);
       expect(
-        tester
-            .widgetList<NavigationDestination>(
-              find.byType(NavigationDestination),
-            )
+        navigationBar.destinations
             .map((destination) => destination.label)
             .toList(),
         ['Home', 'Transactions', 'Analysis', 'Investment', 'More'],

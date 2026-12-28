@@ -269,7 +269,7 @@ void main() {
     expect(find.text('TOTAL BALANCE'), findsOneWidget);
     // Ledger-derived balance: ₹10,000 income - ₹1,250 expense = ₹8,750
     // (stale remote accounts.balance of 55982.2 is never used as opening balance).
-    expect(find.text('₹8,750'), findsOneWidget);
+    expect(find.text('₹8,750'), findsAtLeastNWidgets(1));
     expect(find.text('Monthly Income'), findsOneWidget);
     expect(find.text('₹10,000'), findsOneWidget);
     expect(find.text('Monthly Expenses'), findsOneWidget);

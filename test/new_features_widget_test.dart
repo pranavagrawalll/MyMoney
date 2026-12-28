@@ -8,6 +8,7 @@ import 'package:mymoney/screens/refund_tracker_screen.dart';
 import 'package:mymoney/screens/smart_calculator_screen.dart';
 import 'package:mymoney/screens/transactions_screen.dart';
 import 'package:mymoney/services/refund_interest_service.dart';
+import 'package:mymoney/services/tutorial_preferences.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -48,8 +49,9 @@ class _FakeInterestService extends RefundInterestService {
 }
 
 void main() {
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    await TutorialPreferences.instance.setGlobalEnabled(false);
   });
 
   final palette = ThemePalette(

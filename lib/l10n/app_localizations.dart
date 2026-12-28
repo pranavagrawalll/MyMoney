@@ -660,7 +660,7 @@ abstract class AppLocalizations {
   /// No description provided for @dashboardStreakPill.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{# day streak} other{# day streak}}'**
+  /// **'{count, plural, one{{count} day streak} other{{count} day streak}}'**
   String dashboardStreakPill(int count);
 
   /// No description provided for @dashboardTopCategory.
@@ -14893,6 +14893,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'MyMoney User Manual • Local-first personal finance guide'**
   String get userManualFooter;
+
+  /// No description provided for @exportReportTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Report Type'**
+  String get exportReportTypeLabel;
+
+  /// No description provided for @exportReportRegularTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular Report'**
+  String get exportReportRegularTitle;
+
+  /// No description provided for @exportReportRegularSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard MyMoney export with selectable sections'**
+  String get exportReportRegularSubtitle;
+
+  /// No description provided for @exportReportCaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'CA Report'**
+  String get exportReportCaTitle;
+
+  /// No description provided for @exportReportCaSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chartered Accountant-grade pack with schedules, transfer reconciliation & audit checklist'**
+  String get exportReportCaSubtitle;
+
+  /// No description provided for @exportFormatLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Format'**
+  String get exportFormatLabel;
+
+  /// No description provided for @exportFormatTxt.
+  ///
+  /// In en, this message translates to:
+  /// **'Text (.txt)'**
+  String get exportFormatTxt;
+
+  /// No description provided for @exportSaveDestinationNote.
+  ///
+  /// In en, this message translates to:
+  /// **'You will choose where to save this file using your system save dialog.'**
+  String get exportSaveDestinationNote;
+
+  /// No description provided for @exportCaDisclaimerShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Note: Organizes ledger data for CA review; does not replace statutory audit, tax filing, or CA/SEBI certification.'**
+  String get exportCaDisclaimerShort;
+
+  /// No description provided for @exportCaSchedulesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Included CA Schedules'**
+  String get exportCaSchedulesTitle;
+
+  /// No description provided for @exportCaSchedulesList.
+  ///
+  /// In en, this message translates to:
+  /// **'Executive & Accounting Summary • Cash/Card/UPI Balances • Categorized Ledger • Internal Transfer Reconciliation • GSTIN & Bill Scans • Refunds & RBI Status • Lending, Safekeeping & Autopay • Audit Checklist'**
+  String get exportCaSchedulesList;
+
+  /// No description provided for @themeLiquidGlassTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Liquid Glass / Translucent'**
+  String get themeLiquidGlassTitle;
+
+  /// No description provided for @themeLiquidGlassSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtle frosted blur, crisp hairline edges, and high-contrast translucent surfaces (with smooth fallback)'**
+  String get themeLiquidGlassSubtitle;
 }
 
 class _AppLocalizationsDelegate
