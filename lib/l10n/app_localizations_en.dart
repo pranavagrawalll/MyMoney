@@ -2068,6 +2068,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sidebarLiveMarkets => 'Live Markets';
 
   @override
+  String get sidebarGstBills => 'GST & Bills';
+
+  @override
   String get sidebarTrashRecovery => 'Trash & Recovery';
 
   @override
@@ -8838,4 +8841,29 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get themeLiquidGlassSubtitle =>
       'Subtle frosted blur, crisp hairline edges, and high-contrast translucent surfaces (with smooth fallback)';
+
+  @override
+  String get authSignInWithPasskey => 'Sign in with Passkey';
+
+  @override
+  String get updateAvailableTitle => 'Update Available';
+
+  @override
+  String updateAvailableMessage(String latestVersion, String currentVersion) {
+    return 'A new version of MyMoney ($latestVersion) is available. You are currently on $currentVersion. Would you like to update now?';
+  }
+
+  @override
+  String updateBannerSubtitle(String latestVersion) {
+    return 'Version $latestVersion is ready on GitHub Releases.';
+  }
+
+  @override
+  String get updateNow => 'Update Now';
+
+  @override
+  String get updateLater => 'Later';
+
+  @override
+  String get updateDontShowAgain => 'Don\'t Show Again';
 }

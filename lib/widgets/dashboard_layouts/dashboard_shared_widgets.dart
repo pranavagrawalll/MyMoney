@@ -48,7 +48,6 @@ class DashboardViewData {
   final VoidCallback onOpenLiveMarkets;
   final VoidCallback? onOpenLending;
   final VoidCallback? onOpenSafekeeping;
-  final VoidCallback? onOpenIndividuals;
   final void Function({
     String? category,
     String? method,
@@ -99,7 +98,6 @@ class DashboardViewData {
     required this.onOpenLiveMarkets,
     this.onOpenLending,
     this.onOpenSafekeeping,
-    this.onOpenIndividuals,
     this.onQuickAddTransaction,
     this.onSaveSavingsGoal,
     required this.onEditEmergency,
@@ -294,40 +292,36 @@ class DashboardHeroBalanceCard extends StatelessWidget {
         ? Color.lerp(palette.background, palette.chart, 0.25)!
         : Color.lerp(palette.accent, const Color(0xFF0A1628), 0.32)!;
     final showGlassEdge = glassBorder || liquidGlass;
+    final disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final useBlur = liquidGlass && !disableAnimations;
+    final heroAlphaStart = liquidGlass
+        ? (useBlur ? (isDark ? 0.30 : 0.62) : (isDark ? 0.80 : 0.88))
+        : 1.0;
+    final heroAlphaEnd = liquidGlass
+        ? (useBlur ? (isDark ? 0.22 : 0.50) : (isDark ? 0.74 : 0.82))
+        : 1.0;
 
-    return TutorialAnchor(
-      id: 'overview.balance',
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: liquidGlass
-                ? [
-                    heroStart.withValues(alpha: isDark ? 0.84 : 0.90),
-                    heroEnd.withValues(alpha: isDark ? 0.78 : 0.86),
-                  ]
-                : [heroStart, heroEnd],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(22),
-          border: showGlassEdge
-              ? Border.all(
-                  color: liquidGlass
-                      ? Colors.white.withValues(alpha: isDark ? 0.24 : 0.32)
-                      : palette.accent.withValues(alpha: 0.45),
-                  width: 1.2,
-                )
-              : null,
-          boxShadow: [
-            BoxShadow(
-              color: heroStart.withValues(alpha: isDark ? 0.3 : 0.18),
-              blurRadius: liquidGlass ? 22 : 18,
-              offset: const Offset(0, 8),
-            ),
+    final heroInner = Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            heroStart.withValues(alpha: heroAlphaStart),
+            heroEnd.withValues(alpha: heroAlphaEnd),
           ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
+        borderRadius: BorderRadius.circular(22),
+        border: showGlassEdge && !liquidGlass
+            ? Border.all(
+                color: palette.accent.withValues(alpha: 0.45),
+                width: 1.2,
+              )
+            : null,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -452,7 +446,57 @@ class DashboardHeroBalanceCard extends StatelessWidget {
           ],
         ],
       ),
-    ),
+    );
+
+    final decoratedHero = liquidGlass
+        ? CustomPaint(
+            foregroundPainter: SpecularGlassRimPainter(
+              borderRadius: BorderRadius.circular(22),
+              strokeWidth: 1.0,
+              outerColor: const Color.fromRGBO(255, 255, 255, 0.28),
+              topInnerColor: Color.fromRGBO(
+                255,
+                255,
+                255,
+                isDark ? 0.48 : 0.65,
+              ),
+              bottomInnerColor: const Color.fromRGBO(255, 255, 255, 0.15),
+            ),
+            child: heroInner,
+          )
+        : heroInner;
+
+    return TutorialAnchor(
+      id: 'overview.balance',
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [
+            BoxShadow(
+              color: heroStart.withValues(alpha: isDark ? 0.34 : 0.22),
+              blurRadius: liquidGlass ? 26 : 18,
+              spreadRadius: liquidGlass ? -3 : 0,
+              offset: const Offset(0, 12),
+            ),
+            if (liquidGlass)
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.24 : 0.08),
+                blurRadius: 8,
+                spreadRadius: -2,
+                offset: const Offset(0, 3),
+              ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(22),
+          child: useBlur
+              ? BackdropFilter(
+                  filter: buildLiquidGlassFilter(sigma: 18, saturation: 1.5),
+                  child: decoratedHero,
+                )
+              : decoratedHero,
+        ),
+      ),
     );
   }
 }
@@ -472,9 +516,31 @@ class DashboardCommitmentsCard extends StatelessWidget {
 
     if (!data.hasCommitments &&
         data.onOpenLending == null &&
-        data.onOpenSafekeeping == null &&
-        data.onOpenIndividuals == null) {
+        data.onOpenSafekeeping == null) {
       return const SizedBox.shrink();
+    }
+
+    final liquidGlass = LiquidGlassScope.of(context);
+    Widget buildGlassActionPill({
+      required IconData icon,
+      required String label,
+      required VoidCallback onPressed,
+    }) {
+      if (!liquidGlass) {
+        return ActionChip(
+          avatar: Icon(icon, size: 15),
+          label: Text(label),
+          onPressed: onPressed,
+        );
+      }
+      return _GlassActionPill(
+        icon: icon,
+        label: label,
+        color: isDark ? Colors.white : data.palette.accent,
+        cardColor: data.palette.card,
+        accentColor: data.palette.accent,
+        onTap: onPressed,
+      );
     }
 
     return LiquidGlassSurface(
@@ -496,7 +562,7 @@ class DashboardCommitmentsCard extends StatelessWidget {
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 15,
-                  color: data.palette.accent,
+                  color: theme.colorScheme.primary,
                 ),
               ),
               Wrap(
@@ -504,22 +570,16 @@ class DashboardCommitmentsCard extends StatelessWidget {
                 runSpacing: 6,
                 children: [
                   if (data.onOpenLending != null)
-                    ActionChip(
-                      avatar: const Icon(Icons.handshake_outlined, size: 15),
-                      label: Text(l10n.lendingTitle),
-                      onPressed: data.onOpenLending,
+                    buildGlassActionPill(
+                      icon: Icons.handshake_outlined,
+                      label: l10n.lendingTitle,
+                      onPressed: data.onOpenLending!,
                     ),
                   if (data.onOpenSafekeeping != null)
-                    ActionChip(
-                      avatar: const Icon(Icons.lock_outline_rounded, size: 15),
-                      label: Text(l10n.safeKeepingTitle),
-                      onPressed: data.onOpenSafekeeping,
-                    ),
-                  if (data.onOpenIndividuals != null)
-                    ActionChip(
-                      avatar: const Icon(Icons.people_outline_rounded, size: 15),
-                      label: Text(l10n.individualsTitle),
-                      onPressed: data.onOpenIndividuals,
+                    buildGlassActionPill(
+                      icon: Icons.lock_outline_rounded,
+                      label: l10n.safeKeepingTitle,
+                      onPressed: data.onOpenSafekeeping!,
                     ),
                 ],
               ),
@@ -573,6 +633,89 @@ class DashboardCommitmentsCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _GlassActionPill extends StatefulWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final Color cardColor;
+  final Color accentColor;
+  final VoidCallback onTap;
+
+  const _GlassActionPill({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.cardColor,
+    required this.accentColor,
+    required this.onTap,
+  });
+
+  @override
+  State<_GlassActionPill> createState() => _GlassActionPillState();
+}
+
+class _GlassActionPillState extends State<_GlassActionPill> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    const radius = BorderRadius.all(Radius.circular(14));
+    return AnimatedScale(
+      scale: _pressed
+          ? 0.96
+          : _hovered
+          ? 1.025
+          : 1,
+      duration: const Duration(milliseconds: 150),
+      curve: Curves.easeOutCubic,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          border: _hovered
+              ? Border.all(color: widget.accentColor.withValues(alpha: 0.78))
+              : null,
+        ),
+        child: LiquidGlassPillSurface(
+          tintColor: widget.cardColor,
+          accentColor: widget.accentColor,
+          borderRadius: radius,
+          child: InkWell(
+            onTap: widget.onTap,
+            onHover: (hovered) => setState(() => _hovered = hovered),
+            onTapDown: (_) => setState(() => _pressed = true),
+            onTapUp: (_) => setState(() => _pressed = false),
+            onTapCancel: () => setState(() => _pressed = false),
+            borderRadius: radius,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(widget.icon, size: 16, color: widget.color),
+                  const SizedBox(width: 7),
+                  Text(
+                    widget.label,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: isDark
+                          ? Colors.white
+                          : theme.colorScheme.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -861,7 +1004,8 @@ class _DashboardQuickActionsBarState extends State<DashboardQuickActionsBar> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final incomeColor = isDark
         ? const Color(0xFF4CD995)
         : const Color(0xFF159B70);
@@ -876,7 +1020,7 @@ class _DashboardQuickActionsBarState extends State<DashboardQuickActionsBar> {
         children: [
           DashboardSectionHeading(
             title: AppLocalizations.of(context).quickAddTitle,
-            accent: palette.accent,
+            accent: theme.colorScheme.primary,
             actionLabel: AppLocalizations.of(context).edit,
             onAction: _openShortcutManager,
           ),
@@ -1338,6 +1482,7 @@ class _ActionPillState extends State<_ActionPill> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final liquidGlass = LiquidGlassScope.of(context);
     return AnimatedScale(
       scale: _pressed
           ? 0.96
@@ -1346,9 +1491,23 @@ class _ActionPillState extends State<_ActionPill> {
           : 1,
       duration: const Duration(milliseconds: 150),
       curve: Curves.easeOutCubic,
-      child: Material(
-        color: widget.cardColor,
+      child: LiquidGlassSurface(
+        tintColor: widget.cardColor,
+        accentColor: widget.color,
         borderRadius: BorderRadius.circular(14),
+        borderColorOverride: _hovered
+            ? widget.color.withValues(alpha: 0.78)
+            : (liquidGlass ? null : theme.colorScheme.outline.withValues(alpha: 0.4)),
+        blurSigma: 16,
+        shadows: liquidGlass
+            ? [
+                BoxShadow(
+                  color: widget.color.withValues(alpha: _hovered ? 0.16 : 0.08),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : null,
         child: InkWell(
           onTap: widget.onTap,
           onHover: (hovered) => setState(() => _hovered = hovered),
@@ -1356,18 +1515,8 @@ class _ActionPillState extends State<_ActionPill> {
           onTapUp: (_) => setState(() => _pressed = false),
           onTapCancel: () => setState(() => _pressed = false),
           borderRadius: BorderRadius.circular(14),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
+          child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: _hovered
-                    ? widget.color.withValues(alpha: 0.72)
-                    : theme.colorScheme.outline.withValues(alpha: 0.4),
-              ),
-            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1375,9 +1524,10 @@ class _ActionPillState extends State<_ActionPill> {
                 const SizedBox(width: 7),
                 Text(
                   widget.label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface,
                   ),
                 ),
               ],
@@ -1412,17 +1562,14 @@ class DashboardSummaryKpiCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      padding: const EdgeInsets.all(17),
-      decoration: BoxDecoration(
-        color: cardColor,
+      child: LiquidGlassSurface(
+        tintColor: cardColor,
+        accentColor: color,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: theme.colorScheme.outline.withValues(alpha: 0.35),
-        ),
-      ),
-      child: Column(
+        padding: const EdgeInsets.all(17),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -1449,6 +1596,7 @@ class DashboardSummaryKpiCard extends StatelessWidget {
             title,
             style: TextStyle(
               fontSize: 12.5,
+              fontWeight: FontWeight.w500,
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
@@ -1459,14 +1607,16 @@ class DashboardSummaryKpiCard extends StatelessWidget {
               value: amount,
               builder: (context, animated) => Text(
                 CurrencyFormatter.format(animated, currency: currency),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 21,
                   fontWeight: FontWeight.bold,
+                  color: theme.colorScheme.onSurface,
                 ),
               ),
             ),
           ),
         ],
+      ),
       ),
     );
   }
@@ -1487,17 +1637,15 @@ class DashboardBudgetCard extends StatelessWidget {
     if (data.budgetOverviewLoading) {
       return TutorialAnchor(
         id: 'overview.budget',
-        child: Container(
+        child: SizedBox(
           width: double.infinity,
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: palette.card,
+          child: LiquidGlassSurface(
+            tintColor: palette.card,
+            accentColor: palette.accent,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: theme.colorScheme.outline.withValues(alpha: 0.35),
-            ),
+            padding: const EdgeInsets.all(18),
+            child: const LinearProgressIndicator(minHeight: 6),
           ),
-          child: const LinearProgressIndicator(minHeight: 6),
         ),
       );
     }
@@ -1505,54 +1653,54 @@ class DashboardBudgetCard extends StatelessWidget {
     if (budget == null) {
       return TutorialAnchor(
         id: 'overview.budget',
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: data.onOpenBudget,
-        child: Container(
+        child: SizedBox(
           width: double.infinity,
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: palette.card,
+          child: LiquidGlassSurface(
+            tintColor: palette.card,
+            accentColor: palette.accent,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: theme.colorScheme.outline.withValues(alpha: 0.35),
-            ),
-          ),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: palette.accent.withValues(alpha: 0.14),
-                child: Icon(
-                  Icons.account_balance_wallet_outlined,
-                  color: palette.accent,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: data.onOpenBudget,
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Row(
                   children: [
-                    Text(
-                      AppLocalizations.of(context).budgetPlannerTitle,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
+                    CircleAvatar(
+                      radius: 20,
+                      backgroundColor: palette.accent.withValues(alpha: 0.14),
+                      child: Icon(
+                        Icons.account_balance_wallet_outlined,
+                        color: palette.accent,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      AppLocalizations.of(context).budgetCreateMonthlyLimit,
-                      style: const TextStyle(fontSize: 12),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppLocalizations.of(context).budgetPlannerTitle,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            AppLocalizations.of(context).budgetCreateMonthlyLimit,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ],
+                      ),
                     ),
+                    const Icon(Icons.arrow_forward_ios_rounded, size: 16),
                   ],
                 ),
               ),
-              const Icon(Icons.arrow_forward_ios_rounded, size: 16),
-            ],
+            ),
           ),
         ),
-      ),
       );
     }
 
@@ -1593,22 +1741,21 @@ class DashboardBudgetCard extends StatelessWidget {
       child: LimitWarningPulse(
         active: budget.isOverspent || isNearLimit,
         warningColor: statusColor,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: data.onOpenBudget,
-        child: Container(
+        child: SizedBox(
           width: double.infinity,
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: palette.card,
+          child: LiquidGlassSurface(
+            tintColor: palette.card,
+            accentColor: statusColor,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: (budget.isOverspent || isNearLimit)
-                  ? statusColor.withValues(alpha: 0.55)
-                  : theme.colorScheme.outline.withValues(alpha: 0.35),
-            ),
-          ),
-          child: Column(
+            borderColorOverride: (budget.isOverspent || isNearLimit)
+                ? statusColor.withValues(alpha: 0.55)
+                : null,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: data.onOpenBudget,
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
@@ -1689,9 +1836,11 @@ class DashboardBudgetCard extends StatelessWidget {
               ),
             ],
           ),
+              ),
+            ),
+          ),
         ),
       ),
-    ),
     );
   }
 }
@@ -1859,17 +2008,14 @@ class DashboardSavingsGoalCard extends StatelessWidget {
     final theme = Theme.of(context);
     final palette = data.palette;
     final goal = data.savingsGoal;
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: palette.card,
+      child: LiquidGlassSurface(
+        tintColor: palette.card,
+        accentColor: palette.accent,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: theme.colorScheme.outline.withValues(alpha: 0.35),
-        ),
-      ),
-      child: Column(
+        padding: const EdgeInsets.all(18),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -1951,6 +2097,7 @@ class DashboardSavingsGoalCard extends StatelessWidget {
           ],
         ],
       ),
+      ),
     );
   }
 }
@@ -1973,7 +2120,7 @@ class DashboardStreakPill extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      backgroundColor: data.palette.card,
+      backgroundColor: LiquidGlassScope.of(context) ? null : data.palette.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -2149,17 +2296,14 @@ class DashboardWeeklyInsightCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final category = data.weeklyTopCategory;
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: data.palette.card,
+      child: LiquidGlassSurface(
+        tintColor: data.palette.card,
+        accentColor: data.palette.accent,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: theme.colorScheme.outline.withValues(alpha: 0.35),
-        ),
-      ),
-      child: Column(
+        padding: const EdgeInsets.all(18),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -2217,6 +2361,7 @@ class DashboardWeeklyInsightCard extends StatelessWidget {
               ],
             ),
         ],
+      ),
       ),
     );
   }
@@ -2345,13 +2490,14 @@ class _AcctTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final liquidGlass = LiquidGlassScope.of(context);
+    return LiquidGlassSurface(
+      tintColor: cardColor,
+      accentColor: color,
+      borderRadius: BorderRadius.circular(16),
+      borderColorOverride:
+          liquidGlass ? null : outline.withValues(alpha: 0.35),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: outline.withValues(alpha: 0.35)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2408,19 +2554,17 @@ class DashboardRecentSection extends StatelessWidget {
           ),
         const SizedBox(height: 10),
         if (data.recentTransactions.isEmpty)
-          Container(
+          SizedBox(
             width: double.infinity,
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              color: palette.card,
+            child: LiquidGlassSurface(
+              tintColor: palette.card,
+              accentColor: palette.accent,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: theme.colorScheme.outline.withValues(alpha: 0.35),
+              padding: const EdgeInsets.all(22),
+              child: Text(
+                l10n.noTransactionsRecordedHint,
+                style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
               ),
-            ),
-            child: Text(
-              l10n.noTransactionsRecordedHint,
-              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
             ),
           )
         else

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/repositories/budget_repository.dart';
+import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
 import 'package:mymoney/widgets/charts/chart_zoom_controller.dart';
@@ -245,7 +246,13 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       ? Container(
                           padding: const EdgeInsets.all(28),
                           decoration: BoxDecoration(
-                            color: theme.colorScheme.surfaceContainerLow,
+                            color: LiquidGlassScope.of(context)
+                                ? theme.colorScheme.surface.withValues(
+                                    alpha: theme.brightness == Brightness.dark
+                                        ? 0.22
+                                        : 0.26,
+                                  )
+                                : theme.colorScheme.surfaceContainerLow,
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Column(

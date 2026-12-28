@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/core/motion/motion_tokens.dart';
 import 'package:mymoney/features/suggestions/models/finance_suggestion_snapshot.dart';
 import 'package:mymoney/features/suggestions/models/smart_allocation_plan.dart';
@@ -187,16 +188,8 @@ class _SmartAllocationPlannerCardState
         plan.emergencyFund >= plan.totalAmount &&
         plan.totalAmount > 0;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      color: theme.colorScheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(
-          color: theme.colorScheme.primary.withValues(alpha: .3),
-        ),
-      ),
-      child: Padding(
+    final liquidGlass = LiquidGlassScope.of(context);
+    final inner = Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -474,7 +467,26 @@ class _SmartAllocationPlannerCardState
             ),
           ],
         ),
+    );
+    if (liquidGlass) {
+      return LiquidGlassSurface(
+        borderRadius: BorderRadius.circular(18),
+        tintColor: theme.colorScheme.surface,
+        accentColor: theme.colorScheme.primary,
+        borderColorOverride: theme.colorScheme.primary.withValues(alpha: 0.30),
+        child: inner,
+      );
+    }
+    return Card(
+      margin: EdgeInsets.zero,
+      color: theme.colorScheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: theme.colorScheme.primary.withValues(alpha: .3),
+        ),
       ),
+      child: inner,
     );
   }
 

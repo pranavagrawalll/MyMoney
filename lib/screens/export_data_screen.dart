@@ -13,6 +13,7 @@ import 'package:mymoney/repositories/refund_repository.dart';
 import 'package:mymoney/repositories/safekeeping_repository.dart';
 import 'package:mymoney/repositories/transaction_repository.dart';
 import 'package:mymoney/repositories/transfer_repository.dart';
+import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/services/data_export_service.dart';
 
 typedef ExportDataLoader = Future<ExportDataBundle> Function({
@@ -228,8 +229,14 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
     return Expanded(
       child: Material(
         color: selected
-            ? widget.accentColor.withValues(alpha: 0.10)
-            : theme.colorScheme.surface,
+            ? widget.accentColor.withValues(
+                alpha: LiquidGlassScope.of(context) ? 0.20 : 0.10,
+              )
+            : (LiquidGlassScope.of(context)
+                  ? theme.colorScheme.surface.withValues(
+                      alpha: theme.brightness == Brightness.dark ? 0.22 : 0.26,
+                    )
+                  : theme.colorScheme.surface),
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           key: ValueKey('export_report_type_${type.name}'),

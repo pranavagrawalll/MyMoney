@@ -426,16 +426,19 @@ void main() {
     expect(find.text('Format and check digit are valid'), findsOneWidget);
 
     await tester.scrollUntilVisible(
-      find.text('Core Activity'),
+      find.text('INV-2026-42 (from scanned bill)'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('27 — Maharashtra'), findsAtLeastNWidgets(1));
     expect(find.text('Acme Traders (from scanned bill)'), findsOneWidget);
     expect(find.text('INV-2026-42 (from scanned bill)'), findsOneWidget);
+    expect(find.text('Legal Name'), findsNothing);
+    expect(find.text('Aadhaar / e-KYC Status'), findsNothing);
+    expect(find.text('Core Activity'), findsNothing);
     expect(
       find.text('Requires official GSTN lookup (CAPTCHA-gated)'),
-      findsAtLeastNWidgets(3),
+      findsNothing,
     );
   });
 }

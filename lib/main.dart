@@ -69,6 +69,7 @@ import 'package:mymoney/screens/trash_screen.dart';
 import 'package:mymoney/screens/tx_detector_settings_screen.dart';
 import 'package:mymoney/screens/widget_settings_screen.dart';
 import 'package:mymoney/services/android_tx_detector_service.dart';
+import 'package:mymoney/services/app_update_service.dart';
 import 'package:mymoney/services/autopay_alert_service.dart';
 import 'package:mymoney/services/bill_scan_service.dart';
 import 'package:mymoney/services/budget_alert_service.dart';
@@ -83,6 +84,7 @@ import 'package:mymoney/widgets/permission_onboarding_flow.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/app_global_search.dart';
+import 'package:mymoney/widgets/app_update_widgets.dart';
 import 'package:mymoney/widgets/bill_widgets.dart';
 import 'package:mymoney/widgets/detected_transaction_dialog.dart';
 import 'package:mymoney/widgets/statement_import_flow.dart';
@@ -243,9 +245,27 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
           ],
           locale: LocaleService.instance.locale,
           supportedLocales: AppLocalizations.supportedLocales,
-          theme: buildAppTheme(palette, Brightness.light),
-          darkTheme: buildAppTheme(palette, Brightness.dark),
+          theme: buildAppTheme(
+            palette,
+            Brightness.light,
+            liquidGlass: controller.liquidGlass,
+          ),
+          darkTheme: buildAppTheme(
+            palette,
+            Brightness.dark,
+            liquidGlass: controller.liquidGlass,
+          ),
           themeMode: controller.mode,
+          builder: (context, child) {
+            if (!controller.liquidGlass || child == null) {
+              return child ?? const SizedBox.shrink();
+            }
+            return LiquidGlassBackdrop(
+              palette: palette,
+              enabledOverride: true,
+              child: child,
+            );
+          },
           // The normal home remains reactive to authentication changes. Only
           // a browser that explicitly opens the recovery path gets a route.
           home: AnimatedSwitcher(
@@ -594,8 +614,19 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           _handleWidgetDeepLink(pending);
         }
         unawaited(PermissionOnboardingFlow.runIfNeeded(context));
+        unawaited(_checkForAppUpdate());
       }
     });
+  }
+
+  Future<void> _checkForAppUpdate() async {
+    final update = await AppUpdateService.instance.checkForUpdate();
+    if (!mounted || update == null) return;
+    await showAppUpdateDialog(
+      context: context,
+      update: update,
+      service: AppUpdateService.instance,
+    );
   }
 
   void _onNewsPreferenceChanged() {
@@ -1726,10 +1757,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _openAnalysisSection('Lending');
   }
 
-  void _openIndividuals() {
-    _openAnalysisSection('Individuals');
-  }
-
   Future<void> _addTransfer({
     required String fromAccountId,
     required String toAccountId,
@@ -1781,11 +1808,18 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     double? amount,
     bool isIncome = false,
   }) {
+    final liquidGlass = widget.controller.liquidGlass;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: palette.card,
-      builder: (_) => AddTransactionSheet(
+      backgroundColor: liquidGlass ? Colors.transparent : palette.card,
+      builder: (_) => LiquidGlassSurface(
+        enabledOverride: liquidGlass,
+        isModal: true,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        tintColor: palette.card,
+        accentColor: palette.accent,
+        child: AddTransactionSheet(
         accounts: _accounts,
         initialAmount: amount,
         onSave: addTransaction,
@@ -1834,6 +1868,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               emergencyReason: reason,
             ),
       ),
+      ),
     );
   }
 
@@ -1848,12 +1883,19 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       );
       return;
     }
+    final liquidGlass = widget.controller.liquidGlass;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: palette.card,
-      builder: (_) =>
-          AccountTransferSheet(accounts: _accounts, onSave: _addTransfer),
+      backgroundColor: liquidGlass ? Colors.transparent : palette.card,
+      builder: (_) => LiquidGlassSurface(
+        enabledOverride: liquidGlass,
+        isModal: true,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        tintColor: palette.card,
+        accentColor: palette.accent,
+        child: AccountTransferSheet(accounts: _accounts, onSave: _addTransfer),
+      ),
     );
   }
 
@@ -1861,11 +1903,18 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     if (!_requireFeature('emergency_payments_enabled')) {
       return;
     }
+    final liquidGlass = widget.controller.liquidGlass;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: palette.card,
-      builder: (_) => AddEmergencyTransactionSheet(
+      backgroundColor: liquidGlass ? Colors.transparent : palette.card,
+      builder: (_) => LiquidGlassSurface(
+        enabledOverride: liquidGlass,
+        isModal: true,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        tintColor: palette.card,
+        accentColor: palette.accent,
+        child: AddEmergencyTransactionSheet(
         accounts: _accounts,
         onSave:
             ({
@@ -1886,6 +1935,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               emergencyReason: reason,
             ),
       ),
+      ),
     );
   }
 
@@ -1899,26 +1949,33 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       );
       if (existing == null || !mounted) return;
 
+      final liquidGlass = LiquidGlassScope.of(context);
       await showModalBottomSheet(
         context: context,
         isScrollControlled: true,
-        backgroundColor: palette.card,
-        builder: (_) => AddEmergencyTransactionSheet(
-          accounts: _accounts,
-          initialTransaction: existing,
-          onSave:
-              ({
-                required String title,
-                required String category,
-                required String method,
-                required double amount,
-                required String reason,
-                String? accountId,
-              }) async {
-                final account = _resolveAccount(
-                  accountId: accountId,
-                  method: method,
-                );
+        backgroundColor: liquidGlass ? Colors.transparent : palette.card,
+        builder: (_) => LiquidGlassSurface(
+          enabledOverride: liquidGlass,
+          isModal: true,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          tintColor: palette.card,
+          accentColor: palette.accent,
+          child: AddEmergencyTransactionSheet(
+            accounts: _accounts,
+            initialTransaction: existing,
+            onSave:
+                ({
+                  required String title,
+                  required String category,
+                  required String method,
+                  required double amount,
+                  required String reason,
+                  String? accountId,
+                }) async {
+                  final account = _resolveAccount(
+                    accountId: accountId,
+                    method: method,
+                  );
                 if (account == null) {
                   throw StateError(
                     AppLocalizations.of(context).mainSelectedAccountNotFound,
@@ -1942,6 +1999,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                 await _transactionRepository.updateTransaction(updated);
                 await _loadFinanceData();
               },
+          ),
         ),
       );
     } catch (error) {
@@ -2059,10 +2117,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   void showThemeSettings() {
+    final liquidGlass = widget.controller.liquidGlass;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: liquidGlass
+          ? Colors.transparent
+          : Theme.of(context).colorScheme.surface,
       builder: (_) => ThemeSettingsSheet(
         controller: widget.controller,
         selectedTab: selectedIndex,
@@ -2084,11 +2145,19 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openManageAccounts() async {
+    final liquidGlass = LiquidGlassScope.of(context);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: palette.card,
-      builder: (_) => AccountsManagerSheet(onChanged: _loadFinanceData),
+      backgroundColor: liquidGlass ? Colors.transparent : palette.card,
+      builder: (_) => LiquidGlassSurface(
+        enabledOverride: liquidGlass,
+        isModal: true,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        tintColor: palette.card,
+        accentColor: palette.accent,
+        child: AccountsManagerSheet(onChanged: _loadFinanceData),
+      ),
     );
     if (mounted) {
       await _loadFinanceData();
@@ -2289,9 +2358,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openTrash() async {
-    await showDialog<void>(
-      context: context,
-      builder: (_) => const Dialog.fullscreen(child: TrashScreen()),
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const TrashScreen()),
     );
     await _loadFinanceData();
   }
@@ -2591,6 +2659,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       case 'theme_settings':
         showThemeSettings();
         return;
+      case 'gst_tools':
+        _openGstTools();
+        return;
     }
 
     setState(() {
@@ -2684,7 +2755,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         'Autopay' => PageTutorials.autopayKey,
         'Lending' => PageTutorials.lendingKey,
         'Safekeeping' => PageTutorials.safekeepingKey,
-        'Individuals' => PageTutorials.individualsKey,
         _ => PageTutorials.analysisKey,
       };
     }
@@ -2763,7 +2833,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         onOpenLiveMarkets: _openLiveMarketsFromHome,
         onOpenLending: _openLending,
         onOpenSafekeeping: _openSafekeeping,
-        onOpenIndividuals: _openIndividuals,
         onQuickAddTransaction: showAddTransaction,
         onSaveSavingsGoal: _saveSavingsGoal,
         onOpenCustomizeLayout: showThemeSettings,
@@ -2920,7 +2989,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         onOpenBudget: _remoteConfig.budgetPlannerEnabled ? _openBudget : null,
         onOpenLending: _openLending,
         onOpenSafekeeping: _openSafekeeping,
-        onOpenIndividuals: _openIndividuals,
         onOpenHousehold: () {
           Navigator.of(context).push(
             MaterialPageRoute<void>(
@@ -2981,9 +3049,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               builder: (context, constraints) {
                 final isDesktop = constraints.maxWidth >= 900;
                 return Scaffold(
-                  backgroundColor: palette.background,
+                  backgroundColor: widget.controller.liquidGlass
+                      ? Colors.transparent
+                      : palette.background,
+                  extendBody: widget.controller.liquidGlass && !isDesktop,
                   body: SafeArea(
-                    child: Stack(
+                      child: Stack(
                       children: [
                         Row(
                           children: [
@@ -3001,6 +3072,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                                     isDesktop: isDesktop,
                                     availableWidth: constraints.maxWidth,
                                   ),
+                                  AppUpdateBanner(palette: palette),
                                   Expanded(
                                     child: Align(
                                       alignment: Alignment.topCenter,

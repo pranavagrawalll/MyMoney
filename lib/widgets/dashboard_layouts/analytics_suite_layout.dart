@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
@@ -56,13 +57,11 @@ class _AnalyticsSuiteDashboardLayoutState
     final savingsPct = data.savingsRatePercent;
     final budgetUsedPct = data.budgetUsedPercent;
 
-    final areaCard = Container(
+    final areaCard = LiquidGlassSurface(
+      tintColor: palette.card,
+      accentColor: palette.accent,
+      borderRadius: BorderRadius.circular(20),
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: palette.accent.withValues(alpha: 0.35)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -132,15 +131,11 @@ class _AnalyticsSuiteDashboardLayoutState
       ),
     );
 
-    final gaugesCard = Container(
+    final gaugesCard = LiquidGlassSurface(
+      tintColor: palette.card,
+      accentColor: palette.accent,
+      borderRadius: BorderRadius.circular(20),
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: theme.colorScheme.outline.withValues(alpha: 0.35),
-        ),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -178,15 +173,11 @@ class _AnalyticsSuiteDashboardLayoutState
       ),
     );
 
-    final stackedCatsCard = Container(
+    final stackedCatsCard = LiquidGlassSurface(
+      tintColor: palette.card,
+      accentColor: palette.accent,
+      borderRadius: BorderRadius.circular(20),
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: theme.colorScheme.outline.withValues(alpha: 0.35),
-        ),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

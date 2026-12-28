@@ -203,7 +203,9 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: widget.palette.card,
+      backgroundColor: LiquidGlassScope.of(context)
+          ? null
+          : widget.palette.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -405,7 +407,9 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
               ),
               const SizedBox(height: 16),
               Card(
-                color: widget.palette.card,
+                color: LiquidGlassScope.of(context)
+                    ? null
+                    : widget.palette.card,
                 margin: EdgeInsets.zero,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(18),
@@ -579,7 +583,7 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
   Widget _buildResultCard(ThemeData theme, CardOffersResult result) {
     final accent = widget.palette.accent;
     return Card(
-      color: widget.palette.card,
+      color: LiquidGlassScope.of(context) ? null : widget.palette.card,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),

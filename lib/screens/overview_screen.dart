@@ -48,7 +48,6 @@ class OverviewScreen extends StatelessWidget {
   final VoidCallback onOpenLiveMarkets;
   final VoidCallback? onOpenLending;
   final VoidCallback? onOpenSafekeeping;
-  final VoidCallback? onOpenIndividuals;
   final void Function({
     String? category,
     String? method,
@@ -105,7 +104,6 @@ class OverviewScreen extends StatelessWidget {
     required this.onOpenLiveMarkets,
     this.onOpenLending,
     this.onOpenSafekeeping,
-    this.onOpenIndividuals,
     this.onQuickAddTransaction,
     this.onSaveSavingsGoal,
     this.onOpenCustomizeLayout,
@@ -176,7 +174,6 @@ class OverviewScreen extends StatelessWidget {
       onOpenLiveMarkets: onOpenLiveMarkets,
       onOpenLending: onOpenLending,
       onOpenSafekeeping: onOpenSafekeeping,
-      onOpenIndividuals: onOpenIndividuals,
       onQuickAddTransaction: onQuickAddTransaction,
       onSaveSavingsGoal: onSaveSavingsGoal,
       onEditEmergency: onEditEmergency,
@@ -250,19 +247,51 @@ class OverviewScreen extends StatelessWidget {
                     Tooltip(
                       message: AppLocalizations.of(context)
                           .themeSwitchDashboardLayoutTooltip,
-                      child: ActionChip(
-                        avatar: Icon(
-                          layoutPreset.icon,
-                          size: 16,
-                          color: palette.accent,
-                        ),
-                        label: Text(
-                          layoutPreset.localizedLabel(
-                            AppLocalizations.of(context),
+                      child: LiquidGlassPillSurface(
+                        tintColor: palette.card,
+                        accentColor: palette.accent,
+                        child: ActionChip(
+                          avatar: Icon(
+                            layoutPreset.icon,
+                            size: 16,
+                            color: LiquidGlassScope.of(context) &&
+                                    theme.brightness == Brightness.dark
+                                ? Colors.white
+                                : palette.accent,
                           ),
-                          style: const TextStyle(fontSize: 12),
+                          label: Text(
+                            layoutPreset.localizedLabel(
+                              AppLocalizations.of(context),
+                            ),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: LiquidGlassScope.of(context)
+                                  ? FontWeight.w600
+                                  : null,
+                              color: LiquidGlassScope.of(context)
+                                  ? (theme.brightness == Brightness.dark
+                                        ? Colors.white
+                                        : theme.colorScheme.onSurface)
+                                  : null,
+                            ),
+                          ),
+                          color: LiquidGlassScope.of(context)
+                              ? const WidgetStatePropertyAll(Colors.transparent)
+                              : null,
+                          backgroundColor: LiquidGlassScope.of(context)
+                              ? Colors.transparent
+                              : null,
+                          surfaceTintColor: LiquidGlassScope.of(context)
+                              ? Colors.transparent
+                              : null,
+                          elevation: LiquidGlassScope.of(context) ? 0 : null,
+                          pressElevation:
+                              LiquidGlassScope.of(context) ? 0 : null,
+                          side: LiquidGlassScope.of(context)
+                              ? BorderSide.none
+                              : null,
+                          onPressed: onOpenCustomizeLayout,
                         ),
-                        onPressed: onOpenCustomizeLayout,
                       ),
                     ),
                 ],

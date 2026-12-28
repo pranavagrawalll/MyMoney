@@ -138,7 +138,9 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: widget.palette.card,
+      backgroundColor: LiquidGlassScope.of(context)
+          ? null
+          : widget.palette.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -485,7 +487,9 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 10),
                             child: Card(
-                              color: widget.palette.card,
+                              color: LiquidGlassScope.of(context)
+                                  ? null
+                                  : widget.palette.card,
                               margin: EdgeInsets.zero,
                               clipBehavior: Clip.antiAlias,
                               shape: RoundedRectangleBorder(

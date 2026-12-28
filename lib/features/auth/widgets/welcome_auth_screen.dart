@@ -73,6 +73,7 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
   bool _showTryOtherWays = false;
   bool _tryOtherWaysExpanded = false;
   bool _passkeyAvailable = false;
+  bool _rememberedPasskeyAvailable = false;
 
   AppLockService get _appLockService =>
       widget.appLockService ?? AppLockService.instance;
@@ -96,6 +97,28 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
       vsync: this,
       duration: MotionTokens.normal,
     );
+    if (!widget.isAddingAccountModal &&
+        widget.authService.rememberedAccount != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _refreshRememberedPasskeyAvailability();
+      });
+    }
+  }
+
+  Future<void> _refreshRememberedPasskeyAvailability() async {
+    final remembered = widget.authService.rememberedAccount;
+    if (remembered == null) {
+      if (mounted && _rememberedPasskeyAvailable) {
+        setState(() => _rememberedPasskeyAvailable = false);
+      }
+      return;
+    }
+    final available = await widget.authService.isPasskeyAvailableFor(
+      usernameOrEmail: remembered.username,
+      appLockService: _appLockService,
+    );
+    if (!mounted) return;
+    setState(() => _rememberedPasskeyAvailable = available);
   }
 
   @override
@@ -1296,6 +1319,37 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                   : localizations.authSignIn,
               onPressed: _submitting ? null : _handleSignIn,
             ),
+            if (!widget.isAddingAccountModal &&
+                _rememberedPasskeyAvailable &&
+                AppRemoteConfig.instance.passkeyLoginEnabled) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('remembered_passkey_signin_btn'),
+                  onPressed: _submitting ? null : _handlePasskeySignIn,
+                  icon: const Icon(Icons.fingerprint_rounded, size: 20),
+                  label: Text(
+                    localizations.authSignInWithPasskey,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.primary,
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.primary
+                          .withValues(alpha: 0.45),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                      horizontal: 16,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ),
+            ],
             if (_showTryOtherWays) ...[
               Align(
                 alignment: Alignment.centerRight,

@@ -157,7 +157,6 @@ void main() {
         'Autopay',
         'Lending & Borrowing',
         'Safekeeping',
-        'Individuals',
       ]) {
         expect(combined, contains(keyword));
       }

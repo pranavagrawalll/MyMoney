@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mymoney/l10n/app_localizations.dart';
+import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/models/investment_market_price.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
 import 'package:mymoney/services/market_graph_preferences.dart';
@@ -325,8 +326,10 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
           // Market Watch Universal Asset & Stock Search Bar
           TutorialAnchor(
             id: 'market.search',
-            child: Card(
-            elevation: 0,
+            child: LiquidGlassSurface(
+            borderRadius: BorderRadius.circular(18),
+            tintColor: Theme.of(context).colorScheme.surface,
+            accentColor: Theme.of(context).colorScheme.primary,
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
@@ -334,6 +337,7 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                 children: [
                   TextField(
                     controller: _searchController,
+                    textAlignVertical: TextAlignVertical.center,
                     onChanged: (value) {
                       setState(() => _searchQuery = value);
                       _triggerSymbolLookup(value);
@@ -357,7 +361,15 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                     },
                     decoration: InputDecoration(
                       isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                       prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                      prefixIconConstraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
                       hintText: widget.viewMode == 'charts_only'
                           ? l10n.marketSearchChartsHint
                           : l10n.marketSearchRatesHint,
@@ -374,6 +386,10 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                               icon: const Icon(Icons.close, size: 18),
                             )
                           : null,
+                      suffixIconConstraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),

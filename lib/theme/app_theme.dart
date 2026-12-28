@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/core/motion/motion_page_transitions.dart';
 import 'package:mymoney/features/auth/services/account_storage_service.dart';
@@ -71,16 +70,23 @@ Color ensureContrast(
 
 ThemePalette effectivePalette(ThemePalette palette, Brightness brightness) {
   final isDark = brightness == Brightness.dark;
+  final accentHsl = HSLColor.fromColor(palette.accent);
+  final bgHsl = HSLColor.fromColor(palette.background);
+  final hue = bgHsl.saturation >= 0.08 ? bgHsl.hue : accentHsl.hue;
+  final sat = bgHsl.saturation >= 0.08
+      ? bgHsl.saturation.clamp(0.10, 0.28)
+      : accentHsl.saturation.clamp(0.10, 0.26);
+
   final background = isDark
-      ? (palette.background.computeLuminance() > 0.5
-            ? const Color(0xFF101A2A)
+      ? (palette.background.computeLuminance() > 0.45
+            ? HSLColor.fromAHSL(1.0, hue, sat, 0.075).toColor()
             : palette.background)
       : (palette.background.computeLuminance() < 0.08
-            ? const Color(0xFFF3F6FA)
+            ? HSLColor.fromAHSL(1.0, hue, sat * 0.65, 0.965).toColor()
             : palette.background);
   final card = isDark
-      ? (palette.card.computeLuminance() > 0.5
-            ? const Color(0xFF1B2A40)
+      ? (palette.card.computeLuminance() > 0.45
+            ? HSLColor.fromAHSL(1.0, hue, sat, 0.125).toColor()
             : palette.card)
       : (palette.card.computeLuminance() < 0.08 ? Colors.white : palette.card);
   final target = isDark ? Colors.white : const Color(0xFF000000);
@@ -104,19 +110,64 @@ ThemePalette effectivePalette(ThemePalette palette, Brightness brightness) {
   );
 }
 
-ThemeData buildAppTheme(ThemePalette palette, Brightness brightness) {
+ThemeData buildAppTheme(
+  ThemePalette palette,
+  Brightness brightness, {
+  bool liquidGlass = false,
+}) {
   final effective = effectivePalette(palette, brightness);
+  final isDark = brightness == Brightness.dark;
   final textSurfaces = [effective.background, effective.card];
   final onCard = bestOnSurfaces(textSurfaces);
   final onCardMuted = ensureContrastOnSurfaces(
-    brightness == Brightness.dark
-        ? const Color(0xFFB8C4D6)
-        : const Color(0xFF596579),
+    isDark ? const Color(0xFFC2CEE0) : const Color(0xFF4B5668),
     textSurfaces,
-    minimum: 4.5,
+    minimum: 5.0,
     toward: onCard,
   );
   final onAccent = bestOnColor(effective.accent);
+  final glassBorderColor = Color.fromRGBO(
+    255,
+    255,
+    255,
+    isDark ? 0.28 : 0.58,
+  );
+  final glassCardColor = liquidGlass
+      ? effective.card.withValues(alpha: isDark ? 0.24 : 0.22)
+      : effective.card;
+  final modalGlassColor = liquidGlass
+      ? effective.card.withValues(alpha: isDark ? 0.94 : 0.96)
+      : effective.card;
+  final modalGlassBorderColor = Color.fromRGBO(
+    255,
+    255,
+    255,
+    isDark ? 0.36 : 0.78,
+  );
+  final modalBarrierTint = liquidGlass
+      ? Colors.black.withValues(alpha: isDark ? 0.68 : 0.48)
+      : null;
+  final menuGlassColor = liquidGlass
+      ? effective.card.withValues(alpha: isDark ? 0.93 : 0.94)
+      : effective.card;
+  final menuGlassBorder = liquidGlass
+      ? BorderSide(
+          color: isDark
+              ? const Color.fromRGBO(255, 255, 255, 0.30)
+              : effective.accent.withValues(alpha: 0.24),
+        )
+      : BorderSide(color: (isDark ? const Color(0xFF3E4E66) : const Color(0xFFD5DEE9)).withValues(alpha: 0.45));
+  final chipBorderColor = isDark
+      ? const Color.fromRGBO(255, 255, 255, 0.28)
+      : effective.accent.withValues(alpha: 0.28);
+  final chipUnselectedColor = Color.lerp(
+    effective.background,
+    effective.accent,
+    isDark ? 0.14 : 0.08,
+  )!.withValues(alpha: isDark ? 0.26 : 0.18);
+  final chipSelectedColor = effective.accent.withValues(
+    alpha: isDark ? 0.40 : 0.20,
+  );
   final scheme =
       ColorScheme.fromSeed(
         seedColor: effective.accent,
@@ -129,9 +180,7 @@ ThemeData buildAppTheme(ThemePalette palette, Brightness brightness) {
         surface: effective.card,
         onSurface: onCard,
         onSurfaceVariant: onCardMuted,
-        outline: brightness == Brightness.dark
-            ? const Color(0xFF3E4E66)
-            : const Color(0xFFD5DEE9),
+        outline: isDark ? const Color(0xFF3E4E66) : const Color(0xFFD5DEE9),
       );
 
   final baseTextTheme = ThemeData(
@@ -143,8 +192,11 @@ ThemeData buildAppTheme(ThemePalette palette, Brightness brightness) {
     useMaterial3: true,
     brightness: brightness,
     colorScheme: scheme,
-    scaffoldBackgroundColor: effective.background,
-    cardColor: effective.card,
+    scaffoldBackgroundColor: liquidGlass
+        ? Colors.transparent
+        : effective.background,
+    canvasColor: menuGlassColor,
+    cardColor: glassCardColor,
     fontFamily: 'Arial',
     textTheme: baseTextTheme.apply(bodyColor: onCard, displayColor: onCard),
     iconTheme: IconThemeData(color: onCardMuted),
@@ -159,29 +211,43 @@ ThemeData buildAppTheme(ThemePalette palette, Brightness brightness) {
       },
     ),
     appBarTheme: AppBarTheme(
-      backgroundColor: effective.background,
+      backgroundColor: liquidGlass
+          ? effective.background.withValues(alpha: isDark ? 0.36 : 0.34)
+          : effective.background,
       foregroundColor: onCard,
       elevation: 0,
       scrolledUnderElevation: 0,
     ),
     cardTheme: CardThemeData(
-      color: effective.card,
+      color: glassCardColor,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: scheme.outline.withValues(alpha: 0.45)),
+        side: BorderSide(
+          color: liquidGlass
+              ? glassBorderColor
+              : scheme.outline.withValues(alpha: 0.45),
+        ),
       ),
     ),
     dividerTheme: DividerThemeData(
-      color: scheme.outline.withValues(alpha: 0.5),
+      color: liquidGlass
+          ? glassBorderColor.withValues(alpha: isDark ? 0.22 : 0.38)
+          : scheme.outline.withValues(alpha: 0.5),
     ),
     inputDecorationTheme: InputDecorationTheme(
+      filled: liquidGlass,
+      fillColor: liquidGlass
+          ? effective.card.withValues(alpha: isDark ? 0.22 : 0.24)
+          : null,
       labelStyle: TextStyle(color: onCardMuted),
       hintStyle: TextStyle(color: onCardMuted),
       prefixStyle: TextStyle(color: onCard),
       enabledBorder: OutlineInputBorder(
-        borderSide: BorderSide(color: scheme.outline),
+        borderSide: BorderSide(
+          color: liquidGlass ? glassBorderColor : scheme.outline,
+        ),
         borderRadius: BorderRadius.circular(12),
       ),
       focusedBorder: OutlineInputBorder(
@@ -190,7 +256,7 @@ ThemeData buildAppTheme(ThemePalette palette, Brightness brightness) {
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: effective.card,
+      backgroundColor: glassCardColor,
       indicatorColor: effective.accent.withValues(alpha: 0.16),
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
@@ -210,9 +276,15 @@ ThemeData buildAppTheme(ThemePalette palette, Brightness brightness) {
       foregroundColor: onAccent,
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: effective.card,
+      backgroundColor: modalGlassColor,
+      barrierColor: modalBarrierTint,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: liquidGlass
+            ? BorderSide(color: modalGlassBorderColor)
+            : BorderSide.none,
+      ),
       titleTextStyle: TextStyle(
         color: onCard,
         fontSize: 20,
@@ -220,11 +292,76 @@ ThemeData buildAppTheme(ThemePalette palette, Brightness brightness) {
       ),
       contentTextStyle: TextStyle(color: onCardMuted),
     ),
-    bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: effective.card,
+    popupMenuTheme: PopupMenuThemeData(
+      color: menuGlassColor,
       surfaceTintColor: Colors.transparent,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      elevation: liquidGlass ? 8 : 3,
+      shadowColor: liquidGlass
+          ? Colors.black.withValues(alpha: isDark ? 0.38 : 0.14)
+          : null,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: menuGlassBorder,
+      ),
+      textStyle: TextStyle(color: onCard, fontSize: 14),
+    ),
+    dropdownMenuTheme: DropdownMenuThemeData(
+      menuStyle: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(menuGlassColor),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: WidgetStatePropertyAll(liquidGlass ? 8 : 3),
+        shadowColor: liquidGlass
+            ? WidgetStatePropertyAll(
+                Colors.black.withValues(alpha: isDark ? 0.38 : 0.14),
+              )
+            : null,
+        side: WidgetStatePropertyAll(menuGlassBorder),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+      ),
+    ),
+    chipTheme: liquidGlass
+        ? ChipThemeData(
+            color: WidgetStateProperty.resolveWith((states) {
+              if (states.contains(WidgetState.disabled)) {
+                return effective.card.withValues(alpha: 0.14);
+              }
+              if (states.contains(WidgetState.selected)) {
+                return chipSelectedColor;
+              }
+              return chipUnselectedColor;
+            }),
+            backgroundColor: chipUnselectedColor,
+            selectedColor: chipSelectedColor,
+            disabledColor: effective.card.withValues(alpha: 0.14),
+            secondarySelectedColor: chipSelectedColor,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            pressElevation: 0,
+            shadowColor: Colors.transparent,
+            side: BorderSide(color: chipBorderColor),
+            shape: const StadiumBorder(),
+            labelStyle: TextStyle(
+              color: onCard,
+              fontWeight: FontWeight.w500,
+            ),
+            secondaryLabelStyle: TextStyle(
+              color: isDark ? Colors.white : effective.accent,
+              fontWeight: FontWeight.w700,
+            ),
+            iconTheme: IconThemeData(color: onCardMuted, size: 16),
+          )
+        : null,
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: modalGlassColor,
+      modalBarrierColor: modalBarrierTint,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        side: liquidGlass
+            ? BorderSide(color: modalGlassBorderColor)
+            : BorderSide.none,
       ),
     ),
   );
@@ -454,130 +591,255 @@ class ThemeController extends ChangeNotifier {
       .instance
       .scopedPrefKey(baseKey, accountId: accountId);
 
-  Future<void> load({String? accountId}) async {
-    mode = ThemeMode.light;
-    dashboardLayout = DashboardLayoutPreset.cleanBento;
-    sidebarStyle = SidebarStyle.collapsibleFlyOut;
-    liquidGlass = false;
-    globalPalette = ThemeController.builtInPresets['Emerald Green']!;
-    tabOverrides.clear();
-    customPresets.clear();
-    activePreset = 'Emerald Green';
+  static const String _liquidGlassGlobalKey = 'mymoney_liquid_glass';
+  static const String _themeModeKey = 'mymoney_theme_mode';
+  static const String _dashboardLayoutKey = 'mymoney_dashboard_layout';
+  static const String _sidebarStyleKey = 'mymoney_sidebar_style';
+  static const String _globalPaletteKey = 'mymoney_global_palette';
+  static const String _tabOverridesKey = 'mymoney_tab_overrides';
+  static const String _customPresetsKey = 'mymoney_custom_presets';
+  static const String _activePresetKey = 'mymoney_active_preset';
 
+  int _loadGeneration = 0;
+  String? _loadedAccountId;
+  Future<void> _persistChain = Future<void>.value();
+
+  /// Completes once all queued persistence writes have finished.
+  Future<void> flushPersistence() => _persistChain;
+
+  String? _readScopedOrGlobalString(
+    SharedPreferences prefs,
+    String baseKey, {
+    String? accountId,
+  }) =>
+      prefs.getString(_k(baseKey, accountId: accountId)) ??
+      prefs.getString(baseKey);
+
+  Future<void> load({String? accountId}) async {
+    final generation = ++_loadGeneration;
+    final targetAccountId =
+        accountId ?? AccountStorageService.instance.activeAccountId;
+
+    // Wait for any in-flight write so we never read stale values during an
+    // account transition or rapid restart/reload sequence.
+    await _persistChain;
     final prefs = await SharedPreferences.getInstance();
-    final savedMode = prefs.getString(
-      _k('mymoney_theme_mode', accountId: accountId),
+    if (generation != _loadGeneration) return;
+
+    _loadedAccountId = targetAccountId;
+
+    var nextMode = ThemeMode.light;
+    final savedMode = _readScopedOrGlobalString(
+      prefs,
+      _themeModeKey,
+      accountId: targetAccountId,
     );
     if (savedMode != null) {
-      mode = ThemeMode.values.firstWhere(
+      nextMode = ThemeMode.values.firstWhere(
         (e) => e.name == savedMode,
         orElse: () => ThemeMode.light,
       );
     }
-    final global = prefs.getString(
-      _k('mymoney_global_palette', accountId: accountId),
+
+    var nextGlobalPalette = ThemeController.builtInPresets['Emerald Green']!;
+    final global = _readScopedOrGlobalString(
+      prefs,
+      _globalPaletteKey,
+      accountId: targetAccountId,
     );
     if (global != null) {
-      globalPalette = ThemePalette.fromMap(
-        jsonDecode(global) as Map<String, dynamic>,
-      );
+      try {
+        nextGlobalPalette = ThemePalette.fromMap(
+          jsonDecode(global) as Map<String, dynamic>,
+        );
+      } catch (_) {}
     }
-    final overrides = prefs.getString(
-      _k('mymoney_tab_overrides', accountId: accountId),
+
+    final nextTabOverrides = <int, ThemePalette>{};
+    final overrides = _readScopedOrGlobalString(
+      prefs,
+      _tabOverridesKey,
+      accountId: targetAccountId,
     );
     if (overrides != null) {
-      final decoded = jsonDecode(overrides) as Map<String, dynamic>;
-      for (final entry in decoded.entries) {
-        final savedIndex = int.tryParse(entry.key) ?? 0;
-        final restoredIndex = _migrateLegacyTabIndex(savedIndex);
-        tabOverrides[restoredIndex] = ThemePalette.fromMap(
-          entry.value as Map<String, dynamic>,
-        );
-      }
+      try {
+        final decoded = jsonDecode(overrides) as Map<String, dynamic>;
+        for (final entry in decoded.entries) {
+          final savedIndex = int.tryParse(entry.key) ?? 0;
+          final restoredIndex = _migrateLegacyTabIndex(savedIndex);
+          nextTabOverrides[restoredIndex] = ThemePalette.fromMap(
+            entry.value as Map<String, dynamic>,
+          );
+        }
+      } catch (_) {}
     }
-    final customs = prefs.getString(
-      _k('mymoney_custom_presets', accountId: accountId),
+
+    final nextCustomPresets = <String, ThemePalette>{};
+    final customs = _readScopedOrGlobalString(
+      prefs,
+      _customPresetsKey,
+      accountId: targetAccountId,
     );
     if (customs != null) {
-      final decoded = jsonDecode(customs) as Map<String, dynamic>;
-      for (final entry in decoded.entries) {
-        customPresets[entry.key] = ThemePalette.fromMap(
-          entry.value as Map<String, dynamic>,
-        );
-      }
+      try {
+        final decoded = jsonDecode(customs) as Map<String, dynamic>;
+        for (final entry in decoded.entries) {
+          nextCustomPresets[entry.key] = ThemePalette.fromMap(
+            entry.value as Map<String, dynamic>,
+          );
+        }
+      } catch (_) {}
     }
-    activePreset =
-        prefs.getString(_k('mymoney_active_preset', accountId: accountId)) ??
+
+    final nextActivePreset =
+        _readScopedOrGlobalString(
+          prefs,
+          _activePresetKey,
+          accountId: targetAccountId,
+        ) ??
         'Emerald Green';
-    final savedLayout = prefs.getString(
-      _k('mymoney_dashboard_layout', accountId: accountId),
+
+    var nextLayout = DashboardLayoutPreset.cleanBento;
+    final savedLayout = _readScopedOrGlobalString(
+      prefs,
+      _dashboardLayoutKey,
+      accountId: targetAccountId,
     );
     if (savedLayout != null) {
-      dashboardLayout = DashboardLayoutPreset.values.firstWhere(
+      nextLayout = DashboardLayoutPreset.values.firstWhere(
         (e) => e.name == savedLayout,
         orElse: () => DashboardLayoutPreset.cleanBento,
       );
     }
-    final savedSidebar = prefs.getString(
-      _k('mymoney_sidebar_style', accountId: accountId),
+
+    var nextSidebar = SidebarStyle.collapsibleFlyOut;
+    final savedSidebar = _readScopedOrGlobalString(
+      prefs,
+      _sidebarStyleKey,
+      accountId: targetAccountId,
     );
     if (savedSidebar != null) {
-      sidebarStyle = SidebarStyle.values.firstWhere(
+      nextSidebar = SidebarStyle.values.firstWhere(
         (e) => e.name == savedSidebar,
         orElse: () => SidebarStyle.collapsibleFlyOut,
       );
     }
-    liquidGlass =
-        prefs.getBool(_k('mymoney_liquid_glass', accountId: accountId)) ?? false;
+
+    final scopedLiquidGlassKey = _k(
+      _liquidGlassGlobalKey,
+      accountId: targetAccountId,
+    );
+    final nextLiquidGlass =
+        prefs.getBool(scopedLiquidGlassKey) ??
+        prefs.getBool(_liquidGlassGlobalKey) ??
+        false;
+
+    mode = nextMode;
+    dashboardLayout = nextLayout;
+    sidebarStyle = nextSidebar;
+    globalPalette = nextGlobalPalette;
+    tabOverrides
+      ..clear()
+      ..addAll(nextTabOverrides);
+    customPresets
+      ..clear()
+      ..addAll(nextCustomPresets);
+    activePreset = nextActivePreset;
+    liquidGlass = nextLiquidGlass;
     notifyListeners();
   }
 
-  Future<void> _persist() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_k('mymoney_theme_mode'), mode.name);
-    await prefs.setString(_k('mymoney_dashboard_layout'), dashboardLayout.name);
-    await prefs.setString(_k('mymoney_sidebar_style'), sidebarStyle.name);
-    await prefs.setBool(_k('mymoney_liquid_glass'), liquidGlass);
-    await prefs.setString(
-      _k('mymoney_global_palette'),
-      jsonEncode(globalPalette.toMap()),
-    );
-    await prefs.setString(
-      _k('mymoney_tab_overrides'),
-      jsonEncode({
-        for (final entry in tabOverrides.entries)
-          entry.key.toString(): entry.value.toMap(),
-      }),
-    );
-    await prefs.setString(
-      _k('mymoney_custom_presets'),
-      jsonEncode({
-        for (final entry in customPresets.entries)
-          entry.key: entry.value.toMap(),
-      }),
-    );
-    await prefs.setString(_k('mymoney_active_preset'), activePreset);
+  Future<void> _persist({String? accountId}) {
+    final targetAccountId =
+        accountId ??
+        _loadedAccountId ??
+        AccountStorageService.instance.activeAccountId;
+    final snapshotMode = mode.name;
+    final snapshotLayout = dashboardLayout.name;
+    final snapshotSidebar = sidebarStyle.name;
+    final snapshotLiquidGlass = liquidGlass;
+    final snapshotGlobalPalette = jsonEncode(globalPalette.toMap());
+    final snapshotTabOverrides = jsonEncode({
+      for (final entry in tabOverrides.entries)
+        entry.key.toString(): entry.value.toMap(),
+    });
+    final snapshotCustomPresets = jsonEncode({
+      for (final entry in customPresets.entries)
+        entry.key: entry.value.toMap(),
+    });
+    final snapshotActivePreset = activePreset;
+
+    _persistChain = _persistChain.then((_) async {
+      final prefs = await SharedPreferences.getInstance();
+      final scopedModeKey = _k(_themeModeKey, accountId: targetAccountId);
+      final scopedLayoutKey = _k(
+        _dashboardLayoutKey,
+        accountId: targetAccountId,
+      );
+      final scopedSidebarKey = _k(_sidebarStyleKey, accountId: targetAccountId);
+      final scopedGlassKey = _k(
+        _liquidGlassGlobalKey,
+        accountId: targetAccountId,
+      );
+      final scopedPaletteKey = _k(
+        _globalPaletteKey,
+        accountId: targetAccountId,
+      );
+      final scopedOverridesKey = _k(
+        _tabOverridesKey,
+        accountId: targetAccountId,
+      );
+      final scopedCustomsKey = _k(
+        _customPresetsKey,
+        accountId: targetAccountId,
+      );
+      final scopedPresetKey = _k(_activePresetKey, accountId: targetAccountId);
+
+      // Write both account-scoped and global keys so theme & Liquid Glass
+      // settings survive native restarts, web reloads, and auth transitions.
+      await prefs.setString(scopedModeKey, snapshotMode);
+      await prefs.setString(_themeModeKey, snapshotMode);
+      await prefs.setString(scopedLayoutKey, snapshotLayout);
+      await prefs.setString(_dashboardLayoutKey, snapshotLayout);
+      await prefs.setString(scopedSidebarKey, snapshotSidebar);
+      await prefs.setString(_sidebarStyleKey, snapshotSidebar);
+      await prefs.setBool(scopedGlassKey, snapshotLiquidGlass);
+      await prefs.setBool(_liquidGlassGlobalKey, snapshotLiquidGlass);
+      await prefs.setString(scopedPaletteKey, snapshotGlobalPalette);
+      await prefs.setString(_globalPaletteKey, snapshotGlobalPalette);
+      await prefs.setString(scopedOverridesKey, snapshotTabOverrides);
+      await prefs.setString(_tabOverridesKey, snapshotTabOverrides);
+      await prefs.setString(scopedCustomsKey, snapshotCustomPresets);
+      await prefs.setString(_customPresetsKey, snapshotCustomPresets);
+      await prefs.setString(scopedPresetKey, snapshotActivePreset);
+      await prefs.setString(_activePresetKey, snapshotActivePreset);
+    });
+    return _persistChain;
   }
 
   void setMode(ThemeMode value) {
+    _loadGeneration++;
     mode = value;
     notifyListeners();
     _persist();
   }
 
   void setDashboardLayout(DashboardLayoutPreset value) {
+    _loadGeneration++;
     dashboardLayout = value;
     notifyListeners();
     _persist();
   }
 
   void setSidebarStyle(SidebarStyle value) {
+    _loadGeneration++;
     sidebarStyle = value;
     notifyListeners();
     _persist();
   }
 
   void setLiquidGlass(bool value) {
+    _loadGeneration++;
     if (liquidGlass == value) return;
     liquidGlass = value;
     notifyListeners();
@@ -826,8 +1088,9 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
         final tabName = _editingTabIndex < widget.tabNames.length
             ? widget.tabNames[_editingTabIndex]
             : widget.tabNames.first;
+        final liquidGlass = LiquidGlassScope.of(context);
 
-        return SafeArea(
+        final sheetContent = SafeArea(
           child: Padding(
             padding: EdgeInsets.fromLTRB(
               20,
@@ -1425,6 +1688,15 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
             ),
           ),
         );
+
+        if (!liquidGlass) return sheetContent;
+        return LiquidGlassSurface(
+          isModal: true,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          tintColor: preview.card,
+          accentColor: preview.accent,
+          child: sheetContent,
+        );
       },
     );
   }
@@ -1452,9 +1724,34 @@ class LiquidGlassScope extends InheritedWidget {
       enabled != oldWidget.enabled;
 }
 
-/// High-legibility translucent / frosted glass container with crisp hairline
-/// borders, soft specular edge highlight, and automatic fallback when backdrop
-/// blur is expensive or disabled (e.g., Web or reduced-motion accessibility).
+/// Chains a Gaussian backdrop blur with an optical saturation boost using
+/// [ImageFilter.compose] so colors behind frosted glass glow vibrantly instead
+/// of turning muddy or gray.
+ImageFilter buildLiquidGlassFilter({
+  double sigma = 18.0,
+  double saturation = 1.5,
+}) {
+  final s = saturation;
+  final invS = 1.0 - s;
+  const r = 0.2126;
+  const g = 0.7152;
+  const b = 0.0722;
+  final matrix = <double>[
+    r * invS + s, g * invS,     b * invS,     0, 0,
+    r * invS,     g * invS + s, b * invS,     0, 0,
+    r * invS,     g * invS,     b * invS + s, 0, 0,
+    0,            0,            0,            1, 0,
+  ];
+  return ImageFilter.compose(
+    outer: ColorFilter.matrix(matrix),
+    inner: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+  );
+}
+
+/// High-legibility translucent / frosted glass container with crisp layered
+/// specular rim highlights, optical saturation + blur, soft depth shadows, and
+/// automatic fallback only when reduced-motion accessibility disables
+/// animations.
 ///
 /// Wraps [child] in a transparent [Material] so nested [ListTile] / [InkWell]
 /// ink splashes render without framework assertions.
@@ -1464,9 +1761,14 @@ class LiquidGlassSurface extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
   final Color? tintColor;
   final Color? accentColor;
+  final Color? borderColorOverride;
+  final double borderWidth;
   final double blurSigma;
+  final double saturation;
   final bool? enabledOverride;
   final bool? enableBlurOverride;
+  final double? fillAlphaOverride;
+  final bool isModal;
   final List<BoxShadow>? shadows;
 
   const LiquidGlassSurface({
@@ -1476,9 +1778,14 @@ class LiquidGlassSurface extends StatelessWidget {
     this.padding,
     this.tintColor,
     this.accentColor,
-    this.blurSigma = 14.0,
+    this.borderColorOverride,
+    this.borderWidth = 1.0,
+    this.blurSigma = 18.0,
+    this.saturation = 1.5,
     this.enabledOverride,
     this.enableBlurOverride,
+    this.fillAlphaOverride,
+    this.isModal = false,
     this.shadows,
   });
 
@@ -1496,7 +1803,9 @@ class LiquidGlassSurface extends StatelessWidget {
           color: baseSurface,
           borderRadius: borderRadius,
           border: Border.all(
-            color: theme.colorScheme.outline.withValues(alpha: 0.35),
+            color: borderColorOverride ??
+                theme.colorScheme.outline.withValues(alpha: 0.35),
+            width: borderWidth,
           ),
           boxShadow: shadows,
         ),
@@ -1513,62 +1822,411 @@ class LiquidGlassSurface extends StatelessWidget {
 
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final useBlur = enableBlurOverride ?? (!kIsWeb && !disableAnimations);
+    final useBlur = enableBlurOverride ?? !disableAnimations;
 
-    // Higher opacity when falling back without blur to preserve crisp legibility.
-    final fillAlpha = useBlur ? (isDark ? 0.68 : 0.78) : (isDark ? 0.88 : 0.92);
-    final highlightTop = isDark
-        ? Colors.white.withValues(alpha: 0.10)
-        : Colors.white.withValues(alpha: 0.55);
-    final highlightBottom = isDark
-        ? accent.withValues(alpha: 0.08)
-        : accent.withValues(alpha: 0.04);
-    final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.18)
-        : accent.withValues(alpha: 0.28);
+    // Genuinely translucent frosted glass fills (~0.14–0.24 light,
+    // ~0.16–0.28 dark) for standard cards and pills when blur is active.
+    // Modal sheets/dialogs use a higher-opacity frosted fill (~0.94–0.96 light,
+    // ~0.92–0.95 dark) so form labels, inputs, and amounts stay crisp and
+    // readable without background text bleeding through.
+    final fillAlpha = fillAlphaOverride ??
+        (isModal
+            ? (isDark ? 0.92 : 0.95)
+            : (useBlur ? (isDark ? 0.22 : 0.18) : (isDark ? 0.72 : 0.74)));
+    final topLeftAlpha = (fillAlpha + (isModal ? 0.02 : 0.05)).clamp(
+      0.0,
+      isModal ? (isDark ? 0.95 : 0.97) : 0.96,
+    );
+    final midAlpha = fillAlpha.clamp(0.0, 0.96);
+    final bottomRightAlpha = (fillAlpha + (isModal ? 0.01 : 0.03)).clamp(
+      0.0,
+      isModal ? (isDark ? 0.94 : 0.96) : 0.96,
+    );
 
-    final inner = Container(
+    final topLeftColor = Color.lerp(
+      baseSurface,
+      Colors.white,
+      isModal ? (isDark ? 0.06 : 0.18) : (isDark ? 0.12 : 0.22),
+    )!.withValues(alpha: topLeftAlpha);
+    final midColor = baseSurface.withValues(alpha: midAlpha);
+    final bottomRightColor = Color.lerp(
+      baseSurface,
+      accent,
+      isDark ? 0.16 : 0.10,
+    )!.withValues(alpha: bottomRightAlpha);
+
+    final outerBorderColor =
+        borderColorOverride ??
+        Color.fromRGBO(255, 255, 255, isModal ? (isDark ? 0.34 : 0.72) : 0.28);
+    final topInnerHighlight = Color.fromRGBO(
+      255,
+      255,
+      255,
+      isDark ? 0.45 : 0.65,
+    );
+    final bottomInnerRim = Color.fromRGBO(
+      255,
+      255,
+      255,
+      isDark ? 0.12 : 0.15,
+    );
+
+    final innerContent = Material(
+      type: MaterialType.transparency,
+      borderRadius: borderRadius,
+      clipBehavior: Clip.antiAlias,
+      child: padding != null ? Padding(padding: padding!, child: child) : child,
+    );
+
+    final glassBody = DecoratedBox(
       decoration: BoxDecoration(
-        color: baseSurface.withValues(alpha: fillAlpha),
         borderRadius: borderRadius,
-        border: Border.all(color: borderColor, width: 1.1),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color.alphaBlend(highlightTop, baseSurface.withValues(alpha: fillAlpha)),
-            Color.alphaBlend(highlightBottom, baseSurface.withValues(alpha: fillAlpha)),
-          ],
+          stops: const [0.0, 0.5, 1.0],
+          colors: [topLeftColor, midColor, bottomRightColor],
         ),
-        boxShadow: shadows ??
-            [
-              BoxShadow(
-                color: (isDark ? Colors.black : accent)
-                    .withValues(alpha: isDark ? 0.26 : 0.08),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
-              ),
-            ],
       ),
-      child: Material(
-        type: MaterialType.transparency,
-        borderRadius: borderRadius,
-        clipBehavior: Clip.antiAlias,
-        child: padding != null
-            ? Padding(padding: padding!, child: child)
-            : child,
+      child: CustomPaint(
+        foregroundPainter: SpecularGlassRimPainter(
+          borderRadius: borderRadius,
+          strokeWidth: borderWidth,
+          outerColor: outerBorderColor,
+          topInnerColor: topInnerHighlight,
+          bottomInnerColor: bottomInnerRim,
+        ),
+        child: innerContent,
       ),
     );
 
-    if (!useBlur) {
-      return ClipRRect(borderRadius: borderRadius, child: inner);
-    }
+    final effectiveShadows = shadows ??
+        [
+          BoxShadow(
+            color: (isDark ? Colors.black : accent)
+                .withValues(alpha: isDark ? 0.34 : 0.14),
+            blurRadius: 24,
+            spreadRadius: -4,
+            offset: const Offset(0, 12),
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.06),
+            blurRadius: 8,
+            spreadRadius: -2,
+            offset: const Offset(0, 3),
+          ),
+        ];
 
-    return ClipRRect(
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: borderRadius,
+        boxShadow: effectiveShadows,
+      ),
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: useBlur
+            ? BackdropFilter(
+                filter: buildLiquidGlassFilter(
+                  sigma: blurSigma,
+                  saturation: saturation,
+                ),
+                child: glassBody,
+              )
+            : glassBody,
+      ),
+    );
+  }
+}
+
+/// Frosted translucent pill wrapper for action chips, sub-tab chips, and
+/// compact capsule buttons when Liquid Glass mode is enabled.
+///
+/// Renders [child] directly when Liquid Glass is disabled so standard themes
+/// remain completely unchanged.
+class LiquidGlassPillSurface extends StatelessWidget {
+  final Widget child;
+  final bool selected;
+  final Color? tintColor;
+  final Color? accentColor;
+  final BorderRadius borderRadius;
+  final bool? enabledOverride;
+
+  const LiquidGlassPillSurface({
+    super.key,
+    required this.child,
+    this.selected = false,
+    this.tintColor,
+    this.accentColor,
+    this.borderRadius = const BorderRadius.all(Radius.circular(999)),
+    this.enabledOverride,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = enabledOverride ?? LiquidGlassScope.of(context);
+    if (!enabled) return child;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final accent = accentColor ?? theme.colorScheme.primary;
+
+    return LiquidGlassSurface(
+      enabledOverride: true,
       borderRadius: borderRadius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-        child: inner,
+      blurSigma: 16,
+      tintColor: selected ? accent : (tintColor ?? theme.colorScheme.surface),
+      accentColor: accent,
+      borderColorOverride: selected
+          ? (isDark
+                ? Colors.white.withValues(alpha: 0.50)
+                : accent.withValues(alpha: 0.65))
+          : null,
+      fillAlphaOverride: selected ? (isDark ? 0.44 : 0.22) : null,
+      shadows: selected
+          ? [
+              BoxShadow(
+                color: accent.withValues(alpha: isDark ? 0.36 : 0.20),
+                blurRadius: 14,
+                spreadRadius: -2,
+                offset: const Offset(0, 6),
+              ),
+            ]
+          : [
+              BoxShadow(
+                color: accent.withValues(alpha: isDark ? 0.16 : 0.08),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+      child: child,
+    );
+  }
+}
+
+/// Paints layered Apple-style specular glass bevel highlights:
+/// - Outer hairline border (`rgba(255,255,255,0.28)` by default)
+/// - Top inner highlight (`rgba(255,255,255,0.65)` by default)
+/// - Bottom inner rim (`rgba(255,255,255,0.15)` by default)
+class SpecularGlassRimPainter extends CustomPainter {
+  final BorderRadius borderRadius;
+  final double strokeWidth;
+  final Color outerColor;
+  final Color topInnerColor;
+  final Color bottomInnerColor;
+
+  const SpecularGlassRimPainter({
+    required this.borderRadius,
+    this.strokeWidth = 1.0,
+    this.outerColor = const Color.fromRGBO(255, 255, 255, 0.28),
+    this.topInnerColor = const Color.fromRGBO(255, 255, 255, 0.65),
+    this.bottomInnerColor = const Color.fromRGBO(255, 255, 255, 0.15),
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rect = Offset.zero & size;
+
+    // 1. Outer hairline border
+    final outerRRect = borderRadius.toRRect(rect).deflate(strokeWidth / 2);
+    final outerPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..color = outerColor;
+    canvas.drawRRect(outerRRect, outerPaint);
+
+    // 2. Layered inner specular bevel (top highlight fading into bottom rim)
+    final innerInset = strokeWidth + 0.5;
+    if (rect.width <= innerInset * 2 || rect.height <= innerInset * 2) return;
+    final innerRRect = borderRadius.toRRect(rect).deflate(innerInset);
+    final bevelPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: const [0.0, 0.32, 0.68, 1.0],
+        colors: [
+          topInnerColor,
+          topInnerColor.withValues(alpha: topInnerColor.a * 0.18),
+          bottomInnerColor.withValues(alpha: bottomInnerColor.a * 0.18),
+          bottomInnerColor,
+        ],
+      ).createShader(rect);
+    canvas.drawRRect(innerRRect, bevelPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant SpecularGlassRimPainter oldDelegate) =>
+      oldDelegate.borderRadius != borderRadius ||
+      oldDelegate.strokeWidth != strokeWidth ||
+      oldDelegate.outerColor != outerColor ||
+      oldDelegate.topInnerColor != topInnerColor ||
+      oldDelegate.bottomInnerColor != bottomInnerColor;
+}
+
+/// Rich ambient mesh/gradient backdrop placed behind scrollable content when
+/// **Liquid Glass / Translucent** mode is active so [BackdropFilter] visibly
+/// refracts and saturates layered emerald, teal, and soft warm color depth
+/// behind every frosted card, dialog, and pill.
+///
+/// Renders [child] directly when Liquid Glass is disabled.
+class LiquidGlassBackdrop extends StatelessWidget {
+  final Widget child;
+  final ThemePalette palette;
+  final bool? enabledOverride;
+
+  const LiquidGlassBackdrop({
+    super.key,
+    required this.child,
+    required this.palette,
+    this.enabledOverride,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = enabledOverride ?? LiquidGlassScope.of(context);
+    if (!enabled) return child;
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final baseBg = palette.background;
+    final accentHsl = HSLColor.fromColor(palette.accent);
+    final chartHsl = HSLColor.fromColor(palette.chart);
+
+    // Derive cohesive ambient orbs directly from the active palette so every
+    // theme (Emerald Green, Coral Dark Glass, Rose Latte, Ocean Teal, Midnight,
+    // Soft Warm Glass, and custom presets) refracts harmoniously without muddy
+    // emerald/peach color clashes.
+    final primaryGlow = accentHsl
+        .withSaturation(accentHsl.saturation.clamp(0.28, 0.72))
+        .withLightness(isDark ? 0.38 : 0.58)
+        .toColor();
+    final secondaryGlow = chartHsl
+        .withSaturation(chartHsl.saturation.clamp(0.26, 0.70))
+        .withLightness(isDark ? 0.40 : 0.62)
+        .toColor();
+    final analogousGlow = HSLColor.fromAHSL(
+      1.0,
+      (accentHsl.hue + 28.0) % 360.0,
+      accentHsl.saturation.clamp(0.24, 0.64),
+      isDark ? 0.36 : 0.72,
+    ).toColor();
+    final complementGlow = HSLColor.fromAHSL(
+      1.0,
+      (chartHsl.hue + 332.0) % 360.0,
+      chartHsl.saturation.clamp(0.22, 0.58),
+      isDark ? 0.30 : 0.80,
+    ).toColor();
+    final softTintGlow = Color.lerp(
+      baseBg,
+      secondaryGlow,
+      isDark ? 0.32 : 0.26,
+    )!;
+
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: RepaintBoundary(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    stops: const [0.0, 0.48, 1.0],
+                    colors: [
+                      Color.lerp(baseBg, primaryGlow, isDark ? 0.14 : 0.08)!,
+                      Color.lerp(baseBg, secondaryGlow, isDark ? 0.16 : 0.10)!,
+                      Color.lerp(baseBg, complementGlow, isDark ? 0.14 : 0.14)!,
+                    ],
+                  ),
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Positioned(
+                      top: -130,
+                      left: -90,
+                      child: _AmbientGlowOrb(
+                        size: 420,
+                        color: primaryGlow.withValues(
+                          alpha: isDark ? 0.34 : 0.26,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 60,
+                      right: -120,
+                      child: _AmbientGlowOrb(
+                        size: 400,
+                        color: analogousGlow.withValues(
+                          alpha: isDark ? 0.28 : 0.26,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 260,
+                      left: 110,
+                      child: _AmbientGlowOrb(
+                        size: 320,
+                        color: softTintGlow.withValues(
+                          alpha: isDark ? 0.20 : 0.28,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 100,
+                      left: -80,
+                      child: _AmbientGlowOrb(
+                        size: 380,
+                        color: complementGlow.withValues(
+                          alpha: isDark ? 0.24 : 0.30,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      bottom: -110,
+                      right: -40,
+                      child: _AmbientGlowOrb(
+                        size: 440,
+                        color: secondaryGlow.withValues(
+                          alpha: isDark ? 0.30 : 0.24,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
+class _AmbientGlowOrb extends StatelessWidget {
+  final double size;
+  final Color color;
+
+  const _AmbientGlowOrb({required this.size, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(
+          colors: [
+            color,
+            color.withValues(alpha: color.a * 0.45),
+            color.withValues(alpha: 0.0),
+          ],
+          stops: const [0.0, 0.52, 1.0],
+        ),
       ),
     );
   }

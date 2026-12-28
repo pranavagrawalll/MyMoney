@@ -41,15 +41,54 @@ class MyMoneyBottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final liquidGlass = LiquidGlassScope.of(context);
+    final disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final useBlur = liquidGlass && !disableAnimations;
     final muted = theme.colorScheme.onSurfaceVariant;
-    final dividerColor = theme.colorScheme.outline.withValues(alpha: 0.18);
+    final outerHairline = liquidGlass
+        ? const Color.fromRGBO(255, 255, 255, 0.28)
+        : theme.colorScheme.outline.withValues(alpha: 0.18);
+    final topHighlight = Color.fromRGBO(
+      255,
+      255,
+      255,
+      isDark ? 0.45 : 0.65,
+    );
 
-    return Material(
-      color: palette.card,
+    final barContent = Material(
+      color: liquidGlass
+          ? palette.card.withValues(
+              alpha: useBlur
+                  ? (isDark ? 0.22 : 0.20)
+                  : (isDark ? 0.78 : 0.82),
+            )
+          : palette.card,
       elevation: 0,
       child: Container(
         decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: dividerColor, width: 1)),
+          border: Border(top: BorderSide(color: outerHairline, width: 1)),
+          gradient: liquidGlass
+              ? LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    topHighlight.withValues(alpha: isDark ? 0.12 : 0.24),
+                    Colors.transparent,
+                    const Color.fromRGBO(255, 255, 255, 0.04),
+                  ],
+                )
+              : null,
+          boxShadow: liquidGlass
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.08),
+                    blurRadius: 20,
+                    offset: const Offset(0, -6),
+                  ),
+                ]
+              : null,
         ),
         child: SafeArea(
           top: false,
@@ -72,6 +111,14 @@ class MyMoneyBottomNavBar extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+
+    if (!useBlur) return barContent;
+    return ClipRect(
+      child: BackdropFilter(
+        filter: buildLiquidGlassFilter(sigma: 18, saturation: 1.5),
+        child: barContent,
       ),
     );
   }

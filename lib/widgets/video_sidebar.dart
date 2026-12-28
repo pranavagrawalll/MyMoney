@@ -110,39 +110,44 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
           );
 
     final isFloating = widget.style == SidebarStyle.floatingPillAccordion;
-    final sidebarBody = AnimatedContainer(
+    final liquidGlass = LiquidGlassScope.of(context);
+    final disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final useBlur = liquidGlass && !disableAnimations;
+    final sidebarRadius = isFloating
+        ? BorderRadius.circular(24)
+        : BorderRadius.zero;
+    final sidebarMargin = isFloating
+        ? const EdgeInsets.fromLTRB(10, 10, 4, 10)
+        : EdgeInsets.zero;
+
+    final sidebarInnerContent = AnimatedContainer(
       duration: const Duration(milliseconds: 340),
       curve: const Cubic(0.22, 1.0, 0.36, 1.0),
       width: effectiveWidth,
-      margin: isFloating
-          ? const EdgeInsets.fromLTRB(10, 10, 4, 10)
-          : EdgeInsets.zero,
       decoration: BoxDecoration(
-        color: palette.card.withValues(alpha: isFloating ? 0.94 : 1.0),
-        borderRadius: isFloating
-            ? BorderRadius.circular(24)
-            : BorderRadius.zero,
-        border: isFloating
+        color: liquidGlass
+            ? palette.card.withValues(
+                alpha: useBlur
+                    ? (widget.isDark ? 0.22 : 0.20)
+                    : (widget.isDark ? 0.72 : 0.74),
+              )
+            : palette.card.withValues(alpha: isFloating ? 0.94 : 1.0),
+        borderRadius: sidebarRadius,
+        border: liquidGlass && isFloating
+            ? null
+            : isFloating
             ? Border.all(
                 color: palette.accent.withValues(alpha: 0.28),
                 width: 1.1,
               )
             : Border(
                 right: BorderSide(
-                  color: theme.colorScheme.outline.withValues(alpha: 0.25),
+                  color: liquidGlass
+                      ? const Color.fromRGBO(255, 255, 255, 0.28)
+                      : theme.colorScheme.outline.withValues(alpha: 0.25),
                 ),
               ),
-        boxShadow: isFloating
-            ? [
-                BoxShadow(
-                  color: palette.accent.withValues(
-                    alpha: widget.isDark ? 0.2 : 0.1,
-                  ),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ]
-            : null,
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -477,6 +482,56 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
       ),
     );
 
+    final rimmedSidebar = liquidGlass && isFloating
+        ? CustomPaint(
+            foregroundPainter: SpecularGlassRimPainter(
+              borderRadius: sidebarRadius,
+              strokeWidth: 1.0,
+              outerColor: const Color.fromRGBO(255, 255, 255, 0.28),
+              topInnerColor: Color.fromRGBO(
+                255,
+                255,
+                255,
+                widget.isDark ? 0.45 : 0.65,
+              ),
+              bottomInnerColor: Color.fromRGBO(
+                255,
+                255,
+                255,
+                widget.isDark ? 0.12 : 0.15,
+              ),
+            ),
+            child: sidebarInnerContent,
+          )
+        : sidebarInnerContent;
+
+    final sidebarBody = Container(
+      margin: sidebarMargin,
+      decoration: BoxDecoration(
+        borderRadius: sidebarRadius,
+        boxShadow: isFloating || liquidGlass
+            ? [
+                BoxShadow(
+                  color: (widget.isDark ? Colors.black : palette.accent)
+                      .withValues(alpha: widget.isDark ? 0.32 : 0.12),
+                  blurRadius: liquidGlass ? 24 : 18,
+                  spreadRadius: liquidGlass ? -3 : 0,
+                  offset: const Offset(0, 10),
+                ),
+              ]
+            : null,
+      ),
+      child: ClipRRect(
+        borderRadius: sidebarRadius,
+        child: useBlur
+            ? BackdropFilter(
+                filter: buildLiquidGlassFilter(sigma: 18, saturation: 1.5),
+                child: rimmedSidebar,
+              )
+            : rimmedSidebar,
+      ),
+    );
+
     if (!isFloating ||
         (widget.onAddTransaction == null && widget.onTransfer == null)) {
       return sidebarBody;
@@ -486,21 +541,14 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
       mainAxisSize: MainAxisSize.min,
       children: [
         sidebarBody,
-        Container(
-          margin: const EdgeInsets.fromLTRB(2, 18, 6, 18),
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-          decoration: BoxDecoration(
-            color: palette.card,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 18, 6, 18),
+          child: LiquidGlassSurface(
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: palette.accent.withValues(alpha: 0.28)),
-            boxShadow: [
-              BoxShadow(
-                color: palette.accent.withValues(alpha: 0.08),
-                blurRadius: 12,
-              ),
-            ],
-          ),
-          child: Column(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+            tintColor: palette.card,
+            accentColor: palette.accent,
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (widget.onAddTransaction != null)
@@ -551,6 +599,7 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                 ),
             ],
           ),
+        ),
         ),
       ],
     );
@@ -879,17 +928,17 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
               ),
             ),
             _ShortcutRow(
-              icon: Icons.show_chart_rounded,
-              label: AppLocalizations.of(context).sidebarLiveMarkets,
+              icon: Icons.receipt_rounded,
+              label: AppLocalizations.of(context).sidebarGstBills,
               accent: palette.accent,
               onTap: () => widget.onSelectSearchHit(
-                const GlobalSearchHit(
+                GlobalSearchHit(
                   kind: GlobalSearchKind.section,
-                  title: 'Live Markets',
-                  subtitle: 'Market Watch',
-                  icon: Icons.show_chart_rounded,
-                  targetTab: 3,
-                  subSectionHint: 'Market Watch',
+                  title: AppLocalizations.of(context).sidebarGstBills,
+                  subtitle: 'GST & Bills',
+                  icon: Icons.receipt_rounded,
+                  targetTab: 5,
+                  subSectionHint: 'gst_tools',
                 ),
               ),
             ),

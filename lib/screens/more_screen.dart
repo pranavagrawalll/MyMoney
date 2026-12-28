@@ -49,7 +49,6 @@ class MoreScreen extends StatelessWidget {
   final VoidCallback? onOpenBudget;
   final VoidCallback? onOpenLending;
   final VoidCallback? onOpenSafekeeping;
-  final VoidCallback? onOpenIndividuals;
   final VoidCallback? onOpenHousehold;
   final VoidCallback? onOpenSmartRules;
   final VoidCallback? onOpenExportData;
@@ -89,7 +88,6 @@ class MoreScreen extends StatelessWidget {
     this.onOpenBudget,
     this.onOpenLending,
     this.onOpenSafekeeping,
-    this.onOpenIndividuals,
     this.onOpenHousehold,
     this.onOpenSmartRules,
     this.onOpenExportData,
@@ -220,13 +218,6 @@ class MoreScreen extends StatelessWidget {
                   subtitle: l10n.safeKeepingSubtitle,
                   icon: Icons.lock_outline_rounded,
                   onTap: onOpenSafekeeping!,
-                ),
-              if (onOpenIndividuals != null)
-                _MoreMenuItem(
-                  title: l10n.individualsTitle,
-                  subtitle: l10n.individualsSubtitle,
-                  icon: Icons.people_outline_rounded,
-                  onTap: onOpenIndividuals!,
                 ),
               if (onOpenHousehold != null)
                 _MoreMenuItem(
@@ -432,18 +423,10 @@ class MoreScreen extends StatelessWidget {
                 index: entry.key,
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: Card(
-                    color: palette.card,
-                    margin: EdgeInsets.zero,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
-                      side: BorderSide(
-                        color: theme.colorScheme.outline.withValues(
-                          alpha: 0.28,
-                        ),
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
+                  child: LiquidGlassSurface(
+                    borderRadius: BorderRadius.circular(18),
+                    tintColor: palette.card,
+                    accentColor: palette.accent,
                     child: ExpansionTile(
                       initiallyExpanded: entry.value.initiallyExpanded,
                       leading: Icon(entry.value.icon, color: palette.accent),
@@ -501,19 +484,12 @@ class MoreScreen extends StatelessWidget {
 
         return TutorialAnchor(
           id: 'more.tutorials',
-          child: Card(
+          child: LiquidGlassSurface(
             key: const ValueKey('more_tutorials_card'),
-          color: palette.card,
-          margin: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
-            side: BorderSide(
-              color: (enabled ? palette.accent : theme.colorScheme.outline)
-                  .withValues(alpha: enabled ? 0.34 : 0.28),
-            ),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
+            tintColor: palette.card,
+            accentColor: palette.accent,
+            child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

@@ -456,7 +456,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Individuals'), findsAtLeastNWidgets(1));
+    expect(find.text('Individuals'), findsNothing);
+    expect(find.text('Lending & Borrowing'), findsOneWidget);
     expect(find.text('Safekeeping'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -570,17 +571,20 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
-      find.text('Core Activity'),
+      find.text('27 — Maharashtra'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Legal Name'), findsOneWidget);
-    expect(find.text('Trade Name'), findsOneWidget);
     expect(find.text('Constitution of Business'), findsOneWidget);
     expect(find.text('Partnership Firm / LLP (PAN: F)'), findsAtLeastNWidgets(1));
     expect(find.text('27 — Maharashtra'), findsOneWidget);
-    expect(find.text('Aadhaar / e-KYC Status'), findsOneWidget);
-    expect(find.text('Core Activity'), findsOneWidget);
+    expect(find.text('Legal Name'), findsNothing);
+    expect(find.text('Aadhaar / e-KYC Status'), findsNothing);
+    expect(find.text('Core Activity'), findsNothing);
+    expect(
+      find.text('Requires official GSTN lookup (CAPTCHA-gated)'),
+      findsNothing,
+    );
 
     await tester.scrollUntilVisible(
       find.text('15-Digit GSTIN Anatomy & Checksum'),

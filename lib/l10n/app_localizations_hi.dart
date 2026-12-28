@@ -2048,6 +2048,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get sidebarLiveMarkets => 'लाइव बाज़ार';
 
   @override
+  String get sidebarGstBills => 'GST और बिल';
+
+  @override
   String get sidebarTrashRecovery => 'ट्रैश और रिकवरी';
 
   @override
@@ -8815,4 +8818,29 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get themeLiquidGlassSubtitle =>
       'हल्का फ़्रॉस्टेड ब्लर, महीन बॉर्डर और स्पष्ट कंट्रास्ट (स्मूथ फ़ॉलबैक सहित)';
+
+  @override
+  String get authSignInWithPasskey => 'पासकी से साइन इन करें';
+
+  @override
+  String get updateAvailableTitle => 'नया अपडेट उपलब्ध है';
+
+  @override
+  String updateAvailableMessage(String latestVersion, String currentVersion) {
+    return 'MyMoney का नया संस्करण ($latestVersion) उपलब्ध है। आप वर्तमान में $currentVersion का उपयोग कर रहे हैं। क्या आप अभी अपडेट करना चाहते हैं?';
+  }
+
+  @override
+  String updateBannerSubtitle(String latestVersion) {
+    return 'संस्करण $latestVersion GitHub Releases पर उपलब्ध है।';
+  }
+
+  @override
+  String get updateNow => 'अभी अपडेट करें';
+
+  @override
+  String get updateLater => 'बाद में';
+
+  @override
+  String get updateDontShowAgain => 'फिर से न दिखाएँ';
 }

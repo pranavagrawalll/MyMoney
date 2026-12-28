@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/services/notification_transaction_parser.dart';
+import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/transaction_sheets.dart';
 
@@ -180,7 +181,7 @@ Future<DetectedTransactionAction?> handleDetectedTransactionPrompt({
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: cardColor,
+    backgroundColor: LiquidGlassScope.of(context) ? null : cardColor,
     builder: (_) => AddTransactionSheet(
       accounts: accounts,
       initialMode: candidate.isIncome

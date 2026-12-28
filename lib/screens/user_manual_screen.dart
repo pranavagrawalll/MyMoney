@@ -111,10 +111,11 @@ class _UserManualScreenState extends State<UserManualScreen> {
     final allExpanded = filteredSections.isNotEmpty &&
         filteredSections.every((s) => _expandedIds.contains(s.id));
 
+    final liquidGlass = LiquidGlassScope.of(context);
     return Scaffold(
-      backgroundColor: palette.background,
+      backgroundColor: liquidGlass ? Colors.transparent : palette.background,
       appBar: AppBar(
-        backgroundColor: palette.background,
+        backgroundColor: liquidGlass ? null : palette.background,
         elevation: 0,
         title: Text(l10n.userManualTitle),
         actions: [
@@ -174,7 +175,13 @@ class _UserManualScreenState extends State<UserManualScreen> {
                   decoration: InputDecoration(
                     isDense: true,
                     filled: true,
-                    fillColor: palette.card,
+                    fillColor: liquidGlass
+                        ? palette.card.withValues(
+                            alpha: theme.brightness == Brightness.dark
+                                ? 0.22
+                                : 0.26,
+                          )
+                        : palette.card,
                     prefixIcon: const Icon(Icons.search_rounded, size: 20),
                     hintText: l10n.userManualSearchHint,
                     suffixIcon: _query.isNotEmpty
@@ -222,7 +229,7 @@ class _UserManualScreenState extends State<UserManualScreen> {
                 const SizedBox(height: 14),
                 if (filteredSections.isEmpty)
                   Card(
-                    color: palette.card,
+                    color: liquidGlass ? null : palette.card,
                     margin: EdgeInsets.zero,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
@@ -353,10 +360,13 @@ class _UserManualScreenState extends State<UserManualScreen> {
   }
 
   Widget _pill(ThemePalette palette, String text) {
+    final liquidGlass = LiquidGlassScope.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: palette.card,
+        color: liquidGlass
+            ? palette.accent.withValues(alpha: 0.14)
+            : palette.card,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: palette.accent.withValues(alpha: 0.25)),
       ),
@@ -383,7 +393,7 @@ class _UserManualScreenState extends State<UserManualScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: Card(
         key: ValueKey('user_manual_section_${section.id}'),
-        color: palette.card,
+        color: LiquidGlassScope.of(context) ? null : palette.card,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),

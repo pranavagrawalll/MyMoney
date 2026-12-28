@@ -290,15 +290,45 @@ class _IndividualsScreenState extends State<IndividualsScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    FilledButton.tonalIcon(
-                      onPressed: _openLending,
-                      icon: const Icon(Icons.handshake_outlined, size: 17),
-                      label: Text(l10n.lendingTitle),
+                    LiquidGlassPillSurface(
+                      selected: true,
+                      tintColor: theme.colorScheme.surface,
+                      accentColor: widget.accentColor,
+                      child: FilledButton.tonalIcon(
+                        onPressed: _openLending,
+                        style: LiquidGlassScope.of(context)
+                            ? FilledButton.styleFrom(
+                                backgroundColor: Colors.transparent,
+                                foregroundColor: isDark
+                                    ? Colors.white
+                                    : widget.accentColor,
+                                elevation: 0,
+                                shadowColor: Colors.transparent,
+                                shape: const StadiumBorder(),
+                              )
+                            : null,
+                        icon: const Icon(Icons.handshake_outlined, size: 17),
+                        label: Text(l10n.lendingTitle),
+                      ),
                     ),
-                    OutlinedButton.icon(
-                      onPressed: _openSafekeeping,
-                      icon: const Icon(Icons.lock_outline_rounded, size: 17),
-                      label: Text(l10n.safeKeepingTitle),
+                    LiquidGlassPillSurface(
+                      tintColor: theme.colorScheme.surface,
+                      accentColor: widget.accentColor,
+                      child: OutlinedButton.icon(
+                        onPressed: _openSafekeeping,
+                        style: LiquidGlassScope.of(context)
+                            ? OutlinedButton.styleFrom(
+                                backgroundColor: Colors.transparent,
+                                foregroundColor: isDark
+                                    ? Colors.white
+                                    : theme.colorScheme.onSurface,
+                                side: BorderSide.none,
+                                shape: const StadiumBorder(),
+                              )
+                            : null,
+                        icon: const Icon(Icons.lock_outline_rounded, size: 17),
+                        label: Text(l10n.safeKeepingTitle),
+                      ),
                     ),
                   ],
                 ),

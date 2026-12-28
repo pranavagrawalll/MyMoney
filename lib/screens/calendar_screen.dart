@@ -153,7 +153,11 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: widget.palette.card,
+              color: LiquidGlassScope.of(context)
+                  ? widget.palette.card.withValues(
+                      alpha: theme.brightness == Brightness.dark ? 0.24 : 0.28,
+                    )
+                  : widget.palette.card,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
                 color: theme.colorScheme.outline.withValues(alpha: 0.4),
@@ -453,7 +457,13 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
               decoration: BoxDecoration(
-                color: widget.palette.card,
+                color: LiquidGlassScope.of(context)
+                    ? widget.palette.card.withValues(
+                        alpha: theme.brightness == Brightness.dark
+                            ? 0.24
+                            : 0.28,
+                      )
+                    : widget.palette.card,
                 borderRadius: BorderRadius.circular(15),
                 border: Border.all(
                   color: theme.colorScheme.outline.withValues(alpha: 0.35),
@@ -494,7 +504,11 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: widget.palette.card,
+        color: LiquidGlassScope.of(context)
+            ? widget.palette.card.withValues(
+                alpha: theme.brightness == Brightness.dark ? 0.24 : 0.28,
+              )
+            : widget.palette.card,
         borderRadius: BorderRadius.circular(13),
         border: Border.all(
           color: theme.colorScheme.outline.withValues(alpha: 0.38),

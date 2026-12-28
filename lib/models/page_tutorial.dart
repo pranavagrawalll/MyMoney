@@ -198,7 +198,7 @@ abstract final class PageTutorials {
       TutorialStep(
         title: 'Switch Between Trackers & Sub-Tabs',
         description:
-            'Use these chips to jump across Analytics, Budgets, Emergency, Refunds, Autopay, Lending & Borrowing, Safekeeping, and Individuals.',
+            'Use these chips to jump across Analytics, Budgets, Emergency, Refunds, Autopay, Lending & Borrowing, and Safekeeping.',
         icon: Icons.view_carousel_outlined,
         tip: 'Every sub-tab stays right inside Analysis and has its own guide.',
         targetId: 'analysis.sections',
@@ -392,7 +392,7 @@ abstract final class PageTutorials {
       TutorialStep(
         title: 'Tools, Trackers & Exports',
         description:
-            'Access Budgets, Lending, Safekeeping, Individuals, Household, Refunds, Autopay, GST, Smart Calculator, and Export Data (choose Regular Report or CA Report in your preferred format & save location).',
+            'Access Budgets, Lending, Safekeeping, Household, Refunds, Autopay, GST, Smart Calculator, and Export Data (choose Regular Report or CA Report in your preferred format & save location).',
         icon: Icons.grid_view_rounded,
         targetId: 'more.tools',
         fallbackAlignment: Alignment(0, 0.22),

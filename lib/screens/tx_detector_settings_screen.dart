@@ -121,10 +121,13 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
     final l10n = AppLocalizations.of(context);
     final status = _permStatus;
 
+    final liquidGlass = LiquidGlassScope.of(context);
     return Scaffold(
-      backgroundColor: widget.palette.background,
+      backgroundColor: liquidGlass
+          ? Colors.transparent
+          : widget.palette.background,
       appBar: AppBar(
-        backgroundColor: widget.palette.background,
+        backgroundColor: liquidGlass ? null : widget.palette.background,
         elevation: 0,
         title: Text(l10n.txDetectorTitle),
       ),
@@ -149,7 +152,13 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: widget.palette.card,
+                    color: liquidGlass
+                        ? widget.palette.card.withValues(
+                            alpha: theme.brightness == Brightness.dark
+                                ? 0.24
+                                : 0.28,
+                          )
+                        : widget.palette.card,
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(
                       color: theme.colorScheme.outline.withValues(alpha: 0.35),
@@ -256,7 +265,13 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: widget.palette.card,
+                    color: liquidGlass
+                        ? widget.palette.card.withValues(
+                            alpha: theme.brightness == Brightness.dark
+                                ? 0.24
+                                : 0.28,
+                          )
+                        : widget.palette.card,
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(
                       color: theme.colorScheme.outline.withValues(alpha: 0.35),
@@ -296,7 +311,13 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: widget.palette.card,
+                    color: liquidGlass
+                        ? widget.palette.card.withValues(
+                            alpha: theme.brightness == Brightness.dark
+                                ? 0.24
+                                : 0.28,
+                          )
+                        : widget.palette.card,
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(
                       color: theme.colorScheme.outline.withValues(alpha: 0.35),
@@ -369,7 +390,7 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
                 else
                   ..._history.map(
                     (h) => Card(
-                      color: widget.palette.card,
+                      color: liquidGlass ? null : widget.palette.card,
                       elevation: 0,
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(

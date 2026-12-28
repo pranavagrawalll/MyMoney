@@ -310,13 +310,11 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       ageYears: widget.ageYears,
       l10n: l10n,
     );
-    return Card(
-      color: widget.palette.accent.withValues(alpha: 0.08),
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: widget.palette.accent.withValues(alpha: 0.25)),
-      ),
+    return LiquidGlassSurface(
+      borderRadius: BorderRadius.circular(18),
+      tintColor: widget.palette.accent.withValues(alpha: 0.16),
+      accentColor: widget.palette.accent,
+      borderColorOverride: widget.palette.accent.withValues(alpha: 0.30),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -612,16 +610,10 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
             padding: const EdgeInsets.only(bottom: 10),
             child: AnimatedEntrance(
               index: entry.key,
-              child: Card(
-                color: widget.palette.card,
-                margin: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: Theme.of(context).colorScheme.outline
-                        .withValues(alpha: 0.22),
-                  ),
-                ),
+              child: LiquidGlassSurface(
+                borderRadius: BorderRadius.circular(16),
+                tintColor: widget.palette.card,
+                accentColor: widget.palette.accent,
                 child: ExpansionTile(
                   leading: CircleAvatar(
                     backgroundColor: widget.palette.accent.withValues(
@@ -825,9 +817,10 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
               : _refreshHistoricalTrends,
         );
       }
-      return Card(
-        color: widget.palette.card,
-        margin: EdgeInsets.zero,
+      return LiquidGlassSurface(
+        borderRadius: BorderRadius.circular(16),
+        tintColor: widget.palette.card,
+        accentColor: widget.palette.accent,
         child: Padding(
           padding: const EdgeInsets.all(15),
           child: Column(
@@ -1042,15 +1035,10 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
     bool categoryBadge = false,
   }) {
     final theme = Theme.of(context);
-    return Card(
-      color: widget.palette.card,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: theme.colorScheme.outline.withValues(alpha: 0.22),
-        ),
-      ),
+    return LiquidGlassSurface(
+      borderRadius: BorderRadius.circular(16),
+      tintColor: widget.palette.card,
+      accentColor: widget.palette.accent,
       child: Padding(
         padding: const EdgeInsets.all(15),
         child: Column(

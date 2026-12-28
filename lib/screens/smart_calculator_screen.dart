@@ -644,10 +644,11 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
     final l10n = AppLocalizations.of(context);
     final modeOptions = _localizedModeOptions(l10n);
 
+    final liquidGlass = LiquidGlassScope.of(context);
     return Scaffold(
-      backgroundColor: palette.background,
+      backgroundColor: liquidGlass ? Colors.transparent : palette.background,
       appBar: AppBar(
-        backgroundColor: palette.background,
+        backgroundColor: liquidGlass ? null : palette.background,
         elevation: 0,
         title: Text(AppLocalizations.of(context).smartCalculatorLabel),
         bottom: PreferredSize(
@@ -668,7 +669,13 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                     vertical: 10,
                   ),
                   filled: true,
-                  fillColor: palette.card,
+                  fillColor: liquidGlass
+                      ? palette.card.withValues(
+                          alpha: theme.brightness == Brightness.dark
+                              ? 0.22
+                              : 0.26,
+                        )
+                      : palette.card,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
                     borderSide: BorderSide(
@@ -753,10 +760,18 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: palette.card,
+              color: LiquidGlassScope.of(context)
+                  ? palette.card.withValues(
+                      alpha: theme.brightness == Brightness.dark ? 0.24 : 0.28,
+                    )
+                  : palette.card,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                color: theme.colorScheme.outline.withValues(alpha: 0.35),
+                color: LiquidGlassScope.of(context)
+                    ? (theme.brightness == Brightness.dark
+                          ? Colors.white.withValues(alpha: 0.28)
+                          : palette.accent.withValues(alpha: 0.22))
+                    : theme.colorScheme.outline.withValues(alpha: 0.35),
               ),
             ),
             child: Column(
@@ -1001,8 +1016,16 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
                   backgroundColor: keys[i] == '='
                       ? palette.accent
                       : (const {'+', '−', '×', '÷', 'AC', '⌫'}.contains(keys[i])
-                            ? palette.accent.withValues(alpha: 0.12)
-                            : theme.colorScheme.surface),
+                            ? palette.accent.withValues(
+                                alpha: LiquidGlassScope.of(context) ? 0.22 : 0.12,
+                              )
+                            : (LiquidGlassScope.of(context)
+                                  ? theme.colorScheme.surface.withValues(
+                                      alpha: theme.brightness == Brightness.dark
+                                          ? 0.26
+                                          : 0.34,
+                                    )
+                                  : theme.colorScheme.surface)),
                   foregroundColor: keys[i] == '='
                       ? Colors.white
                       : (const {'+', '−', '×', '÷', 'AC', '⌫'}.contains(keys[i])
@@ -1049,10 +1072,18 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: palette.card,
+              color: LiquidGlassScope.of(context)
+                  ? palette.card.withValues(
+                      alpha: theme.brightness == Brightness.dark ? 0.24 : 0.28,
+                    )
+                  : palette.card,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                color: theme.colorScheme.outline.withValues(alpha: 0.35),
+                color: LiquidGlassScope.of(context)
+                    ? (theme.brightness == Brightness.dark
+                          ? Colors.white.withValues(alpha: 0.28)
+                          : palette.accent.withValues(alpha: 0.22))
+                    : theme.colorScheme.outline.withValues(alpha: 0.35),
               ),
             ),
             child: Column(
@@ -1782,10 +1813,18 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: palette.card,
+          color: LiquidGlassScope.of(context)
+              ? palette.card.withValues(
+                  alpha: theme.brightness == Brightness.dark ? 0.24 : 0.28,
+                )
+              : palette.card,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: theme.colorScheme.outline.withValues(alpha: 0.35),
+            color: LiquidGlassScope.of(context)
+                ? (theme.brightness == Brightness.dark
+                      ? Colors.white.withValues(alpha: 0.28)
+                      : palette.accent.withValues(alpha: 0.22))
+                : theme.colorScheme.outline.withValues(alpha: 0.35),
           ),
         ),
         child: Column(
@@ -1997,7 +2036,7 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
             itemBuilder: (context, index) {
               final item = _history[index];
               return Card(
-                color: palette.card,
+                color: LiquidGlassScope.of(context) ? null : palette.card,
                 elevation: 0,
                 margin: const EdgeInsets.only(bottom: 8),
                 shape: RoundedRectangleBorder(
@@ -2076,10 +2115,18 @@ class _SmartCalculatorScreenState extends State<SmartCalculatorScreen>
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: palette.card,
+          color: LiquidGlassScope.of(context)
+              ? palette.card.withValues(
+                  alpha: theme.brightness == Brightness.dark ? 0.24 : 0.28,
+                )
+              : palette.card,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: theme.colorScheme.outline.withValues(alpha: 0.35),
+            color: LiquidGlassScope.of(context)
+                ? (theme.brightness == Brightness.dark
+                      ? Colors.white.withValues(alpha: 0.28)
+                      : palette.accent.withValues(alpha: 0.22))
+                : theme.colorScheme.outline.withValues(alpha: 0.35),
           ),
         ),
         child: Column(

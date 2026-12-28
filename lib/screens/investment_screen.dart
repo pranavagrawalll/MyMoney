@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
+import 'package:mymoney/theme/app_theme.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/investment_transaction.dart';
@@ -321,17 +322,27 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
       return;
     }
 
+    final liquidGlass = LiquidGlassScope.of(context);
+    final theme = Theme.of(context);
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      showDragHandle: true,
-      builder: (context) => _InvestmentEntrySheet(
-        isBuy: isBuy,
-        accounts: _accounts,
-        holdings: _holdings,
-        assetTypes: _assetTypes,
-        repository: _repository,
+      showDragHandle: !liquidGlass,
+      backgroundColor: liquidGlass ? Colors.transparent : null,
+      builder: (context) => LiquidGlassSurface(
+        enabledOverride: liquidGlass,
+        isModal: true,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        tintColor: theme.colorScheme.surface,
+        accentColor: theme.colorScheme.primary,
+        child: _InvestmentEntrySheet(
+          isBuy: isBuy,
+          accounts: _accounts,
+          holdings: _holdings,
+          assetTypes: _assetTypes,
+          repository: _repository,
+        ),
       ),
     );
 
@@ -546,27 +557,54 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(22, 6, 22, 100),
                 children: [
-                  TextField(
-                    controller: _searchController,
-                    onChanged: (v) => setState(() => _portfolioQuery = v),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                      hintText: AppLocalizations.of(context)
-                          .searchInvestmentsHint,
-                      suffixIcon: _portfolioQuery.isNotEmpty
-                          ? IconButton(
-                              tooltip:
-                                  localizations.clearInvestmentSearchTooltip,
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() => _portfolioQuery = '');
-                              },
-                              icon: const Icon(Icons.close, size: 18),
-                            )
-                          : null,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
+                  LiquidGlassSurface(
+                    borderRadius: BorderRadius.circular(14),
+                    tintColor: Theme.of(context).colorScheme.surface,
+                    accentColor: Theme.of(context).colorScheme.primary,
+                    child: TextField(
+                      controller: _searchController,
+                      textAlignVertical: TextAlignVertical.center,
+                      onChanged: (v) => setState(() => _portfolioQuery = v),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        filled: !LiquidGlassScope.of(context),
+                        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                        prefixIconConstraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
+                        hintText: AppLocalizations.of(context)
+                            .searchInvestmentsHint,
+                        suffixIcon: _portfolioQuery.isNotEmpty
+                            ? IconButton(
+                                tooltip:
+                                    localizations.clearInvestmentSearchTooltip,
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _portfolioQuery = '');
+                                },
+                                icon: const Icon(Icons.close, size: 18),
+                              )
+                            : null,
+                        suffixIconConstraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
+                        border: LiquidGlassScope.of(context)
+                            ? InputBorder.none
+                            : OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                        enabledBorder: LiquidGlassScope.of(context)
+                            ? InputBorder.none
+                            : null,
+                        focusedBorder: LiquidGlassScope.of(context)
+                            ? InputBorder.none
+                            : null,
                       ),
                     ),
                   ),
@@ -863,9 +901,10 @@ class _HeldAssetMarketCard extends StatelessWidget {
           holding.assetType,
     }.toList();
 
-    return Card(
-      elevation: 0,
-      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.38),
+    return LiquidGlassSurface(
+      borderRadius: BorderRadius.circular(18),
+      tintColor: theme.colorScheme.surface,
+      accentColor: theme.colorScheme.primary,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -1072,8 +1111,10 @@ class _PortfolioAllocationChart extends StatelessWidget {
     final sorted = [...holdings]
       ..sort((a, b) => b.investedAmount.compareTo(a.investedAmount));
 
-    return Card(
-      elevation: 0,
+    return LiquidGlassSurface(
+      borderRadius: BorderRadius.circular(18),
+      tintColor: theme.colorScheme.surface,
+      accentColor: theme.colorScheme.primary,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: AnimatedChartReveal(
@@ -1459,20 +1500,23 @@ class _HoldingTile extends StatelessWidget {
         : '${profitLoss! >= 0 ? '+' : ''}₹${profitLoss!.toStringAsFixed(2)} '
               '(${holding.investedAmount > 0 ? (profitLoss! / holding.investedAmount * 100).toStringAsFixed(2) : '0.00'}%)';
 
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 9),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            CircleAvatar(
-              backgroundColor: theme.colorScheme.primary.withValues(
-                alpha: 0.10,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: LiquidGlassSurface(
+        borderRadius: BorderRadius.circular(18),
+        tintColor: theme.colorScheme.surface,
+        accentColor: theme.colorScheme.primary,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              CircleAvatar(
+                backgroundColor: theme.colorScheme.primary.withValues(
+                  alpha: 0.10,
+                ),
+                child: Icon(_icon, color: theme.colorScheme.primary),
               ),
-              child: Icon(_icon, color: theme.colorScheme.primary),
-            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -1545,6 +1589,7 @@ class _HoldingTile extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -1644,8 +1689,10 @@ class _EmptyInvestmentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 0,
+    return LiquidGlassSurface(
+      borderRadius: BorderRadius.circular(18),
+      tintColor: Theme.of(context).colorScheme.surface,
+      accentColor: Theme.of(context).colorScheme.primary,
       child: Padding(
         padding: const EdgeInsets.all(22),
         child: Column(

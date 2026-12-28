@@ -868,6 +868,7 @@
   "sidebarRefundsInterest": "Refunds & Interest",
   "sidebarAutopayReminders": "Autopay Reminders",
   "sidebarLiveMarkets": "Live Markets",
+  "sidebarGstBills": "GST & Bills",
   "sidebarTrashRecovery": "Trash & Recovery",
   "sidebarWorkspaceAccordion": "WORKSPACE ACCORDION",
   "calculatorModeCalculator": "Calculator",
@@ -5803,5 +5804,29 @@
   "exportCaSchedulesTitle": "Included CA Schedules",
   "exportCaSchedulesList": "Executive & Accounting Summary • Cash/Card/UPI Balances • Categorized Ledger • Internal Transfer Reconciliation • GSTIN & Bill Scans • Refunds & RBI Status • Lending, Safekeeping & Autopay • Audit Checklist",
   "themeLiquidGlassTitle": "Liquid Glass / Translucent",
-  "themeLiquidGlassSubtitle": "Subtle frosted blur, crisp hairline edges, and high-contrast translucent surfaces (with smooth fallback)"
+  "themeLiquidGlassSubtitle": "Subtle frosted blur, crisp hairline edges, and high-contrast translucent surfaces (with smooth fallback)",
+  "authSignInWithPasskey": "Sign in with Passkey",
+  "updateAvailableTitle": "Update Available",
+  "updateAvailableMessage": "A new version of MyMoney ({latestVersion}) is available. You are currently on {currentVersion}. Would you like to update now?",
+  "@updateAvailableMessage": {
+    "placeholders": {
+      "latestVersion": {
+        "type": "String"
+      },
+      "currentVersion": {
+        "type": "String"
+      }
+    }
+  },
+  "updateBannerSubtitle": "Version {latestVersion} is ready on GitHub Releases.",
+  "@updateBannerSubtitle": {
+    "placeholders": {
+      "latestVersion": {
+        "type": "String"
+      }
+    }
+  },
+  "updateNow": "Update Now",
+  "updateLater": "Later",
+  "updateDontShowAgain": "Don't Show Again"
 }

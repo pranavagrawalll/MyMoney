@@ -4,7 +4,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Persisted preference store for the per-page guided tutorial system.
 ///
-/// - Enabled by default (`isGlobalEnabled == true`).
+/// - Enabled by default on native platforms (`Android`, `iOS`, `macOS`, `Windows`).
+/// - Disabled by default on Web (`kIsWeb`) so first-time web users are not
+///   blocked by spotlight overlays; users can toggle tutorials ON anytime from
+///   **More** and their explicit choice is persisted.
 /// - Skipping a page only disables tutorials for that specific `pageKey`;
 ///   other pages remain enabled.
 /// - Re-enabling the global toggle from **More** turns tutorials back on and
@@ -20,7 +23,7 @@ class TutorialPreferences extends ChangeNotifier {
   static const String syncGlobalEnabledKey = 'tutorials_enabled';
   static const String syncDismissedPagesKey = 'tutorials_dismissed_pages';
 
-  bool _globalEnabled = true;
+  bool _globalEnabled = !kIsWeb;
   final Set<String> _dismissedPages = <String>{};
   bool isLoaded = false;
   String? _accountId;
@@ -38,7 +41,11 @@ class TutorialPreferences extends ChangeNotifier {
   }
 
   /// Loads persisted tutorial preferences for the active (or specified) account.
-  Future<void> load({String? accountId, bool force = false}) async {
+  Future<void> load({
+    String? accountId,
+    bool force = false,
+    bool? isWebOverride,
+  }) async {
     final resolvedAccountId =
         accountId ?? AccountStorageService.instance.activeAccountId;
     if (!force && isLoaded && _accountId == resolvedAccountId) return;
@@ -57,8 +64,9 @@ class TutorialPreferences extends ChangeNotifier {
       ),
     );
 
+    final isWeb = isWebOverride ?? kIsWeb;
     _accountId = resolvedAccountId;
-    _globalEnabled = enabledRaw ?? true;
+    _globalEnabled = enabledRaw ?? !isWeb;
     _dismissedPages
       ..clear()
       ..addAll(

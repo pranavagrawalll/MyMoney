@@ -3801,6 +3801,12 @@ abstract class AppLocalizations {
   /// **'Live Markets'**
   String get sidebarLiveMarkets;
 
+  /// No description provided for @sidebarGstBills.
+  ///
+  /// In en, this message translates to:
+  /// **'GST & Bills'**
+  String get sidebarGstBills;
+
   /// No description provided for @sidebarTrashRecovery.
   ///
   /// In en, this message translates to:
@@ -14971,6 +14977,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Subtle frosted blur, crisp hairline edges, and high-contrast translucent surfaces (with smooth fallback)'**
   String get themeLiquidGlassSubtitle;
+
+  /// No description provided for @authSignInWithPasskey.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with Passkey'**
+  String get authSignInWithPasskey;
+
+  /// No description provided for @updateAvailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Available'**
+  String get updateAvailableTitle;
+
+  /// No description provided for @updateAvailableMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'A new version of MyMoney ({latestVersion}) is available. You are currently on {currentVersion}. Would you like to update now?'**
+  String updateAvailableMessage(String latestVersion, String currentVersion);
+
+  /// No description provided for @updateBannerSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {latestVersion} is ready on GitHub Releases.'**
+  String updateBannerSubtitle(String latestVersion);
+
+  /// No description provided for @updateNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Now'**
+  String get updateNow;
+
+  /// No description provided for @updateLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get updateLater;
+
+  /// No description provided for @updateDontShowAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t Show Again'**
+  String get updateDontShowAgain;
 }
 
 class _AppLocalizationsDelegate

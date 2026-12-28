@@ -8,7 +8,6 @@ import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/screens/autopay_screen.dart';
 import 'package:mymoney/screens/budget_screen.dart';
 import 'package:mymoney/screens/emergency_screen.dart';
-import 'package:mymoney/screens/individuals_screen.dart';
 import 'package:mymoney/screens/lending_screen.dart';
 import 'package:mymoney/screens/refund_tracker_screen.dart';
 import 'package:mymoney/screens/safekeeping_screen.dart';
@@ -107,15 +106,11 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     Color color,
   ) {
     final theme = Theme.of(context);
-    return Container(
+    return LiquidGlassSurface(
+      borderRadius: BorderRadius.circular(18),
+      tintColor: widget.palette.card,
+      accentColor: widget.palette.accent,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: widget.palette.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: theme.colorScheme.outline.withValues(alpha: 0.35),
-        ),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -235,16 +230,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           Colors.primaries[entry.key.hashCode.abs() % Colors.primaries.length];
       return Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Material(
-          color: widget.palette.card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: BorderSide(
-              color: Theme.of(context).colorScheme.outline
-                  .withValues(alpha: 0.35),
-            ),
-          ),
-          clipBehavior: Clip.antiAlias,
+        child: LiquidGlassSurface(
+          borderRadius: BorderRadius.circular(14),
+          tintColor: widget.palette.card,
+          accentColor: widget.palette.accent,
           child: ListTile(
             leading: CircleAvatar(
               backgroundColor: color.withValues(alpha: 0.14),
@@ -287,17 +276,14 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       }
       return Column(
         children: byMethod.entries.map((entry) {
-          return Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: widget.palette.card,
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: LiquidGlassSurface(
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: theme.colorScheme.outline.withValues(alpha: 0.35),
-              ),
-            ),
-            child: Row(
+              tintColor: widget.palette.card,
+              accentColor: widget.palette.accent,
+              padding: const EdgeInsets.all(14),
+              child: Row(
               children: [
                 Expanded(
                   child: Text(
@@ -330,6 +316,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 ),
               ],
             ),
+            ),
           );
         }).toList(),
       );
@@ -360,17 +347,14 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           }
         }
 
-        return Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: widget.palette.card,
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: LiquidGlassSurface(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: theme.colorScheme.outline.withValues(alpha: 0.35),
-            ),
-          ),
-          child: Column(
+            tintColor: widget.palette.card,
+            accentColor: widget.palette.accent,
+            padding: const EdgeInsets.all(14),
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
@@ -490,6 +474,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
               ),
             ],
           ),
+          ),
         );
       }).toList(),
     );
@@ -517,17 +502,14 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     final netCommitments = (lentOpen + skGiven) - (borrowedOpen + skTaken);
     final projectedNetWorth = widget.totalBalance + netCommitments;
 
-    return Container(
-      width: double.infinity,
+    return LiquidGlassSurface(
+      borderRadius: BorderRadius.circular(18),
+      tintColor: widget.palette.card,
+      accentColor: widget.palette.accent,
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: widget.palette.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: theme.colorScheme.outline.withValues(alpha: 0.35),
-        ),
-      ),
-      child: Column(
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Wrap(
@@ -541,13 +523,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 15.5,
-                  color: widget.palette.accent,
+                  color: theme.colorScheme.primary,
                 ),
-              ),
-              TextButton.icon(
-                onPressed: () => _selectSection('Individuals'),
-                icon: const Icon(Icons.people_outline_rounded, size: 16),
-                label: Text(l10n.individualsTitle),
               ),
             ],
           ),
@@ -590,6 +567,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             ],
           ),
         ],
+      ),
       ),
     );
   }
@@ -684,11 +662,6 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         label: AppLocalizations.of(context).safeKeepingTitle,
         icon: Icons.lock_outline_rounded,
       ),
-      (
-        key: 'Individuals',
-        label: AppLocalizations.of(context).individualsTitle,
-        icon: Icons.people_outline_rounded,
-      ),
     ];
 
     final header = Padding(
@@ -712,16 +685,61 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
               runSpacing: 6,
               children: sections.map((sec) {
                 final selected = _section == sec.key;
-                return ChoiceChip(
+                final liquidGlass = LiquidGlassScope.of(context);
+                final isDark = Theme.of(context).brightness == Brightness.dark;
+                final chip = ChoiceChip(
+                  showCheckmark: false,
                   visualDensity: VisualDensity.compact,
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  avatar: Icon(sec.icon, size: 15),
-                  label: Text(sec.label),
+                  avatar: Icon(
+                    sec.icon,
+                    size: 15,
+                    color: selected
+                        ? (isDark
+                              ? Colors.white
+                              : Theme.of(context).colorScheme.primary)
+                        : (liquidGlass
+                              ? (isDark
+                                    ? Colors.white.withValues(alpha: 0.85)
+                                    : Theme.of(context).colorScheme.onSurfaceVariant)
+                              : null),
+                  ),
+                  label: Text(
+                    sec.label,
+                    style: liquidGlass
+                        ? TextStyle(
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: selected
+                                ? (isDark
+                                      ? Colors.white
+                                      : Theme.of(context).colorScheme.primary)
+                                : Theme.of(context).colorScheme.onSurface,
+                          )
+                        : null,
+                  ),
                   labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                   selected: selected,
+                  color: liquidGlass
+                      ? const WidgetStatePropertyAll(Colors.transparent)
+                      : null,
+                  backgroundColor: liquidGlass ? Colors.transparent : null,
+                  selectedColor: liquidGlass ? Colors.transparent : null,
+                  surfaceTintColor: liquidGlass ? Colors.transparent : null,
+                  elevation: liquidGlass ? 0 : null,
+                  pressElevation: liquidGlass ? 0 : null,
+                  side: liquidGlass ? BorderSide.none : null,
                   onSelected: (_) {
                     _selectSection(sec.key);
                   },
+                );
+                if (!liquidGlass) return chip;
+                return LiquidGlassPillSurface(
+                  selected: selected,
+                  tintColor: widget.palette.card,
+                  accentColor: widget.palette.accent,
+                  child: chip,
                 );
               }).toList(),
             ),
@@ -795,22 +813,6 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
               },
             ),
           ),
-          'Individuals' => Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 22),
-            child: IndividualsScreen(
-              accentColor: widget.palette.accent,
-              currency: widget.currency,
-              embedded: true,
-              initialLending: widget.lendingEntries,
-              initialSafekeeping: widget.safekeepingEntries,
-              initialHouseholdGroups: widget.householdGroups,
-              onDataChanged: () {
-                widget.onDataChanged();
-              },
-              onOpenLending: () => _selectSection('Lending'),
-              onOpenSafekeeping: () => _selectSection('Safekeeping'),
-            ),
-          ),
           _ => SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(22, 8, 22, 108),
             child: Column(
@@ -868,16 +870,12 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 const SizedBox(height: 18),
                 TutorialAnchor(
                   id: 'analysis.cashflow',
-                  child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: widget.palette.card,
+                  child: LiquidGlassSurface(
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: theme.colorScheme.outline.withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: Column(
+                    tintColor: widget.palette.card,
+                    accentColor: widget.palette.accent,
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(

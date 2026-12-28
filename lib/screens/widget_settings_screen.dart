@@ -427,7 +427,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
         !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
     final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
     return Card(
-      color: widget.palette.card,
+      color: LiquidGlassScope.of(context) ? null : widget.palette.card,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -592,7 +592,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                     _buildAddToHomeScreenCard(theme),
                     const SizedBox(height: 14),
                     Card(
-                      color: widget.palette.card,
+                      color: LiquidGlassScope.of(context) ? null : widget.palette.card,
                       child: Column(
                         children: [
                           SwitchListTile(
@@ -740,7 +740,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
 
   Widget _buildCustomizationCard(ThemeData theme) {
     return Card(
-      color: widget.palette.card,
+      color: LiquidGlassScope.of(context) ? null : widget.palette.card,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -1115,7 +1115,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
 
   Widget _buildPlatformInfoCard(ThemeData theme) {
     return Card(
-      color: widget.palette.card,
+      color: LiquidGlassScope.of(context) ? null : widget.palette.card,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

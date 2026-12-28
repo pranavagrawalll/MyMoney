@@ -261,9 +261,13 @@ class _AccountScreenState extends State<AccountScreen> {
   Future<void> _toggleAppLock(bool enabled) async {
     if (_appLockBusy) return;
     setState(() => _appLockBusy = true);
-    final accountId = widget.authService.currentAccount?.id;
+    final account = widget.authService.currentAccount;
+    final accountId = account?.id;
     final res = enabled
-        ? await AppLockService.instance.enable(accountId: accountId)
+        ? await AppLockService.instance.enable(
+            accountId: accountId,
+            displayName: account?.fullName ?? account?.username,
+          )
         : await AppLockService.instance.disable(accountId: accountId);
     if (!mounted) return;
     setState(() => _appLockBusy = false);
@@ -551,8 +555,9 @@ class _AccountScreenState extends State<AccountScreen> {
         ? AppLocalizations.of(context).notSetLabel
         : '${account.dateOfBirth!.day.toString().padLeft(2, '0')}/${account.dateOfBirth!.month.toString().padLeft(2, '0')}/${account.dateOfBirth!.year}';
 
+    final liquidGlass = LiquidGlassScope.of(context);
     return Scaffold(
-      backgroundColor: palette.background,
+      backgroundColor: liquidGlass ? Colors.transparent : palette.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         title: Text(AppLocalizations.of(context).accountTitle),
@@ -572,7 +577,11 @@ class _AccountScreenState extends State<AccountScreen> {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: palette.card,
+              color: liquidGlass
+                  ? palette.card.withValues(
+                      alpha: theme.brightness == Brightness.dark ? 0.24 : 0.26,
+                    )
+                  : palette.card,
               borderRadius: BorderRadius.circular(22),
               border: Border.all(
                 color: theme.colorScheme.outline.withValues(alpha: 0.30),
@@ -703,7 +712,7 @@ class _AccountScreenState extends State<AccountScreen> {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: palette.card,
+              color: liquidGlass ? null : palette.card,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
                 color: theme.colorScheme.outline.withValues(alpha: 0.25),
@@ -770,7 +779,7 @@ class _AccountScreenState extends State<AccountScreen> {
 
           const SizedBox(height: 16),
           Card(
-            color: palette.card,
+            color: liquidGlass ? null : palette.card,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
               side: BorderSide(
@@ -797,7 +806,7 @@ class _AccountScreenState extends State<AccountScreen> {
 
           const SizedBox(height: 10),
           Card(
-            color: palette.card,
+            color: liquidGlass ? null : palette.card,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
               side: BorderSide(
@@ -824,7 +833,7 @@ class _AccountScreenState extends State<AccountScreen> {
 
           const SizedBox(height: 10),
           Card(
-            color: palette.card,
+            color: liquidGlass ? null : palette.card,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
               side: BorderSide(
@@ -853,7 +862,7 @@ class _AccountScreenState extends State<AccountScreen> {
           if (signedIn.length > 1) ...[
             const SizedBox(height: 16),
             Material(
-              color: palette.card,
+              color: liquidGlass ? null : palette.card,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
                 side: BorderSide(
@@ -932,7 +941,7 @@ class _AccountScreenState extends State<AccountScreen> {
 
           // Cloud Sync Card (macOS, Android, Web) — user-facing controls only
           Card(
-            color: palette.card,
+            color: liquidGlass ? null : palette.card,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
               side: BorderSide(
@@ -1137,7 +1146,7 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
           const SizedBox(height: 8),
           Card(
-            color: palette.card,
+            color: liquidGlass ? null : palette.card,
             child: SwitchListTile.adaptive(
               key: const ValueKey('account_finance_news_switch'),
               contentPadding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1158,7 +1167,7 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
           const SizedBox(height: 8),
           Card(
-            color: palette.card,
+            color: liquidGlass ? null : palette.card,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
               child: Column(
@@ -1253,7 +1262,7 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
             const SizedBox(height: 8),
             Card(
-              color: palette.card,
+              color: liquidGlass ? null : palette.card,
               child: ListTile(
                 key: const ValueKey('account_feedback_tile'),
                 leading: const Icon(Icons.feedback_outlined),
@@ -1268,7 +1277,7 @@ class _AccountScreenState extends State<AccountScreen> {
               ),
             ),
             Card(
-              color: palette.card,
+              color: liquidGlass ? null : palette.card,
               child: ListTile(
                 key: const ValueKey('account_terms_tile'),
                 leading: const Icon(Icons.policy_outlined),
@@ -1285,7 +1294,7 @@ class _AccountScreenState extends State<AccountScreen> {
 
           // Required Sub-Option 1: Add another account
           Card(
-            color: palette.card,
+            color: liquidGlass ? null : palette.card,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
               side: BorderSide(
@@ -1323,7 +1332,7 @@ class _AccountScreenState extends State<AccountScreen> {
 
           // Required Sub-Option 2: Log out
           Card(
-            color: palette.card,
+            color: liquidGlass ? null : palette.card,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
               side: BorderSide(
@@ -1360,7 +1369,7 @@ class _AccountScreenState extends State<AccountScreen> {
 
           // Required Sub-Option 3: Delete Account (password + explicit confirmation)
           Card(
-            color: palette.card,
+            color: liquidGlass ? null : palette.card,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
               side: BorderSide(

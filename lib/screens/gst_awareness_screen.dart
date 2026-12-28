@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/gst/gstin_validator.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/services/bill_scan_service.dart';
+import 'package:mymoney/theme/app_theme.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class GstAwarenessScreen extends StatefulWidget {
@@ -285,23 +286,16 @@ class _GstAwarenessScreenState extends State<GstAwarenessScreen> {
             ? l10n.gstPendingInput
             : result.normalizedGstin,
       ),
-      (
-        field: l10n.gstFieldLegalName,
-        value: l10n.gstLivePortalRequiredNote,
-      ),
-      (
-        field: l10n.gstFieldTradeName,
-        value: tradeNameValue,
-      ),
+      if (tradeNameText.isNotEmpty)
+        (
+          field: l10n.gstFieldTradeName,
+          value: tradeNameValue,
+        ),
       if (scannedBill?.invoiceNumber?.trim().isNotEmpty == true)
         (
           field: l10n.gstFieldInvoiceNumber,
           value: l10n.gstFromScannedBillTag(scannedBill!.invoiceNumber!.trim()),
         ),
-      (
-        field: l10n.gstFieldRegistrationDate,
-        value: l10n.gstLivePortalRequiredNote,
-      ),
       (
         field: l10n.gstFieldConstitution,
         value: isValid
@@ -332,20 +326,11 @@ class _GstAwarenessScreenState extends State<GstAwarenessScreen> {
             ? '${result.stateCode} — ${result.stateName}'
             : l10n.gstPendingValidGstin,
       ),
-      (
-        field: l10n.gstFieldPrincipalPlace,
-        value: isValid
-            ? l10n.gstPrincipalPlaceDerived(result.stateName ?? '')
-            : l10n.gstLivePortalRequiredNote,
-      ),
-      (
-        field: l10n.gstFieldAadhaarKyc,
-        value: l10n.gstLivePortalRequiredNote,
-      ),
-      (
-        field: l10n.gstFieldCoreActivity,
-        value: l10n.gstLivePortalRequiredNote,
-      ),
+      if (isValid)
+        (
+          field: l10n.gstFieldPrincipalPlace,
+          value: l10n.gstPrincipalPlaceDerived(result.stateName ?? ''),
+        ),
       (
         field: l10n.gstFieldPanAndRegCount,
         value: isValid
@@ -725,15 +710,9 @@ class _GstSummaryTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final liquidGlass = LiquidGlassScope.of(context);
     final border = theme.colorScheme.outline.withValues(alpha: 0.25);
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Table(
+    final table = Table(
         columnWidths: const {
           0: FlexColumnWidth(0.42),
           1: FlexColumnWidth(0.58),
@@ -781,7 +760,23 @@ class _GstSummaryTable extends StatelessWidget {
               ],
             ),
         ],
+    );
+    if (liquidGlass) {
+      return LiquidGlassSurface(
+        borderRadius: BorderRadius.circular(16),
+        tintColor: theme.colorScheme.surface,
+        accentColor: theme.colorScheme.primary,
+        child: table,
+      );
+    }
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: border),
       ),
+      clipBehavior: Clip.antiAlias,
+      child: table,
     );
   }
 }

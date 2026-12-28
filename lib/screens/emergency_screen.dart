@@ -215,15 +215,11 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
           ),
           if (series.isNotEmpty) ...[
             const SizedBox(height: 16),
-            Container(
+            LiquidGlassSurface(
+              borderRadius: BorderRadius.circular(18),
+              tintColor: widget.palette.card,
+              accentColor: widget.palette.accent,
               padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: widget.palette.card,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: theme.colorScheme.outline.withValues(alpha: 0.4),
-                ),
-              ),
               child: AnimatedChartReveal(
                 revealKey: '${series.length}_${total.round()}',
                 builder: (context, progress) => InteractiveChartViewport(
@@ -278,17 +274,14 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
           ],
           const SizedBox(height: 20),
           if (visibleEmergency.isEmpty)
-            Container(
-              width: double.infinity,
+            LiquidGlassSurface(
+              borderRadius: BorderRadius.circular(18),
+              tintColor: widget.palette.card,
+              accentColor: widget.palette.accent,
               padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: widget.palette.card,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: theme.colorScheme.outline.withValues(alpha: 0.38),
-                ),
-              ),
-              child: Column(
+              child: SizedBox(
+                width: double.infinity,
+                child: Column(
                 children: [
                   BreathingAccentIcon(
                     icon: Icons.emergency_outlined,
@@ -306,6 +299,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                     textAlign: TextAlign.center,
                   ),
                 ],
+              ),
               ),
             )
           else
@@ -398,15 +392,11 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
   }
 
   Widget _statBox(String label, String value, ThemeData theme) {
-    return Container(
+    return LiquidGlassSurface(
+      borderRadius: BorderRadius.circular(16),
+      tintColor: widget.palette.card,
+      accentColor: widget.palette.accent,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: widget.palette.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: theme.colorScheme.outline.withValues(alpha: 0.38),
-        ),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

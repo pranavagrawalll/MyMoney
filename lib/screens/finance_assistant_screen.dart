@@ -370,9 +370,11 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
   Widget _messageBubble(bool isUser, String text, {bool isStreaming = false}) {
     final theme = Theme.of(context);
     const emerald = Color(0xFF064635);
-    final receivedSurface = theme.brightness == Brightness.dark
-        ? theme.colorScheme.surfaceContainerHigh
-        : Colors.white;
+    final liquidGlass = LiquidGlassScope.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final receivedSurface = liquidGlass
+        ? theme.colorScheme.surface.withValues(alpha: isDark ? 0.30 : 0.36)
+        : (isDark ? theme.colorScheme.surfaceContainerHigh : Colors.white);
     final duration = MotionTokens.resolveDuration(context, MotionTokens.normal);
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
@@ -530,7 +532,11 @@ class _FinanceAssistantScreenState extends State<FinanceAssistantScreen> {
             margin: const EdgeInsets.only(top: 4),
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
+              color: LiquidGlassScope.of(context)
+                  ? theme.colorScheme.surface.withValues(
+                      alpha: theme.brightness == Brightness.dark ? 0.22 : 0.26,
+                    )
+                  : theme.colorScheme.surface,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Wrap(

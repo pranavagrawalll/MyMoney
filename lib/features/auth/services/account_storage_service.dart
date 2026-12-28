@@ -217,6 +217,7 @@ class AccountStorageService {
     final prefs = await SharedPreferences.getInstance();
     const keysToCopy = [
       'mymoney_theme_mode',
+      'mymoney_liquid_glass',
       'mymoney_global_palette',
       'mymoney_tab_overrides',
       'mymoney_custom_presets',
@@ -230,6 +231,11 @@ class AccountStorageService {
     ];
     for (final k in keysToCopy) {
       final scoped = scopedPrefKey(k, accountId: accountId);
+      final boolVal = prefs.getBool(k);
+      if (boolVal != null) {
+        await prefs.setBool(scoped, boolVal);
+        continue;
+      }
       final strVal = prefs.getString(k);
       if (strVal != null) {
         await prefs.setString(scoped, strVal);

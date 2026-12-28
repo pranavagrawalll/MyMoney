@@ -136,28 +136,29 @@ class _AutopayScreenState extends State<AutopayScreen> {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      backgroundColor: LiquidGlassScope.of(context)
+          ? Colors.transparent
+          : null,
       builder: (ctx) {
         final palette = _effectivePalette(ctx);
         final theme = Theme.of(ctx);
         return StatefulBuilder(
           builder: (ctx, setModalState) {
             final localizations = AppLocalizations.of(ctx);
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(ctx).viewInsets.bottom,
-              ),
-              child: Container(
+            final liquidGlass = LiquidGlassScope.of(ctx);
+            final sheetBody = Container(
                 constraints: BoxConstraints(
                   maxHeight: MediaQuery.of(ctx).size.height * 0.9,
                 ),
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
-                decoration: BoxDecoration(
-                  color: palette.card,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(24),
-                  ),
-                ),
+                decoration: liquidGlass
+                    ? null
+                    : BoxDecoration(
+                        color: palette.card,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(24),
+                        ),
+                      ),
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -465,7 +466,22 @@ class _AutopayScreenState extends State<AutopayScreen> {
                     ],
                   ),
                 ),
+              );
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(ctx).viewInsets.bottom,
               ),
+              child: liquidGlass
+                  ? LiquidGlassSurface(
+                      isModal: true,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(24),
+                      ),
+                      tintColor: palette.card,
+                      accentColor: palette.accent,
+                      child: sheetBody,
+                    )
+                  : sheetBody,
             );
           },
         );
@@ -720,10 +736,11 @@ class _AutopayScreenState extends State<AutopayScreen> {
 
     if (widget.embedded) return withUndo;
 
+    final liquidGlass = LiquidGlassScope.of(context);
     return Scaffold(
-      backgroundColor: palette.background,
+      backgroundColor: liquidGlass ? Colors.transparent : palette.background,
       appBar: AppBar(
-        backgroundColor: palette.background,
+        backgroundColor: liquidGlass ? null : palette.background,
         elevation: 0,
         title: Text(localizations.autopayScreenTitle),
         actions: [
@@ -802,7 +819,11 @@ class _AutopayScreenState extends State<AutopayScreen> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: palette.card,
+          color: LiquidGlassScope.of(context)
+              ? palette.card.withValues(
+                  alpha: theme.brightness == Brightness.dark ? 0.24 : 0.28,
+                )
+              : palette.card,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: theme.colorScheme.outline.withValues(alpha: 0.35),
@@ -918,15 +939,11 @@ class _AutopayScreenState extends State<AutopayScreen> {
 
   Widget _buildEmptyState(BuildContext context, ThemePalette palette) {
     final theme = Theme.of(context);
-    return Container(
+    return LiquidGlassSurface(
+      borderRadius: BorderRadius.circular(18),
+      tintColor: palette.card,
+      accentColor: palette.accent,
       padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: theme.colorScheme.outline.withValues(alpha: 0.35),
-        ),
-      ),
       child: Column(
         children: [
           Icon(
@@ -983,19 +1000,17 @@ class _AutopayScreenState extends State<AutopayScreen> {
         ? const Color(0xFFF59E0B)
         : const Color(0xFF10B981);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: palette.card,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: LiquidGlassSurface(
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isAlert && m.isActive
-              ? const Color(0xFFF59E0B).withValues(alpha: 0.6)
-              : theme.colorScheme.outline.withValues(alpha: 0.35),
-        ),
-      ),
-      child: Column(
+        tintColor: palette.card,
+        accentColor: palette.accent,
+        borderColorOverride: isAlert && m.isActive
+            ? const Color(0xFFF59E0B).withValues(alpha: 0.6)
+            : null,
+        padding: const EdgeInsets.all(16),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -1105,6 +1120,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
             ],
           ),
         ],
+      ),
       ),
     );
   }

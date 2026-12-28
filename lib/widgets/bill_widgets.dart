@@ -201,7 +201,7 @@ Future<void> showCoinsWalletSheet({
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: palette.card,
+    backgroundColor: LiquidGlassScope.of(context) ? null : palette.card,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),

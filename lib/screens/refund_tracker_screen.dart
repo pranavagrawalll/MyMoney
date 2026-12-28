@@ -327,21 +327,19 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                 : 0.0;
             final previewFinalExpected = parsedExpected + previewInterest;
 
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(ctx).viewInsets.bottom,
-              ),
-              child: Container(
+            final sheetBody = Container(
                 constraints: BoxConstraints(
                   maxHeight: MediaQuery.of(ctx).size.height * 0.9,
                 ),
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
-                decoration: BoxDecoration(
-                  color: palette.card,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(24),
-                  ),
-                ),
+                decoration: LiquidGlassScope.of(ctx)
+                    ? null
+                    : BoxDecoration(
+                        color: palette.card,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(24),
+                        ),
+                      ),
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -930,7 +928,23 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                     ],
                   ),
                 ),
+              );
+            final liquidGlass = LiquidGlassScope.of(ctx);
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(ctx).viewInsets.bottom,
               ),
+              child: liquidGlass
+                  ? LiquidGlassSurface(
+                      isModal: true,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(24),
+                      ),
+                      tintColor: palette.card,
+                      accentColor: palette.accent,
+                      child: sheetBody,
+                    )
+                  : sheetBody,
             );
           },
         );
@@ -1262,10 +1276,11 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
 
     if (widget.embedded) return withUndo;
 
+    final liquidGlass = LiquidGlassScope.of(context);
     return Scaffold(
-      backgroundColor: palette.background,
+      backgroundColor: liquidGlass ? Colors.transparent : palette.background,
       appBar: AppBar(
-        backgroundColor: palette.background,
+        backgroundColor: liquidGlass ? null : palette.background,
         elevation: 0,
         title: Text(AppLocalizations.of(context).refundTrackerTitle),
         actions: [
@@ -1348,10 +1363,14 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
   Widget _buildModeSwitcher(BuildContext context, ThemePalette palette) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
+    final liquidGlass = LiquidGlassScope.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: palette.card,
+        color: liquidGlass
+            ? palette.card.withValues(alpha: isDark ? 0.24 : 0.28)
+            : palette.card,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: (_isRbiMode ? palette.accent : theme.colorScheme.outline)
@@ -1424,6 +1443,8 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
   ) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
+    final liquidGlass = LiquidGlassScope.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final hasOverdue = rbi.overdueCount > 0;
     final borderColor = hasOverdue ? const Color(0xFFDC2626) : palette.accent;
 
@@ -1431,7 +1452,11 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
       return Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
+          color: liquidGlass
+              ? theme.colorScheme.surface.withValues(
+                  alpha: isDark ? 0.22 : 0.26,
+                )
+              : theme.colorScheme.surface,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: theme.colorScheme.outline.withValues(alpha: 0.28),
@@ -1470,7 +1495,9 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: palette.card,
+        color: liquidGlass
+            ? palette.card.withValues(alpha: isDark ? 0.24 : 0.28)
+            : palette.card,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: borderColor.withValues(alpha: 0.35)),
       ),
@@ -1723,11 +1750,17 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
         ? localizations.refundDefaultEtaDays(7)
         : localizations.refundEtaDate(_fmtDate(dup.earliestPendingEta!));
 
+    final liquidGlass = LiquidGlassScope.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     Widget metricTile(String label, String value, String sub, Color color) {
       return Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
+          color: liquidGlass
+              ? theme.colorScheme.surface.withValues(
+                  alpha: isDark ? 0.22 : 0.26,
+                )
+              : theme.colorScheme.surface,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: theme.colorScheme.outline.withValues(alpha: 0.28),
@@ -1776,7 +1809,9 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: palette.card,
+        color: liquidGlass
+            ? palette.card.withValues(alpha: isDark ? 0.24 : 0.28)
+            : palette.card,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color:
@@ -2000,7 +2035,13 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: palette.card,
+                    color: LiquidGlassScope.of(context)
+                        ? palette.card.withValues(
+                            alpha: theme.brightness == Brightness.dark
+                                ? 0.24
+                                : 0.28,
+                          )
+                        : palette.card,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: theme.colorScheme.outline.withValues(alpha: 0.35),
@@ -2059,7 +2100,11 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: palette.card,
+        color: LiquidGlassScope.of(context)
+            ? palette.card.withValues(
+                alpha: theme.brightness == Brightness.dark ? 0.24 : 0.28,
+              )
+            : palette.card,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: theme.colorScheme.outline.withValues(alpha: 0.35),
@@ -2145,7 +2190,11 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: palette.card,
+        color: LiquidGlassScope.of(context)
+            ? palette.card.withValues(
+                alpha: theme.brightness == Brightness.dark ? 0.24 : 0.28,
+              )
+            : palette.card,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: theme.colorScheme.outline.withValues(alpha: 0.35),
@@ -2196,7 +2245,11 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: palette.card,
+        color: LiquidGlassScope.of(context)
+            ? palette.card.withValues(
+                alpha: theme.brightness == Brightness.dark ? 0.24 : 0.28,
+              )
+            : palette.card,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: theme.colorScheme.outline.withValues(alpha: 0.35),

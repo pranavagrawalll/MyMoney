@@ -812,6 +812,7 @@
   "sidebarRefundsInterest": "परतावा आणि व्याज",
   "sidebarAutopayReminders": "ऑटोपे स्मरणपत्रे",
   "sidebarLiveMarkets": "थेट बाजार",
+  "sidebarGstBills": "GST आणि बिले",
   "sidebarTrashRecovery": "कचरा पेटी आणि पुनर्प्राप्ती",
   "sidebarWorkspaceAccordion": "कार्यक्षेत्र विभाग",
   "calculatorModeCalculator": "कॅल्क्युलेटर",
@@ -5629,5 +5630,12 @@
   "exportCaSchedulesTitle": "समाविष्ट CA अनुसूची",
   "exportCaSchedulesList": "कार्यकारी सारांश • रोख/कार्ड/UPI शिल्लक • वर्गीकृत लेजर • ट्रान्सफर जुळणी • GSTIN व बिल स्कॅन • परतावा व RBI स्थिती • उसने, सुरक्षित रक्कम व ऑटोपे • ऑडिट चेकलिस्ट",
   "themeLiquidGlassTitle": "लिक्विड ग्लास / अर्धपारदर्शक",
-  "themeLiquidGlassSubtitle": "सौम्य फ्रॉस्टेड ब्लर, नाजूक कडा आणि स्पष्ट कॉन्ट्रास्ट (स्मूथ फॉलबॅकसह)"
+  "themeLiquidGlassSubtitle": "सौम्य फ्रॉस्टेड ब्लर, नाजूक कडा आणि स्पष्ट कॉन्ट्रास्ट (स्मूथ फॉलबॅकसह)",
+  "authSignInWithPasskey": "पासकीने साइन इन करा",
+  "updateAvailableTitle": "नवीन अपडेट उपलब्ध आहे",
+  "updateAvailableMessage": "MyMoney ची नवीन आवृत्ती ({latestVersion}) उपलब्ध आहे. तुम्ही सध्या {currentVersion} वापरत आहात. तुम्हाला आत्ता अपडेट करायचे आहे का?",
+  "updateBannerSubtitle": "आवृत्ती {latestVersion} GitHub Releases वर तयार आहे.",
+  "updateNow": "आत्ता अपडेट करा",
+  "updateLater": "नंतर",
+  "updateDontShowAgain": "पुन्हा दाखवू नका"
 }

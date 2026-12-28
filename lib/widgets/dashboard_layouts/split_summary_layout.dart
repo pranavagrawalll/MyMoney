@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
+import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/dashboard_layouts/dashboard_shared_widgets.dart';
@@ -27,15 +28,11 @@ class SplitSummaryDashboardLayout extends StatelessWidget {
     final expenseColor =
         isDark ? const Color(0xFFFF7A6B) : const Color(0xFFE16D55);
 
-    final rightPanel = Container(
+    final rightPanel = LiquidGlassSurface(
+      tintColor: palette.card,
+      accentColor: palette.accent,
+      borderRadius: BorderRadius.circular(22),
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: palette.accent.withValues(alpha: 0.35),
-        ),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
+import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/dashboard_layouts/dashboard_shared_widgets.dart';
@@ -63,7 +64,7 @@ class CleanBentoDashboardLayout extends StatelessWidget {
             amount: data.totalInvestedAmount,
             currency: data.currency,
             icon: Icons.account_balance_wallet_outlined,
-            color: palette.accent,
+            color: theme.colorScheme.primary,
             cardColor: palette.card,
             trailingHint: AppLocalizations.of(context).openPortfolioHint,
           ),
@@ -144,6 +145,7 @@ class _AccountShareDonutCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final accentColor = theme.colorScheme.primary;
     final palette = data.palette;
     final maxBar = [
       data.monthlyIncome,
@@ -158,15 +160,11 @@ class _AccountShareDonutCard extends StatelessWidget {
       (value: data.upiBalance.clamp(0.0, double.infinity), color: palette.chart),
     ];
 
-    return Container(
+    return LiquidGlassSurface(
+      tintColor: palette.card,
+      accentColor: palette.accent,
+      borderRadius: BorderRadius.circular(20),
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: theme.colorScheme.outline.withValues(alpha: 0.35),
-        ),
-      ),
       child: Row(
         children: [
           SizedBox(
@@ -186,7 +184,7 @@ class _AccountShareDonutCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: palette.accent,
+                      color: accentColor,
                     ),
                   ),
                 ),
@@ -203,7 +201,7 @@ class _AccountShareDonutCard extends StatelessWidget {
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 14.5,
-                    color: palette.accent,
+                    color: accentColor,
                   ),
                 ),
                 const SizedBox(height: 10),

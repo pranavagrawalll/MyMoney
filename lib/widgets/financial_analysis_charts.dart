@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
+import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
@@ -1333,14 +1334,14 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
   }) {
     final theme = Theme.of(context);
     return ScrollReveal(
-      child: Container(
-        width: double.infinity,
+      child: LiquidGlassSurface(
+        borderRadius: BorderRadius.circular(18),
+        tintColor: widget.cardColor,
+        accentColor: widget.accentColor,
         padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: widget.cardColor,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Column(
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Wrap(
@@ -1374,6 +1375,7 @@ class _FinancialAnalysisChartsState extends State<FinancialAnalysisCharts> {
             const SizedBox(height: 14),
             child,
           ],
+        ),
         ),
       ),
     );

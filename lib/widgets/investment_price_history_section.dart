@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
+import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
 import 'package:mymoney/services/market_graph_preferences.dart';
 import 'package:mymoney/services/market_usage_telemetry.dart';
@@ -1407,8 +1408,10 @@ class _InvestmentPriceHistorySectionState
       'Gold 18K',
     ], commonBaseKey: 'Gold 24K');
 
-    return Card(
-      elevation: 0,
+    return LiquidGlassSurface(
+      borderRadius: BorderRadius.circular(18),
+      tintColor: theme.colorScheme.surface,
+      accentColor: theme.colorScheme.primary,
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(

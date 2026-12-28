@@ -124,17 +124,16 @@ class TransactionTile extends StatelessWidget {
 
     return AnimatedDeletableItem(
       isDeleted: isCollapsed,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: palette.card,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: LiquidGlassSurface(
+          tintColor: palette.card,
+          accentColor: palette.accent,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: theme.colorScheme.outline.withValues(alpha: 0.35),
-          ),
-        ),
-        child: Row(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          blurSigma: 14,
+          shadows: LiquidGlassScope.of(context) ? null : const [],
+          child: Row(
           children: [
             if (selectable && selectionMode)
               Checkbox(
@@ -376,6 +375,7 @@ class TransactionTile extends StatelessWidget {
                 ],
               ),
           ],
+        ),
         ),
       ),
     );

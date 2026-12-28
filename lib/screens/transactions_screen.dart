@@ -1278,32 +1278,47 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             const SizedBox(height: 10),
             TutorialAnchor(
               id: 'transactions.search',
-              child: TextField(
-                controller: _searchController,
-                onChanged: (value) => setState(() => _searchQuery = value),
-              decoration: InputDecoration(
-                isDense: true,
-                filled: true,
-                fillColor: widget.palette.card,
-                prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                hintText: AppLocalizations.of(context)
-                    .searchTransactionsLongHint,
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        tooltip: AppLocalizations.of(context)
-                            .transactionClearSearchTooltip,
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                        icon: const Icon(Icons.close, size: 18),
-                      )
-                    : null,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
+              child: LiquidGlassSurface(
+                borderRadius: BorderRadius.circular(14),
+                tintColor: widget.palette.card,
+                accentColor: widget.palette.accent,
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: (value) => setState(() => _searchQuery = value),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    filled: !LiquidGlassScope.of(context),
+                    fillColor: LiquidGlassScope.of(context)
+                        ? Colors.transparent
+                        : widget.palette.card,
+                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                    hintText: AppLocalizations.of(context)
+                        .searchTransactionsLongHint,
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            tooltip: AppLocalizations.of(context)
+                                .transactionClearSearchTooltip,
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                            icon: const Icon(Icons.close, size: 18),
+                          )
+                        : null,
+                    border: LiquidGlassScope.of(context)
+                        ? InputBorder.none
+                        : OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                    enabledBorder: LiquidGlassScope.of(context)
+                        ? InputBorder.none
+                        : null,
+                    focusedBorder: LiquidGlassScope.of(context)
+                        ? InputBorder.none
+                        : null,
+                  ),
                 ),
               ),
-            ),
             ),
             const SizedBox(height: 10),
             Wrap(
@@ -1312,27 +1327,47 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               crossAxisAlignment: WrapCrossAlignment.center,
               alignment: WrapAlignment.spaceBetween,
               children: [
-                SegmentedButton<String>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(
-                      value: 'List',
-                      icon: Icon(Icons.view_list_rounded, size: 17),
-                      label: Text(AppLocalizations.of(context).listViewLabel),
-                    ),
-                    ButtonSegment(
-                      value: 'Calendar',
-                      icon: Icon(Icons.calendar_month_rounded, size: 17),
-                      label: Text(
-                        AppLocalizations.of(context).calendarViewLabel,
+                LiquidGlassSurface(
+                  borderRadius: BorderRadius.circular(999),
+                  tintColor: widget.palette.card,
+                  accentColor: widget.palette.accent,
+                  child: SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    style: LiquidGlassScope.of(context)
+                        ? ButtonStyle(
+                            backgroundColor: WidgetStateProperty.resolveWith((
+                              states,
+                            ) {
+                              if (states.contains(WidgetState.selected)) {
+                                return widget.palette.accent.withValues(
+                                  alpha: 0.20,
+                                );
+                              }
+                              return Colors.transparent;
+                            }),
+                            side: const WidgetStatePropertyAll(BorderSide.none),
+                          )
+                        : null,
+                    segments: [
+                      ButtonSegment(
+                        value: 'List',
+                        icon: Icon(Icons.view_list_rounded, size: 17),
+                        label: Text(AppLocalizations.of(context).listViewLabel),
                       ),
-                    ),
-                  ],
-                  selected: {_viewMode},
-                  onSelectionChanged: (value) {
-                    setState(() => _viewMode = value.first);
-                    _clearSelection();
-                  },
+                      ButtonSegment(
+                        value: 'Calendar',
+                        icon: Icon(Icons.calendar_month_rounded, size: 17),
+                        label: Text(
+                          AppLocalizations.of(context).calendarViewLabel,
+                        ),
+                      ),
+                    ],
+                    selected: {_viewMode},
+                    onSelectionChanged: (value) {
+                      setState(() => _viewMode = value.first);
+                      _clearSelection();
+                    },
+                  ),
                 ),
                 if (_viewMode == 'List')
                   Text(
@@ -1458,22 +1493,17 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           )
                         else if (visible.isEmpty)
                           FintechEmptyStateMotion(
-                            child: Container(
-                              width: double.infinity,
+                            child: LiquidGlassSurface(
+                              borderRadius: BorderRadius.circular(18),
+                              tintColor: widget.palette.card,
+                              accentColor: widget.palette.accent,
                               padding: const EdgeInsets.symmetric(
                                 vertical: 34,
                                 horizontal: 20,
                               ),
-                              decoration: BoxDecoration(
-                                color: widget.palette.card,
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(
-                                  color: theme.colorScheme.outline.withValues(
-                                    alpha: 0.35,
-                                  ),
-                                ),
-                              ),
-                              child: Column(
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: Column(
                                 children: [
                                   BreathingAccentIcon(
                                     icon: Icons.receipt_long_outlined,
@@ -1520,6 +1550,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                       ),
                                     ),
                                 ],
+                              ),
                               ),
                             ),
                           )

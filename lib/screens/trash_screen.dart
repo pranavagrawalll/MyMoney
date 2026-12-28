@@ -7,6 +7,7 @@ import 'package:mymoney/repositories/account_repository.dart';
 import 'package:mymoney/repositories/transaction_repository.dart';
 import 'package:mymoney/repositories/investment_repository.dart';
 import 'package:mymoney/services/trash_service.dart';
+import 'package:mymoney/theme/app_theme.dart';
 
 class TrashScreen extends StatefulWidget {
   const TrashScreen({super.key});
@@ -468,9 +469,19 @@ class _TrashScreenState extends State<TrashScreen>
               final item = _deletedInvestments[index];
               final deletedAt = item.deletedAt;
               final selected = _selectedInvestmentIds.contains(item.id);
-              return Card(
-                child: ListTile(
-                  onLongPress: () => _toggleInvestmentSelected(item),
+              return LiquidGlassSurface(
+                borderRadius: BorderRadius.circular(18),
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  color: LiquidGlassScope.of(context)
+                      ? Colors.transparent
+                      : null,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    side: BorderSide.none,
+                  ),
+                  child: ListTile(
+                    onLongPress: () => _toggleInvestmentSelected(item),
                   onTap: _investmentSelectionMode
                       ? () => _toggleInvestmentSelected(item)
                       : null,
@@ -537,6 +548,7 @@ class _TrashScreenState extends State<TrashScreen>
                             ),
                           ],
                         ),
+                  ),
                 ),
               );
             },
@@ -644,9 +656,19 @@ class _TrashScreenState extends State<TrashScreen>
             itemBuilder: (context, index) {
               final item = _deletedTransactions[index];
               final selected = _selectedTransactionIds.contains(item.id);
-              return Card(
-                child: ListTile(
-                  onLongPress: () => _toggleSelected(item),
+              return LiquidGlassSurface(
+                borderRadius: BorderRadius.circular(18),
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  color: LiquidGlassScope.of(context)
+                      ? Colors.transparent
+                      : null,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    side: BorderSide.none,
+                  ),
+                  child: ListTile(
+                    onLongPress: () => _toggleSelected(item),
                   leading: _selectionMode
                       ? Checkbox(
                           value: selected,
@@ -685,6 +707,7 @@ class _TrashScreenState extends State<TrashScreen>
                             ),
                           ],
                         ),
+                  ),
                 ),
               );
             },
@@ -707,11 +730,19 @@ class _TrashScreenState extends State<TrashScreen>
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final item = _deletedAccounts[index];
-        return Card(
-          child: ListTile(
-            leading: const CircleAvatar(
-              child: Icon(Icons.account_balance_wallet_outlined),
+        return LiquidGlassSurface(
+          borderRadius: BorderRadius.circular(18),
+          child: Card(
+            margin: EdgeInsets.zero,
+            color: LiquidGlassScope.of(context) ? Colors.transparent : null,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide.none,
             ),
+            child: ListTile(
+              leading: const CircleAvatar(
+                child: Icon(Icons.account_balance_wallet_outlined),
+              ),
             title: Text(item.name),
             subtitle: Text(
               '${_accountTypeLabel(item.type)} • ${item.currency}',
@@ -733,6 +764,7 @@ class _TrashScreenState extends State<TrashScreen>
                   ),
                 ),
               ],
+            ),
             ),
           ),
         );
@@ -766,15 +798,23 @@ class _TrashScreenState extends State<TrashScreen>
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.schedule, color: colors.primary),
+            child: LiquidGlassSurface(
+              borderRadius: BorderRadius.circular(18),
+              child: Card(
+                margin: EdgeInsets.zero,
+                color: LiquidGlassScope.of(context) ? Colors.transparent : null,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: BorderSide.none,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.schedule, color: colors.primary),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -804,7 +844,8 @@ class _TrashScreenState extends State<TrashScreen>
                       AppLocalizations.of(context).trashDeletedItemsHint,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
