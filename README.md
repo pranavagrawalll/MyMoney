@@ -250,7 +250,7 @@ Users can switch languages anytime via `LanguagePickerSheet` (`LocaleService`). 
 - **Networking & Notifications:** `http`, `url_launcher`, `flutter_local_notifications`
 
 **Supabase Edge Functions (`supabase/functions/`):**
-`admin-api` • `ai-finance-assistant` • `card-offers-assistant` • `market-proxy` • `news-proxy` • `notify-feedback` • `whatsapp-reverse-otp`
+`ai-finance-assistant` • `card-offers-assistant` • `market-proxy` • `news-proxy` • `notify-feedback` • `whatsapp-reverse-otp`
 
 ---
 

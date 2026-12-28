@@ -23,7 +23,6 @@
 | **Windows (64-bit)** | `MyMoney-Windows-x64-release.zip` | `x64` | 18 MB | Extract the entire archive and run `mymoney.exe`. Built on `windows-latest` CI with VC++ runtime DLLs bundled if missing. Includes System Tray quick-access menu. |
 | **iOS** | `MyMoney-iOS-release.zip` | `arm64` | 13 MB | Unsigned build; sign via Xcode to install and attach the `MyMoneyWidgets` WidgetKit extension. |
 | **Web (Public)** | `MyMoney-Web-release.zip` | Browser (CanvasKit + WASM SQLite) | 15 MB | Static web bundle built with `--base-href "/MyMoney/"`. Live at [https://pranavagrawalll.github.io/MyMoney/](https://pranavagrawalll.github.io/MyMoney/). |
-| **Admin Web (Internal)** | `MyMoney-Admin-Web-release.zip` | Browser (Internal Portal) | 14 MB | Separate internal admin portal release archive. |
 
 ---
 
@@ -113,7 +112,7 @@ Full support for the **RBI Digital Payments – Customer Protection Directions, 
 ### 9. Household Groups & Supabase Cloud Sync
 - **Household Groups (`household_screen.dart`, `HouseholdSyncService`, `20261224000000_household_groups.sql`):** Shared household expenses and per-member balances.
 - **Supabase Cloud Sync (`lib/features/sync/`):** Optional cross-device sync backed by Supabase Auth, PostgreSQL RLS hardening (`20261223000000_cloud_sync_rls_hardening.sql`), `CircuitBreaker`, and automatic polling fallback if realtime drops.
-- **Edge Functions (`supabase/functions/`):** `admin-api`, `ai-finance-assistant`, `card-offers-assistant`, `market-proxy`, `news-proxy`, `notify-feedback`, `whatsapp-reverse-otp`.
+- **Edge Functions (`supabase/functions/`):** `ai-finance-assistant`, `card-offers-assistant`, `market-proxy`, `news-proxy`, `notify-feedback`, `whatsapp-reverse-otp`.
 
 ### 10. Spotlight Guided Tutorials & Searchable User Manual
 - **Permission-First Spotlight Tutorials (`page_tutorial_overlay.dart`, `TutorialPreferences`, `PermissionOnboardingService`):**
