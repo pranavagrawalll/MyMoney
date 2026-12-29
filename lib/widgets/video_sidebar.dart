@@ -173,15 +173,15 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
                                   colors: [
-                                    palette.accent,
-                                    Color.lerp(
-                                      palette.accent,
-                                      const Color(0xFF101A2A),
-                                      0.28,
-                                    )!,
+                                    MyMoneyLogo.brandEmerald,
+                                    MyMoneyLogo.brandEmeraldDark,
                                   ],
                                 ),
                                 borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: MyMoneyLogo.brandEmeraldOnDark
+                                      .withValues(alpha: 0.25),
+                                ),
                               ),
                               child: const MyMoneyLogo(
                                 size: 28,
@@ -204,22 +204,25 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
                             vertical: 12,
                           ),
                           decoration: BoxDecoration(
-                            gradient: LinearGradient(
+                            gradient: const LinearGradient(
                               colors: [
-                                palette.accent,
-                                Color.lerp(
-                                  palette.accent,
-                                  const Color(0xFF101A2A),
-                                  0.28,
-                                )!,
+                                MyMoneyLogo.brandEmerald,
+                                MyMoneyLogo.brandEmeraldDark,
                               ],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
                             borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: MyMoneyLogo.brandEmeraldOnDark.withValues(
+                                alpha: 0.22,
+                              ),
+                            ),
                             boxShadow: [
                               BoxShadow(
-                                color: palette.accent.withValues(alpha: 0.22),
+                                color: MyMoneyLogo.brandEmerald.withValues(
+                                  alpha: 0.24,
+                                ),
                                 blurRadius: 14,
                                 offset: const Offset(0, 6),
                               ),

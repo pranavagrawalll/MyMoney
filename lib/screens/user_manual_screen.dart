@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/theme/app_theme.dart';
+import 'package:mymoney/utils/fuzzy_search.dart';
 
 /// A single structured topic inside a [ManualSection].
 class ManualTopic {
@@ -98,14 +99,17 @@ class _UserManualScreenState extends State<UserManualScreen> {
 
     final allSections = _buildManualSections(lang);
     final categories = _buildCategories(lang);
-    final normalizedQuery = _query.trim().toLowerCase();
+    final normalizedQuery = _query.trim();
 
     final filteredSections = allSections.where((section) {
       if (_selectedCategory != 'all' && section.category != _selectedCategory) {
         return false;
       }
       if (normalizedQuery.isEmpty) return true;
-      return section.searchableText.contains(normalizedQuery);
+      return FuzzySearch.matches(
+        query: normalizedQuery,
+        fields: [section.title, section.summary, section.searchableText],
+      );
     }).toList();
 
     final allExpanded = filteredSections.isNotEmpty &&

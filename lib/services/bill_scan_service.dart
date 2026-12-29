@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:mymoney/features/gst/gstin_validator.dart';
+import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:mymoney/repositories/coins_repository.dart';
 import 'package:mymoney/services/smart_rules_engine.dart';
 import 'package:path/path.dart' as p;
@@ -106,12 +107,16 @@ class BillScanService {
   ];
 
   Future<PickedBillAttachment?> pickBillFromCamera() async {
-    final file = await ImagePicker().pickImage(source: ImageSource.camera);
+    final file = await AppLockService.instance.runWithExternalPickerGuard(
+      () => ImagePicker().pickImage(source: ImageSource.camera),
+    );
     return file == null ? null : _attachmentFromImage(file);
   }
 
   Future<PickedBillAttachment?> pickBillFromGallery() async {
-    final file = await ImagePicker().pickImage(source: ImageSource.gallery);
+    final file = await AppLockService.instance.runWithExternalPickerGuard(
+      () => ImagePicker().pickImage(source: ImageSource.gallery),
+    );
     return file == null ? null : _attachmentFromImage(file);
   }
 
@@ -146,11 +151,13 @@ class BillScanService {
   Future<PickedBillAttachment?> pickBillAttachment({
     bool allowPdf = true,
   }) async {
-    final files = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: allowPdf
-          ? allowedExtensions
-          : const ['png', 'jpg', 'jpeg', 'webp'],
+    final files = await AppLockService.instance.runWithExternalPickerGuard(
+      () => FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: allowPdf
+            ? allowedExtensions
+            : const ['png', 'jpg', 'jpeg', 'webp'],
+      ),
     );
     if (files.isEmpty) return null;
     final file = files.first;

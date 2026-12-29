@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/repositories/account_repository.dart';
 import 'package:mymoney/repositories/autopay_repository.dart';
@@ -193,13 +194,16 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
               ))
                   ?.toString();
 
-      final savedPath = await saveHandler(
-        dialogTitle: isCaReport
-            ? 'Save MyMoney CA Report'
-            : 'Save MyMoney Export',
-        fileName: fileName,
-        bytes: bytes,
-      );
+      final savedPath = await AppLockService.instance
+          .runWithExternalPickerGuard(
+            () => saveHandler(
+              dialogTitle: isCaReport
+                  ? 'Save MyMoney CA Report'
+                  : 'Save MyMoney Export',
+              fileName: fileName,
+              bytes: bytes,
+            ),
+          );
 
       if (!mounted) return;
       final msg = savedPath == null

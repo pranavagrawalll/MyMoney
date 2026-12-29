@@ -733,7 +733,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Named Cash, Cards, and Bank/UPI accounts';
 
   @override
-  String get importExportTitle => 'Import & Export';
+  String get importExportTitle => 'Import';
 
   @override
   String get importExportSubtitle =>
@@ -7355,69 +7355,70 @@ class AppLocalizationsEn extends AppLocalizations {
   String get calendarNoTransactions => 'No transactions on this date.';
 
   @override
-  String get termsVersion => 'Version 1.0 · Effective 21 December 2026';
+  String get termsVersion => 'Version 2.0 · Effective 29 December 2026';
 
   @override
-  String get termsScreenTitle => 'Terms & Risk Disclosure';
+  String get termsScreenTitle => 'Terms & Conditions';
 
   @override
   String get termsIntro =>
-      'Please read these terms carefully before using MyMoney.';
+      'Please read these Terms & Conditions carefully before accessing or using MyMoney. By installing, creating an account, or using any feature of the app, you acknowledge and agree to these terms.';
 
   @override
-  String get termsSection1Title => '1. Development and beta notice';
+  String get termsSection1Title =>
+      '1. Nature of Service & Non-Regulated Status';
 
   @override
   String get termsSection1Body =>
-      'MyMoney is in active development and beta testing. The app is provided “as is” and “as available”, without warranties of any kind, express or implied. We do not warrant uninterrupted availability, error-free operation, or that every feature will meet every user’s requirements. Features, data formats, and availability may change as development continues.';
+      'MyMoney is a personal finance tracking, budgeting, record-keeping, and informational utility. It is NOT a bank, NBFC, payment aggregator, payment system operator, SEBI-registered investment adviser, research analyst, stockbroker, depository participant, chartered accountant, or legal/tax authority. MyMoney does not hold customer funds, execute payments or trades, process UPI transactions, or guarantee financial outcomes.';
 
   @override
   String get termsSection2Title =>
-      '2. Not financial, investment, tax, or banking advice';
+      '2. No Financial, Investment, Tax, or Legal Advice';
 
   @override
   String get termsSection2Body =>
-      'MyMoney is a personal finance tracking and educational tool. It is not a SEBI-registered investment adviser, broker, bank, or tax consultant. Suggestions, historical statistics, calculations, and AI assistant responses are informational only, may be incomplete or inaccurate, and are not personalized professional advice. No statement in the app guarantees accuracy, profit, or future performance.';
+      'Nothing displayed inside MyMoney—including budgets, charts, suggestions, spending alerts, savings projections, calculators (EMI, SIP, GST, FD, RD), or automated insights—constitutes financial, investment, legal, accounting, or tax advice. All investments (stocks, IPOs, mutual funds, gold, silver, commodities, FDs/RDs) carry risk; market-linked products can lose value and past performance is not indicative of future results. Always consult a qualified, SEBI-registered, or licensed professional before making financial or tax decisions.';
 
   @override
-  String get termsSection3Title => '3. Market risk and your responsibility';
+  String get termsSection3Title =>
+      '3. Market Data, Commodity Benchmarks & External Sources';
 
   @override
   String get termsSection3Body =>
-      'Investments—including stocks, IPOs, gold, silver, mutual funds, index funds, fixed deposits, and recurring deposits—carry risks that vary by product and provider. Market-linked investments can lose value; past performance is not a reliable indicator of future results. You are responsible for independent research and due diligence and should consult a SEBI-registered or otherwise qualified financial professional before making decisions.';
+      'Live market rates, historical charts, FX rates, and commodity benchmarks (such as gold, silver, or copper references) are retrieved from free/public third-party sources where available. Data may be delayed, incomplete, interrupted, discontinued, or inaccurate due to upstream changes, network issues, or rate limits. MyMoney provides no warranty of real-time accuracy, completeness, or fitness for trading, and never generates synthetic or fabricated quotes as live data.';
 
   @override
-  String get termsSection4Title => '4. Data accuracy and user decisions';
+  String get termsSection4Title =>
+      '4. Statement/CAS Import, OCR Scanning & AI Assistant';
 
   @override
   String get termsSection4Body =>
-      'You are responsible for entering, reviewing, and maintaining accurate records and for independently verifying balances, imports, budgets, calculations, and third-party data. Do not rely on the app as the only copy of important financial or tax records. Decisions and actions taken using MyMoney are your responsibility.';
+      'Bank statement parsing (PDF/CSV), CAS portfolio imports, bill/receipt OCR scanning, SMS/notification auto-detection, and AI assistant responses are automated convenience tools that may misread amounts, dates, merchants, categories, duplicate entries, or context. You are solely responsible for reviewing and verifying every imported transaction, scanned receipt, holding quantity, balance, and AI-generated answer against your official bank, broker, CDSL/NSDL/CAMS/KFintech statements, or primary documents.';
 
   @override
   String get termsSection5Title =>
-      '5. Limitation of liability and indemnification';
+      '5. RBI Payment-Protection & Interest/Compensation Estimators';
 
   @override
   String get termsSection5Body =>
-      'To the maximum extent permitted by applicable law, MyMoney, its creator/developer, and contributors are not liable for direct, indirect, incidental, special, consequential, or other loss or damage—including financial loss, missed gains, data discrepancies or loss, tax issues, or mishaps—arising from use of or inability to use the app, reliance on suggestions or AI outputs, or third-party integrations. To the extent allowed by applicable law, you agree to indemnify, defend, and hold harmless MyMoney, its creator/developer, and contributors against third-party claims, liabilities, damages, and reasonable costs arising from your unlawful use or misuse of the app or your violation of these terms.';
+      'Features that track failed-payment timelines, turnaround time (TAT) reminders, or estimated delayed-refund interest/compensation are purely informational aids based on general reference guidelines. They do not determine legal entitlement, force refunds, or replace official grievance redressal. You must independently verify current RBI circulars, NPCI rules, and your bank/PSP/merchant terms, and pursue any dispute through official bank grievance officers or the RBI Integrated Ombudsman Scheme.';
 
   @override
-  String get termsSection6Title => '6. Third-party services and privacy';
+  String get termsSection6Title =>
+      '6. Local-First Storage (mymoney.db), Cloud Sync & Backups';
 
   @override
   String get termsSection6Body =>
-      'Authentication, messaging, cloud sync, file handling, and external information may rely on third-party services, including Supabase, WhatsApp/Twilio, app stores, and market-data providers. Those services are governed by their own terms, availability, and privacy practices. MyMoney does not control their operation. Review the applicable provider terms and avoid sharing information you do not want processed by a connected service.';
+      'MyMoney operates on a local-first architecture using an on-device SQLite database (mymoney.db). If you enable optional cloud sync, backups, or household sharing, your synced data is transmitted to and stored on configured third-party cloud infrastructure subject to their terms and availability. Do not rely on MyMoney as your sole copy of financial, accounting, or tax records—you are responsible for exporting and keeping independent backups.';
 
   @override
-  String get termsSection7Title => '7. Updates to these terms';
+  String get termsSection7Title =>
+      '7. Device Security, Credentials & Third-Party Services/APIs';
 
   @override
   String get termsSection7Body =>
-      'We may revise these terms as MyMoney evolves. The current version and effective date will be shown in the app. Continued use after an update means you acknowledge the updated terms; where required, we will request renewed acceptance.';
-
-  @override
-  String get termsLegalReviewNotice =>
-      'Before full commercial launch, the developer should have this wording reviewed by a qualified lawyer for the applicable jurisdictions.';
+      'You are responsible for safeguarding your device, screen lock, biometric/PIN app lock, account passwords, recovery keys, and any API keys or exported backup files. External features (such as authentication, cloud sync, OTP/messaging, app updates via GitHub Releases, or market-data feeds) depend on third-party services outside MyMoney\'s control. MyMoney is not responsible for outages, policy changes, security incidents, or data handling by third-party providers.';
 
   @override
   String get permissionNotificationsTitle => 'Notifications';
@@ -7923,7 +7924,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importBankStatementDescription =>
-      'Select a .pdf, .xlsx, or .csv bank / UPI statement.';
+      'Select a .pdf, .xlsx, .xls, or .csv bank / UPI statement.';
 
   @override
   String get importUploaded => 'Uploaded';
@@ -8866,4 +8867,267 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateDontShowAgain => 'Don\'t Show Again';
+
+  @override
+  String get termsQuickJumpLabel => 'Jump to section';
+
+  @override
+  String get termsAcceptanceFooter =>
+      'By continuing to use MyMoney, you confirm that you have read, understood, and agreed to these Terms & Conditions and acknowledge that MyMoney is a personal tracking tool—not a regulated financial institution or professional advisor.';
+
+  @override
+  String get termsSection8Title => '8. Acceptable Use & Prohibited Misuse';
+
+  @override
+  String get termsSection8Body =>
+      'You agree to use MyMoney only for lawful personal or authorized household record-keeping. You must not: (a) reverse engineer, tamper with, or exploit the app or its backend services; (b) upload malicious files, unlawful content, or another person\'s private financial records without authorization; (c) attempt to bypass authentication, rate limits, or account isolation; or (d) use automated scraping or abuse third-party APIs linked from the app.';
+
+  @override
+  String get termsSection9Title => '9. Intellectual Property & License';
+
+  @override
+  String get termsSection9Body =>
+      'The MyMoney brand name, logo mark, interface design, source code, illustrations, and documentation are protected by applicable intellectual property laws and remain the property of MyMoney\'s creator/contributors (or their respective open-source licensors). Subject to these terms, you are granted a limited, non-exclusive, revocable, non-transferable license to use the app for personal, non-commercial use. You retain ownership of the personal financial records you enter.';
+
+  @override
+  String get termsSection10Title => '10. Disclaimers & Limitation of Liability';
+
+  @override
+  String get termsSection10Body =>
+      'MyMoney is provided \"AS IS\" and \"AS AVAILABLE\", without warranties of any kind, express or implied, including merchantability, fitness for a particular purpose, accuracy, or uninterrupted availability. To the fullest extent permitted by applicable law, MyMoney, its creator, developers, and contributors shall NOT be liable for any direct, indirect, incidental, special, punitive, or consequential damages—including financial loss, missed profits, data loss or corruption, tax penalties, delayed refunds, or disputes—arising from use of or inability to use the app, reliance on calculations/AI/market data, or third-party service failures.';
+
+  @override
+  String get termsSection11Title =>
+      '11. Indemnification, Suspension & Termination';
+
+  @override
+  String get termsSection11Body =>
+      'To the fullest extent permitted by applicable law, you agree to indemnify, defend, and hold harmless MyMoney, its creator, developers, and contributors from any claims, losses, liabilities, damages, and reasonable legal expenses arising out of your misuse of the app, unlawful conduct, violation of these terms, or infringement of third-party rights. We reserve the right to suspend or discontinue cloud-connected features or access to any account engaging in abuse or unlawful activity. You may stop using MyMoney and delete your local/cloud data at any time.';
+
+  @override
+  String get termsSection12Title =>
+      '12. Governing Law, Jurisdiction (India) & Updates';
+
+  @override
+  String get termsSection12Body =>
+      'These Terms & Conditions are governed by and construed in accordance with the laws of India, without regard to conflict-of-law principles. Any dispute arising out of or relating to these terms or MyMoney shall be subject to the exclusive jurisdiction of the competent courts in India. We may update these terms as MyMoney evolves; the current version and effective date will be shown here. Continued use after an update signifies your acknowledgment and acceptance of the revised terms.';
+
+  @override
+  String get fontScaleTitle => 'Font Size';
+
+  @override
+  String get fontScaleSubtitle =>
+      'Scale text size comfortably across the entire app.';
+
+  @override
+  String get fontScaleCompact => 'Small';
+
+  @override
+  String get fontScaleNormal => 'Default';
+
+  @override
+  String get fontScaleLarge => 'Large';
+
+  @override
+  String get fontScaleExtraLarge => 'Extra Large';
+
+  @override
+  String get fontScalePreviewText =>
+      'Sample balance: ₹48,250 · Cash + Card + UPI';
+
+  @override
+  String get launcherViewToggleTitle => 'Launcher View';
+
+  @override
+  String get launcherViewToggleSubtitle =>
+      'Default home view with clean category tiles and quick search (turn off for Normal View).';
+
+  @override
+  String get launcherViewTitle => 'Launcher View';
+
+  @override
+  String get launcherViewSubtitle =>
+      'Jump directly to any MyMoney feature, tool, or setting.';
+
+  @override
+  String get launcherSwitchToNormalView => 'Normal View';
+
+  @override
+  String get launcherSearchHint => 'Search features, tools, reports, settings…';
+
+  @override
+  String get launcherNoResults =>
+      'No matching features found. Try another keyword.';
+
+  @override
+  String get launcherCategoryAll => 'All';
+
+  @override
+  String get launcherCategoryCore => 'Core & Ledger';
+
+  @override
+  String get launcherCategoryPlanning => 'Planning & Analysis';
+
+  @override
+  String get launcherCategoryInvestments => 'Investments & Market';
+
+  @override
+  String get launcherCategoryImportExport => 'Import';
+
+  @override
+  String get launcherCategoryUtilities => 'Utilities & Sync';
+
+  @override
+  String get launcherCategorySettings => 'Settings & Help';
+
+  @override
+  String get launcherItemOverviewSub => 'Dashboard summary & balances';
+
+  @override
+  String get launcherItemTransactionsSub => 'Full ledger & filters';
+
+  @override
+  String get launcherItemAnalysisSub => 'Charts & spending breakdown';
+
+  @override
+  String get launcherItemInvestmentsSub => 'Holdings, buys & sells';
+
+  @override
+  String get launcherItemNewsSub => 'Curated market updates';
+
+  @override
+  String get launcherItemThemeSub => 'Dark mode, font size & glass';
+
+  @override
+  String get launcherItemMoreSub => 'Full menu, manual & profile';
+
+  @override
+  String get launcherItemTermsSub => 'Legal clauses & disclaimers';
+
+  @override
+  String get widgetQuickExpenseLabel => 'Quick Expense';
+
+  @override
+  String get widgetQuickIncomeLabel => 'Quick Income';
+
+  @override
+  String get widgetQuickTransferLabel => 'Quick Transfer';
+
+  @override
+  String get widgetQuickCalculatorLabel => 'Calculator';
+
+  @override
+  String get widgetBudgetStatusLabel => 'Budget Status';
+
+  @override
+  String get studentOffersGroupTravel => 'Travel & Railways';
+
+  @override
+  String get studentOffersGroupTech => 'Tech & Developer';
+
+  @override
+  String get studentOffersGroupProductivity => 'Productivity & Learning';
+
+  @override
+  String get studentOffersGroupLifestyle => 'Lifestyle & Shopping';
+
+  @override
+  String get studentOffersGroupFoodEntertainment => 'Food & Entertainment';
+
+  @override
+  String get studentOffersVerifyAll => 'All Verification';
+
+  @override
+  String get studentOffersVerifyIdCard => 'College ID Card';
+
+  @override
+  String get studentOffersVerifyEmail => 'Student / .edu Email';
+
+  @override
+  String get studentOffersVerifyBoth => 'ID Card + Email';
+
+  @override
+  String get studentOffersVerifyBadgeBoth => 'Both (ID + Email)';
+
+  @override
+  String get studentOffersVerifyReminder =>
+      'Always verify current terms, eligibility, age/route limits, and official portal rules before booking or purchasing.';
+
+  @override
+  String get statementProgressTitle => 'Analyzing Statement';
+
+  @override
+  String get statementProgressStageReading => 'Reading statement file...';
+
+  @override
+  String get statementProgressStageCheckingText =>
+      'Checking selectable PDF text...';
+
+  @override
+  String statementProgressStageRunningOcr(int current, int total) {
+    return 'Running OCR on page $current of $total...';
+  }
+
+  @override
+  String get statementProgressStageRunningOcrGeneric =>
+      'Running OCR on scanned pages...';
+
+  @override
+  String get statementProgressStageParsing => 'Parsing transactions...';
+
+  @override
+  String get statementProgressStagePreview => 'Building preview & CA report...';
+
+  @override
+  String statementProgressPagesRemaining(
+    int current,
+    int total,
+    int remaining,
+  ) {
+    return 'Page $current of $total processed • $remaining remaining';
+  }
+
+  @override
+  String statementProgressLinesFound(int count) {
+    return '$count lines read';
+  }
+
+  @override
+  String statementProgressTxFound(int count) {
+    return '$count transactions detected';
+  }
+
+  @override
+  String get statementProgressTip1 =>
+      'Everything runs locally on your device — your statement never leaves your computer or phone.';
+
+  @override
+  String get statementProgressTip2 =>
+      'Scanned PDFs take a little longer because each page is read carefully for accurate amounts.';
+
+  @override
+  String get statementProgressTip3 =>
+      'You can review duplicates and edit categories before anything affects your balances.';
+
+  @override
+  String get statementProgressCancelling => 'Cancelling safely...';
+
+  @override
+  String get statementImportCancelled => 'Statement import cancelled.';
+
+  @override
+  String get statementProgressStatusWarming =>
+      'Warming up the local scanner...';
+
+  @override
+  String get statementProgressStatusScanning =>
+      'Sweeping pages for dates, narrations & amounts...';
+
+  @override
+  String get statementProgressStatusStitching =>
+      'Stitching multi-line rows across page breaks...';
+
+  @override
+  String get statementProgressStatusFinishing =>
+      'Double-checking totals and sorting categories...';
 }

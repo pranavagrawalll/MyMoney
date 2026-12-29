@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/finance_transaction.dart';
@@ -14,6 +15,7 @@ import 'package:mymoney/services/statement_analysis_service.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/statement_analysis_screen.dart';
 import 'package:mymoney/widgets/statement_drop_zone_dialog.dart';
+import 'package:mymoney/widgets/statement_import_progress_dialog.dart';
 
 enum StatementImportMode { autoFeed, analyse, doNothing }
 
@@ -44,39 +46,92 @@ String _localizedStatementCategory(
 const MethodChannel _nativeFileDialogChannel = MethodChannel(
   'mymoney/native_file_dialog',
 );
+const MethodChannel _pdfOcrChannel = MethodChannel('mymoney/bill_ocr');
+const MethodChannel _legacyOcrChannel = MethodChannel('mymoney/ocr');
+
+Future<int?> _tryNativePdfPageCount(Uint8List pdfBytes) async {
+  if (kIsWeb) return null;
+  for (final channel in const [_pdfOcrChannel, _legacyOcrChannel]) {
+    try {
+      final count = await channel.invokeMethod<int>(
+        'getPdfPageCount',
+        {'bytes': pdfBytes},
+      );
+      if (count != null && count > 0) return count;
+    } catch (_) {
+      continue;
+    }
+  }
+  return null;
+}
+
+Future<String?> _tryNativePdfPageOcr(Uint8List pdfBytes, int pageIndex) async {
+  if (kIsWeb) return null;
+  for (final channel in const [_pdfOcrChannel, _legacyOcrChannel]) {
+    try {
+      final result = await channel.invokeMethod<String>(
+        'recognizePdfPage',
+        {'bytes': pdfBytes, 'pageIndex': pageIndex},
+      );
+      final trimmed = result?.trim();
+      if (trimmed != null && trimmed.isNotEmpty) return trimmed;
+    } catch (_) {
+      continue;
+    }
+  }
+  return null;
+}
+
+Future<String?> _tryNativePdfOcrFallback(Uint8List pdfBytes) async {
+  if (kIsWeb) return null;
+  for (final channel in const [_pdfOcrChannel, _legacyOcrChannel]) {
+    try {
+      final result = await channel.invokeMethod<String>(
+        'recognizePdfText',
+        {'bytes': pdfBytes},
+      );
+      final trimmed = result?.trim();
+      if (trimmed != null && trimmed.isNotEmpty) return trimmed;
+    } catch (_) {
+      continue;
+    }
+  }
+  return null;
+}
 
 Future<({String name, Uint8List bytes})?> _pickStatementFile() async {
-  if (!kIsWeb && Platform.isMacOS) {
-    final res = await _nativeFileDialogChannel.invokeMapMethod<String, dynamic>(
-      'pickStatementFile',
+  return AppLockService.instance.runWithExternalPickerGuard(() async {
+    if (!kIsWeb && Platform.isMacOS) {
+      final res = await _nativeFileDialogChannel
+          .invokeMapMethod<String, dynamic>('pickStatementFile');
+      if (res == null) return null;
+      final name = res['name'] as String?;
+      final rawBytes = res['bytes'];
+      if (name == null || rawBytes is! Uint8List) return null;
+      if (rawBytes.length > BankStatementParserService.maxImportFileBytes) {
+        throw ArgumentError('Statement file must be 20 MB or smaller.');
+      }
+      return (name: name, bytes: rawBytes);
+    }
+
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['pdf', 'xlsx', 'xls', 'csv'],
     );
-    if (res == null) return null;
-    final name = res['name'] as String?;
-    final rawBytes = res['bytes'];
-    if (name == null || rawBytes is! Uint8List) return null;
-    if (rawBytes.length > BankStatementParserService.maxImportFileBytes) {
+    if (picked.isEmpty) return null;
+    final file = picked.first;
+    final fileSize = await file.length();
+    if (fileSize != null &&
+        fileSize > BankStatementParserService.maxImportFileBytes) {
       throw ArgumentError('Statement file must be 20 MB or smaller.');
     }
-    return (name: name, bytes: rawBytes);
-  }
-
-  final picked = await FilePicker.pickFiles(
-    type: FileType.custom,
-    allowedExtensions: const ['pdf', 'xlsx', 'csv'],
-  );
-  if (picked.isEmpty) return null;
-  final file = picked.first;
-  final fileSize = await file.length();
-  if (fileSize != null &&
-      fileSize > BankStatementParserService.maxImportFileBytes) {
-    throw ArgumentError('Statement file must be 20 MB or smaller.');
-  }
-  final bytes = await file.readAsBytes();
-  return (name: file.name, bytes: bytes);
+    final bytes = await file.readAsBytes();
+    return (name: file.name, bytes: bytes);
+  });
 }
 
 /// Launches the end-to-end Bank Statement Import & Analysis workflow:
-/// 1. Pick a `.pdf`, `.xlsx`, or `.csv` statement.
+/// 1. Pick a `.pdf`, `.xlsx`, `.xls`, or `.csv` statement.
 /// 2. Parse transactions.
 /// 3. Show the 2-option Mode Popup (Auto Feed vs. Analyse).
 /// 4. Route to Auto Feed duplicate-resolution review OR standalone Analyse view.
@@ -112,10 +167,99 @@ Future<void> startBankStatementImportFlow({
       return;
     }
 
-    final parsed = await BankStatementParserService.parseBytes(
-      bytes: bytes,
-      fileName: fileName,
+    final isPdf = fileName.trim().toLowerCase().endsWith('.pdf');
+    final cancelToken = StatementImportCancellationToken();
+    final progressNotifier = ValueNotifier<StatementImportProgress>(
+      const StatementImportProgress(
+        stage: StatementImportStage.readingFile,
+        progress: 0.04,
+      ),
     );
+    var lastProgressUpdateMicros = 0;
+
+    void reportProgress(StatementImportProgress progress) {
+      final now = DateTime.now().microsecondsSinceEpoch;
+      final isBoundary =
+          progress.progress >= 1.0 ||
+          progress.stage != progressNotifier.value.stage ||
+          progress.currentPage != progressNotifier.value.currentPage;
+      // Throttle intermediate rebuilds to ~12 Hz unless stage/page changes.
+      if (!isBoundary && now - lastProgressUpdateMicros < 80000) return;
+      lastProgressUpdateMicros = now;
+      progressNotifier.value = progress;
+    }
+
+    var progressDialogOpen = true;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => StatementImportProgressDialog(
+        fileName: fileName,
+        progressNotifier: progressNotifier,
+        accentColor: accentColor,
+        onCancel: () => cancelToken.cancel(),
+      ),
+    ).whenComplete(() {
+      progressDialogOpen = false;
+    });
+
+    ParsedStatementResult parsed;
+    try {
+      if (isPdf) {
+        parsed = await BankStatementParserService.parsePdfBytesWithOcrFallback(
+          bytes,
+          fileName: fileName,
+          getPdfPageCount: _tryNativePdfPageCount,
+          ocrPageFallback: _tryNativePdfPageOcr,
+          ocrFallback: _tryNativePdfOcrFallback,
+          onProgress: reportProgress,
+          cancelToken: cancelToken,
+        );
+      } else {
+        reportProgress(
+          const StatementImportProgress(
+            stage: StatementImportStage.parsingTransactions,
+            progress: 0.45,
+          ),
+        );
+        parsed = await BankStatementParserService.parseBytes(
+          bytes: bytes,
+          fileName: fileName,
+        );
+        if (cancelToken.isCancelled) {
+          throw const StatementImportCancelledException();
+        }
+        reportProgress(
+          StatementImportProgress(
+            stage: StatementImportStage.buildingPreview,
+            progress: 1.0,
+            transactionsFound: parsed.transactions.length,
+          ),
+        );
+      }
+    } on StatementImportCancelledException {
+      if (progressDialogOpen && navigator.canPop()) {
+        navigator.pop();
+      }
+      progressNotifier.dispose();
+      if (!context.mounted) return;
+      final localizations = AppLocalizations.of(context);
+      messenger.showSnackBar(
+        SnackBar(content: Text(localizations.statementImportCancelled)),
+      );
+      return;
+    } catch (_) {
+      if (progressDialogOpen && navigator.canPop()) {
+        navigator.pop();
+      }
+      progressNotifier.dispose();
+      rethrow;
+    }
+
+    if (progressDialogOpen && navigator.canPop()) {
+      navigator.pop();
+    }
+    progressNotifier.dispose();
     if (!context.mounted) return;
 
     if (parsed.transactions.isEmpty) {
@@ -127,7 +271,10 @@ Future<void> startBankStatementImportFlow({
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text(localizations.statementNoTransactions),
-          content: Text(hint),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: SingleChildScrollView(child: Text(hint)),
+          ),
           actions: [
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(),
@@ -223,69 +370,70 @@ Future<StatementImportMode?> showStatementImportModeDialog(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: Text(localizations.statementChooseMode),
-      content: SizedBox(
-        width: 440,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest.withValues(
-                  alpha: 0.45,
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.45,
+                  ),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${parsed.fileName} (${parsed.fileType.toUpperCase()})',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    localizations.statementImportStats(
-                      parsed.transactions.length,
-                      parsed.totalIncome.toStringAsFixed(0),
-                      parsed.totalExpense.toStringAsFixed(0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${parsed.fileName} (${parsed.fileType.toUpperCase()})',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    Text(
+                      localizations.statementImportStats(
+                        parsed.transactions.length,
+                        parsed.totalIncome.toStringAsFixed(0),
+                        parsed.totalExpense.toStringAsFixed(0),
+                      ),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 14),
-            _ModeOptionCard(
-              icon: Icons.playlist_add_check_rounded,
-              color: const Color(0xFF159B70),
-              title: localizations.statementAutoFeedMode,
-              subtitle: localizations.statementAutoFeedModeDescription,
-              onTap: () =>
-                  Navigator.of(dialogContext).pop(StatementImportMode.autoFeed),
-            ),
-            const SizedBox(height: 10),
-            _ModeOptionCard(
-              icon: Icons.analytics_outlined,
-              color: const Color(0xFF2878B5),
-              title: localizations.statementAnalyseMode,
-              subtitle: localizations.statementAnalyseModeDescription,
-              onTap: () =>
-                  Navigator.of(dialogContext).pop(StatementImportMode.analyse),
-            ),
-            const SizedBox(height: 10),
-            _ModeOptionCard(
-              icon: Icons.close_rounded,
-              color: const Color(0xFF6B7280),
-              title: localizations.statementDoNothingMode,
-              subtitle: localizations.statementDoNothingModeDescription,
-              onTap: () =>
-                  Navigator.of(dialogContext)
-                      .pop(StatementImportMode.doNothing),
-            ),
-          ],
+              const SizedBox(height: 14),
+              _ModeOptionCard(
+                icon: Icons.playlist_add_check_rounded,
+                color: const Color(0xFF159B70),
+                title: localizations.statementAutoFeedMode,
+                subtitle: localizations.statementAutoFeedModeDescription,
+                onTap: () => Navigator.of(dialogContext)
+                    .pop(StatementImportMode.autoFeed),
+              ),
+              const SizedBox(height: 10),
+              _ModeOptionCard(
+                icon: Icons.analytics_outlined,
+                color: const Color(0xFF2878B5),
+                title: localizations.statementAnalyseMode,
+                subtitle: localizations.statementAnalyseModeDescription,
+                onTap: () => Navigator.of(dialogContext)
+                    .pop(StatementImportMode.analyse),
+              ),
+              const SizedBox(height: 10),
+              _ModeOptionCard(
+                icon: Icons.close_rounded,
+                color: const Color(0xFF6B7280),
+                title: localizations.statementDoNothingMode,
+                subtitle: localizations.statementDoNothingModeDescription,
+                onTap: () => Navigator.of(dialogContext)
+                    .pop(StatementImportMode.doNothing),
+              ),
+            ],
+          ),
         ),
       ),
     ),

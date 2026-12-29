@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/offers/data/student_offers_data.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/theme/app_theme.dart';
+import 'package:mymoney/utils/fuzzy_search.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class StudentOffersScreen extends StatefulWidget {
@@ -15,21 +16,110 @@ class StudentOffersScreen extends StatefulWidget {
 
 class _StudentOffersScreenState extends State<StudentOffersScreen> {
   final _searchController = TextEditingController();
-  String _selectedCategory = 'All';
+  String _selectedGroup = 'All';
+  StudentOfferVerification? _selectedVerification;
   String _query = '';
 
   List<StudentOfferItem> get _filteredOffers {
-    final q = _query.trim().toLowerCase();
-    return kStudentOffers.where((item) {
-      if (_selectedCategory != 'All' && item.category != _selectedCategory) {
+    final q = _query.trim();
+    final byFilters = kStudentOffers.where((item) {
+      if (_selectedGroup != 'All' && item.perkGroup != _selectedGroup) {
         return false;
       }
-      if (q.isEmpty) return true;
-      return item.name.toLowerCase().contains(q) ||
-          item.category.toLowerCase().contains(q) ||
-          item.benefitSummary.toLowerCase().contains(q) ||
-          item.description.toLowerCase().contains(q);
-    }).toList();
+      if (_selectedVerification != null &&
+          item.verificationType != _selectedVerification) {
+        return false;
+      }
+      return true;
+    });
+    if (q.isEmpty) return byFilters.toList();
+    return FuzzySearch.filterAndRank<StudentOfferItem>(
+      query: q,
+      items: byFilters,
+      fieldsOf: (item) => [
+        item.name,
+        item.category,
+        item.perkGroup,
+        item.benefitSummary,
+        item.description,
+        item.location,
+        if (item.verificationNote != null) item.verificationNote!,
+      ],
+    );
+  }
+
+  String _localizedGroup(String group, AppLocalizations localizations) =>
+      switch (group) {
+        'Travel & Railways' => localizations.studentOffersGroupTravel,
+        'Tech & Developer' => localizations.studentOffersGroupTech,
+        'Productivity & Learning' =>
+          localizations.studentOffersGroupProductivity,
+        'Lifestyle & Shopping' => localizations.studentOffersGroupLifestyle,
+        'Food & Entertainment' =>
+          localizations.studentOffersGroupFoodEntertainment,
+        _ => group,
+      };
+
+  String _verificationLabel(
+    StudentOfferVerification type,
+    AppLocalizations localizations, {
+    bool badge = false,
+  }) => switch (type) {
+    StudentOfferVerification.studentId => localizations.studentOffersVerifyIdCard,
+    StudentOfferVerification.collegeEmail =>
+      localizations.studentOffersVerifyEmail,
+    StudentOfferVerification.both => badge
+        ? localizations.studentOffersVerifyBadgeBoth
+        : localizations.studentOffersVerifyBoth,
+  };
+
+  IconData _verificationIcon(StudentOfferVerification type) => switch (type) {
+    StudentOfferVerification.studentId => Icons.badge_outlined,
+    StudentOfferVerification.collegeEmail => Icons.alternate_email_rounded,
+    StudentOfferVerification.both => Icons.verified_user_outlined,
+  };
+
+  Color _verificationColor(StudentOfferVerification type, ThemeData theme) {
+    final isDark = theme.brightness == Brightness.dark;
+    return switch (type) {
+      StudentOfferVerification.studentId =>
+        isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
+      StudentOfferVerification.collegeEmail =>
+        isDark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8),
+      StudentOfferVerification.both =>
+        isDark ? const Color(0xFF34D399) : const Color(0xFF047857),
+    };
+  }
+
+  Widget _buildVerificationBadge(
+    StudentOfferVerification type,
+    AppLocalizations localizations,
+    ThemeData theme,
+  ) {
+    final color = _verificationColor(type, theme);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(_verificationIcon(type), size: 12, color: color),
+          const SizedBox(width: 4),
+          Text(
+            _verificationLabel(type, localizations, badge: true),
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _openUrl(String url) async {
@@ -52,7 +142,9 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
     'Security & Privacy' => localizations.studentOffersCategorySecurity,
     'Shopping & Lifestyle' => localizations.studentOffersCategoryShopping,
     'Student Memberships' => localizations.studentOffersCategoryMemberships,
+    'Travel & Railways' => localizations.studentOffersGroupTravel,
     'Travel & Finance' => localizations.studentOffersCategoryTravel,
+    'Food & Entertainment' => localizations.studentOffersGroupFoodEntertainment,
     _ => category,
   };
 
@@ -76,7 +168,10 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
     final isIndia = offer.location.toLowerCase().contains('india');
 
     String eligibility;
-    if (offer.isGithubPack) {
+    if (offer.verificationNote != null &&
+        offer.verificationNote!.trim().isNotEmpty) {
+      eligibility = offer.verificationNote!;
+    } else if (offer.isGithubPack) {
       eligibility = localizations.studentOffersEligibilityGithub;
     } else if (nameLower.contains('jio')) {
       eligibility = localizations.studentOffersEligibilityJio;
@@ -94,24 +189,29 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
       eligibility = localizations.studentOffersEligibilityGeneral;
     }
 
-    final steps = <String>[
-      offer.isGithubPack
-          ? localizations.studentOffersGithubStep
-          : localizations.studentOffersOpenLinkStep(offer.name),
-      isIndia && nameLower.contains('jio')
-          ? localizations.studentOffersJioStep(offer.name)
-          : localizations.studentOffersCreateAccountStep,
-      offer.isGithubPack
-          ? localizations.studentOffersGithubUnlockStep(
-              offer.name,
-              offer.benefitSummary,
-            )
-          : localizations.studentOffersVerifyStep,
-      localizations.studentOffersConfirmBenefitStep,
-    ];
+    final steps = offer.howToClaimSteps.isNotEmpty
+        ? offer.howToClaimSteps
+        : <String>[
+            offer.isGithubPack
+                ? localizations.studentOffersGithubStep
+                : localizations.studentOffersOpenLinkStep(offer.name),
+            isIndia && nameLower.contains('jio')
+                ? localizations.studentOffersJioStep(offer.name)
+                : localizations.studentOffersCreateAccountStep,
+            offer.isGithubPack
+                ? localizations.studentOffersGithubUnlockStep(
+                    offer.name,
+                    offer.benefitSummary,
+                  )
+                : localizations.studentOffersVerifyStep,
+            localizations.studentOffersConfirmBenefitStep,
+          ];
 
     String tip;
-    if (descLower.contains('then ') ||
+    if (offer.verificationNote != null &&
+        offer.verificationNote!.trim().isNotEmpty) {
+      tip = localizations.studentOffersVerifyReminder;
+    } else if (descLower.contains('then ') ||
         descLower.contains('/mo') ||
         descLower.contains('month') ||
         descLower.contains('year') ||
@@ -186,6 +286,11 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                             style: const TextStyle(fontSize: 11),
                           ),
                           visualDensity: VisualDensity.compact,
+                        ),
+                        _buildVerificationBadge(
+                          offer.verificationType,
+                          localizations,
+                          theme,
                         ),
                         Chip(
                           avatar: const Icon(Icons.public_rounded, size: 14),
@@ -362,7 +467,7 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
     final theme = Theme.of(context);
     final localizations = AppLocalizations.of(context);
     final accent = widget.palette.accent;
-    final categories = ['All', ...kStudentOfferCategories];
+    final groups = ['All', ...kStudentOfferGroups];
     final filtered = _filteredOffers;
 
     return Scaffold(
@@ -446,26 +551,92 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                 ),
               ),
               SizedBox(
-                height: 46,
+                height: 44,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 18),
-                  itemCount: categories.length,
+                  itemCount: groups.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 8),
                   itemBuilder: (ctx, i) {
-                    final cat = categories[i];
-                    final selected = _selectedCategory == cat;
+                    final grp = groups[i];
+                    final selected = _selectedGroup == grp;
                     return FilterChip(
+                      key: ValueKey('student_offers_group_$grp'),
                       label: Text(
-                        cat == 'All'
+                        grp == 'All'
                             ? localizations.studentOffersAllCategory
-                            : _localizedOfferCategory(cat, localizations),
+                            : _localizedGroup(grp, localizations),
                       ),
                       selected: selected,
-                      onSelected: (_) =>
-                          setState(() => _selectedCategory = cat),
+                      onSelected: (_) => setState(() => _selectedGroup = grp),
                     );
                   },
+                ),
+              ),
+              const SizedBox(height: 4),
+              SizedBox(
+                height: 40,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  children: [
+                    ChoiceChip(
+                      key: const ValueKey('student_offers_verify_all'),
+                      label: Text(localizations.studentOffersVerifyAll),
+                      selected: _selectedVerification == null,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) =>
+                          setState(() => _selectedVerification = null),
+                    ),
+                    const SizedBox(width: 6),
+                    ChoiceChip(
+                      key: const ValueKey('student_offers_verify_id'),
+                      avatar: const Icon(Icons.badge_outlined, size: 15),
+                      label: Text(localizations.studentOffersVerifyIdCard),
+                      selected:
+                          _selectedVerification ==
+                          StudentOfferVerification.studentId,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) => setState(
+                        () => _selectedVerification =
+                            StudentOfferVerification.studentId,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    ChoiceChip(
+                      key: const ValueKey('student_offers_verify_email'),
+                      avatar: const Icon(
+                        Icons.alternate_email_rounded,
+                        size: 15,
+                      ),
+                      label: Text(localizations.studentOffersVerifyEmail),
+                      selected:
+                          _selectedVerification ==
+                          StudentOfferVerification.collegeEmail,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) => setState(
+                        () => _selectedVerification =
+                            StudentOfferVerification.collegeEmail,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    ChoiceChip(
+                      key: const ValueKey('student_offers_verify_both'),
+                      avatar: const Icon(
+                        Icons.verified_user_outlined,
+                        size: 15,
+                      ),
+                      label: Text(localizations.studentOffersVerifyBoth),
+                      selected:
+                          _selectedVerification ==
+                          StudentOfferVerification.both,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) => setState(
+                        () => _selectedVerification =
+                            StudentOfferVerification.both,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 8),
@@ -546,6 +717,11 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
                                                 color: accent,
                                               ),
                                             ),
+                                          ),
+                                          _buildVerificationBadge(
+                                            offer.verificationType,
+                                            localizations,
+                                            theme,
                                           ),
                                           if (offer.isGithubPack)
                                             Container(

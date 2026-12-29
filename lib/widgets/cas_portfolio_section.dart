@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/cas_holding.dart';
 import 'package:mymoney/repositories/cas_repository.dart';
@@ -43,9 +44,11 @@ class _CasPortfolioSectionState extends State<CasPortfolioSection> {
 
   Future<void> _importCasPdf() async {
     if (_importing) return;
-    final files = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['pdf'],
+    final files = await AppLockService.instance.runWithExternalPickerGuard(
+      () => FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf'],
+      ),
     );
     if (files.isEmpty) return;
     final file = files.first;

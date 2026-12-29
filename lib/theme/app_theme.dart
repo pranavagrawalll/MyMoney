@@ -440,6 +440,38 @@ extension DashboardLayoutPresetX on DashboardLayoutPreset {
   };
 }
 
+enum AppFontScale {
+  compact,
+  normal,
+  large,
+  extraLarge,
+}
+
+extension AppFontScaleX on AppFontScale {
+  double get factor => switch (this) {
+    AppFontScale.compact => 0.88,
+    AppFontScale.normal => 1.0,
+    AppFontScale.large => 1.14,
+    AppFontScale.extraLarge => 1.28,
+  };
+
+  String get shortLabel => switch (this) {
+    AppFontScale.compact => 'Small',
+    AppFontScale.normal => 'Default',
+    AppFontScale.large => 'Large',
+    AppFontScale.extraLarge => 'XL',
+  };
+
+  String localizedLabel(AppLocalizations l10n) => switch (this) {
+    AppFontScale.compact => l10n.fontScaleCompact,
+    AppFontScale.normal => l10n.fontScaleNormal,
+    AppFontScale.large => l10n.fontScaleLarge,
+    AppFontScale.extraLarge => l10n.fontScaleExtraLarge,
+  };
+
+  String get percentLabel => '${(factor * 100).round()}%';
+}
+
 enum SidebarStyle { collapsibleFlyOut, floatingPillAccordion }
 
 extension SidebarStyleX on SidebarStyle {
@@ -467,6 +499,8 @@ class ThemeController extends ChangeNotifier {
   DashboardLayoutPreset dashboardLayout = DashboardLayoutPreset.cleanBento;
   SidebarStyle sidebarStyle = SidebarStyle.collapsibleFlyOut;
   bool liquidGlass = false;
+  AppFontScale fontScale = AppFontScale.normal;
+  bool launcherViewEnabled = true;
   ThemePalette globalPalette = ThemeController.builtInPresets['Emerald Green']!;
   final Map<int, ThemePalette> tabOverrides = {};
   final Map<String, ThemePalette> customPresets = {};
@@ -592,6 +626,8 @@ class ThemeController extends ChangeNotifier {
       .scopedPrefKey(baseKey, accountId: accountId);
 
   static const String _liquidGlassGlobalKey = 'mymoney_liquid_glass';
+  static const String _fontScaleKey = 'mymoney_font_scale';
+  static const String _launcherViewKey = 'mymoney_launcher_view';
   static const String _themeModeKey = 'mymoney_theme_mode';
   static const String _dashboardLayoutKey = 'mymoney_dashboard_layout';
   static const String _sidebarStyleKey = 'mymoney_sidebar_style';
@@ -724,6 +760,28 @@ class ThemeController extends ChangeNotifier {
         prefs.getBool(_liquidGlassGlobalKey) ??
         false;
 
+    var nextFontScale = AppFontScale.normal;
+    final savedFontScale = _readScopedOrGlobalString(
+      prefs,
+      _fontScaleKey,
+      accountId: targetAccountId,
+    );
+    if (savedFontScale != null) {
+      nextFontScale = AppFontScale.values.firstWhere(
+        (e) => e.name == savedFontScale,
+        orElse: () => AppFontScale.normal,
+      );
+    }
+
+    final scopedLauncherViewKey = _k(
+      _launcherViewKey,
+      accountId: targetAccountId,
+    );
+    final nextLauncherView =
+        prefs.getBool(scopedLauncherViewKey) ??
+        (targetAccountId == null ? prefs.getBool(_launcherViewKey) : null) ??
+        true;
+
     mode = nextMode;
     dashboardLayout = nextLayout;
     sidebarStyle = nextSidebar;
@@ -736,6 +794,8 @@ class ThemeController extends ChangeNotifier {
       ..addAll(nextCustomPresets);
     activePreset = nextActivePreset;
     liquidGlass = nextLiquidGlass;
+    fontScale = nextFontScale;
+    launcherViewEnabled = nextLauncherView;
     notifyListeners();
   }
 
@@ -748,6 +808,8 @@ class ThemeController extends ChangeNotifier {
     final snapshotLayout = dashboardLayout.name;
     final snapshotSidebar = sidebarStyle.name;
     final snapshotLiquidGlass = liquidGlass;
+    final snapshotFontScale = fontScale.name;
+    final snapshotLauncherView = launcherViewEnabled;
     final snapshotGlobalPalette = jsonEncode(globalPalette.toMap());
     final snapshotTabOverrides = jsonEncode({
       for (final entry in tabOverrides.entries)
@@ -769,6 +831,14 @@ class ThemeController extends ChangeNotifier {
       final scopedSidebarKey = _k(_sidebarStyleKey, accountId: targetAccountId);
       final scopedGlassKey = _k(
         _liquidGlassGlobalKey,
+        accountId: targetAccountId,
+      );
+      final scopedFontScaleKey = _k(
+        _fontScaleKey,
+        accountId: targetAccountId,
+      );
+      final scopedLauncherViewKey = _k(
+        _launcherViewKey,
         accountId: targetAccountId,
       );
       final scopedPaletteKey = _k(
@@ -797,6 +867,12 @@ class ThemeController extends ChangeNotifier {
       await prefs.setString(_sidebarStyleKey, snapshotSidebar);
       await prefs.setBool(scopedGlassKey, snapshotLiquidGlass);
       await prefs.setBool(_liquidGlassGlobalKey, snapshotLiquidGlass);
+      await prefs.setString(scopedFontScaleKey, snapshotFontScale);
+      await prefs.setString(_fontScaleKey, snapshotFontScale);
+      await prefs.setBool(scopedLauncherViewKey, snapshotLauncherView);
+      if (targetAccountId == null) {
+        await prefs.setBool(_launcherViewKey, snapshotLauncherView);
+      }
       await prefs.setString(scopedPaletteKey, snapshotGlobalPalette);
       await prefs.setString(scopedOverridesKey, snapshotTabOverrides);
       await prefs.setString(scopedCustomsKey, snapshotCustomPresets);
@@ -830,6 +906,22 @@ class ThemeController extends ChangeNotifier {
     _loadGeneration++;
     if (liquidGlass == value) return;
     liquidGlass = value;
+    notifyListeners();
+    _persist();
+  }
+
+  void setFontScale(AppFontScale value) {
+    _loadGeneration++;
+    if (fontScale == value) return;
+    fontScale = value;
+    notifyListeners();
+    _persist();
+  }
+
+  void setLauncherViewEnabled(bool value) {
+    _loadGeneration++;
+    if (launcherViewEnabled == value) return;
+    launcherViewEnabled = value;
     notifyListeners();
     _persist();
   }
@@ -1171,6 +1263,140 @@ class _ThemeSettingsSheetState extends State<ThemeSettingsSheet> {
                       value: widget.controller.liquidGlass,
                       activeThumbColor: preview.accent,
                       onChanged: widget.controller.setLiquidGlass,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Material(
+                    color: widget.controller.launcherViewEnabled
+                        ? preview.accent.withValues(alpha: 0.08)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                    child: SwitchListTile(
+                      key: const ValueKey('theme_launcher_view_toggle'),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 2,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(
+                          color: widget.controller.launcherViewEnabled
+                              ? preview.accent.withValues(alpha: 0.45)
+                              : Theme.of(context).colorScheme.outline
+                                    .withValues(alpha: 0.35),
+                        ),
+                      ),
+                      secondary: Icon(
+                        Icons.apps_rounded,
+                        color: widget.controller.launcherViewEnabled
+                            ? preview.accent
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      title: Text(
+                        l10n.launcherViewToggleTitle,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text(l10n.launcherViewToggleSubtitle),
+                      value: widget.controller.launcherViewEnabled,
+                      activeThumbColor: preview.accent,
+                      onChanged: widget.controller.setLauncherViewEnabled,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    key: const ValueKey('theme_font_size_section'),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: Theme.of(context).colorScheme.outline
+                            .withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.text_fields_rounded,
+                              size: 20,
+                              color: preview.accent,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                l10n.fontScaleTitle,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: preview.accent.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                widget.controller.fontScale.percentLabel,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: preview.accent,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          l10n.fontScaleSubtitle,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: AppFontScale.values.map((scale) {
+                            final selected =
+                                widget.controller.fontScale == scale;
+                            return ChoiceChip(
+                              key: ValueKey('font_scale_${scale.name}'),
+                              label: Text(
+                                '${scale.localizedLabel(l10n)} (${scale.percentLabel})',
+                              ),
+                              selected: selected,
+                              onSelected: (_) =>
+                                  widget.controller.setFontScale(scale),
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: preview.background.withValues(alpha: 0.6),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            l10n.fontScalePreviewText,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13.5 * widget.controller.fontScale.factor,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 10),

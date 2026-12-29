@@ -128,8 +128,28 @@ void main() {
       await tester.pump();
 
       if (greeting.evaluate().isNotEmpty ||
-          loadingError.evaluate().isNotEmpty) {
+          loadingError.evaluate().isNotEmpty ||
+          find
+              .byKey(const ValueKey('launcher_exit_button'))
+              .evaluate()
+              .isNotEmpty) {
         break;
+      }
+    }
+
+    if (find
+        .byKey(const ValueKey('launcher_exit_button'))
+        .evaluate()
+        .isNotEmpty) {
+      tester
+          .widget<OutlinedButton>(
+            find.byKey(const ValueKey('launcher_exit_button')),
+          )
+          .onPressed
+          ?.call();
+      for (var attempt = 0; attempt < 30; attempt++) {
+        await tester.pump(const Duration(milliseconds: 40));
+        if (greeting.evaluate().isNotEmpty) break;
       }
     }
 
@@ -244,7 +264,28 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       });
       await tester.pump();
-      if (find.text('TOTAL BALANCE').evaluate().isNotEmpty) break;
+      if (find.text('TOTAL BALANCE').evaluate().isNotEmpty ||
+          find
+              .byKey(const ValueKey('launcher_exit_button'))
+              .evaluate()
+              .isNotEmpty) {
+        break;
+      }
+    }
+    if (find
+        .byKey(const ValueKey('launcher_exit_button'))
+        .evaluate()
+        .isNotEmpty) {
+      tester
+          .widget<OutlinedButton>(
+            find.byKey(const ValueKey('launcher_exit_button')),
+          )
+          .onPressed
+          ?.call();
+      for (var attempt = 0; attempt < 30; attempt++) {
+        await tester.pump(const Duration(milliseconds: 40));
+        if (find.text('TOTAL BALANCE').evaluate().isNotEmpty) break;
+      }
     }
 
     final result = await tester.runAsync(

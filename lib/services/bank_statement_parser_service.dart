@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:excel/excel.dart';
 import 'package:flutter/foundation.dart';
@@ -7,6 +8,62 @@ import 'package:mymoney/models/finance_transaction.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 
 enum DuplicateResolution { importNew, skip, importAnyway, replaceExisting }
+
+enum StatementImportStage {
+  readingFile,
+  checkingText,
+  runningOcr,
+  parsingTransactions,
+  buildingPreview,
+}
+
+class StatementImportProgress {
+  final StatementImportStage stage;
+  final double progress;
+  final int? currentPage;
+  final int? totalPages;
+  final int linesFound;
+  final int transactionsFound;
+  final String? detail;
+
+  const StatementImportProgress({
+    required this.stage,
+    required this.progress,
+    this.currentPage,
+    this.totalPages,
+    this.linesFound = 0,
+    this.transactionsFound = 0,
+    this.detail,
+  });
+
+  int get percent => (progress.clamp(0.0, 1.0) * 100).round();
+
+  int? get remainingPages {
+    if (currentPage == null || totalPages == null) return null;
+    final rem = totalPages! - currentPage!;
+    return rem < 0 ? 0 : rem;
+  }
+}
+
+typedef StatementImportProgressCallback =
+    void Function(StatementImportProgress progress);
+
+class StatementImportCancellationToken {
+  bool _isCancelled = false;
+
+  bool get isCancelled => _isCancelled;
+
+  void cancel() {
+    _isCancelled = true;
+  }
+}
+
+class StatementImportCancelledException implements Exception {
+  const StatementImportCancelledException();
+
+  @override
+  String toString() => 'Statement import cancelled by user.';
+}
 
 class ParsedStatementTransaction {
   final String tempId;
@@ -81,7 +138,7 @@ class DuplicateMatch {
   bool get isExactDate => dayDifference == 0;
 }
 
-/// Parses `.csv`, `.xlsx`, and `.pdf` bank statements into normalized
+/// Parses `.csv`, `.xlsx`, `.xls`, and `.pdf` bank statements into normalized
 /// [ParsedStatementTransaction] rows and detects duplicates against saved
 /// `finance_transactions` rows.
 class BankStatementParserService {
@@ -137,7 +194,7 @@ class BankStatementParserService {
         return parsePdfBytes(bytes, fileName: fileName);
       default:
         throw UnsupportedError(
-          'Unsupported file format ".$ext". Please select a .pdf, .xlsx, or .csv statement.',
+          'Unsupported file format ".$ext". Please select a .pdf, .xlsx, .xls, or .csv statement.',
         );
     }
   }
@@ -168,11 +225,124 @@ class BankStatementParserService {
     String fileName = 'statement.xlsx',
   }) {
     _validateFileSize(bytes.length);
-    final excel = Excel.decodeBytes(bytes);
+    if (bytes.isEmpty) {
+      return ParsedStatementResult(
+        fileName: fileName,
+        fileType: _spreadsheetExtension(fileName),
+        transactions: const [],
+        warnings: const ['The selected spreadsheet file is empty.'],
+      );
+    }
+
+    final fileType = _spreadsheetExtension(fileName);
+
+    // 1. Legacy binary OLE2 / BIFF8 .xls magic header (D0 CF 11 E0 A1 B1 1A E1).
+    if (_isOle2BinaryXls(bytes)) {
+      final biffSheets = _tryExtractBiff8Sheets(bytes);
+      if (biffSheets != null) {
+        if (biffSheets.encrypted) {
+          return ParsedStatementResult(
+            fileName: fileName,
+            fileType: 'xls',
+            transactions: const [],
+            warnings: const [
+              'This legacy .xls (Excel 97–2003) file is password-protected. Please unlock it and export/save as .xlsx or .csv, then import again.',
+            ],
+          );
+        }
+        ParsedStatementResult? bestBiff;
+        for (final sheetRows in biffSheets.sheets) {
+          if (sheetRows.isEmpty) continue;
+          final candidate = _parseTabularRows(
+            sheetRows,
+            fileName: fileName,
+            fileType: 'xls',
+          );
+          if (bestBiff == null ||
+              candidate.transactions.length > bestBiff.transactions.length) {
+            bestBiff = candidate;
+          }
+        }
+        if (bestBiff != null && bestBiff.transactions.isNotEmpty) {
+          return bestBiff;
+        }
+      }
+      return ParsedStatementResult(
+        fileName: fileName,
+        fileType: 'xls',
+        transactions: const [],
+        warnings: const [
+          'This is a legacy binary .xls (Excel 97–2003 OLE2) file that could not be decoded into transactions on-device. Please open it in Excel, Google Sheets, or LibreOffice, save/export it as .xlsx or .csv, and import again.',
+        ],
+      );
+    }
+
+    // 2. HTML-table or SpreadsheetML XML .xls files (very common from Indian banks).
+    if (!_isZipArchive(bytes)) {
+      final decodedText = utf8.decode(bytes, allowMalformed: true);
+      final trimmedLower = decodedText.trimLeft().toLowerCase();
+      if (trimmedLower.contains('<table') && trimmedLower.contains('<tr')) {
+        final htmlRows = _parseHtmlTableRows(decodedText);
+        if (htmlRows.isNotEmpty) {
+          return _parseTabularRows(
+            htmlRows,
+            fileName: fileName,
+            fileType: fileType,
+          );
+        }
+      }
+      if (trimmedLower.contains('<workbook') && trimmedLower.contains('<row')) {
+        final xmlRows = _parseSpreadsheetMlRows(decodedText);
+        if (xmlRows.isNotEmpty) {
+          return _parseTabularRows(
+            xmlRows,
+            fileName: fileName,
+            fileType: fileType,
+          );
+        }
+      }
+      // 3. Plain CSV/TSV text saved with a .xls extension.
+      if (trimmedLower.contains(',') ||
+          trimmedLower.contains('\t') ||
+          trimmedLower.contains(';')) {
+        final csvCandidate = parseCsvString(decodedText, fileName: fileName);
+        if (csvCandidate.transactions.isNotEmpty) {
+          return ParsedStatementResult(
+            fileName: fileName,
+            fileType: fileType,
+            transactions: csvCandidate.transactions,
+            warnings: csvCandidate.warnings,
+          );
+        }
+      }
+      return ParsedStatementResult(
+        fileName: fileName,
+        fileType: fileType,
+        transactions: const [],
+        warnings: const [
+          'Could not read this spreadsheet format. Please re-save the file as .xlsx or .csv and try importing again.',
+        ],
+      );
+    }
+
+    // 4. Standard OOXML (.xlsx) zip workbook.
+    late final Excel excel;
+    try {
+      excel = Excel.decodeBytes(bytes);
+    } catch (_) {
+      return ParsedStatementResult(
+        fileName: fileName,
+        fileType: fileType,
+        transactions: const [],
+        warnings: const [
+          'Could not decode this Excel workbook. It may be corrupted, password-protected, or in an older .xls format. Try re-saving it as .xlsx or .csv and importing again.',
+        ],
+      );
+    }
     if (excel.tables.isEmpty) {
       return ParsedStatementResult(
         fileName: fileName,
-        fileType: 'xlsx',
+        fileType: fileType,
         transactions: const [],
         warnings: const ['The workbook contains no worksheets.'],
       );
@@ -190,7 +360,7 @@ class BankStatementParserService {
       final candidate = _parseTabularRows(
         rawRows,
         fileName: fileName,
-        fileType: 'xlsx',
+        fileType: fileType,
       );
       if (bestResult == null ||
           candidate.transactions.length > bestResult.transactions.length) {
@@ -198,6 +368,576 @@ class BankStatementParserService {
       }
     }
     return bestResult!;
+  }
+
+  static String _spreadsheetExtension(String fileName) {
+    final ext = fileName.trim().toLowerCase().split('.').last;
+    return ext == 'xls' ? 'xls' : 'xlsx';
+  }
+
+  static bool _isOle2BinaryXls(Uint8List bytes) {
+    const header = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+    if (bytes.length < header.length) return false;
+    for (var i = 0; i < header.length; i++) {
+      if (bytes[i] != header[i]) return false;
+    }
+    return true;
+  }
+
+  /// Best-effort pure-Dart extractor for legacy Excel 97–2003 (OLE2 / BIFF8)
+  /// `.xls` workbooks. Returns null if the container cannot be read cleanly.
+  static ({List<List<List<String>>> sheets, bool encrypted})?
+  _tryExtractBiff8Sheets(Uint8List bytes) {
+    final stream = _extractOle2WorkbookStream(bytes);
+    if (stream == null || stream.isEmpty) return null;
+    return _parseBiff8Stream(stream);
+  }
+
+  static Uint8List? _extractOle2WorkbookStream(Uint8List bytes) {
+    if (bytes.length < 512) return null;
+    final bd = ByteData.sublistView(bytes);
+    final sectorShift = bd.getUint16(30, Endian.little);
+    final miniSectorShift = bd.getUint16(32, Endian.little);
+    if (sectorShift < 7 || sectorShift > 16) return null;
+    if (miniSectorShift < 4 || miniSectorShift >= sectorShift) return null;
+    final sectorSize = 1 << sectorShift;
+    final miniSectorSize = 1 << miniSectorShift;
+
+    final numFatSectors = bd.getUint32(44, Endian.little);
+    final firstDirSector = bd.getUint32(48, Endian.little);
+    final miniStreamCutoff = bd.getUint32(56, Endian.little);
+    final firstMiniFatSector = bd.getUint32(60, Endian.little);
+    final numMiniFatSectors = bd.getUint32(64, Endian.little);
+    final firstDifatSector = bd.getUint32(68, Endian.little);
+    final numDifatSectors = bd.getUint32(72, Endian.little);
+
+    const endOfChain = 0xFFFFFFFE;
+    const freeSect = 0xFFFFFFFF;
+    final maxSector = (bytes.length - 512) ~/ sectorSize;
+    if (maxSector <= 0) return null;
+
+    int sectorOffset(int sid) => 512 + sid * sectorSize;
+
+    // 1. Collect FAT sector IDs from header DIFAT (109 entries) + chained DIFAT sectors.
+    final fatSectorIds = <int>[];
+    for (var i = 0; i < 109 && fatSectorIds.length < numFatSectors; i++) {
+      final sid = bd.getUint32(76 + i * 4, Endian.little);
+      if (sid != freeSect && sid < maxSector) {
+        fatSectorIds.add(sid);
+      }
+    }
+    var difatSid = firstDifatSector;
+    final visitedDifat = <int>{};
+    var difatRead = 0;
+    while (difatSid != endOfChain &&
+        difatSid != freeSect &&
+        difatSid < maxSector &&
+        difatRead < numDifatSectors &&
+        visitedDifat.add(difatSid)) {
+      final off = sectorOffset(difatSid);
+      if (off + sectorSize > bytes.length) break;
+      final entries = (sectorSize ~/ 4) - 1;
+      for (var i = 0; i < entries && fatSectorIds.length < numFatSectors; i++) {
+        final sid = bd.getUint32(off + i * 4, Endian.little);
+        if (sid != freeSect && sid < maxSector) {
+          fatSectorIds.add(sid);
+        }
+      }
+      difatSid = bd.getUint32(off + entries * 4, Endian.little);
+      difatRead++;
+    }
+
+    // 2. Build FAT table.
+    final intsPerSector = sectorSize ~/ 4;
+    final fat = <int>[];
+    for (final sid in fatSectorIds) {
+      final off = sectorOffset(sid);
+      if (off + sectorSize > bytes.length) return null;
+      for (var i = 0; i < intsPerSector; i++) {
+        fat.add(bd.getUint32(off + i * 4, Endian.little));
+      }
+    }
+
+    Uint8List readChain(int startSid, int maxLength) {
+      final out = BytesBuilder(copy: false);
+      final visited = <int>{};
+      var sid = startSid;
+      while (sid != endOfChain &&
+          sid != freeSect &&
+          sid < maxSector &&
+          visited.add(sid)) {
+        final off = sectorOffset(sid);
+        if (off + sectorSize > bytes.length) break;
+        final remaining = maxLength - out.length;
+        if (remaining <= 0) break;
+        final take = math.min(sectorSize, remaining);
+        out.add(Uint8List.sublistView(bytes, off, off + take));
+        if (out.length >= maxLength) break;
+        if (sid >= fat.length) break;
+        sid = fat[sid];
+      }
+      return out.takeBytes();
+    }
+
+    // 3. Read directory stream and find Workbook/Book + Root Entry.
+    final dirBytes = readChain(firstDirSector, maxImportFileBytes);
+    if (dirBytes.length < 128) return null;
+    final dirBd = ByteData.sublistView(dirBytes);
+
+    int? rootStartSid;
+    var rootSize = 0;
+    int? workbookStartSid;
+    var workbookSize = 0;
+
+    for (var off = 0; off + 128 <= dirBytes.length; off += 128) {
+      final nameLenBytes = dirBd.getUint16(off + 64, Endian.little);
+      if (nameLenBytes < 2 || nameLenBytes > 64) continue;
+      final chars = <int>[];
+      for (var i = 0; i < nameLenBytes - 2; i += 2) {
+        chars.add(dirBd.getUint16(off + i, Endian.little));
+      }
+      final name = String.fromCharCodes(chars).trim().toLowerCase();
+      final objType = dirBytes[off + 66];
+      final startSid = dirBd.getUint32(off + 116, Endian.little);
+      final sizeLow = dirBd.getUint32(off + 120, Endian.little);
+
+      if (objType == 5) {
+        rootStartSid = startSid;
+        rootSize = sizeLow;
+      } else if (objType == 2 && (name == 'workbook' || name == 'book')) {
+        workbookStartSid = startSid;
+        workbookSize = sizeLow;
+      }
+    }
+
+    if (workbookStartSid == null ||
+        workbookSize <= 0 ||
+        workbookSize > maxImportFileBytes) {
+      return null;
+    }
+
+    // 4. Read Workbook stream (mini-stream if smaller than cutoff).
+    if (workbookSize < miniStreamCutoff &&
+        rootStartSid != null &&
+        rootSize > 0 &&
+        numMiniFatSectors > 0 &&
+        firstMiniFatSector != endOfChain &&
+        firstMiniFatSector != freeSect) {
+      final miniStream = readChain(rootStartSid, rootSize);
+      final miniFatBytes = readChain(
+        firstMiniFatSector,
+        numMiniFatSectors * sectorSize,
+      );
+      final miniFatBd = ByteData.sublistView(miniFatBytes);
+      final miniFat = <int>[
+        for (var i = 0; i + 4 <= miniFatBytes.length; i += 4)
+          miniFatBd.getUint32(i, Endian.little),
+      ];
+      final out = BytesBuilder(copy: false);
+      final visited = <int>{};
+      var msid = workbookStartSid;
+      while (msid != endOfChain && msid != freeSect && visited.add(msid)) {
+        final off = msid * miniSectorSize;
+        if (off + miniSectorSize > miniStream.length) break;
+        final remaining = workbookSize - out.length;
+        if (remaining <= 0) break;
+        final take = math.min(miniSectorSize, remaining);
+        out.add(Uint8List.sublistView(miniStream, off, off + take));
+        if (msid >= miniFat.length) break;
+        msid = miniFat[msid];
+      }
+      return out.takeBytes();
+    }
+
+    return readChain(workbookStartSid, workbookSize);
+  }
+
+  static ({List<List<List<String>>> sheets, bool encrypted}) _parseBiff8Stream(
+    Uint8List stream,
+  ) {
+    final bd = ByteData.sublistView(stream);
+    final sst = <String>[];
+    final sheets = <List<List<String>>>[];
+    var encrypted = false;
+
+    // Group raw records while merging SST + following CONTINUE records.
+    final rawRecords = <({int id, List<Uint8List> chunks})>[];
+    var offset = 0;
+    while (offset + 4 <= stream.length) {
+      final id = bd.getUint16(offset, Endian.little);
+      final len = bd.getUint16(offset + 2, Endian.little);
+      offset += 4;
+      if (offset + len > stream.length) break;
+      final payload = Uint8List.sublistView(stream, offset, offset + len);
+      offset += len;
+
+      if (id == 0x002F) {
+        // FILEPASS: workbook is encrypted.
+        encrypted = true;
+        return (sheets: const [], encrypted: true);
+      }
+      if (id == 0x003C && rawRecords.isNotEmpty && rawRecords.last.id == 0x00FC) {
+        rawRecords.last.chunks.add(payload);
+      } else {
+        rawRecords.add((id: id, chunks: [payload]));
+      }
+    }
+
+    // Parse SST first if present (some files place SST before worksheets).
+    for (final rec in rawRecords) {
+      if (rec.id == 0x00FC) {
+        sst.addAll(_parseBiff8Sst(rec.chunks));
+      }
+    }
+
+    Map<int, Map<int, String>>? currentGrid;
+    var maxRowIdx = -1;
+
+    void flushSheet() {
+      if (currentGrid == null || currentGrid!.isEmpty) return;
+      final rowCount = maxRowIdx + 1;
+      if (rowCount > maxImportRows) {
+        throw ArgumentError('Statement contains more than 100,000 rows.');
+      }
+      final rows = <List<String>>[];
+      for (var r = 0; r <= maxRowIdx; r++) {
+        final colMap = currentGrid![r];
+        if (colMap == null || colMap.isEmpty) continue;
+        final maxCol = colMap.keys.reduce(math.max);
+        rows.add([for (var c = 0; c <= maxCol; c++) colMap[c] ?? '']);
+      }
+      if (rows.isNotEmpty) sheets.add(rows);
+      currentGrid = null;
+      maxRowIdx = -1;
+    }
+
+    void putCell(int row, int col, String value) {
+      final clean = value.trim();
+      if (clean.isEmpty) return;
+      currentGrid ??= <int, Map<int, String>>{};
+      (currentGrid![row] ??= <int, String>{})[col] = clean;
+      if (row > maxRowIdx) maxRowIdx = row;
+    }
+
+    String formatBiffNumber(double v) {
+      if (v.isNaN || v.isInfinite) return '';
+      if (v == v.roundToDouble() && v.abs() < 1e15) {
+        return v.round().toString();
+      }
+      return v.toString();
+    }
+
+    double decodeRk(int rk) {
+      final isInt = (rk & 0x02) != 0;
+      final div100 = (rk & 0x01) != 0;
+      double val;
+      if (isInt) {
+        // Signed 30-bit integer (arithmetic right shift by 2).
+        final signed = rk.toSigned(32) >> 2;
+        val = signed.toDouble();
+      } else {
+        final tmp = ByteData(8);
+        tmp.setUint32(0, 0, Endian.little);
+        tmp.setUint32(4, rk & 0xFFFFFFFC, Endian.little);
+        val = tmp.getFloat64(0, Endian.little);
+      }
+      return div100 ? val / 100.0 : val;
+    }
+
+    for (final rec in rawRecords) {
+      final data = rec.chunks.first;
+      if (data.isEmpty) continue;
+      final rbd = ByteData.sublistView(data);
+      switch (rec.id) {
+        case 0x0809: // BOF
+          flushSheet();
+          currentGrid = <int, Map<int, String>>{};
+          maxRowIdx = -1;
+        case 0x000A: // EOF
+          flushSheet();
+        case 0x00FD: // LABELSST
+          if (data.length >= 10) {
+            final row = rbd.getUint16(0, Endian.little);
+            final col = rbd.getUint16(2, Endian.little);
+            final sstIdx = rbd.getUint32(6, Endian.little);
+            if (sstIdx < sst.length) {
+              putCell(row, col, sst[sstIdx]);
+            }
+          }
+        case 0x0204: // LABEL (BIFF8 Unicode or BIFF5 byte string)
+          if (data.length >= 9) {
+            final row = rbd.getUint16(0, Endian.little);
+            final col = rbd.getUint16(2, Endian.little);
+            final charCount = rbd.getUint16(6, Endian.little);
+            final flags = data[8];
+            final isUtf16 = (flags & 0x01) != 0;
+            final bytesNeeded = isUtf16 ? charCount * 2 : charCount;
+            if (9 + bytesNeeded <= data.length) {
+              final str = isUtf16
+                  ? String.fromCharCodes([
+                      for (var i = 0; i < charCount; i++)
+                        rbd.getUint16(9 + i * 2, Endian.little),
+                    ])
+                  : latin1.decode(
+                      Uint8List.sublistView(data, 9, 9 + charCount),
+                    );
+              putCell(row, col, str);
+            } else if (8 + charCount <= data.length) {
+              // BIFF5 8-bit string fallback (no flags byte).
+              putCell(
+                row,
+                col,
+                latin1.decode(Uint8List.sublistView(data, 8, 8 + charCount)),
+              );
+            }
+          }
+        case 0x0203: // NUMBER
+          if (data.length >= 14) {
+            final row = rbd.getUint16(0, Endian.little);
+            final col = rbd.getUint16(2, Endian.little);
+            final val = rbd.getFloat64(6, Endian.little);
+            putCell(row, col, formatBiffNumber(val));
+          }
+        case 0x027E: // RK
+          if (data.length >= 10) {
+            final row = rbd.getUint16(0, Endian.little);
+            final col = rbd.getUint16(2, Endian.little);
+            final rk = rbd.getUint32(6, Endian.little);
+            putCell(row, col, formatBiffNumber(decodeRk(rk)));
+          }
+        case 0x00BD: // MULRK
+          if (data.length >= 12) {
+            final row = rbd.getUint16(0, Endian.little);
+            final firstCol = rbd.getUint16(2, Endian.little);
+            final lastCol = rbd.getUint16(data.length - 2, Endian.little);
+            var pos = 4;
+            for (var c = firstCol; c <= lastCol && pos + 6 <= data.length - 2; c++) {
+              final rk = rbd.getUint32(pos + 2, Endian.little);
+              putCell(row, c, formatBiffNumber(decodeRk(rk)));
+              pos += 6;
+            }
+          }
+        case 0x0006: // FORMULA (cached numeric result only)
+          if (data.length >= 14) {
+            final row = rbd.getUint16(0, Endian.little);
+            final col = rbd.getUint16(2, Endian.little);
+            final marker = rbd.getUint16(12, Endian.little);
+            if (marker != 0xFFFF) {
+              final val = rbd.getFloat64(6, Endian.little);
+              putCell(row, col, formatBiffNumber(val));
+            }
+          }
+      }
+    }
+    flushSheet();
+    return (sheets: sheets, encrypted: encrypted);
+  }
+
+  static List<String> _parseBiff8Sst(List<Uint8List> chunks) {
+    final result = <String>[];
+    if (chunks.isEmpty || chunks.first.length < 8) return result;
+    var chunkIdx = 0;
+    var pos = 8; // Skip cstTotal (4) and cstUnique (4).
+    final uniqueCount = ByteData.sublistView(chunks.first)
+        .getUint32(4, Endian.little);
+
+    int? readByte() {
+      while (chunkIdx < chunks.length && pos >= chunks[chunkIdx].length) {
+        chunkIdx++;
+        pos = 0;
+      }
+      if (chunkIdx >= chunks.length) return null;
+      return chunks[chunkIdx][pos++];
+    }
+
+    int? readUint16() {
+      final b0 = readByte();
+      final b1 = readByte();
+      if (b0 == null || b1 == null) return null;
+      return b0 | (b1 << 8);
+    }
+
+    int? readUint32() {
+      final b0 = readByte();
+      final b1 = readByte();
+      final b2 = readByte();
+      final b3 = readByte();
+      if (b0 == null || b1 == null || b2 == null || b3 == null) return null;
+      return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
+    }
+
+    void skipBytes(int count) {
+      var remaining = count;
+      while (remaining > 0 && chunkIdx < chunks.length) {
+        final avail = chunks[chunkIdx].length - pos;
+        if (avail <= 0) {
+          chunkIdx++;
+          pos = 0;
+          continue;
+        }
+        final step = math.min(avail, remaining);
+        pos += step;
+        remaining -= step;
+      }
+    }
+
+    for (var s = 0; s < uniqueCount && s < maxImportRows; s++) {
+      final charCount = readUint16();
+      final flags = readByte();
+      if (charCount == null || flags == null) break;
+      var isUtf16 = (flags & 0x01) != 0;
+      final hasExt = (flags & 0x04) != 0;
+      final hasRich = (flags & 0x08) != 0;
+
+      var richRuns = 0;
+      var extSize = 0;
+      if (hasRich) {
+        richRuns = readUint16() ?? 0;
+      }
+      if (hasExt) {
+        extSize = readUint32() ?? 0;
+      }
+
+      final codes = <int>[];
+      for (var i = 0; i < charCount; i++) {
+        // Handle CONTINUE boundary inside string data: first byte specifies new encoding flag.
+        if (chunkIdx < chunks.length && pos >= chunks[chunkIdx].length) {
+          chunkIdx++;
+          pos = 0;
+          if (chunkIdx >= chunks.length) break;
+          final contFlag = readByte();
+          if (contFlag == null) break;
+          isUtf16 = (contFlag & 0x01) != 0;
+        }
+        if (isUtf16) {
+          final code = readUint16();
+          if (code == null) break;
+          codes.add(code);
+        } else {
+          final b = readByte();
+          if (b == null) break;
+          codes.add(b);
+        }
+      }
+
+      if (richRuns > 0) skipBytes(richRuns * 4);
+      if (extSize > 0) skipBytes(extSize);
+      result.add(String.fromCharCodes(codes));
+    }
+    return result;
+  }
+
+  static bool _isZipArchive(Uint8List bytes) {
+    return bytes.length >= 4 &&
+        bytes[0] == 0x50 &&
+        bytes[1] == 0x4B &&
+        (bytes[2] == 0x03 || bytes[2] == 0x05 || bytes[2] == 0x07);
+  }
+
+  static String _decodeHtmlEntities(String raw) {
+    var out = raw
+        .replaceAll(RegExp(r'&nbsp;', caseSensitive: false), ' ')
+        .replaceAll(RegExp(r'&amp;', caseSensitive: false), '&')
+        .replaceAll(RegExp(r'&lt;', caseSensitive: false), '<')
+        .replaceAll(RegExp(r'&gt;', caseSensitive: false), '>')
+        .replaceAll(RegExp(r'&quot;', caseSensitive: false), '"')
+        .replaceAll(RegExp(r'&#0*39;|&apos;', caseSensitive: false), "'");
+    out = out.replaceAllMapped(RegExp(r'&#(\d+);'), (m) {
+      final code = int.tryParse(m.group(1)!);
+      return (code != null && code > 0 && code < 0x10FFFF)
+          ? String.fromCharCode(code)
+          : '';
+    });
+    out = out.replaceAllMapped(RegExp(r'&#x([0-9a-fA-F]+);'), (m) {
+      final code = int.tryParse(m.group(1)!, radix: 16);
+      return (code != null && code > 0 && code < 0x10FFFF)
+          ? String.fromCharCode(code)
+          : '';
+    });
+    return out;
+  }
+
+  static List<List<String>> _parseHtmlTableRows(String html) {
+    final rows = <List<String>>[];
+    final rowRe = RegExp(
+      r'<tr\b[^>]*>(.*?)</tr>',
+      caseSensitive: false,
+      dotAll: true,
+    );
+    final cellRe = RegExp(
+      r'<(?:td|th)\b[^>]*>(.*?)</(?:td|th)>',
+      caseSensitive: false,
+      dotAll: true,
+    );
+    final tagRe = RegExp(r'<[^>]+>');
+    for (final rm in rowRe.allMatches(html)) {
+      final cells = <String>[];
+      for (final cm in cellRe.allMatches(rm.group(1)!)) {
+        final cleaned = _decodeHtmlEntities(
+          cm.group(1)!.replaceAll(tagRe, ' '),
+        ).replaceAll(RegExp(r'\s+'), ' ').trim();
+        cells.add(cleaned);
+      }
+      if (cells.any((c) => c.isNotEmpty)) {
+        rows.add(cells);
+        if (rows.length > maxImportRows) {
+          throw ArgumentError('Statement contains more than 100,000 rows.');
+        }
+      }
+    }
+    return rows;
+  }
+
+  static List<List<String>> _parseSpreadsheetMlRows(String xml) {
+    final rows = <List<String>>[];
+    final rowRe = RegExp(
+      r'<(?:\w+:)?Row\b[^>]*>(.*?)</(?:\w+:)?Row>',
+      caseSensitive: false,
+      dotAll: true,
+    );
+    final cellRe = RegExp(
+      r'<(?:\w+:)?Cell\b([^>]*)>(.*?)</(?:\w+:)?Cell>',
+      caseSensitive: false,
+      dotAll: true,
+    );
+    final dataRe = RegExp(
+      r'<(?:\w+:)?Data\b[^>]*>(.*?)</(?:\w+:)?Data>',
+      caseSensitive: false,
+      dotAll: true,
+    );
+    final indexRe = RegExp(
+      r'(?:\w+:)?Index="(\d+)"',
+      caseSensitive: false,
+    );
+    final tagRe = RegExp(r'<[^>]+>');
+    for (final rm in rowRe.allMatches(xml)) {
+      final cells = <String>[];
+      for (final cm in cellRe.allMatches(rm.group(1)!)) {
+        final attrs = cm.group(1) ?? '';
+        final idxMatch = indexRe.firstMatch(attrs);
+        if (idxMatch != null) {
+          final targetIdx = int.tryParse(idxMatch.group(1)!);
+          if (targetIdx != null && targetIdx > cells.length + 1) {
+            while (cells.length < targetIdx - 1) {
+              cells.add('');
+            }
+          }
+        }
+        final dataMatch = dataRe.firstMatch(cm.group(2)!);
+        final rawText = dataMatch != null ? dataMatch.group(1)! : cm.group(2)!;
+        final cleaned = _decodeHtmlEntities(
+          rawText.replaceAll(tagRe, ' '),
+        ).replaceAll(RegExp(r'\s+'), ' ').trim();
+        cells.add(cleaned);
+      }
+      if (cells.any((c) => c.isNotEmpty)) {
+        rows.add(cells);
+        if (rows.length > maxImportRows) {
+          throw ArgumentError('Statement contains more than 100,000 rows.');
+        }
+      }
+    }
+    return rows;
   }
 
   static ParsedStatementResult parsePdfBytes(
@@ -227,10 +967,23 @@ class BankStatementParserService {
         throw ArgumentError('PDF statements must contain 500 pages or fewer.');
       }
       final extractor = PdfTextExtractor(document);
-      final visualText = _extractVisualRows(extractor, document.pages.count);
+      final pageCount = document.pages.count;
+
+      // Fast-path: run visual row extraction first and skip redundant heavy
+      // passes when it already yields valid transactions.
+      final visualText = _extractVisualRows(extractor, pageCount);
+      if (visualText.trim().isNotEmpty) {
+        final visualParsed = parsePdfExtractedText(
+          visualText,
+          fileName: fileName,
+        );
+        if (visualParsed.transactions.isNotEmpty) {
+          return visualParsed;
+        }
+      }
+
       final layoutBuffer = StringBuffer();
-      final flowBuffer = StringBuffer();
-      for (var i = 0; i < document.pages.count; i++) {
+      for (var i = 0; i < pageCount; i++) {
         layoutBuffer.writeln(
           extractor.extractText(
             startPageIndex: i,
@@ -238,6 +991,20 @@ class BankStatementParserService {
             layoutText: true,
           ),
         );
+      }
+      final layoutText = layoutBuffer.toString();
+      if (layoutText.trim().isNotEmpty) {
+        final layoutParsed = parsePdfExtractedText(
+          layoutText,
+          fileName: fileName,
+        );
+        if (layoutParsed.transactions.isNotEmpty) {
+          return layoutParsed;
+        }
+      }
+
+      final flowBuffer = StringBuffer();
+      for (var i = 0; i < pageCount; i++) {
         flowBuffer.writeln(
           extractor.extractText(
             startPageIndex: i,
@@ -246,7 +1013,6 @@ class BankStatementParserService {
           ),
         );
       }
-      final layoutText = layoutBuffer.toString();
       final flowText = flowBuffer.toString();
       if (visualText.trim().isEmpty &&
           layoutText.trim().isEmpty &&
@@ -256,54 +1022,441 @@ class BankStatementParserService {
           fileType: 'pdf',
           transactions: const [],
           warnings: const [
-            'No selectable text found in this PDF. Scanned image-only PDFs cannot be parsed without OCR.',
+            'No selectable text found in this PDF — it appears to be a scanned or image-only statement. Download a text-selectable PDF, .xlsx, or .csv statement from your bank/UPI app and try again.',
           ],
         );
       }
-      final candidates = [
-        if (visualText.trim().isNotEmpty)
-          parsePdfExtractedText(visualText, fileName: fileName),
-        if (layoutText.trim().isNotEmpty)
-          parsePdfExtractedText(layoutText, fileName: fileName),
-        if (flowText.trim().isNotEmpty)
-          parsePdfExtractedText(flowText, fileName: fileName),
-      ];
-      candidates.sort(
-        (a, b) => b.transactions.length.compareTo(a.transactions.length),
+      if (flowText.trim().isNotEmpty) {
+        return parsePdfExtractedText(flowText, fileName: fileName);
+      }
+      return parsePdfExtractedText(
+        visualText.trim().isNotEmpty ? visualText : layoutText,
+        fileName: fileName,
       );
-      return candidates.first;
     } finally {
       document.dispose();
     }
   }
 
+  static void _throwIfCancelled(StatementImportCancellationToken? token) {
+    if (token?.isCancelled ?? false) {
+      throw const StatementImportCancelledException();
+    }
+  }
+
+  static int _countNonEmptyLines(String text) {
+    var count = 0;
+    for (final line in text.split('\n')) {
+      if (line.trim().isNotEmpty) count++;
+    }
+    return count;
+  }
+
+  static int _estimateTransactionsInPageText(String text) {
+    var count = 0;
+    for (final raw in text.split('\n')) {
+      final line = raw.trim();
+      if (line.isEmpty || _isPdfNoiseLine(line)) continue;
+      if (_startsWithDateToken(line) != null) count++;
+    }
+    return count;
+  }
+
+  /// Async PDF parser that yields smoothly between pages, reports live
+  /// progress via [onProgress], supports safe cancellation via [cancelToken],
+  /// and runs per-page [ocrPageFallback] (or legacy [ocrFallback]) when a PDF
+  /// contains no selectable transactions.
+  static Future<ParsedStatementResult> parsePdfBytesWithOcrFallback(
+    Uint8List bytes, {
+    String fileName = 'statement.pdf',
+    Future<String?> Function(Uint8List pdfBytes)? ocrFallback,
+    Future<int?> Function(Uint8List pdfBytes)? getPdfPageCount,
+    Future<String?> Function(Uint8List pdfBytes, int pageIndex)?
+    ocrPageFallback,
+    StatementImportProgressCallback? onProgress,
+    StatementImportCancellationToken? cancelToken,
+  }) async {
+    _validateFileSize(bytes.length);
+    _throwIfCancelled(cancelToken);
+
+    onProgress?.call(
+      const StatementImportProgress(
+        stage: StatementImportStage.readingFile,
+        progress: 0.05,
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    _throwIfCancelled(cancelToken);
+
+    late final PdfDocument document;
+    try {
+      document = PdfDocument(inputBytes: bytes);
+    } catch (error) {
+      final msg = error.toString().toLowerCase();
+      if (msg.contains('password') || msg.contains('encrypt')) {
+        return ParsedStatementResult(
+          fileName: fileName,
+          fileType: 'pdf',
+          transactions: const [],
+          warnings: const [
+            'This PDF is password-protected. Please unlock/print-to-PDF without a password and try again.',
+          ],
+        );
+      }
+      rethrow;
+    }
+
+    int pageCount = 0;
+    int linesFound = 0;
+    int txEstimate = 0;
+    String visualText = '';
+    String layoutText = '';
+    String flowText = '';
+
+    try {
+      pageCount = document.pages.count;
+      if (pageCount > maxPdfPages) {
+        throw ArgumentError('PDF statements must contain 500 pages or fewer.');
+      }
+      final extractor = PdfTextExtractor(document);
+      final visualBuffer = StringBuffer();
+
+      for (var p = 0; p < pageCount; p++) {
+        _throwIfCancelled(cancelToken);
+        final pageText = _extractVisualRowsForPage(extractor, p);
+        if (pageText.isNotEmpty) {
+          visualBuffer.write(pageText);
+          linesFound += _countNonEmptyLines(pageText);
+          txEstimate += _estimateTransactionsInPageText(pageText);
+        }
+        final frac = pageCount > 0 ? (p + 1) / pageCount : 1.0;
+        onProgress?.call(
+          StatementImportProgress(
+            stage: StatementImportStage.checkingText,
+            progress: 0.08 + 0.22 * frac,
+            currentPage: p + 1,
+            totalPages: pageCount,
+            linesFound: linesFound,
+            transactionsFound: txEstimate,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+      }
+      visualText = visualBuffer.toString();
+
+      if (visualText.trim().isNotEmpty) {
+        _throwIfCancelled(cancelToken);
+        onProgress?.call(
+          StatementImportProgress(
+            stage: StatementImportStage.parsingTransactions,
+            progress: 0.34,
+            currentPage: pageCount,
+            totalPages: pageCount,
+            linesFound: linesFound,
+            transactionsFound: txEstimate,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        final visualParsed = parsePdfExtractedText(
+          visualText,
+          fileName: fileName,
+        );
+        if (visualParsed.transactions.isNotEmpty) {
+          onProgress?.call(
+            StatementImportProgress(
+              stage: StatementImportStage.buildingPreview,
+              progress: 1.0,
+              currentPage: pageCount,
+              totalPages: pageCount,
+              linesFound: linesFound,
+              transactionsFound: visualParsed.transactions.length,
+            ),
+          );
+          return visualParsed;
+        }
+      }
+
+      // Fallback pass 2: layout text extraction
+      final layoutBuffer = StringBuffer();
+      for (var p = 0; p < pageCount; p++) {
+        _throwIfCancelled(cancelToken);
+        final pageLayout = extractor.extractText(
+          startPageIndex: p,
+          endPageIndex: p,
+          layoutText: true,
+        );
+        if (pageLayout.trim().isNotEmpty) {
+          layoutBuffer.writeln(pageLayout);
+        }
+        if (p % 2 == 1 || p == pageCount - 1) {
+          await Future<void>.delayed(Duration.zero);
+        }
+      }
+      layoutText = layoutBuffer.toString();
+      if (layoutText.trim().isNotEmpty) {
+        _throwIfCancelled(cancelToken);
+        final layoutParsed = parsePdfExtractedText(
+          layoutText,
+          fileName: fileName,
+        );
+        if (layoutParsed.transactions.isNotEmpty) {
+          onProgress?.call(
+            StatementImportProgress(
+              stage: StatementImportStage.buildingPreview,
+              progress: 1.0,
+              currentPage: pageCount,
+              totalPages: pageCount,
+              linesFound: _countNonEmptyLines(layoutText),
+              transactionsFound: layoutParsed.transactions.length,
+            ),
+          );
+          return layoutParsed;
+        }
+      }
+
+      // Fallback pass 3: flow text extraction
+      final flowBuffer = StringBuffer();
+      for (var p = 0; p < pageCount; p++) {
+        _throwIfCancelled(cancelToken);
+        final pageFlow = extractor.extractText(
+          startPageIndex: p,
+          endPageIndex: p,
+          layoutText: false,
+        );
+        if (pageFlow.trim().isNotEmpty) {
+          flowBuffer.writeln(pageFlow);
+        }
+        if (p % 2 == 1 || p == pageCount - 1) {
+          await Future<void>.delayed(Duration.zero);
+        }
+      }
+      flowText = flowBuffer.toString();
+      if (flowText.trim().isNotEmpty) {
+        _throwIfCancelled(cancelToken);
+        final flowParsed = parsePdfExtractedText(flowText, fileName: fileName);
+        if (flowParsed.transactions.isNotEmpty) {
+          onProgress?.call(
+            StatementImportProgress(
+              stage: StatementImportStage.buildingPreview,
+              progress: 1.0,
+              currentPage: pageCount,
+              totalPages: pageCount,
+              linesFound: _countNonEmptyLines(flowText),
+              transactionsFound: flowParsed.transactions.length,
+            ),
+          );
+          return flowParsed;
+        }
+      }
+    } finally {
+      document.dispose();
+    }
+
+    _throwIfCancelled(cancelToken);
+
+    // No selectable transactions found — try OCR fallback if available.
+    if (ocrPageFallback == null && ocrFallback == null) {
+      return ParsedStatementResult(
+        fileName: fileName,
+        fileType: 'pdf',
+        transactions: const [],
+        warnings: const [
+          'No selectable text found in this PDF — it appears to be a scanned or image-only statement. Download a text-selectable PDF, .xlsx, or .csv statement from your bank/UPI app and try again.',
+        ],
+      );
+    }
+
+    String? ocrText;
+    var ocrLinesFound = 0;
+    var ocrTxEstimate = 0;
+
+    if (ocrPageFallback != null) {
+      int ocrTotalPages = pageCount > 0 ? math.min(pageCount, 120) : 0;
+      if (getPdfPageCount != null) {
+        try {
+          final reported = await getPdfPageCount(bytes);
+          if (reported != null && reported > 0) {
+            ocrTotalPages = math.min(reported, 120);
+          }
+        } catch (_) {
+          // Fall back to Syncfusion's page count.
+        }
+      }
+      if (ocrTotalPages > 0) {
+        final combined = StringBuffer();
+        for (var p = 0; p < ocrTotalPages; p++) {
+          _throwIfCancelled(cancelToken);
+          onProgress?.call(
+            StatementImportProgress(
+              stage: StatementImportStage.runningOcr,
+              progress: 0.36 + 0.50 * (p / ocrTotalPages),
+              currentPage: p + 1,
+              totalPages: ocrTotalPages,
+              linesFound: ocrLinesFound,
+              transactionsFound: ocrTxEstimate,
+            ),
+          );
+          await Future<void>.delayed(Duration.zero);
+          _throwIfCancelled(cancelToken);
+
+          String? pageOcr;
+          try {
+            pageOcr = (await ocrPageFallback(bytes, p))?.trim();
+          } catch (_) {
+            pageOcr = null;
+          }
+          _throwIfCancelled(cancelToken);
+          if (pageOcr != null && pageOcr.isNotEmpty) {
+            combined.writeln(pageOcr);
+            ocrLinesFound += _countNonEmptyLines(pageOcr);
+            ocrTxEstimate += _estimateTransactionsInPageText(pageOcr);
+          }
+          onProgress?.call(
+            StatementImportProgress(
+              stage: StatementImportStage.runningOcr,
+              progress: 0.36 + 0.50 * ((p + 1) / ocrTotalPages),
+              currentPage: p + 1,
+              totalPages: ocrTotalPages,
+              linesFound: ocrLinesFound,
+              transactionsFound: ocrTxEstimate,
+            ),
+          );
+          await Future<void>.delayed(Duration.zero);
+        }
+        final joined = combined.toString().trim();
+        ocrText = joined.isEmpty ? null : joined;
+      }
+    }
+
+    // Legacy single-shot OCR fallback if per-page OCR wasn't supplied or returned nothing.
+    if (ocrText == null && ocrFallback != null) {
+      _throwIfCancelled(cancelToken);
+      onProgress?.call(
+        StatementImportProgress(
+          stage: StatementImportStage.runningOcr,
+          progress: 0.50,
+          totalPages: pageCount > 0 ? math.min(pageCount, 120) : null,
+          linesFound: ocrLinesFound,
+          transactionsFound: ocrTxEstimate,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      try {
+        ocrText = (await ocrFallback(bytes))?.trim();
+      } catch (_) {
+        ocrText = null;
+      }
+      _throwIfCancelled(cancelToken);
+      if (ocrText != null && ocrText.isNotEmpty) {
+        ocrLinesFound = _countNonEmptyLines(ocrText);
+        ocrTxEstimate = _estimateTransactionsInPageText(ocrText);
+      }
+    }
+
+    if (ocrText == null || ocrText.isEmpty) {
+      return ParsedStatementResult(
+        fileName: fileName,
+        fileType: 'pdf',
+        transactions: const [],
+        warnings: const [
+          'No selectable text found in this PDF, and OCR could not extract readable rows. Download a text-selectable PDF, .xlsx, or .csv statement from your bank/UPI app and try again.',
+        ],
+      );
+    }
+
+    onProgress?.call(
+      StatementImportProgress(
+        stage: StatementImportStage.parsingTransactions,
+        progress: 0.90,
+        linesFound: ocrLinesFound,
+        transactionsFound: ocrTxEstimate,
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    _throwIfCancelled(cancelToken);
+
+    final ocrParsed = parsePdfExtractedText(ocrText, fileName: fileName);
+    onProgress?.call(
+      StatementImportProgress(
+        stage: StatementImportStage.buildingPreview,
+        progress: 1.0,
+        linesFound: ocrLinesFound,
+        transactionsFound: ocrParsed.transactions.length,
+      ),
+    );
+    if (ocrParsed.transactions.isNotEmpty) return ocrParsed;
+
+    return ParsedStatementResult(
+      fileName: fileName,
+      fileType: 'pdf',
+      transactions: const [],
+      warnings: const [
+        'OCR read text from this scanned PDF, but no valid transaction rows were recognized. For best accuracy, export a text-selectable PDF, .xlsx, or .csv statement from your bank/UPI app.',
+      ],
+    );
+  }
+
+  static String _extractVisualRowsForPage(
+    PdfTextExtractor extractor,
+    int pageIndex,
+  ) {
+    final textLines = extractor.extractTextLines(
+      startPageIndex: pageIndex,
+      endPageIndex: pageIndex,
+    );
+    final nonEmpty = textLines.where((l) => l.text.trim().isNotEmpty).toList();
+    if (nonEmpty.isEmpty) return '';
+
+    // Estimate median line height on this page so tight tables don't merge
+    // adjacent rows and slightly offset bold/currency text stays on its row.
+    final heights = nonEmpty
+        .map((l) => l.bounds.height)
+        .where((h) => h > 0.5 && h < 48.0)
+        .toList()
+      ..sort();
+    final medianHeight = heights.isEmpty ? 10.0 : heights[heights.length ~/ 2];
+    final bandTolerance = (medianHeight * 0.48).clamp(3.2, 8.5);
+
+    double centerY(TextLine line) => line.bounds.top + line.bounds.height / 2.0;
+
+    final sorted = [...nonEmpty]
+      ..sort((a, b) {
+        final dy = centerY(a).compareTo(centerY(b));
+        return dy != 0 ? dy : a.bounds.left.compareTo(b.bounds.left);
+      });
+
+    final bands = <({double sumY, List<TextLine> lines})>[];
+    for (final line in sorted) {
+      final cy = centerY(line);
+      if (bands.isEmpty) {
+        bands.add((sumY: cy, lines: [line]));
+        continue;
+      }
+      final last = bands.last;
+      final avgY = last.sumY / last.lines.length;
+      if ((cy - avgY).abs() <= bandTolerance) {
+        last.lines.add(line);
+        bands[bands.length - 1] = (
+          sumY: last.sumY + cy,
+          lines: last.lines,
+        );
+      } else {
+        bands.add((sumY: cy, lines: [line]));
+      }
+    }
+    final out = StringBuffer();
+    for (final band in bands) {
+      band.lines.sort((a, b) => a.bounds.left.compareTo(b.bounds.left));
+      out.writeln(band.lines.map((e) => e.text.trim()).join(' '));
+    }
+    return out.toString();
+  }
+
   static String _extractVisualRows(PdfTextExtractor extractor, int pageCount) {
     final out = StringBuffer();
     for (var p = 0; p < pageCount; p++) {
-      final textLines = extractor.extractTextLines(
-        startPageIndex: p,
-        endPageIndex: p,
-      );
-      if (textLines.isEmpty) continue;
-      final sorted = [...textLines]
-        ..sort((a, b) {
-          final dy = a.bounds.top.compareTo(b.bounds.top);
-          return dy != 0 ? dy : a.bounds.left.compareTo(b.bounds.left);
-        });
-      final bands = <List<TextLine>>[];
-      for (final line in sorted) {
-        if (line.text.trim().isEmpty) continue;
-        if (bands.isEmpty ||
-            (line.bounds.top - bands.last.first.bounds.top).abs() > 6.0) {
-          bands.add([line]);
-        } else {
-          bands.last.add(line);
-        }
-      }
-      for (final band in bands) {
-        band.sort((a, b) => a.bounds.left.compareTo(b.bounds.left));
-        out.writeln(band.map((e) => e.text.trim()).join(' '));
-      }
+      final pageText = _extractVisualRowsForPage(extractor, p);
+      if (pageText.isNotEmpty) out.write(pageText);
     }
     return out.toString();
   }
@@ -329,9 +1482,14 @@ class BankStatementParserService {
         .where((l) => l.isNotEmpty)
         .toList();
 
+    final expandedLines = <String>[];
+    for (final line in lines) {
+      expandedLines.addAll(_splitInlineDateRecords(line));
+    }
+
     final records = <String>[];
     final current = StringBuffer();
-    for (final line in lines) {
+    for (final line in expandedLines) {
       if (_isPdfNoiseLine(line) || _isDateRangeHeaderLine(line)) continue;
       if (_startsWithDateToken(line) != null) {
         if (current.isNotEmpty) {
@@ -398,8 +1556,12 @@ class BankStatementParserService {
 
       if (amountTokens.length >= 3) {
         // Common bank PDF pattern: Withdrawal | Deposit | Balance
-        final first = amountTokens[amountTokens.length - 3].value;
-        final second = amountTokens[amountTokens.length - 2].value;
+        // Also handles narrations that contain decimal numbers before
+        // Amount | Balance (e.g., "Order 12.50 kg 450.00 9550.00").
+        final tokFirst = amountTokens[amountTokens.length - 3];
+        final tokSecond = amountTokens[amountTokens.length - 2];
+        final first = tokFirst.value;
+        final second = tokSecond.value;
         rowBalance = amountTokens.last.value;
         if (first > 0 && second == 0) {
           debit = first;
@@ -408,12 +1570,44 @@ class BankStatementParserService {
           credit = second;
           isIncome = true;
         } else if (previousBalance != null) {
-          if (rowBalance < previousBalance - 0.005) {
+          // Prefer whichever candidate mathematically reconciles with the
+          // running balance delta.
+          if ((previousBalance - second - rowBalance).abs() <= 1.0) {
             isIncome = false;
-            debit = first > 0 ? first : second;
+            debit = second;
+          } else if ((previousBalance + second - rowBalance).abs() <= 1.0) {
+            isIncome = true;
+            credit = second;
+          } else if ((previousBalance - first - rowBalance).abs() <= 1.0) {
+            isIncome = false;
+            debit = first;
+          } else if ((previousBalance + first - rowBalance).abs() <= 1.0) {
+            isIncome = true;
+            credit = first;
+          } else if (rowBalance < previousBalance - 0.005) {
+            isIncome = false;
+            debit = second > 0 ? second : first;
           } else if (rowBalance > previousBalance + 0.005) {
             isIncome = true;
             credit = second > 0 ? second : first;
+          } else {
+            isIncome =
+                tokSecond.explicitCredit ?? _inferDirectionFromText(rawDesc);
+            if (isIncome) {
+              credit = second > 0 ? second : first;
+            } else {
+              debit = second > 0 ? second : first;
+            }
+          }
+        } else {
+          // First row or no prior balance: prefer the token right before balance
+          // so we don't drop the transaction to 0.
+          isIncome =
+              tokSecond.explicitCredit ?? _inferDirectionFromText(remainder);
+          if (isIncome) {
+            credit = second > 0 ? second : first;
+          } else {
+            debit = second > 0 ? second : first;
           }
         }
       } else if (amountTokens.length == 2) {
@@ -455,7 +1649,7 @@ class BankStatementParserService {
         previousBalance = rowBalance;
       }
 
-      final amount = (isIncome ?? false) ? (credit ?? 0) : (debit ?? 0);
+      final amount = isIncome ? (credit ?? 0) : (debit ?? 0);
       if (amount <= 0) {
         warnings.add('Skipped zero-amount row: $record');
         continue;
@@ -468,9 +1662,9 @@ class BankStatementParserService {
           date: parsedDate,
           title: _cleanMerchantTitle(cleanDesc),
           rawDescription: cleanDesc,
-          category: inferCategory(cleanDesc, isIncome: isIncome ?? false),
+          category: inferCategory(cleanDesc, isIncome: isIncome),
           amount: double.parse(amount.toStringAsFixed(2)),
-          isIncome: isIncome ?? false,
+          isIncome: isIncome,
           suggestedMethod: inferPaymentMethod(cleanDesc),
         ),
       );
@@ -484,8 +1678,31 @@ class BankStatementParserService {
     );
   }
 
+  /// Extracts explicit bank/UPI reference tokens (UTR, RRN, Ref, Txn/Order ID)
+  /// so two distinct same-day/same-amount transactions with different IDs are
+  /// not falsely flagged as duplicates.
+  static Set<String> _extractReferenceIds(String text) {
+    final ids = <String>{};
+    if (text.isEmpty) return ids;
+    final explicitRef = RegExp(
+      r'\b(?:UTR|RRN|REF(?:\s*NO\.?)?|TXN\s*ID|TRANSACTION\s*ID|ORDER\s*ID)\s*[:#/-]?\s*([A-Z0-9]{8,24})\b',
+      caseSensitive: false,
+    );
+    for (final m in explicitRef.allMatches(text)) {
+      ids.add(m.group(1)!.toUpperCase());
+    }
+    // Also capture standalone 11–18 digit UTR/RRN numbers common in UPI/NEFT narrations.
+    final numericRef = RegExp(r'\b\d{11,18}\b');
+    for (final m in numericRef.allMatches(text)) {
+      ids.add(m.group(0)!);
+    }
+    return ids;
+  }
+
   /// Finds existing transactions matching both transaction type (income/expense),
   /// amount (within ₹0.01), and date (`0` = exact day match, `±1` = near match).
+  /// When both records carry explicit reference/UTR IDs that do not overlap,
+  /// they are treated as distinct transactions to avoid dropping valid rows.
   static List<DuplicateMatch> findPotentialDuplicates({
     required ParsedStatementTransaction candidate,
     required List<FinanceTransaction> existingTransactions,
@@ -494,6 +1711,9 @@ class BankStatementParserService {
       candidate.date.year,
       candidate.date.month,
       candidate.date.day,
+    );
+    final candidateRefs = _extractReferenceIds(
+      '${candidate.title} ${candidate.rawDescription}',
     );
     final matches = <DuplicateMatch>[];
     for (final existing in existingTransactions) {
@@ -505,9 +1725,19 @@ class BankStatementParserService {
         existing.date.day,
       );
       final dayDiff = (cDay.difference(eDay).inDays).abs();
-      if (dayDiff <= 1) {
-        matches.add(DuplicateMatch(existing: existing, dayDifference: dayDiff));
+      if (dayDiff > 1) continue;
+
+      if (candidateRefs.isNotEmpty) {
+        final existingRefs = _extractReferenceIds(
+          '${existing.title} ${existing.description ?? ''}',
+        );
+        if (existingRefs.isNotEmpty &&
+            candidateRefs.intersection(existingRefs).isEmpty) {
+          // Both have explicit reference/UTR numbers and none match — distinct tx.
+          continue;
+        }
       }
+      matches.add(DuplicateMatch(existing: existing, dayDifference: dayDiff));
     }
     matches.sort((a, b) => a.dayDifference.compareTo(b.dayDifference));
     return matches;
@@ -879,17 +2109,39 @@ class BankStatementParserService {
   }
 
   static DateTime? _parseDate(String raw) {
-    final text = raw.trim();
+    // Normalize internal spaces around separators, ordinal suffixes, and apostrophes.
+    var text = raw.trim().replaceAllMapped(
+      RegExp(r'\s*([/.\-])\s*'),
+      (m) => m.group(1)!,
+    );
+    text = text.replaceAllMapped(
+      RegExp(r'\b(\d{1,2})(?:st|nd|rd|th)\b', caseSensitive: false),
+      (m) => m.group(1)!,
+    );
+    text = text.replaceAll("'", '');
     if (text.isEmpty) return null;
+
+    // YYYY/MM/DD or YYYY.MM.DD or YYYY-MM-DD
+    final isoSlash = RegExp(
+      r'^(\d{4})[/.\-](\d{1,2})[/.\-](\d{1,2})(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?$',
+    ).firstMatch(text);
+    if (isoSlash != null) {
+      final year = int.parse(isoSlash.group(1)!);
+      final month = int.parse(isoSlash.group(2)!);
+      final day = int.parse(isoSlash.group(3)!);
+      if (year >= 1990 && year <= 2100 && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+        return DateTime(year, month, day);
+      }
+    }
 
     final iso = DateTime.tryParse(text);
     if (iso != null && iso.year >= 1990 && iso.year <= 2100) {
       return DateTime(iso.year, iso.month, iso.day);
     }
 
-    // DD/MM/YYYY or DD-MM-YYYY or DD/MM/YY
+    // DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY, or DD/MM/YY
     final slashMatch = RegExp(
-      r'^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?$',
+      r'^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?$',
     ).firstMatch(text);
     if (slashMatch != null) {
       final a = int.parse(slashMatch.group(1)!);
@@ -908,7 +2160,7 @@ class BankStatementParserService {
     }
 
     final namedDayFirst = RegExp(
-      r'^(\d{1,2})[\s,/-]+([A-Za-z]{3,9})[\s,/-]+(\d{2,4})(?:\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[APap][Mm])?)?$',
+      r'^(\d{1,2})[\s,/-]*([A-Za-z]{3,9})[\s,./-]*(\d{2,4})(?:\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[APap][Mm])?)?$',
     ).firstMatch(text);
     if (namedDayFirst != null) {
       final day = int.parse(namedDayFirst.group(1)!);
@@ -922,7 +2174,7 @@ class BankStatementParserService {
 
     // MMM DD, YYYY or MMM D YYYY (PhonePe / GPay / Paytm statements)
     final namedMonthFirst = RegExp(
-      r'^([A-Za-z]{3,9})[\s/-]+(\d{1,2})[\s,/-]+(\d{2,4})(?:\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[APap][Mm])?)?$',
+      r'^([A-Za-z]{3,9})[\s./-]+(\d{1,2})[\s,./-]+(\d{2,4})(?:\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[APap][Mm])?)?$',
     ).firstMatch(text);
     if (namedMonthFirst != null) {
       final month = _monthNumber(namedMonthFirst.group(1)!);
@@ -975,18 +2227,59 @@ class BankStatementParserService {
 
   static bool _isPdfNoiseLine(String line) {
     final l = line.toLowerCase();
-    return l.startsWith('page ') ||
-        l.contains('statement of account') ||
+    // Never drop an actual dated transaction row just because its narration
+    // mentions header/footer keywords.
+    if (_startsWithDateToken(line) != null) return false;
+    if (l.contains('statement of account') ||
         l.contains('transaction statement for') ||
         l.contains('system generated statement') ||
-        l.contains('disclaimer') ||
-        l.contains('opening balance') ||
-        l.contains('closing balance') ||
         (l.contains('date') &&
             (l.contains('narration') ||
                 l.contains('particulars') ||
                 l.contains('transaction details') ||
-                l.contains('description')));
+                l.contains('description')))) {
+      return true;
+    }
+    return l.startsWith('page ') ||
+        l.startsWith('**continued') ||
+        l.startsWith('continued on') ||
+        l.contains('disclaimer') ||
+        l.contains('opening balance') ||
+        l.contains('closing balance');
+  }
+
+  /// Splits lines where two distinct dated transaction rows were accidentally
+  /// merged onto a single line (e.g. from tight table spacing or OCR).
+  /// A secondary *value date* immediately after the primary date is preserved.
+  static List<String> _splitInlineDateRecords(String line) {
+    final first = _startsWithDateToken(line);
+    if (first == null) return [line];
+
+    final inlineDateRe = RegExp(
+      r'\s+(?=(?:\d{4}[/.\-]\d{1,2}[/.\-]\d{1,2}|\d{1,2}\s*[/.\-]\s*\d{1,2}\s*[/.\-]\s*\d{2,4}|\d{1,2}(?:st|nd|rd|th)?[\s,./-]*(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[\s,./-]*\x27?\d{2,4})\b)',
+      caseSensitive: false,
+    );
+
+    final parts = <String>[];
+    var start = 0;
+    for (final m in inlineDateRe.allMatches(line)) {
+      if (m.start <= first.endIndex) continue;
+      final prefix = line.substring(start, m.start).trim();
+      final rest = line.substring(m.end).trimLeft();
+      // Only split if the prefix already contains at least one amount token
+      // AND the upcoming segment actually starts with a valid date.
+      if (_extractTrailingAmountTokens(prefix).isNotEmpty &&
+          _startsWithDateToken(rest) != null) {
+        final nextDate = _startsWithDateToken(rest);
+        if (nextDate != null && _parseDate(nextDate.dateText) != null) {
+          parts.add(prefix);
+          start = m.end;
+        }
+      }
+    }
+    final tail = line.substring(start).trim();
+    if (tail.isNotEmpty) parts.add(tail);
+    return parts.isEmpty ? [line] : parts;
   }
 
   static bool _isDateRangeHeaderLine(String line) {
@@ -1005,19 +2298,53 @@ class BankStatementParserService {
   static ({String dateText, int endIndex})? _startsWithDateToken(String line) {
     final trimmed = line.trimLeft();
     final leadingSpaces = line.length - trimmed.length;
+    // Allow optional leading bullet, pipe, dash, or table serial number
+    // (e.g., "| 12/01/2026", "1 12/01/2026", "04. 12-01-2026", "[12] 12-01-2026").
+    var prefixOffset = 0;
+    final bulletMatch = RegExp(r'^[|•·\-–—*]+\s*').firstMatch(trimmed);
+    if (bulletMatch != null) {
+      prefixOffset += bulletMatch.end;
+    }
+    final afterBullet = trimmed.substring(prefixOffset);
     final patterns = [
-      RegExp(r'^(\d{4}-\d{2}-\d{2})\b'),
-      RegExp(r'^(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\b'),
-      RegExp(r'^(\d{1,2}[\s,/-]+[A-Za-z]{3,9}[\s,/-]+\d{2,4})\b'),
+      RegExp(r'^(\d{4}[/.\-]\d{1,2}[/.\-]\d{1,2})(?=$|\s|[^\d])'),
+      RegExp(r'^(\d{1,2}\s*[/.\-]\s*\d{1,2}\s*[/.\-]\s*\d{2,4})(?=$|\s|[^\d])'),
       RegExp(
-        r'^((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[\s/-]+\d{1,2}[\s,/-]+\d{2,4})\b',
+        r'^(\d{1,2}(?:st|nd|rd|th)?[\s,./-]*(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[\s,./-]*\x27?\d{2,4})(?=$|\s|[^\d])',
+        caseSensitive: false,
+      ),
+      RegExp(
+        r'^((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[\s./-]+\d{1,2}(?:st|nd|rd|th)?[\s,./-]+\x27?\d{2,4})(?=$|\s|[^\d])',
         caseSensitive: false,
       ),
     ];
+
+    // Check directly first so a spaced date like "02 / 04 / 2026" does not have
+    // its leading day stripped as a table serial number.
     for (final p in patterns) {
-      final m = p.firstMatch(trimmed);
+      final m = p.firstMatch(afterBullet);
       if (m != null) {
-        return (dateText: m.group(1)!, endIndex: leadingSpaces + m.end);
+        return (
+          dateText: m.group(1)!,
+          endIndex: leadingSpaces + prefixOffset + m.end,
+        );
+      }
+    }
+
+    final serialMatch = RegExp(
+      r'^(?:\[\d{1,4}\]|\d{1,4}[.)]?)\s+',
+    ).firstMatch(afterBullet);
+    if (serialMatch != null) {
+      final candidate = afterBullet.substring(serialMatch.end);
+      final totalOffset = leadingSpaces + prefixOffset + serialMatch.end;
+      for (final p in patterns) {
+        final m = p.firstMatch(candidate);
+        if (m != null) {
+          return (
+            dateText: m.group(1)!,
+            endIndex: totalOffset + m.end,
+          );
+        }
       }
     }
     return null;

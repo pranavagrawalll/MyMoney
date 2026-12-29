@@ -120,17 +120,20 @@ class WidgetQuickLogQueue {
 class WidgetQuickLogDialog extends StatefulWidget {
   final bool initialIsIncome;
   final Future<void> Function(WidgetQuickLogEntry entry)? onCommit;
+  final VoidCallback? onSwitchToTransfer;
 
   const WidgetQuickLogDialog({
     super.key,
     this.initialIsIncome = false,
     this.onCommit,
+    this.onSwitchToTransfer,
   });
 
   static Future<WidgetQuickLogEntry?> show(
     BuildContext context, {
     bool initialIsIncome = false,
     Future<void> Function(WidgetQuickLogEntry entry)? onCommit,
+    VoidCallback? onSwitchToTransfer,
   }) {
     return showDialog<WidgetQuickLogEntry>(
       context: context,
@@ -138,6 +141,7 @@ class WidgetQuickLogDialog extends StatefulWidget {
       builder: (_) => WidgetQuickLogDialog(
         initialIsIncome: initialIsIncome,
         onCommit: onCommit,
+        onSwitchToTransfer: onSwitchToTransfer,
       ),
     );
   }
@@ -249,7 +253,7 @@ class _WidgetQuickLogDialogState extends State<WidgetQuickLogDialog> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 400),
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -267,7 +271,7 @@ class _WidgetQuickLogDialogState extends State<WidgetQuickLogDialog> {
                             l10n.quickLogTitle,
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w800,
-                              color: isDark ? Colors.white : _emerald,
+                              color: MyMoneyLogo.titleColorFor(context),
                             ),
                           ),
                           Text(
@@ -376,12 +380,12 @@ class _WidgetQuickLogDialogState extends State<WidgetQuickLogDialog> {
                   ),
                   onSubmitted: (_) => _save(),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
                     backgroundColor: _emerald,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
@@ -398,6 +402,17 @@ class _WidgetQuickLogDialogState extends State<WidgetQuickLogDialog> {
                       : const Icon(Icons.check_rounded, size: 18),
                   label: Text(l10n.save),
                 ),
+                if (widget.onSwitchToTransfer != null) ...[
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      widget.onSwitchToTransfer?.call();
+                    },
+                    icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                    label: Text(l10n.widgetQuickTransferLabel),
+                  ),
+                ],
               ],
             ),
           ),

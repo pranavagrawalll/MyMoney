@@ -501,7 +501,25 @@ void main() {
             () => Future<void>.delayed(const Duration(milliseconds: 50)),
           );
           await tester.pump();
-          if (find.text('Good day! 👋').evaluate().isNotEmpty) break;
+          if (find.text('Good day! 👋').evaluate().isNotEmpty ||
+              find
+                  .byKey(const ValueKey('launcher_exit_button'))
+                  .evaluate()
+                  .isNotEmpty) {
+            break;
+          }
+        }
+        if (find
+            .byKey(const ValueKey('launcher_exit_button'))
+            .evaluate()
+            .isNotEmpty) {
+          tester
+              .widget<OutlinedButton>(
+                find.byKey(const ValueKey('launcher_exit_button')),
+              )
+              .onPressed
+              ?.call();
+          await tester.pump(const Duration(milliseconds: 200));
         }
 
         // All six sections are present; Market Watch remains inside Investment.
@@ -598,7 +616,25 @@ void main() {
             () => Future<void>.delayed(const Duration(milliseconds: 50)),
           );
           await tester.pump();
-          if (find.text('Good day! 👋').evaluate().isNotEmpty) break;
+          if (find.text('Good day! 👋').evaluate().isNotEmpty ||
+              find
+                  .byKey(const ValueKey('launcher_exit_button'))
+                  .evaluate()
+                  .isNotEmpty) {
+            break;
+          }
+        }
+        if (find
+            .byKey(const ValueKey('launcher_exit_button'))
+            .evaluate()
+            .isNotEmpty) {
+          tester
+              .widget<OutlinedButton>(
+                find.byKey(const ValueKey('launcher_exit_button')),
+              )
+              .onPressed
+              ?.call();
+          await tester.pump(const Duration(milliseconds: 200));
         }
 
         expect(find.byType(MyMoneyBottomNavBar), findsOneWidget);

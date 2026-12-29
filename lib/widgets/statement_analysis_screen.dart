@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -5,8 +6,10 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/services/bank_statement_parser_service.dart';
+import 'package:mymoney/services/ca_statement_report_service.dart';
 import 'package:mymoney/services/statement_analysis_service.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
@@ -412,6 +415,219 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
     }
   }
 
+  Future<void> _saveExportedFile({
+    required Uint8List bytes,
+    required String fileName,
+    required String mimeType,
+  }) async {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS && mimeType == 'application/pdf') {
+      final savedPath =
+          await const MethodChannel('mymoney/native_file_dialog')
+              .invokeMethod<String>('savePdfFile', {
+                'fileName': fileName,
+                'bytes': bytes,
+              });
+      if (savedPath != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context).statementPdfSaved(savedPath),
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    final savedUri = await AppLockService.instance.runWithExternalPickerGuard(
+      () => FilePicker.saveFile(
+        dialogTitle: 'Save $fileName',
+        fileName: fileName,
+        bytes: bytes,
+        mimeType: mimeType,
+      ),
+    );
+    if (savedUri != null && mounted) {
+      final location = savedUri.scheme == 'file'
+          ? savedUri.toFilePath()
+          : savedUri.toString();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Saved report to $location')),
+      );
+    }
+  }
+
+  Future<void> _openCaDetailedReport() async {
+    final source = widget.parsedSource;
+    if (source == null) return;
+    final caReport = CaStatementReport.fromParsed(source);
+    final baseName = caReport.fileName.replaceAll(RegExp(r'\.[^.]+$'), '');
+    final format = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('CA-Style Detailed Report'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500, maxHeight: 460),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${caReport.fileName} (${caReport.fileType.toUpperCase()})',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Period: ${_fmtDate(caReport.startDate)} – ${_fmtDate(caReport.endDate)} • ${caReport.transactionCount} rows',
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(ctx)
+                        .colorScheme
+                        .surfaceContainerHighest
+                        .withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Total Credits: ₹${caReport.totalCredits.toStringAsFixed(2)} (${caReport.creditCount})',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        'Total Debits: ₹${caReport.totalDebits.toStringAsFixed(2)} (${caReport.debitCount})',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        'Net Cashflow: ₹${caReport.netCashflow.toStringAsFixed(2)}',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      if (caReport.transferVolume > 0 ||
+                          caReport.investmentOutflow > 0 ||
+                          caReport.emergencyOutflow > 0) ...[
+                        const Divider(height: 12),
+                        if (caReport.transferVolume > 0)
+                          Text('Flagged Transfers: ₹${caReport.transferVolume.toStringAsFixed(2)}'),
+                        if (caReport.investmentOutflow > 0)
+                          Text('Flagged Investments: ₹${caReport.investmentOutflow.toStringAsFixed(2)}'),
+                        if (caReport.emergencyOutflow > 0)
+                          Text('Flagged Emergency: ₹${caReport.emergencyOutflow.toStringAsFixed(2)}'),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Categories (${caReport.categorySummaries.length})',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 4),
+                for (final c in caReport.categorySummaries.take(8))
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${c.category} (${c.count})',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        Text(
+                          'Dr ₹${c.totalDebit.toStringAsFixed(0)} / Cr ₹${c.totalCredit.toStringAsFixed(0)}',
+                          style: Theme.of(ctx).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 10),
+                Text(
+                  CaStatementReport.disclaimer,
+                  style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                    fontStyle: FontStyle.italic,
+                    color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(AppLocalizations.of(ctx).cancel),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.of(ctx).pop('txt'),
+            child: const Text('TXT'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.of(ctx).pop('json'),
+            child: const Text('JSON'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.of(ctx).pop('csv'),
+            child: const Text('CSV'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.of(ctx).pop('pdf'),
+            icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+            label: const Text('PDF'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || format == null) return;
+
+    setState(() => _exportingPdf = true);
+    try {
+      switch (format) {
+        case 'pdf':
+          final bytes = await CaStatementReportExporter.buildPdf(caReport);
+          await _saveExportedFile(
+            bytes: bytes,
+            fileName: '${baseName}_ca_detailed_report.pdf',
+            mimeType: 'application/pdf',
+          );
+        case 'csv':
+          final csv = CaStatementReportExporter.buildCsv(caReport);
+          await _saveExportedFile(
+            bytes: Uint8List.fromList(utf8.encode(csv)),
+            fileName: '${baseName}_ca_detailed_report.csv',
+            mimeType: 'text/csv',
+          );
+        case 'txt':
+          final txt = CaStatementReportExporter.buildText(caReport);
+          await _saveExportedFile(
+            bytes: Uint8List.fromList(utf8.encode(txt)),
+            fileName: '${baseName}_ca_detailed_report.txt',
+            mimeType: 'text/plain',
+          );
+        case 'json':
+          final jsonStr = CaStatementReportExporter.buildJson(caReport);
+          await _saveExportedFile(
+            bytes: Uint8List.fromList(utf8.encode(jsonStr)),
+            fileName: '${baseName}_ca_detailed_report.json',
+            mimeType: 'application/json',
+          );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not export CA report: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _exportingPdf = false);
+    }
+  }
+
   Future<void> _exportPdf() async {
     if (_exportingPdf) return;
     setState(() => _exportingPdf = true);
@@ -495,12 +711,17 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
             );
           }
         } else {
-          final savedUri = await FilePicker.saveFile(
-            dialogTitle: AppLocalizations.of(context).statementSaveDialogTitle,
-            fileName: outName,
-            bytes: bytes,
-            mimeType: 'application/pdf',
-          );
+          final savedUri = await AppLockService.instance
+              .runWithExternalPickerGuard(
+                () => FilePicker.saveFile(
+                  dialogTitle: AppLocalizations.of(
+                    context,
+                  ).statementSaveDialogTitle,
+                  fileName: outName,
+                  bytes: bytes,
+                  mimeType: 'application/pdf',
+                ),
+              );
           if (savedUri != null && mounted) {
             final location = savedUri.scheme == 'file'
                 ? savedUri.toFilePath()
@@ -575,6 +796,16 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
             onPressed: _adjustSections,
             icon: const Icon(Icons.checklist_rounded),
           ),
+          if (widget.parsedSource != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: OutlinedButton.icon(
+                key: const ValueKey('statement_ca_report_button'),
+                onPressed: _exportingPdf ? null : _openCaDetailedReport,
+                icon: const Icon(Icons.description_outlined, size: 18),
+                label: const Text('CA Report'),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: FilledButton.icon(

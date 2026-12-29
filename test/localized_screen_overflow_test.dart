@@ -81,9 +81,9 @@ void main() {
       'बँक स्टेटमेंट आयात करा',
     ];
     const descriptions = [
-      'Select a .pdf, .xlsx, or .csv bank / UPI statement.',
-      '.pdf, .xlsx या .csv बैंक / UPI स्टेटमेंट चुनें।',
-      '.pdf, .xlsx किंवा .csv बँक / UPI स्टेटमेंट निवडा.',
+      'Select a .pdf, .xlsx, .xls, or .csv bank / UPI statement.',
+      '.pdf, .xlsx, .xls या .csv बैंक / UPI स्टेटमेंट चुनें।',
+      '.pdf, .xlsx, .xls किंवा .csv बँक / UPI स्टेटमेंट निवडा.',
     ];
     const cancelLabels = ['Cancel', 'रद्द करें', 'रद्द करा'];
 

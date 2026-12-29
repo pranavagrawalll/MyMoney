@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/feedback/services/feedback_submission_service.dart';
+import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -123,7 +124,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   Future<void> _pickScreenshot() async {
     final localizations = AppLocalizations.of(context);
     try {
-      final files = await FilePicker.pickFiles(type: FileType.image);
+      final files = await AppLockService.instance.runWithExternalPickerGuard(
+        () => FilePicker.pickFiles(type: FileType.image),
+      );
       if (files.isEmpty) return;
       final file = files.first;
       final fileLength = file.lengthSync() ?? await file.length();

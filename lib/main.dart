@@ -57,6 +57,7 @@ import 'package:mymoney/screens/finance_assistant_screen.dart';
 import 'package:mymoney/screens/gst_awareness_screen.dart';
 import 'package:mymoney/screens/household_screen.dart';
 import 'package:mymoney/screens/investment_screen.dart';
+import 'package:mymoney/screens/launcher_view_screen.dart';
 import 'package:mymoney/screens/more_screen.dart';
 import 'package:mymoney/screens/overview_screen.dart';
 import 'package:mymoney/screens/refund_tracker_screen.dart';
@@ -257,13 +258,23 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
           ),
           themeMode: controller.mode,
           builder: (context, child) {
-            if (!controller.liquidGlass || child == null) {
-              return child ?? const SizedBox.shrink();
+            final mediaQuery = MediaQuery.of(context);
+            final systemFactor = mediaQuery.textScaler.scale(1.0);
+            final combinedFactor = (systemFactor * controller.fontScale.factor)
+                .clamp(0.80, 1.45);
+            final scaledChild = MediaQuery(
+              data: mediaQuery.copyWith(
+                textScaler: TextScaler.linear(combinedFactor),
+              ),
+              child: child ?? const SizedBox.shrink(),
+            );
+            if (!controller.liquidGlass) {
+              return scaledChild;
             }
             return LiquidGlassBackdrop(
               palette: palette,
               enabledOverride: true,
-              child: child,
+              child: scaledChild,
             );
           },
           // The normal home remains reactive to authentication changes. Only
@@ -2262,29 +2273,31 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       if (!mounted) return;
       switch (link.target) {
         case WidgetDeepLinkTarget.addExpense:
-          setState(() => _widgetQuickAddPopupActive = true);
-          showAddTransaction(isIncome: false);
-          if (mounted) {
-            Future.delayed(const Duration(milliseconds: 250), () {
-              if (mounted) setState(() => _widgetQuickAddPopupActive = false);
-            });
-          }
         case WidgetDeepLinkTarget.addIncome:
+          final isIncome = link.target == WidgetDeepLinkTarget.addIncome;
           setState(() => _widgetQuickAddPopupActive = true);
-          showAddTransaction(isIncome: true);
-          if (mounted) {
-            Future.delayed(const Duration(milliseconds: 250), () {
+          unawaited(
+            WidgetQuickLogDialog.show(
+              context,
+              initialIsIncome: isIncome,
+              onSwitchToTransfer: showTransferSheet,
+              onCommit: (entry) async {
+                await addTransaction(
+                  title: entry.title,
+                  amount: entry.amount,
+                  category: entry.category,
+                  method: entry.method,
+                  isIncome: entry.isIncome,
+                  date: entry.createdAt,
+                );
+                unawaited(_syncWidgets(force: true));
+              },
+            ).whenComplete(() {
               if (mounted) setState(() => _widgetQuickAddPopupActive = false);
-            });
-          }
+            }),
+          );
         case WidgetDeepLinkTarget.addTransfer:
-          setState(() => _widgetQuickAddPopupActive = true);
           showTransferSheet();
-          if (mounted) {
-            Future.delayed(const Duration(milliseconds: 250), () {
-              if (mounted) setState(() => _widgetQuickAddPopupActive = false);
-            });
-          }
         case WidgetDeepLinkTarget.markets:
           _openLiveMarketsFromHome();
         case WidgetDeepLinkTarget.analytics:
@@ -2295,6 +2308,386 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           }
       }
     });
+  }
+
+  List<LauncherItem> _buildLauncherItems(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return [
+      // Core & Ledger
+      LauncherItem(
+        id: 'overview',
+        categoryKey: 'core',
+        title: l10n.navHome,
+        subtitle: l10n.launcherItemOverviewSub,
+        icon: Icons.home_rounded,
+        keywords: const ['home', 'dashboard', 'balance', 'overview'],
+        onTap: () {
+          widget.controller.setLauncherViewEnabled(false);
+          _selectTab(0);
+        },
+      ),
+      LauncherItem(
+        id: 'transactions',
+        categoryKey: 'core',
+        title: l10n.navTransactions,
+        subtitle: l10n.launcherItemTransactionsSub,
+        icon: Icons.receipt_long_rounded,
+        keywords: const ['ledger', 'history', 'expense', 'income', 'tx'],
+        onTap: () => _selectTab(1),
+      ),
+      LauncherItem(
+        id: 'manage_accounts',
+        categoryKey: 'core',
+        title: l10n.cardsAccountsTitle,
+        subtitle: l10n.cardsAccountsSubtitle,
+        icon: Icons.account_balance_wallet_outlined,
+        keywords: const ['cash', 'card', 'upi', 'wallet', 'account'],
+        onTap: _openManageAccounts,
+      ),
+      if (_remoteConfig.calendarViewEnabled)
+        LauncherItem(
+          id: 'calendar',
+          categoryKey: 'core',
+          title: l10n.calendarViewTitle,
+          subtitle: l10n.calendarViewSubtitle,
+          icon: Icons.calendar_month_rounded,
+          keywords: const ['date', 'daily', 'schedule', 'calendar'],
+          onTap: _openCalendar,
+        ),
+      if (_remoteConfig.emergencyPaymentsEnabled)
+        LauncherItem(
+          id: 'emergency',
+          categoryKey: 'core',
+          title: l10n.emergencyPaymentsTitle,
+          subtitle: l10n.emergencyPaymentsSubtitle,
+          icon: Icons.emergency_outlined,
+          tint: const Color(0xFFB91C1C),
+          keywords: const ['urgent', 'emergency', 'medical'],
+          onTap: _openEmergency,
+        ),
+      // Planning & Analysis
+      LauncherItem(
+        id: 'analysis',
+        categoryKey: 'planning',
+        title: l10n.navAnalysis,
+        subtitle: l10n.launcherItemAnalysisSub,
+        icon: Icons.analytics_rounded,
+        keywords: const ['chart', 'report', 'spending', 'category', 'analytics'],
+        onTap: () => _selectTab(2),
+      ),
+      if (_remoteConfig.suggestionsEnabled)
+        LauncherItem(
+          id: 'suggestions',
+          categoryKey: 'planning',
+          title: l10n.navSuggestions,
+          subtitle: l10n.launcherItemAnalysisSub,
+          icon: Icons.lightbulb_outline_rounded,
+          keywords: const ['tips', 'suggestions', 'advice', 'insights', 'smart'],
+          onTap: () => _selectTab(4),
+        ),
+      if (_remoteConfig.budgetPlannerEnabled)
+        LauncherItem(
+          id: 'budget',
+          categoryKey: 'planning',
+          title: l10n.budgetPlannerTitle,
+          subtitle: l10n.budgetPlannerSubtitle,
+          icon: Icons.pie_chart_outline_rounded,
+          keywords: const ['limit', 'budget', 'safe to spend'],
+          onTap: _openBudget,
+        ),
+      LauncherItem(
+        id: 'smart_rules',
+        categoryKey: 'planning',
+        title: l10n.smartRulesTitle,
+        subtitle: l10n.smartRulesSubtitle,
+        icon: Icons.auto_fix_high_rounded,
+        keywords: const ['rules', 'auto category', 'automation'],
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => SmartRulesScreen(
+              accentColor: palette.accent,
+              onTransactionsUpdated: _loadFinanceData,
+            ),
+          ),
+        ),
+      ),
+      LauncherItem(
+        id: 'lending',
+        categoryKey: 'planning',
+        title: l10n.lendingTitle,
+        subtitle: l10n.lendingSubtitle,
+        icon: Icons.handshake_outlined,
+        keywords: const ['loan', 'lend', 'borrow', 'debt', 'udhar'],
+        onTap: _openLending,
+      ),
+      LauncherItem(
+        id: 'safekeeping',
+        categoryKey: 'planning',
+        title: l10n.safeKeepingTitle,
+        subtitle: l10n.safeKeepingSubtitle,
+        icon: Icons.lock_clock_outlined,
+        keywords: const ['custody', 'deposit', 'safekeeping'],
+        onTap: _openSafekeeping,
+      ),
+      LauncherItem(
+        id: 'household',
+        categoryKey: 'planning',
+        title: l10n.householdTitle,
+        subtitle: l10n.householdSubtitle,
+        icon: Icons.groups_outlined,
+        keywords: const ['family', 'split', 'household', 'shared'],
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => HouseholdScreen(
+              accentColor: palette.accent,
+              onChanged: _loadFinanceData,
+            ),
+          ),
+        ),
+      ),
+      // Investments & Market
+      LauncherItem(
+        id: 'investments',
+        categoryKey: 'investments',
+        title: l10n.navInvestment,
+        subtitle: l10n.launcherItemInvestmentsSub,
+        icon: Icons.trending_up_rounded,
+        keywords: const ['stocks', 'mutual fund', 'mf', 'gold', 'sip', 'portfolio'],
+        onTap: () => _selectTab(3),
+      ),
+      if (_remoteConfig.marketWatchEnabled)
+        LauncherItem(
+          id: 'live_markets',
+          categoryKey: 'investments',
+          title: l10n.liveMarketsTitle,
+          subtitle: l10n.liveMarketsSubtitle,
+          icon: Icons.show_chart_rounded,
+          keywords: const ['gold', 'silver', 'copper', 'nifty', 'price', 'market'],
+          onTap: _openLiveMarketsFromHome,
+        ),
+      if (_remoteConfig.effectiveNewsEnabled)
+        LauncherItem(
+          id: 'news',
+          categoryKey: 'investments',
+          title: l10n.financeNewsTitle,
+          subtitle: l10n.financeNewsSubtitle,
+          icon: Icons.newspaper_rounded,
+          keywords: const ['news', 'market news', 'headlines'],
+          onTap: () {
+            if (_newsPreferences.enabled) {
+              _selectTab(_newsTabIndex);
+            } else {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const FinanceNewsScreen(),
+                ),
+              );
+            }
+          },
+        ),
+      // Import & Export
+      if (_remoteConfig.bankImportEnabled)
+        LauncherItem(
+          id: 'import_statement',
+          categoryKey: 'io',
+          title: l10n.importExportTitle,
+          subtitle: l10n.importExportSubtitle,
+          icon: Icons.upload_file_rounded,
+          keywords: const ['pdf', 'csv', 'cas', 'bank', 'statement', 'import'],
+          onTap: _openStatementImport,
+        ),
+      if (_remoteConfig.billScanAndAttachEnabled)
+        LauncherItem(
+          id: 'scan_bill',
+          categoryKey: 'io',
+          title: l10n.billScanTitle,
+          subtitle: l10n.billScanSubtitle,
+          icon: Icons.document_scanner_outlined,
+          keywords: const ['ocr', 'receipt', 'scan', 'bill', 'camera'],
+          onTap: _startBillScan,
+        ),
+      LauncherItem(
+        id: 'export_data',
+        categoryKey: 'io',
+        title: l10n.exportDataTitle,
+        subtitle: l10n.exportDataSubtitle,
+        icon: Icons.download_rounded,
+        keywords: const ['backup', 'excel', 'csv', 'pdf', 'export'],
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ExportDataScreen(accentColor: palette.accent),
+          ),
+        ),
+      ),
+      // Utilities & Sync
+      if (_remoteConfig.smartCalculatorEnabled)
+        LauncherItem(
+          id: 'calculator',
+          categoryKey: 'utilities',
+          title: l10n.smartCalculatorTitle,
+          subtitle: l10n.smartCalculatorSubtitle,
+          icon: Icons.calculate_outlined,
+          keywords: const ['emi', 'sip', 'gst', 'fd', 'calc', 'calculator'],
+          onTap: _openSmartCalculator,
+        ),
+      if (_remoteConfig.autopayRemindersEnabled)
+        LauncherItem(
+          id: 'autopay',
+          categoryKey: 'utilities',
+          title: l10n.autopayTitle,
+          subtitle: l10n.autopaySubtitle,
+          icon: Icons.autorenew_rounded,
+          keywords: const ['subscription', 'bill', 'mandate', 'autopay'],
+          onTap: _openAutopay,
+        ),
+      if (_remoteConfig.refundTrackerEnabled)
+        LauncherItem(
+          id: 'refunds',
+          categoryKey: 'utilities',
+          title: l10n.refundsTitle,
+          subtitle: l10n.refundsSubtitle,
+          icon: Icons.currency_exchange_rounded,
+          keywords: const ['rbi', 'refund', 'tat', 'compensation', 'failed upi'],
+          onTap: _openRefunds,
+        ),
+      if (_remoteConfig.smsAutodetectEnabled)
+        LauncherItem(
+          id: 'autodetect',
+          categoryKey: 'utilities',
+          title: l10n.smsAutoDetectTitle,
+          subtitle: l10n.smsAutoDetectSubtitle,
+          icon: Icons.sms_outlined,
+          keywords: const ['sms', 'notification', 'auto detect'],
+          onTap: _openAutoDetect,
+        ),
+      LauncherItem(
+        id: 'widgets',
+        categoryKey: 'utilities',
+        title: l10n.widgetsQuickAccessTitle,
+        subtitle: l10n.widgetsQuickAccessSubtitle,
+        icon: Icons.widgets_outlined,
+        keywords: const ['widget', 'home screen', 'quick add', 'popup'],
+        onTap: _openWidgetSettings,
+      ),
+      LauncherItem(
+        id: 'card_offers',
+        categoryKey: 'utilities',
+        title: l10n.searchCardOffersTitle,
+        subtitle: l10n.searchCardOffersSubtitle,
+        icon: Icons.card_giftcard_rounded,
+        keywords: const [
+          'card',
+          'offers',
+          'rewards',
+          'cashback',
+          'lounge',
+          'visa',
+          'mastercard',
+          'rupay',
+          'amex',
+          'diners',
+        ],
+        onTap: _openCardOffers,
+      ),
+      LauncherItem(
+        id: 'student_offers',
+        categoryKey: 'utilities',
+        title: l10n.searchStudentOffersTitle,
+        subtitle: l10n.searchStudentOffersSubtitle,
+        icon: Icons.school_rounded,
+        keywords: const ['student', 'discount', 'free', 'education', 'offers'],
+        onTap: _openStudentOffers,
+      ),
+      LauncherItem(
+        id: 'gst',
+        categoryKey: 'utilities',
+        title: l10n.gstToolsTitle,
+        subtitle: l10n.gstToolsSubtitle,
+        icon: Icons.receipt_outlined,
+        keywords: const ['tax', 'gst', 'slab'],
+        onTap: _openGstTools,
+      ),
+      if (_remoteConfig.mymoneyCoinsEnabled)
+        LauncherItem(
+          id: 'coins',
+          categoryKey: 'utilities',
+          title: l10n.coinsWalletTitle,
+          subtitle: l10n.coinsWalletSubtitle,
+          icon: Icons.monetization_on_outlined,
+          keywords: const ['rewards', 'coins', 'wallet'],
+          onTap: _openCoinsWallet,
+        ),
+      LauncherItem(
+        id: 'trash',
+        categoryKey: 'utilities',
+        title: l10n.trashRecoveryTitle,
+        subtitle: l10n.trashRecoverySubtitle,
+        icon: Icons.delete_outline_rounded,
+        keywords: const ['deleted', 'restore', 'bin', 'trash'],
+        onTap: _openTrash,
+      ),
+      // Settings & Help
+      LauncherItem(
+        id: 'theme_font',
+        categoryKey: 'settings',
+        title: l10n.themeAppearanceStudioTitle,
+        subtitle: l10n.launcherItemThemeSub,
+        icon: Icons.palette_outlined,
+        keywords: const ['theme', 'dark', 'font size', 'launcher', 'glass'],
+        onTap: showThemeSettings,
+      ),
+      LauncherItem(
+        id: 'language',
+        categoryKey: 'settings',
+        title: l10n.languageTitle,
+        subtitle: l10n.languageListSubtitle,
+        icon: Icons.language_rounded,
+        keywords: const ['hindi', 'marathi', 'english', 'language', 'locale'],
+        onTap: () => LanguagePickerSheet.show(context),
+      ),
+      LauncherItem(
+        id: 'permissions',
+        categoryKey: 'settings',
+        title: l10n.permissionsTitle,
+        subtitle: l10n.permissionsSubtitle,
+        icon: Icons.security_rounded,
+        keywords: const ['permissions', 'privacy', 'sms', 'notification'],
+        onTap: () =>
+            PermissionOnboardingFlow.runIfNeeded(context, forceAll: true),
+      ),
+      if (_remoteConfig.aiChatbotEnabled)
+        LauncherItem(
+          id: 'assistant',
+          categoryKey: 'settings',
+          title: l10n.aiAssistantTitle,
+          subtitle: l10n.aiAssistantSubtitle,
+          icon: Icons.auto_awesome_outlined,
+          keywords: const ['ai', 'chat', 'assistant', 'help'],
+          onTap: _openFinanceAssistant,
+        ),
+      LauncherItem(
+        id: 'more',
+        categoryKey: 'settings',
+        title: l10n.navMore,
+        subtitle: l10n.launcherItemMoreSub,
+        icon: Icons.menu_open_rounded,
+        keywords: const ['more', 'menu', 'settings', 'manual', 'terms'],
+        onTap: () => _selectTab(_moreTabIndex),
+      ),
+      LauncherItem(
+        id: 'terms',
+        categoryKey: 'settings',
+        title: l10n.termsScreenTitle,
+        subtitle: l10n.launcherItemTermsSub,
+        icon: Icons.gavel_rounded,
+        keywords: const ['legal', 'terms', 'conditions', 'privacy', 'disclaimer'],
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const TermsAndConditionsScreen(),
+          ),
+        ),
+      ),
+    ];
   }
 
   Future<void> _openWidgetSettings() async {
@@ -2504,6 +2897,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   Widget _buildTopBar({
     required bool isDesktop,
     required double availableWidth,
+    bool hideSidebarForLauncher = false,
   }) {
     final theme = Theme.of(context);
     final compactMobile = !isDesktop && availableWidth < 430;
@@ -2523,7 +2917,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             Expanded(
               child: Row(
                 children: [
-                  MyMoneyLogo(size: 26, backgroundColor: palette.accent),
+                  const MyMoneyLogo(size: 26),
                   SizedBox(width: compactMobile ? 5 : 8),
                   Flexible(
                     child: Text(
@@ -2533,7 +2927,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                       style: TextStyle(
                         fontSize: compactMobile ? 18 : 20,
                         fontWeight: FontWeight.bold,
-                        color: palette.accent,
+                        color: MyMoneyLogo.titleColorFor(context),
                       ),
                     ),
                   ),
@@ -2542,15 +2936,120 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             )
           else
             Expanded(
-              child: Text(
-                _navigationItems[selectedIndex].label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.6,
-                  color: theme.colorScheme.onSurfaceVariant,
+              child: Row(
+                children: [
+                  if (hideSidebarForLauncher)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: Builder(
+                        builder: (btnContext) => Tooltip(
+                          message: AppLocalizations.of(btnContext).navMore,
+                          child: IconButton(
+                            key: const ValueKey('launcher_menu_drawer_button'),
+                            constraints: minTapConstraints,
+                            style: IconButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: const EdgeInsets.all(6),
+                            ),
+                            onPressed: () =>
+                                Scaffold.maybeOf(btnContext)?.openDrawer(),
+                            icon: const Icon(Icons.menu_rounded, size: 22),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Expanded(
+                    child: Text(
+                      selectedIndex == 0 &&
+                              widget.controller.launcherViewEnabled
+                          ? AppLocalizations.of(context).launcherViewTitle
+                          : _navigationItems[selectedIndex].label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (compactMobile)
+            Tooltip(
+              message: widget.controller.launcherViewEnabled
+                  ? AppLocalizations.of(context).launcherSwitchToNormalView
+                  : AppLocalizations.of(context).launcherViewTitle,
+              child: IconButton(
+                key: const ValueKey('topbar_launcher_toggle'),
+                constraints: minTapConstraints,
+                style: IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.all(6),
+                ),
+                onPressed: () {
+                  final next = !widget.controller.launcherViewEnabled;
+                  widget.controller.setLauncherViewEnabled(next);
+                  if (next && selectedIndex != 0) _selectTab(0);
+                },
+                icon: Icon(
+                  widget.controller.launcherViewEnabled
+                      ? Icons.dashboard_outlined
+                      : Icons.apps_rounded,
+                  size: 20,
+                  color: widget.controller.launcherViewEnabled
+                      ? palette.accent
+                      : null,
+                ),
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Tooltip(
+                message: widget.controller.launcherViewEnabled
+                    ? AppLocalizations.of(context).launcherSwitchToNormalView
+                    : AppLocalizations.of(context).launcherViewTitle,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('topbar_launcher_toggle'),
+                  onPressed: () {
+                    final next = !widget.controller.launcherViewEnabled;
+                    widget.controller.setLauncherViewEnabled(next);
+                    if (next && selectedIndex != 0) _selectTab(0);
+                  },
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    side: BorderSide(
+                      color: widget.controller.launcherViewEnabled
+                          ? palette.accent.withValues(alpha: 0.55)
+                          : theme.colorScheme.outline.withValues(alpha: 0.45),
+                    ),
+                    foregroundColor: widget.controller.launcherViewEnabled
+                        ? palette.accent
+                        : theme.colorScheme.onSurface,
+                  ),
+                  icon: Icon(
+                    widget.controller.launcherViewEnabled
+                        ? Icons.dashboard_outlined
+                        : Icons.apps_rounded,
+                    size: 16,
+                  ),
+                  label: Text(
+                    widget.controller.launcherViewEnabled
+                        ? AppLocalizations.of(context)
+                              .launcherSwitchToNormalView
+                        : AppLocalizations.of(context).launcherViewTitle,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -2797,7 +3296,23 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     }
     final activeTransactions = visibleTransactions;
     final pages = [
-      OverviewScreen(
+      widget.controller.launcherViewEnabled
+          ? LauncherViewScreen(
+              palette: palette,
+              items: _buildLauncherItems(context),
+              onExitLauncherView: () =>
+                  widget.controller.setLauncherViewEnabled(false),
+              onOpenQuickExpense: () => WidgetQuickLogDialog.show(
+                context,
+                initialIsIncome: false,
+              ),
+              onOpenQuickIncome: () => WidgetQuickLogDialog.show(
+                context,
+                initialIsIncome: true,
+              ),
+              onOpenQuickTransfer: showTransferSheet,
+            )
+          : OverviewScreen(
         palette: palette,
         layoutPreset: widget.controller.dashboardLayout,
         currency: currency,
@@ -2923,7 +3438,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           : _DisabledFeatureScreen(
               AppLocalizations.of(context).mainDisabledSuggestionsName,
             ),
-      if (_newsEnabled) const FinanceNewsScreen(),
+      if (_newsEnabled)
+        FinanceNewsScreen(onBack: () => _selectTab(0)),
       MoreScreen(
         palette: palette,
         currentAccount: _authService.currentAccount,
@@ -3048,17 +3564,27 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           : LayoutBuilder(
               builder: (context, constraints) {
                 final isDesktop = constraints.maxWidth >= 900;
+                final hideSidebarForLauncher =
+                    widget.controller.launcherViewEnabled && selectedIndex == 0;
+                final showPersistentSidebar =
+                    isDesktop && !hideSidebarForLauncher;
                 return Scaffold(
                   backgroundColor: widget.controller.liquidGlass
                       ? Colors.transparent
                       : palette.background,
                   extendBody: widget.controller.liquidGlass && !isDesktop,
+                  drawer: isDesktop && hideSidebarForLauncher
+                      ? Drawer(
+                          width: _sidebarWidth.clamp(220.0, 320.0),
+                          child: SafeArea(child: _buildSideNavigation()),
+                        )
+                      : null,
                   body: SafeArea(
                       child: Stack(
                       children: [
                         Row(
                           children: [
-                            if (isDesktop) ...[
+                            if (showPersistentSidebar) ...[
                               _buildSideNavigation(),
                               if (!_sidebarCollapsed &&
                                   widget.controller.sidebarStyle ==
@@ -3071,6 +3597,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                                   _buildTopBar(
                                     isDesktop: isDesktop,
                                     availableWidth: constraints.maxWidth,
+                                    hideSidebarForLauncher:
+                                        hideSidebarForLauncher,
                                   ),
                                   AppUpdateBanner(palette: palette),
                                   Expanded(

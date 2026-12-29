@@ -37,6 +37,7 @@ class AppLockService extends ChangeNotifier {
   bool _supported = false;
   bool _hasFallbackPin = false;
   bool _loaded = false;
+  int _externalPickerSuppressionDepth = 0;
   String? _accountId;
 
   bool get isEnabled => _enabled;
@@ -44,6 +45,29 @@ class AppLockService extends ChangeNotifier {
   bool get isSupported => _supported;
   bool get hasFallbackPin => _hasFallbackPin;
   bool get isLoaded => _loaded;
+  bool get isSuppressedForExternalPicker =>
+      _externalPickerSuppressionDepth > 0;
+
+  /// Suppresses lifecycle-triggered locking while an external system UI
+  /// (file picker, camera/gallery, save dialog, or share sheet) is open.
+  void setSuppressAppLockForExternalPicker(bool suppress) {
+    if (suppress) {
+      _externalPickerSuppressionDepth++;
+    } else if (_externalPickerSuppressionDepth > 0) {
+      _externalPickerSuppressionDepth--;
+    }
+  }
+
+  /// Runs [action] while suppressing lifecycle-triggered app locking,
+  /// restoring normal locking safely once [action] completes or throws.
+  Future<T> runWithExternalPickerGuard<T>(Future<T> Function() action) async {
+    setSuppressAppLockForExternalPicker(true);
+    try {
+      return await action();
+    } finally {
+      setSuppressAppLockForExternalPicker(false);
+    }
+  }
 
   LocalAuthentication get _auth => _localAuth ?? LocalAuthentication();
 
@@ -272,7 +296,8 @@ class AppLockService extends ChangeNotifier {
     return false;
   }
 
-  void lockNow() {
+  void lockNow({bool force = false}) {
+    if (!force && _externalPickerSuppressionDepth > 0) return;
     if (_enabled && (_supported || _hasFallbackPin) && !_isLocked) {
       _isLocked = true;
       notifyListeners();
@@ -284,6 +309,7 @@ class AppLockService extends ChangeNotifier {
     _supported = supported;
     _isLocked = enabled;
     _loaded = true;
+    _externalPickerSuppressionDepth = 0;
     notifyListeners();
   }
 }

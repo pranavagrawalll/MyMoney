@@ -14,6 +14,7 @@ import 'package:mymoney/features/auth/widgets/reset_password_screen.dart';
 import 'package:mymoney/features/config/app_remote_config.dart';
 import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:mymoney/screens/terms_and_conditions_screen.dart';
+import 'package:mymoney/widgets/mymoney_logo.dart';
 
 enum AuthInitialMode { welcome, login, register }
 
@@ -641,24 +642,37 @@ class _WelcomeAuthScreenState extends State<WelcomeAuthScreen>
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
+                      horizontal: 10,
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(
-                        color: onAccent.withValues(alpha: 0.4),
+                        color: MyMoneyLogo.brandEmeraldOnDark.withValues(
+                          alpha: 0.45,
+                        ),
                       ),
-                      color: onAccent.withValues(alpha: 0.08),
+                      color: MyMoneyLogo.brandEmerald,
                     ),
-                    child: Text(
-                      'MyMoney',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.8,
-                        color: onAccent,
-                      ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        MyMoneyLogo(
+                          size: 16,
+                          borderRadiusRatio: 0.28,
+                          showBorderOnDark: false,
+                        ),
+                        SizedBox(width: 6),
+                        Text(
+                          'MyMoney',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.6,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 18),

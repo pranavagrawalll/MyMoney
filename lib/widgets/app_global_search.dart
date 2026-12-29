@@ -4,6 +4,7 @@ import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/investment_transaction.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
+import 'package:mymoney/utils/fuzzy_search.dart';
 
 enum GlobalSearchKind { section, transaction, account, investment }
 
@@ -262,84 +263,95 @@ List<GlobalSearchHit> queryMyMoneyApp({
 
   final hits = <GlobalSearchHit>[];
 
-  for (final d in staticDestinations) {
-    if (d.title.toLowerCase().contains(q) ||
-        d.subtitle.toLowerCase().contains(q) ||
-        d.searchTerms.any((term) => term.toLowerCase().contains(q)) ||
-        (d.queryHint?.toLowerCase().contains(q) ?? false)) {
-      hits.add(d);
-    }
+  final matchedSections = FuzzySearch.filterAndRank<GlobalSearchHit>(
+    query: q,
+    items: staticDestinations,
+    fieldsOf: (d) => [
+      d.title,
+      d.subtitle,
+      ...d.searchTerms,
+      if (d.queryHint != null) d.queryHint!,
+    ],
+  );
+  hits.addAll(matchedSections);
+
+  final matchedAccounts = FuzzySearch.filterAndRank<FinanceAccount>(
+    query: q,
+    items: accounts,
+    fieldsOf: (acct) => [acct.name, acct.type],
+  );
+  for (final acct in matchedAccounts) {
+    hits.add(
+      GlobalSearchHit(
+        kind: GlobalSearchKind.account,
+        title: '${acct.name} (${acct.type})',
+        subtitle: localizations.searchAccountBalance(
+          currency,
+          acct.balance.toStringAsFixed(0),
+        ),
+        icon: acct.type == 'Card'
+            ? Icons.credit_card
+            : acct.type == 'UPI'
+            ? Icons.qr_code_2
+            : Icons.account_balance_wallet_outlined,
+        targetTab: 1,
+        queryHint: acct.name,
+      ),
+    );
   }
 
-  for (final acct in accounts) {
-    if (acct.name.toLowerCase().contains(q) ||
-        acct.type.toLowerCase().contains(q)) {
-      hits.add(
-        GlobalSearchHit(
-          kind: GlobalSearchKind.account,
-          title: '${acct.name} (${acct.type})',
-          subtitle: localizations.searchAccountBalance(
-            currency,
-            acct.balance.toStringAsFixed(0),
-          ),
-          icon: acct.type == 'Card'
-              ? Icons.credit_card
-              : acct.type == 'UPI'
-              ? Icons.qr_code_2
-              : Icons.account_balance_wallet_outlined,
-          targetTab: 1,
-          queryHint: acct.name,
+  final matchedHoldings = FuzzySearch.filterAndRank<InvestmentHolding>(
+    query: q,
+    items: holdings,
+    fieldsOf: (h) => [h.assetName, h.assetType],
+  );
+  for (final h in matchedHoldings) {
+    hits.add(
+      GlobalSearchHit(
+        kind: GlobalSearchKind.investment,
+        title: h.assetName,
+        subtitle: localizations.searchHoldingDetails(
+          h.assetType,
+          h.quantity.toStringAsFixed(2),
+          currency,
+          h.investedAmount.toStringAsFixed(0),
         ),
-      );
-    }
+        icon: Icons.trending_up_rounded,
+        targetTab: 3,
+        subSectionHint: 'Portfolio',
+        queryHint: h.assetName,
+      ),
+    );
   }
 
-  for (final h in holdings) {
-    if (h.assetName.toLowerCase().contains(q) ||
-        h.assetType.toLowerCase().contains(q)) {
-      hits.add(
-        GlobalSearchHit(
-          kind: GlobalSearchKind.investment,
-          title: h.assetName,
-          subtitle: localizations.searchHoldingDetails(
-            h.assetType,
-            h.quantity.toStringAsFixed(2),
-            currency,
-            h.investedAmount.toStringAsFixed(0),
-          ),
-          icon: Icons.trending_up_rounded,
-          targetTab: 3,
-          subSectionHint: 'Portfolio',
-          queryHint: h.assetName,
-        ),
-      );
-    }
-  }
-
-  var txMatches = 0;
-  for (final tx in transactions) {
-    if (txMatches >= 10) break;
-    final hay =
-        '${tx.title} ${tx.category} ${tx.method} ${tx.accountName ?? ''} ${tx.amount.toStringAsFixed(2)} ${tx.emergencyReason ?? ''}'
-            .toLowerCase();
-    if (hay.contains(q)) {
-      txMatches++;
-      hits.add(
-        GlobalSearchHit(
-          kind: GlobalSearchKind.transaction,
-          title: tx.title,
-          subtitle:
-              '${tx.isTransfer ? CurrencyFormatter.format(tx.amount, currency: currency) : CurrencyFormatter.formatSigned(tx.amount, isIncome: tx.isIncome, currency: currency)} • ${tx.category} • ${tx.accountName ?? tx.method}',
-          icon: tx.isTransfer
-              ? Icons.sync_alt_rounded
-              : tx.isIncome
-              ? Icons.south_west_rounded
-              : Icons.north_east_rounded,
-          targetTab: 1,
-          queryHint: tx.title,
-        ),
-      );
-    }
+  final matchedTxs = FuzzySearch.filterAndRank<Transaction>(
+    query: q,
+    items: transactions,
+    fieldsOf: (tx) => [
+      tx.title,
+      tx.category,
+      tx.method,
+      tx.accountName ?? '',
+      tx.amount.toStringAsFixed(2),
+      tx.emergencyReason ?? '',
+    ],
+  );
+  for (final tx in matchedTxs.take(10)) {
+    hits.add(
+      GlobalSearchHit(
+        kind: GlobalSearchKind.transaction,
+        title: tx.title,
+        subtitle:
+            '${tx.isTransfer ? CurrencyFormatter.format(tx.amount, currency: currency) : CurrencyFormatter.formatSigned(tx.amount, isIncome: tx.isIncome, currency: currency)} • ${tx.category} • ${tx.accountName ?? tx.method}',
+        icon: tx.isTransfer
+            ? Icons.sync_alt_rounded
+            : tx.isIncome
+            ? Icons.south_west_rounded
+            : Icons.north_east_rounded,
+        targetTab: 1,
+        queryHint: tx.title,
+      ),
+    );
   }
 
   return hits;

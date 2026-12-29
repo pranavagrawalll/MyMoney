@@ -36,7 +36,10 @@ import java.util.TimeZone
 class QuickAddWidgetActivity : Activity() {
 
     private var isIncome = false
+    private var isTransfer = false
     private var selectedMethod = "UPI"
+    private var transferFrom = "UPI"
+    private var transferTo = "Cash"
     private val emerald = Color.parseColor("#064635")
     private val emeraldLight = Color.parseColor("#E6F2EE")
     private val muted = Color.parseColor("#596579")
@@ -46,6 +49,7 @@ class QuickAddWidgetActivity : Activity() {
 
         val uri = intent?.data
         val typeParam = uri?.getQueryParameter("type")?.lowercase(Locale.ROOT)
+        isTransfer = typeParam == "transfer"
         isIncome = typeParam == "income"
 
         window?.setLayout(
@@ -80,13 +84,17 @@ class QuickAddWidgetActivity : Activity() {
 
         // Header
         val title = TextView(this).apply {
-            text = if (isIncome) "MyMoney • Quick Income" else "MyMoney • Quick Expense"
+            text = when {
+                isTransfer -> "MyMoney • Quick Transfer"
+                isIncome -> "MyMoney • Quick Income"
+                else -> "MyMoney • Quick Expense"
+            }
             textSize = 18f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(emerald)
         }
         val subtitle = TextView(this).apply {
-            text = "Saved locally — no login required"
+            text = if (isTransfer) "Moves between accounts · Total Balance unchanged" else "Saved locally — no login required"
             textSize = 12f
             setTextColor(muted)
             setPadding(0, 4, 0, 20)
@@ -97,25 +105,44 @@ class QuickAddWidgetActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        val btnExp = createTogglePill("Expense", !isIncome)
-        val btnInc = createTogglePill("Income", isIncome)
+        val btnExp = createTogglePill("Expense", !isIncome && !isTransfer)
+        val btnInc = createTogglePill("Income", isIncome && !isTransfer)
+        val btnTrf = createTogglePill("Transfer", isTransfer)
 
         fun refreshTypePills() {
-            styleTogglePill(btnExp, !isIncome)
-            styleTogglePill(btnInc, isIncome)
-            title.text = if (isIncome) "MyMoney • Quick Income" else "MyMoney • Quick Expense"
+            styleTogglePill(btnExp, !isIncome && !isTransfer)
+            styleTogglePill(btnInc, isIncome && !isTransfer)
+            styleTogglePill(btnTrf, isTransfer)
+            title.text = when {
+                isTransfer -> "MyMoney • Quick Transfer"
+                isIncome -> "MyMoney • Quick Income"
+                else -> "MyMoney • Quick Expense"
+            }
+            subtitle.text = if (isTransfer) {
+                "Moves between accounts · Total Balance unchanged"
+            } else {
+                "Saved locally — no login required"
+            }
         }
 
         btnExp.setOnClickListener {
+            isTransfer = false
             isIncome = false
             refreshTypePills()
         }
         btnInc.setOnClickListener {
+            isTransfer = false
             isIncome = true
             refreshTypePills()
         }
-        typeRow.addView(btnExp, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 10 })
-        typeRow.addView(btnInc, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = 10 })
+        btnTrf.setOnClickListener {
+            isTransfer = true
+            isIncome = false
+            refreshTypePills()
+        }
+        typeRow.addView(btnExp, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 6 })
+        typeRow.addView(btnInc, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(6, 0, 6, 0) })
+        typeRow.addView(btnTrf, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = 6 })
 
         // Amount input
         val amountInput = EditText(this).apply {
@@ -222,12 +249,24 @@ class QuickAddWidgetActivity : Activity() {
                     return@setOnClickListener
                 }
                 val note = noteInput.text.toString().trim()
-                saveQuickEntry(amount, isIncome, selectedMethod, note)
-                Toast.makeText(
-                    this@QuickAddWidgetActivity,
-                    "Saved ₹${if (amount % 1.0 == 0.0) amount.toInt() else amount} ($selectedMethod)",
-                    Toast.LENGTH_SHORT
-                ).show()
+                if (isTransfer) {
+                    val toAccount = if (selectedMethod == "UPI") "Cash" else "UPI"
+                    transferFrom = selectedMethod
+                    transferTo = toAccount
+                    saveQuickTransfer(amount, transferFrom, transferTo, note)
+                    Toast.makeText(
+                        this@QuickAddWidgetActivity,
+                        "Transfer queued: ₹${if (amount % 1.0 == 0.0) amount.toInt() else amount} ($transferFrom → $transferTo)",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    saveQuickEntry(amount, isIncome, selectedMethod, note)
+                    Toast.makeText(
+                        this@QuickAddWidgetActivity,
+                        "Saved ₹${if (amount % 1.0 == 0.0) amount.toInt() else amount} ($selectedMethod)",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
                 finish()
             }
         }
@@ -264,6 +303,49 @@ class QuickAddWidgetActivity : Activity() {
         button.background = GradientDrawable().apply {
             setColor(if (selected) emerald else emeraldLight)
             cornerRadius = 22f
+        }
+    }
+
+    private fun saveQuickTransfer(amount: Double, fromMethod: String, toMethod: String, note: String) {
+        val prefs = HomeWidgetPlugin.getData(this)
+        val queueKey = "mymoney_widget_quick_log_queue"
+        val existingRaw = prefs.getString(queueKey, null)
+        val queue = try {
+            if (!existingRaw.isNullOrBlank()) JSONArray(existingRaw) else JSONArray()
+        } catch (_: Exception) {
+            JSONArray()
+        }
+
+        val isoFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        val titleText = if (note.isNotBlank()) note else "Transfer $fromMethod → $toMethod"
+        val entry = JSONObject().apply {
+            put("id", "wql_trf_android_${System.currentTimeMillis()}")
+            put("amount", amount)
+            put("isIncome", false)
+            put("isTransfer", true)
+            put("method", fromMethod)
+            put("toMethod", toMethod)
+            put("category", "Transfer")
+            put("title", titleText)
+            put("createdAt", isoFormat.format(Date()))
+        }
+        queue.put(entry)
+        prefs.edit().putString(queueKey, queue.toString()).apply()
+
+        // Transfers never change Total Balance, income, or expense totals.
+        val providers = listOf(
+            QuickBalanceWidgetProvider::class.java,
+            MonthlySummaryWidgetProvider::class.java,
+            MarketRatesWidgetProvider::class.java,
+            RecentTransactionsWidgetProvider::class.java
+        )
+        providers.forEach { cls ->
+            val refreshIntent = Intent(this, cls).apply {
+                action = android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE
+            }
+            sendBroadcast(refreshIntent)
         }
     }
 

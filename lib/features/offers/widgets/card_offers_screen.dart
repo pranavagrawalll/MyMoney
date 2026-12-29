@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
+import 'package:mymoney/features/offers/data/card_catalog_data.dart';
 import 'package:mymoney/features/offers/services/card_offers_service.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/theme/app_theme.dart';
+import 'package:mymoney/utils/fuzzy_search.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class CardOffersScreen extends StatefulWidget {
@@ -24,11 +26,18 @@ class CardOffersScreen extends StatefulWidget {
 class _CardOffersScreenState extends State<CardOffersScreen> {
   final _cardController = TextEditingController();
   final _pointsController = TextEditingController();
+  final _catalogSearchController = TextEditingController();
   late final CardOffersService _service;
   List<SavedCardEntry> _savedCards = const [];
   CardOffersResult? _result;
   String? _validationError;
   bool _loading = false;
+
+  String _selectedNetwork = 'All';
+  String _selectedBank = 'All';
+  String _selectedType = 'All';
+  String _selectedCategory = 'All';
+  String _catalogQuery = '';
 
   @override
   void initState() {
@@ -41,10 +50,62 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
   void dispose() {
     _cardController.dispose();
     _pointsController.dispose();
+    _catalogSearchController.dispose();
     if (widget.service == null) {
       _service.close();
     }
     super.dispose();
+  }
+
+  List<CardCatalogEntry> get _filteredCatalog {
+    final base = kIndianCardCatalog.where((entry) {
+      if (_selectedNetwork != 'All' && entry.network != _selectedNetwork) {
+        return false;
+      }
+      if (_selectedBank != 'All' && entry.bank != _selectedBank) {
+        return false;
+      }
+      if (_selectedType != 'All' && entry.cardType != _selectedType) {
+        return false;
+      }
+      if (_selectedCategory != 'All' && entry.category != _selectedCategory) {
+        return false;
+      }
+      return true;
+    });
+    final q = _catalogQuery.trim();
+    if (q.isEmpty) return base.toList();
+    return FuzzySearch.filterAndRank<CardCatalogEntry>(
+      query: q,
+      items: base,
+      fieldsOf: (e) => [
+        e.name,
+        e.bank,
+        e.network,
+        e.cardType,
+        e.category,
+        e.summary,
+        ...e.keywords,
+      ],
+    );
+  }
+
+  bool get _hasActiveCatalogFilters =>
+      _selectedNetwork != 'All' ||
+      _selectedBank != 'All' ||
+      _selectedType != 'All' ||
+      _selectedCategory != 'All' ||
+      _catalogQuery.trim().isNotEmpty;
+
+  void _resetCatalogFilters() {
+    _catalogSearchController.clear();
+    setState(() {
+      _selectedNetwork = 'All';
+      _selectedBank = 'All';
+      _selectedType = 'All';
+      _selectedCategory = 'All';
+      _catalogQuery = '';
+    });
   }
 
   Future<void> _loadSaved() async {
@@ -424,13 +485,21 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
                     children: [
                       Autocomplete<String>(
                         optionsBuilder: (value) {
-                          final q = value.text.trim().toLowerCase();
+                          final q = value.text.trim();
                           if (q.isEmpty) {
                             return CardOffersService.popularIndianCards;
                           }
-                          return CardOffersService.popularIndianCards.where(
-                            (c) => c.toLowerCase().contains(q),
-                          );
+                          return FuzzySearch.filterAndRank<CardCatalogEntry>(
+                            query: q,
+                            items: kIndianCardCatalog,
+                            fieldsOf: (c) => [
+                              c.name,
+                              c.bank,
+                              c.network,
+                              c.category,
+                              ...c.keywords,
+                            ],
+                          ).map((c) => c.name);
                         },
                         onSelected: (selection) {
                           _cardController.text = selection;
@@ -564,6 +633,8 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
                 const SizedBox(height: 20),
                 _buildResultCard(theme, _result!),
               ],
+              const SizedBox(height: 22),
+              _buildCatalogBrowser(theme),
               const SizedBox(height: 16),
               Text(
                 localizations.cardOffersDisclaimer,
@@ -575,6 +646,307 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCatalogBrowser(ThemeData theme) {
+    final accent = widget.palette.accent;
+    final filtered = _filteredCatalog;
+    final banks = kIndianCardBanks;
+
+    return Card(
+      color: LiquidGlassScope.of(context) ? null : widget.palette.card,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: theme.colorScheme.outline.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.credit_score_rounded, color: accent, size: 22),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Browse Cards by Bank, Type & Network',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: accent,
+                    ),
+                  ),
+                ),
+                if (_hasActiveCatalogFilters)
+                  TextButton(
+                    key: const ValueKey('card_catalog_clear_filters'),
+                    onPressed: _resetCatalogFilters,
+                    child: const Text('Clear'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Explore Visa, Mastercard, RuPay, Amex & Diners Club cards across major Indian banks. Tap any card to select it above.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('card_catalog_search_input'),
+              controller: _catalogSearchController,
+              onChanged: (v) => setState(() => _catalogQuery = v),
+              decoration: InputDecoration(
+                hintText: 'Search bank, card name, network, or perk…',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: _catalogQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear_rounded),
+                        onPressed: () {
+                          _catalogSearchController.clear();
+                          setState(() => _catalogQuery = '');
+                        },
+                      )
+                    : null,
+                isDense: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            // Network filter chips
+            Text(
+              'Network',
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: ['All', ...kCardNetworks].map((net) {
+                  final selected = _selectedNetwork == net;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      key: ValueKey('card_net_${net.toLowerCase().replaceAll(' ', '_')}'),
+                      label: Text(net),
+                      selected: selected,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) => setState(() => _selectedNetwork = net),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            // Bank dropdown + Card type chips
+            Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 280),
+                  child: DropdownButtonFormField<String>(
+                    key: const ValueKey('card_bank_dropdown'),
+                    initialValue: _selectedBank,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Bank / Issuer',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                    items: [
+                      const DropdownMenuItem(
+                        value: 'All',
+                        child: Text('All Banks & Issuers'),
+                      ),
+                      for (final bank in banks)
+                        DropdownMenuItem(
+                          value: bank,
+                          child: Text(bank, overflow: TextOverflow.ellipsis),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _selectedBank = v);
+                    },
+                  ),
+                ),
+                Wrap(
+                  spacing: 6,
+                  children: ['All', ...kCardTypes].map((type) {
+                    return ChoiceChip(
+                      key: ValueKey('card_type_${type.toLowerCase()}'),
+                      label: Text(type == 'All' ? 'Credit & Debit' : type),
+                      selected: _selectedType == type,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) => setState(() => _selectedType = type),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            // Category filter chips
+            Text(
+              'Category',
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: ['All', ...kCardCategories].map((cat) {
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      key: ValueKey('card_cat_${cat.toLowerCase().replaceAll(' ', '_')}'),
+                      label: Text(cat),
+                      selected: _selectedCategory == cat,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) => setState(() => _selectedCategory = cat),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '${filtered.length} ${filtered.length == 1 ? 'card' : 'cards'} shown',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (filtered.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.search_off_rounded,
+                        size: 34,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(height: 8),
+                      const Text('No cards match your current filters.'),
+                      const SizedBox(height: 6),
+                      TextButton(
+                        onPressed: _resetCatalogFilters,
+                        child: const Text('Reset Filters'),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: filtered.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (ctx, i) {
+                  final entry = filtered[i];
+                  return Material(
+                    color: theme.colorScheme.surfaceContainerLowest,
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        setState(() {
+                          _cardController.text = entry.name;
+                          _validationError = null;
+                        });
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Selected ${entry.name} (${entry.network}). Tap "Lookup Offers" above.',
+                            ),
+                            duration: const Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: theme.colorScheme.outline.withValues(
+                              alpha: 0.22,
+                            ),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    entry.name,
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.arrow_upward_rounded,
+                                  size: 16,
+                                  color: accent,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              entry.summary,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                                height: 1.35,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: [
+                                _MiniBadge(label: entry.bank, color: accent),
+                                _MiniBadge(
+                                  label: entry.network,
+                                  color: const Color(0xFF1D4ED8),
+                                ),
+                                _MiniBadge(
+                                  label: entry.cardType,
+                                  color: const Color(0xFF0E7490),
+                                ),
+                                _MiniBadge(
+                                  label: entry.category,
+                                  color: const Color(0xFF7C3AED),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+          ],
         ),
       ),
     );
@@ -756,5 +1128,33 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
     }
     if (idx < text.length) spans.add(TextSpan(text: text.substring(idx)));
     return spans;
+  }
+}
+
+class _MiniBadge extends StatelessWidget {
+  final String label;
+  final Color color;
+
+  const _MiniBadge({required this.label, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fg = isDark ? Color.lerp(color, Colors.white, 0.45)! : color;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.22 : 0.1),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          color: fg,
+        ),
+      ),
+    );
   }
 }

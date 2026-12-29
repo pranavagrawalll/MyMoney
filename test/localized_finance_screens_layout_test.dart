@@ -595,7 +595,13 @@ void main() {
         expect(find.text(l10n.themeAppearanceStudioTitle), findsOneWidget);
         await tester.tap(find.text(l10n.themeAdvancedTitle));
         await tester.pumpAndSettle();
-        expect(find.text(l10n.themeCustomizeTabScopeLabel), findsOneWidget);
+        final scopeFinder = find.text(l10n.themeCustomizeTabScopeLabel);
+        await tester.scrollUntilVisible(
+          scopeFinder,
+          160,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(scopeFinder, findsOneWidget);
         expect(tester.takeException(), isNull);
 
         final translatedPreset = find.text(l10n.themePresetCoralDarkGlass);

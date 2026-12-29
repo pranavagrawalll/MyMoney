@@ -315,36 +315,38 @@ class _AccountScreenState extends State<AccountScreen> {
     if (override != null) {
       return override();
     }
-    final useImagePickerFirst =
-        kIsWeb ||
-        defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS;
-    if (useImagePickerFirst) {
-      try {
-        final picked = await ImagePicker().pickImage(
-          source: ImageSource.gallery,
-          maxWidth: 512,
-          maxHeight: 512,
-          imageQuality: 85,
-        );
-        if (picked != null) {
-          return await picked.readAsBytes();
+    return AppLockService.instance.runWithExternalPickerGuard(() async {
+      final useImagePickerFirst =
+          kIsWeb ||
+          defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS;
+      if (useImagePickerFirst) {
+        try {
+          final picked = await ImagePicker().pickImage(
+            source: ImageSource.gallery,
+            maxWidth: 512,
+            maxHeight: 512,
+            imageQuality: 85,
+          );
+          if (picked != null) {
+            return await picked.readAsBytes();
+          }
+          return null;
+        } catch (_) {
+          // Fall through to FilePicker below.
         }
-        return null;
-      } catch (_) {
-        // Fall through to FilePicker below.
       }
-    }
-    final files = await FilePicker.pickFiles(type: FileType.image);
-    if (files.isEmpty) return null;
-    final file = files.first;
-    final bytes = await file.readAsBytes();
-    if (bytes.isNotEmpty) return bytes;
-    final path = file.path;
-    if (path != null && path.isNotEmpty) {
-      return await XFile(path).readAsBytes();
-    }
-    return null;
+      final files = await FilePicker.pickFiles(type: FileType.image);
+      if (files.isEmpty) return null;
+      final file = files.first;
+      final bytes = await file.readAsBytes();
+      if (bytes.isNotEmpty) return bytes;
+      final path = file.path;
+      if (path != null && path.isNotEmpty) {
+        return await XFile(path).readAsBytes();
+      }
+      return null;
+    });
   }
 
   Future<void> _chooseAndSaveProfilePhoto(UserAccount account) async {

@@ -9,6 +9,7 @@ import 'package:mymoney/services/duplicate_detection_service.dart';
 import 'package:mymoney/services/notification_transaction_parser.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
+import 'package:mymoney/utils/fuzzy_search.dart';
 import 'package:mymoney/utils/transaction_selection_logic.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/page_tutorial_overlay.dart';
@@ -597,10 +598,20 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final q = _searchQuery.trim().toLowerCase();
     final items = widget.allTransactions.where((tx) {
       if (q.isNotEmpty) {
-        final hay =
-            '${tx.title} ${tx.category} ${tx.method} ${tx.accountName ?? ''} ${tx.counterparty ?? ''} ${tx.entryStatus ?? ''} ${tx.amount.toStringAsFixed(2)} ${tx.emergencyReason ?? ''}'
-                .toLowerCase();
-        if (!hay.contains(q)) return false;
+        final matches = FuzzySearch.matches(
+          query: q,
+          fields: [
+            tx.title,
+            tx.category,
+            tx.method,
+            tx.accountName ?? '',
+            tx.counterparty ?? '',
+            tx.entryStatus ?? '',
+            tx.amount.toStringAsFixed(2),
+            tx.emergencyReason ?? '',
+          ],
+        );
+        if (!matches) return false;
       }
       if (_dateRangeFilter != null) {
         final day = DateTime(tx.date.year, tx.date.month, tx.date.day);

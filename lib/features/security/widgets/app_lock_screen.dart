@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
+import 'package:mymoney/widgets/mymoney_logo.dart';
 
 class AppLockScreen extends StatefulWidget {
   final AppLockService service;
@@ -138,19 +139,7 @@ class _AppLockScreenState extends State<AppLockScreen>
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Container(
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(
-                            Icons.account_balance_wallet_rounded,
-                            color: Colors.white,
-                            size: 18,
-                          ),
-                        ),
+                        const MyMoneyLogo(size: 32),
                         const SizedBox(width: 10),
                         Text(
                           l10n?.appTitle ?? 'MyMoney',

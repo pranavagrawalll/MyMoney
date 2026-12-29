@@ -857,7 +857,29 @@ void main() {
             () => Future<void>.delayed(const Duration(milliseconds: 80)),
           );
           await tester.pump(const Duration(milliseconds: 20));
-          if (find.text('Good day! 👋').evaluate().isNotEmpty) break;
+          if (find.text('Good day! 👋').evaluate().isNotEmpty ||
+              find
+                  .byKey(const ValueKey('launcher_exit_button'))
+                  .evaluate()
+                  .isNotEmpty) {
+            break;
+          }
+        }
+
+        if (find
+            .byKey(const ValueKey('launcher_exit_button'))
+            .evaluate()
+            .isNotEmpty) {
+          tester
+              .widget<OutlinedButton>(
+                find.byKey(const ValueKey('launcher_exit_button')),
+              )
+              .onPressed
+              ?.call();
+          for (var i = 0; i < 40; i++) {
+            await tester.pump(const Duration(milliseconds: 30));
+            if (find.text('Good day! 👋').evaluate().isNotEmpty) break;
+          }
         }
 
         if (find.text('Good day! 👋').evaluate().isEmpty) {

@@ -699,7 +699,7 @@ class AppLocalizationsMr extends AppLocalizations {
   String get cardsAccountsSubtitle => 'नावांकित रोख, कार्ड्स आणि बँक/UPI खाती';
 
   @override
-  String get importExportTitle => 'आयात व निर्यात';
+  String get importExportTitle => 'आयात';
 
   @override
   String get importExportSubtitle =>
@@ -7312,68 +7312,69 @@ class AppLocalizationsMr extends AppLocalizations {
   String get calendarNoTransactions => 'या तारखेला कोणतेही व्यवहार नाहीत.';
 
   @override
-  String get termsVersion => 'आवृत्ती 1.0 · 21 डिसेंबर 2026 पासून लागू';
+  String get termsVersion => 'आवृत्ती 2.0 · लागू 29 डिसेंबर 2026';
 
   @override
-  String get termsScreenTitle => 'अटी आणि जोखीम प्रकटीकरण';
+  String get termsScreenTitle => 'नियम व अटी';
 
   @override
   String get termsIntro =>
-      'MyMoney वापरण्यापूर्वी कृपया या अटी काळजीपूर्वक वाचा.';
+      'MyMoney वापरण्यापूर्वी कृपया हे नियम व अटी काळजीपूर्वक वाचा. अ‍ॅप इन्स्टॉल करून, खाते तयार करून किंवा कोणत्याही वैशिष्ट्याचा वापर करून तुम्ही या अटींशी सहमत होता.';
 
   @override
-  String get termsSection1Title => '1. विकास आणि बीटा सूचना';
+  String get termsSection1Title => '1. सेवेचे स्वरूप व गैर-नियामक स्थिती';
 
   @override
   String get termsSection1Body =>
-      'MyMoney चे सक्रिय विकास आणि बीटा चाचणी सुरू आहे. कोणतीही स्पष्ट किंवा सूचित हमी न देता ॲप “जसे आहे” आणि “जसे उपलब्ध आहे” तसे दिले आहे. अखंड उपलब्धता, त्रुटीविरहित कार्य किंवा प्रत्येक वैशिष्ट्य प्रत्येक वापरकर्त्याच्या गरजा पूर्ण करेल याची आम्ही हमी देत नाही. विकास सुरू असताना वैशिष्ट्ये, डेटा स्वरूप आणि उपलब्धता बदलू शकतात.';
+      'MyMoney हे वैयक्तिक वित्त ट्रॅकिंग, बजेटिंग आणि माहितीपूर्ण साधन आहे. हे बँक, NBFC, पेमेंट अ‍ॅग्रीगेटर, SEBI-नोंदणीकृत गुंतवणूक सल्लागार, ब्रोकर किंवा कर/कायदेशीर प्राधिकरण नाही.';
 
   @override
   String get termsSection2Title =>
-      '2. आर्थिक, गुंतवणूक, कर किंवा बँकिंग सल्ला नाही';
+      '2. कोणताही आर्थिक, गुंतवणूक, कर किंवा कायदेशीर सल्ला नाही';
 
   @override
   String get termsSection2Body =>
-      'MyMoney हे वैयक्तिक वित्त नोंदवण्यासाठी आणि शिकण्यासाठीचे साधन आहे. हे SEBI-नोंदणीकृत गुंतवणूक सल्लागार, दलाल, बँक किंवा कर सल्लागार नाही. सूचना, ऐतिहासिक आकडेवारी, गणना आणि AI सहाय्यकाची उत्तरे केवळ माहितीसाठी आहेत; ती अपूर्ण किंवा चुकीची असू शकतात आणि वैयक्तिक व्यावसायिक सल्ला नाहीत. ॲपमधील कोणतेही विधान अचूकता, नफा किंवा भविष्यातील कामगिरीची हमी देत नाही.';
+      'MyMoney मधील कोणतीही माहिती, सूचना, चार्ट, कॅल्क्युलेटर किंवा AI उत्तरे हा व्यावसायिक सल्ला नाही. कोणताही निर्णय घेण्यापूर्वी पात्र सल्लागाराचा सल्ला घ्या.';
 
   @override
-  String get termsSection3Title => '3. बाजारातील जोखीम आणि तुमची जबाबदारी';
+  String get termsSection3Title =>
+      '3. बाजार डेटा, कमोडिटी बेंचमार्क व बाह्य स्रोत';
 
   @override
   String get termsSection3Body =>
-      'समभाग, IPO, सोने, चांदी, म्युच्युअल फंड, इंडेक्स फंड, मुदत ठेवी आणि आवर्ती ठेवी यांसह गुंतवणुकीत उत्पादन व सेवा-पुरवठादारानुसार जोखीम असते. बाजाराशी निगडित गुंतवणुकीचे मूल्य कमी होऊ शकते; मागील कामगिरी भविष्यातील परिणामांचा खात्रीशीर निर्देशक नाही. निर्णय घेण्यापूर्वी स्वतंत्र संशोधन आणि योग्य पडताळणी करणे तसेच SEBI-नोंदणीकृत किंवा अन्य पात्र आर्थिक तज्ज्ञांचा सल्ला घेणे ही तुमची जबाबदारी आहे.';
+      'बाजार दर, चार्ट आणि कमोडिटी बेंचमार्क मोफत/सार्वजनिक तृतीय-पक्ष स्रोतांमधून घेतले जातात. त्यामध्ये विलंब, खंड किंवा त्रुटी असू शकतात.';
 
   @override
-  String get termsSection4Title => '4. डेटाची अचूकता आणि वापरकर्त्याचे निर्णय';
+  String get termsSection4Title =>
+      '4. स्टेटमेंट/CAS आयात, OCR स्कॅन व AI सहाय्यक';
 
   @override
   String get termsSection4Body =>
-      'अचूक नोंदी भरणे, तपासणे आणि राखणे तसेच शिल्लक, आयात, बजेट, गणना आणि तृतीय-पक्ष डेटाची स्वतंत्र पडताळणी करणे ही तुमची जबाबदारी आहे. महत्त्वाच्या आर्थिक किंवा कर नोंदींची एकमेव प्रत म्हणून ॲपवर अवलंबून राहू नका. MyMoney वापरून घेतलेले निर्णय आणि केलेल्या कृतींसाठी तुम्ही जबाबदार आहात.';
+      'बँक स्टेटमेंट पार्सिंग (PDF/CSV), CAS आयात, OCR बिल स्कॅन, SMS ऑटो-डिटेक्ट आणि AI उत्तरे ही स्वयंचलित साधने आहेत. सर्व नोंदींची अधिकृत स्टेटमेंटशी पडताळणी करा.';
 
   @override
-  String get termsSection5Title => '5. दायित्वाची मर्यादा आणि नुकसानभरपाई';
+  String get termsSection5Title =>
+      '5. RBI पेमेंट-संरक्षण व व्याज/नुकसानभरपाई अंदाजक';
 
   @override
   String get termsSection5Body =>
-      'लागू कायद्याने परवानगी दिलेल्या कमाल मर्यादेपर्यंत, MyMoney, त्याचे निर्माते/विकासक आणि योगदानकर्ते प्रत्यक्ष, अप्रत्यक्ष, आनुषंगिक, विशेष, परिणामी किंवा इतर नुकसानासाठी जबाबदार नाहीत—यात आर्थिक नुकसान, न मिळालेला संभाव्य लाभ, डेटामधील तफावत किंवा डेटा गमावणे, कर समस्या किंवा अपघात यांचा समावेश आहे—जे ॲप वापरल्यामुळे किंवा वापरता न आल्यामुळे, सूचना किंवा AI उत्तरांवर अवलंबून राहिल्यामुळे अथवा तृतीय-पक्ष एकत्रीकरणामुळे उद्भवते. कायद्याने परवानगी दिलेल्या मर्यादेपर्यंत, ॲपचा बेकायदेशीर वापर/गैरवापर किंवा या अटींचे उल्लंघन यांमुळे उद्भवणाऱ्या तृतीय-पक्ष दाव्यांपासून, दायित्वांपासून, नुकसानीपासून आणि वाजवी खर्चांपासून MyMoney, त्याचे निर्माते/विकासक आणि योगदानकर्ते यांचे संरक्षण व नुकसानभरपाई करण्यास तुम्ही सहमत आहात.';
+      'अयशस्वी पेमेंट वेळापत्रक आणि व्याज/भरपाई अंदाज केवळ माहितीसाठी आहेत. कृपया अधिकृत RBI परिपत्रके व बँक तक्रार चॅनेलद्वारे पडताळणी करा.';
 
   @override
-  String get termsSection6Title => '6. तृतीय-पक्ष सेवा आणि गोपनीयता';
+  String get termsSection6Title =>
+      '6. लोकल-फर्स्ट स्टोरेज (mymoney.db), क्लाउड सिंक व बॅकअप';
 
   @override
   String get termsSection6Body =>
-      'प्रमाणीकरण, संदेशवहन, क्लाउड सिंक, फाइल हाताळणी आणि बाह्य माहिती Supabase, WhatsApp/Twilio, ॲप स्टोअर्स आणि बाजार-माहिती पुरवठादारांसह तृतीय-पक्ष सेवांवर अवलंबून असू शकते. त्या सेवांवर त्यांच्या स्वतःच्या अटी, उपलब्धता आणि गोपनीयता पद्धती लागू होतात. MyMoney त्यांच्या कार्यावर नियंत्रण ठेवत नाही. संबंधित पुरवठादाराच्या अटी तपासा आणि जोडलेल्या सेवेद्वारे प्रक्रिया व्हावी असे वाटत नसलेली माहिती शेअर करू नका.';
+      'MyMoney स्थानिक SQLite डेटाबेस (mymoney.db) वर चालते. ऐच्छिक क्लाउड सिंक तृतीय-पक्ष सेवेवर अवलंबून आहे. महत्त्वाच्या नोंदींचा स्वतंत्र बॅकअप ठेवा.';
 
   @override
-  String get termsSection7Title => '7. या अटींमधील अद्यतने';
+  String get termsSection7Title =>
+      '7. डिव्हाइस सुरक्षा, पासवर्ड व तृतीय-पक्ष सेवा';
 
   @override
   String get termsSection7Body =>
-      'MyMoney विकसित होत असताना आम्ही या अटी बदलू शकतो. सध्याची आवृत्ती आणि लागू तारीख ॲपमध्ये दाखवली जाईल. अद्यतनानंतर ॲप वापरत राहणे म्हणजे अद्ययावत अटींची तुम्ही नोंद घेतली आहे; आवश्यक असल्यास आम्ही पुन्हा संमती मागू.';
-
-  @override
-  String get termsLegalReviewNotice =>
-      'पूर्ण व्यावसायिक प्रारंभापूर्वी, लागू अधिकारक्षेत्रांसाठी पात्र वकिलाकडून या मजकुराचे पुनरावलोकन करून घ्यावे.';
+      'तुमचे डिव्हाइस, अ‍ॅप लॉक, पासवर्ड आणि बॅकअप सुरक्षित ठेवण्याची जबाबदारी तुमची आहे. बाह्य सेवांच्या उपलब्धतेवर MyMoney चे नियंत्रण नाही.';
 
   @override
   String get permissionNotificationsTitle => 'सूचना';
@@ -7880,7 +7881,7 @@ class AppLocalizationsMr extends AppLocalizations {
 
   @override
   String get importBankStatementDescription =>
-      '.pdf, .xlsx किंवा .csv बँक / UPI स्टेटमेंट निवडा.';
+      '.pdf, .xlsx, .xls किंवा .csv बँक / UPI स्टेटमेंट निवडा.';
 
   @override
   String get importUploaded => 'अपलोड झाले';
@@ -8821,4 +8822,266 @@ class AppLocalizationsMr extends AppLocalizations {
 
   @override
   String get updateDontShowAgain => 'पुन्हा दाखवू नका';
+
+  @override
+  String get termsQuickJumpLabel => 'विभागावर जा';
+
+  @override
+  String get termsAcceptanceFooter =>
+      'MyMoney चा वापर सुरू ठेवून तुम्ही पुष्टी करता की तुम्ही हे नियम व अटी वाचल्या व समजल्या आहेत आणि MyMoney हे वैयक्तिक ट्रॅकिंग साधन आहे, नियामक वित्तीय संस्था नाही.';
+
+  @override
+  String get termsSection8Title => '8. स्वीकारार्ह वापर व प्रतिबंधित गैरवापर';
+
+  @override
+  String get termsSection8Body =>
+      'अ‍ॅपचा वापर फक्त कायदेशीर वैयक्तिक किंवा अधिकृत घरगुती नोंदींसाठी करा. रिव्हर्स इंजिनिअरिंग, अनधिकृत डेटा अपलोड किंवा सुरक्षा बायपास निषिद्ध आहे.';
+
+  @override
+  String get termsSection9Title => '9. बौद्धिक संपदा व परवाना';
+
+  @override
+  String get termsSection9Body =>
+      'MyMoney ब्रँड, लोगो, डिझाइन आणि कोड बौद्धिक संपदा कायद्यांद्वारे संरक्षित आहेत. तुम्ही नोंदवलेला डेटा तुमचाच राहतो.';
+
+  @override
+  String get termsSection10Title => '10. अस्वीकरण व दायित्वाची मर्यादा';
+
+  @override
+  String get termsSection10Body =>
+      'MyMoney \'जसे आहे तसे\' दिले जाते. लागू कायद्याच्या कमाल मर्यादेपर्यंत MyMoney आणि त्याचे डेव्हलपर्स कोणत्याही आर्थिक किंवा डेटा हानीसाठी जबाबदार राहणार नाहीत.';
+
+  @override
+  String get termsSection11Title => '11. नुकसानभरपाई, निलंबन व समाप्ती';
+
+  @override
+  String get termsSection11Body =>
+      'गैरवापर किंवा अटींच्या उल्लंघनामुळे उद्भवलेल्या दाव्यांबाबत तुम्ही MyMoney ला नुकसानभरपाई देण्यास सहमत आहात. तुम्ही कधीही वापर थांबवून डेटा हटवू शकता.';
+
+  @override
+  String get termsSection12Title =>
+      '12. लागू कायदा, कार्यक्षेत्र (भारत) आणि अद्यतने';
+
+  @override
+  String get termsSection12Body =>
+      'हे नियम भारताच्या कायद्यांनुसार लागू आहेत आणि कोणतेही वाद भारतातील सक्षम न्यायालयांच्या अखत्यारीत येतील. या अटी वेळोवेळी अद्यतनित केल्या जाऊ शकतात.';
+
+  @override
+  String get fontScaleTitle => 'फॉन्ट आकार';
+
+  @override
+  String get fontScaleSubtitle =>
+      'संपूर्ण अ‍ॅपमधील मजकुराचा आकार तुमच्या सोयीनुसार बदला.';
+
+  @override
+  String get fontScaleCompact => 'लहान';
+
+  @override
+  String get fontScaleNormal => 'डिफॉल्ट';
+
+  @override
+  String get fontScaleLarge => 'मोठा';
+
+  @override
+  String get fontScaleExtraLarge => 'अतिरिक्त मोठा';
+
+  @override
+  String get fontScalePreviewText =>
+      'नमुना शिल्लक: ₹48,250 · रोख + कार्ड + UPI';
+
+  @override
+  String get launcherViewToggleTitle => 'लाँचर व्ह्यू';
+
+  @override
+  String get launcherViewToggleSubtitle =>
+      'डीफॉल्ट होम व्ह्यू: स्वच्छ श्रेणी टाइल्स आणि झटपट शोध (नॉर्मल व्ह्यूसाठी बंद करा).';
+
+  @override
+  String get launcherViewTitle => 'लाँचर व्ह्यू';
+
+  @override
+  String get launcherViewSubtitle =>
+      'कोणत्याही MyMoney वैशिष्ट्याकडे, टूलकडे किंवा सेटिंगकडे थेट जा.';
+
+  @override
+  String get launcherSwitchToNormalView => 'नॉर्मल व्ह्यू';
+
+  @override
+  String get launcherSearchHint =>
+      'वैशिष्ट्ये, टूल्स, रिपोर्ट्स, सेटिंग्ज शोधा…';
+
+  @override
+  String get launcherNoResults => 'जुळणारी वैशिष्ट्ये आढळली नाहीत.';
+
+  @override
+  String get launcherCategoryAll => 'सर्व';
+
+  @override
+  String get launcherCategoryCore => 'मुख्य व लेजर';
+
+  @override
+  String get launcherCategoryPlanning => 'नियोजन व विश्लेषण';
+
+  @override
+  String get launcherCategoryInvestments => 'गुंतवणूक व बाजार';
+
+  @override
+  String get launcherCategoryImportExport => 'आयात';
+
+  @override
+  String get launcherCategoryUtilities => 'उपयुक्तता व सिंक';
+
+  @override
+  String get launcherCategorySettings => 'सेटिंग्ज व मदत';
+
+  @override
+  String get launcherItemOverviewSub => 'डॅशबोर्ड सारांश आणि शिल्लक';
+
+  @override
+  String get launcherItemTransactionsSub => 'पूर्ण लेजर व फिल्टर्स';
+
+  @override
+  String get launcherItemAnalysisSub => 'चार्ट आणि खर्च विश्लेषण';
+
+  @override
+  String get launcherItemInvestmentsSub => 'होल्डिंग्ज, खरेदी आणि विक्री';
+
+  @override
+  String get launcherItemNewsSub => 'बाजार बातम्या';
+
+  @override
+  String get launcherItemThemeSub => 'डार्क मोड, फॉन्ट आकार व ग्लास';
+
+  @override
+  String get launcherItemMoreSub => 'पूर्ण मेनू, मॅन्युअल व प्रोफाईल';
+
+  @override
+  String get launcherItemTermsSub => 'कायदेशीर अटी आणि अस्वीकरण';
+
+  @override
+  String get widgetQuickExpenseLabel => 'त्वरित खर्च';
+
+  @override
+  String get widgetQuickIncomeLabel => 'त्वरित उत्पन्न';
+
+  @override
+  String get widgetQuickTransferLabel => 'त्वरित ट्रान्सफर';
+
+  @override
+  String get widgetQuickCalculatorLabel => 'कॅल्क्युलेटर';
+
+  @override
+  String get widgetBudgetStatusLabel => 'बजेट स्थिती';
+
+  @override
+  String get studentOffersGroupTravel => 'प्रवास व रेल्वे';
+
+  @override
+  String get studentOffersGroupTech => 'टेक व डेव्हलपर';
+
+  @override
+  String get studentOffersGroupProductivity => 'प्रोडक्टिव्हिटी व लर्निंग';
+
+  @override
+  String get studentOffersGroupLifestyle => 'लाइफस्टाइल व शॉपिंग';
+
+  @override
+  String get studentOffersGroupFoodEntertainment => 'फूड व मनोरंजन';
+
+  @override
+  String get studentOffersVerifyAll => 'सर्व पडताळणी';
+
+  @override
+  String get studentOffersVerifyIdCard => 'कॉलेज ID कार्ड';
+
+  @override
+  String get studentOffersVerifyEmail => 'विद्यार्थी / .edu ईमेल';
+
+  @override
+  String get studentOffersVerifyBoth => 'ID कार्ड + ईमेल';
+
+  @override
+  String get studentOffersVerifyBadgeBoth => 'दोन्ही (ID + ईमेल)';
+
+  @override
+  String get studentOffersVerifyReminder =>
+      'बुकिंग किंवा खरेदी करण्यापूर्वी नेहमी सध्याच्या अटी, पात्रता, वय/मार्ग मर्यादा आणि अधिकृत पोर्टलचे नियम तपासून घ्या.';
+
+  @override
+  String get statementProgressTitle => 'स्टेटमेंटचे विश्लेषण सुरू आहे';
+
+  @override
+  String get statementProgressStageReading => 'स्टेटमेंट फाइल वाचली जात आहे...';
+
+  @override
+  String get statementProgressStageCheckingText =>
+      'निवडण्यायोग्य PDF मजकूर तपासला जात आहे...';
+
+  @override
+  String statementProgressStageRunningOcr(int current, int total) {
+    return 'पृष्ठ $current / $total वर OCR सुरू आहे...';
+  }
+
+  @override
+  String get statementProgressStageRunningOcrGeneric =>
+      'स्कॅन केलेल्या पृष्ठांवर OCR सुरू आहे...';
+
+  @override
+  String get statementProgressStageParsing => 'व्यवहार पार्स केले जात आहेत...';
+
+  @override
+  String get statementProgressStagePreview =>
+      'पूर्वावलोकन आणि CA अहवाल तयार होत आहे...';
+
+  @override
+  String statementProgressPagesRemaining(
+    int current,
+    int total,
+    int remaining,
+  ) {
+    return 'पृष्ठ $current / $total पूर्ण • $remaining शिल्लक';
+  }
+
+  @override
+  String statementProgressLinesFound(int count) {
+    return '$count ओळी वाचल्या';
+  }
+
+  @override
+  String statementProgressTxFound(int count) {
+    return '$count व्यवहार आढळले';
+  }
+
+  @override
+  String get statementProgressTip1 =>
+      'सर्व काही तुमच्या डिव्हाइसवर स्थानिक पातळीवर चालते — तुमचे स्टेटमेंट बाहेर पाठवले जात नाही.';
+
+  @override
+  String get statementProgressTip2 =>
+      'स्कॅन केलेल्या PDF ला थोडा वेळ लागतो कारण प्रत्येक पृष्ठ अचूक रकमेसाठी वाचले जाते.';
+
+  @override
+  String get statementProgressTip3 =>
+      'शिल्लक बदलण्यापूर्वी तुम्ही डुप्लिकेट तपासू शकता आणि श्रेण्या बदलू शकता.';
+
+  @override
+  String get statementProgressCancelling => 'सुरक्षितपणे रद्द केले जात आहे...';
+
+  @override
+  String get statementImportCancelled => 'स्टेटमेंट आयात रद्द करण्यात आली.';
+
+  @override
+  String get statementProgressStatusWarming => 'लोकल स्कॅनर सुरू होत आहे...';
+
+  @override
+  String get statementProgressStatusScanning =>
+      'तारखा, तपशील आणि रकमांसाठी पृष्ठे तपासली जात आहेत...';
+
+  @override
+  String get statementProgressStatusStitching =>
+      'बहु-ओळी आणि पान बदलावरील व्यवहार जोडले जात आहेत...';
+
+  @override
+  String get statementProgressStatusFinishing =>
+      'एकूण रकमेची पडताळणी आणि श्रेणी क्रमवारी सुरू आहे...';
 }

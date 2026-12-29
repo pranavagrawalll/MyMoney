@@ -2,6 +2,7 @@ import AVFoundation
 import Cocoa
 import CoreLocation
 import FlutterMacOS
+import PDFKit
 import UniformTypeIdentifiers
 import UserNotifications
 import Vision
@@ -63,6 +64,147 @@ class MainFlutterWindow: NSWindow, CLLocationManagerDelegate {
         }
       }
     }
+
+    // PDFKit + Apple Vision OCR bridge for scanned / image-backed PDFs.
+    // Supports per-page OCR (`getPdfPageCount` / `recognizePdfPage`) for smooth
+    // progress updates and cancellation, plus legacy full-doc `recognizePdfText`.
+    let extractPageText: (PDFDocument, Int) -> String = { pdfDoc, pageIndex in
+      guard let page = pdfDoc.page(at: pageIndex) else { return "" }
+      let nativeText = page.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+      // Skip expensive Vision OCR when the page already carries rich selectable text.
+      if nativeText.count >= 120 {
+        return nativeText
+      }
+      var ocrLines: [String] = []
+      autoreleasepool {
+        let mediaBox = page.bounds(for: .mediaBox)
+        let maxDim = max(mediaBox.width, mediaBox.height, 1.0)
+        let scale = min(max(1800.0 / maxDim, 1.25), 2.5)
+        let width = max(Int((mediaBox.width * scale).rounded()), 1)
+        let height = max(Int((mediaBox.height * scale).rounded()), 1)
+
+        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(
+                data: nil,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: 0,
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              ) else {
+          return
+        }
+
+        // Fill crisp white background so transparent/scanned layers remain legible.
+        ctx.setFillColor(NSColor.white.cgColor)
+        ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        ctx.saveGState()
+        ctx.scaleBy(x: scale, y: scale)
+        page.draw(with: .mediaBox, to: ctx)
+        ctx.restoreGState()
+
+        guard let cgImage = ctx.makeImage() else { return }
+
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        request.recognitionLanguages = ["en-IN", "en-US"]
+        let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+        do {
+          try handler.perform([request])
+          let observations = (request.results ?? []).compactMap { obs -> (box: CGRect, text: String)? in
+            guard let text = obs.topCandidates(1).first?.string.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !text.isEmpty else {
+              return nil
+            }
+            return (obs.boundingBox, text)
+          }
+          // Cluster observations by vertical midline (top-to-bottom in normalized Vision coords)
+          // and sort each horizontal band left-to-right to preserve bank statement table rows.
+          let sorted = observations.sorted { a, b in
+            let ay = a.box.midY
+            let by = b.box.midY
+            if abs(ay - by) > 0.012 {
+              return ay > by
+            }
+            return a.box.minX < b.box.minX
+          }
+          var bands: [[(box: CGRect, text: String)]] = []
+          for obs in sorted {
+            if let lastBand = bands.last,
+               let ref = lastBand.first,
+               abs(obs.box.midY - ref.box.midY) <= 0.012 {
+              bands[bands.count - 1].append(obs)
+            } else {
+              bands.append([obs])
+            }
+          }
+          for band in bands {
+            let row = band.sorted { $0.box.minX < $1.box.minX }
+              .map { $0.text }
+              .joined(separator: " ")
+            if !row.isEmpty {
+              ocrLines.append(row)
+            }
+          }
+        } catch {
+          return
+        }
+      }
+      let ocrJoined = ocrLines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+      return ocrJoined.count >= nativeText.count ? ocrJoined : nativeText
+    }
+
+    let pdfOcrHandler: FlutterMethodCallHandler = { call, result in
+      guard let args = call.arguments as? [String: Any],
+            let typedBytes = args["bytes"] as? FlutterStandardTypedData else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      switch call.method {
+      case "getPdfPageCount":
+        DispatchQueue.global(qos: .userInitiated).async {
+          let count = PDFDocument(data: typedBytes.data)?.pageCount ?? 0
+          DispatchQueue.main.async { result(min(count, 40)) }
+        }
+      case "recognizePdfPage":
+        let pageIndex = (args["pageIndex"] as? Int) ?? 0
+        DispatchQueue.global(qos: .userInitiated).async {
+          guard let pdfDoc = PDFDocument(data: typedBytes.data),
+                pageIndex >= 0,
+                pageIndex < pdfDoc.pageCount else {
+            DispatchQueue.main.async { result(nil) }
+            return
+          }
+          let text = extractPageText(pdfDoc, pageIndex)
+          DispatchQueue.main.async { result(text.isEmpty ? nil : text) }
+        }
+      case "recognizePdfText":
+        DispatchQueue.global(qos: .userInitiated).async {
+          guard let pdfDoc = PDFDocument(data: typedBytes.data), pdfDoc.pageCount > 0 else {
+            DispatchQueue.main.async { result(nil) }
+            return
+          }
+          let maxPages = min(pdfDoc.pageCount, 40)
+          var outputLines: [String] = []
+          for pageIndex in 0..<maxPages {
+            let text = extractPageText(pdfDoc, pageIndex)
+            if !text.isEmpty {
+              outputLines.append(text)
+            }
+          }
+          let output = outputLines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+          DispatchQueue.main.async {
+            result(output.isEmpty ? nil : output)
+          }
+        }
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+    let billOcrChannel = FlutterMethodChannel(name: "mymoney/bill_ocr", binaryMessenger: messenger)
+    billOcrChannel.setMethodCallHandler(pdfOcrHandler)
 
     // Runtime permissions bridge (macOS: Notifications, Camera, Location only)
     let permChannel = FlutterMethodChannel(name: "mymoney/permissions", binaryMessenger: messenger)
@@ -133,7 +275,7 @@ class MainFlutterWindow: NSWindow, CLLocationManagerDelegate {
       NSApp.activate(ignoringOtherApps: true)
       let panel = NSOpenPanel()
       panel.title = "Select Bank or PhonePe Statement (PDF, Excel, CSV)"
-      panel.message = "Choose a .pdf, .xlsx, or .csv statement file"
+      panel.message = "Choose a .pdf, .xlsx, .xls, or .csv statement file"
       panel.canChooseFiles = true
       panel.canChooseDirectories = false
       panel.allowsMultipleSelection = false

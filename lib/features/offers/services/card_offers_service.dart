@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/auth/services/secure_session_storage.dart';
+import 'package:mymoney/features/offers/data/card_catalog_data.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
 import 'package:mymoney/features/sync/services/supabase_auth_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -65,24 +66,11 @@ class CardOffersService {
 
   static const String _storageKeyPrefix = 'mymoney_saved_cards_v1_';
 
-  static const List<String> popularIndianCards = [
-    'HDFC Regalia Gold',
-    'HDFC Infinia Metal',
-    'HDFC Millennia',
-    'HDFC Diners Club Black',
-    'SBI Cashback Card',
-    'SBI Card ELITE',
-    'ICICI Amazon Pay',
-    'ICICI Sapphiro',
-    'Axis Atlas',
-    'Axis Magnus',
-    'Axis Ace',
-    'Amex Platinum Travel',
-    'Amex Membership Rewards',
-    'IDFC FIRST Wealth',
-    'Kotak Zen Signature',
-    'OneCard Metal',
-  ];
+  static List<CardCatalogEntry> get cardCatalog => kIndianCardCatalog;
+
+  static final List<String> popularIndianCards = kIndianCardCatalog
+      .map((e) => e.name)
+      .toList(growable: false);
 
   void close() => _client.close();
 

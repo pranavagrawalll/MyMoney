@@ -21,8 +21,14 @@ const List<String> financeNewsCategories = [
 class FinanceNewsScreen extends StatefulWidget {
   final FinanceNewsService? service;
   final List<FinanceNewsItem>? initialItems;
+  final VoidCallback? onBack;
 
-  const FinanceNewsScreen({super.key, this.service, this.initialItems});
+  const FinanceNewsScreen({
+    super.key,
+    this.service,
+    this.initialItems,
+    this.onBack,
+  });
 
   @override
   State<FinanceNewsScreen> createState() => _FinanceNewsScreenState();
@@ -235,14 +241,23 @@ class _FinanceNewsScreenState extends State<FinanceNewsScreen> {
         ? _items
         : _items.where((item) => item.category == _selectedCategory).toList();
 
+    final canGoBack = Navigator.of(context).canPop() || widget.onBack != null;
+
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        leading: Navigator.of(context).canPop()
+        leading: canGoBack
             ? IconButton(
+                key: const ValueKey('news_back_button'),
                 tooltip: l10n.newsBackTooltip,
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.arrow_back),
+                onPressed: () {
+                  if (Navigator.of(context).canPop()) {
+                    Navigator.of(context).maybePop();
+                  } else {
+                    widget.onBack?.call();
+                  }
+                },
+                icon: const Icon(Icons.arrow_back_rounded),
               )
             : null,
         title: Text(

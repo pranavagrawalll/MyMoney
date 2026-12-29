@@ -701,7 +701,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Terms & Risk Disclosure'), findsOneWidget);
+    expect(find.text('Terms & Conditions'), findsAtLeastNWidgets(1));
     expect(
       find.textContaining('active development and beta testing'),
       findsOneWidget,

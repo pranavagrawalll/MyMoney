@@ -1320,7 +1320,7 @@ abstract class AppLocalizations {
   /// No description provided for @importExportTitle.
   ///
   /// In en, this message translates to:
-  /// **'Import & Export'**
+  /// **'Import'**
   String get importExportTitle;
 
   /// No description provided for @importExportSubtitle.
@@ -12401,110 +12401,104 @@ abstract class AppLocalizations {
   /// No description provided for @termsVersion.
   ///
   /// In en, this message translates to:
-  /// **'Version 1.0 · Effective 21 December 2026'**
+  /// **'Version 2.0 · Effective 29 December 2026'**
   String get termsVersion;
 
   /// No description provided for @termsScreenTitle.
   ///
   /// In en, this message translates to:
-  /// **'Terms & Risk Disclosure'**
+  /// **'Terms & Conditions'**
   String get termsScreenTitle;
 
   /// No description provided for @termsIntro.
   ///
   /// In en, this message translates to:
-  /// **'Please read these terms carefully before using MyMoney.'**
+  /// **'Please read these Terms & Conditions carefully before accessing or using MyMoney. By installing, creating an account, or using any feature of the app, you acknowledge and agree to these terms.'**
   String get termsIntro;
 
   /// No description provided for @termsSection1Title.
   ///
   /// In en, this message translates to:
-  /// **'1. Development and beta notice'**
+  /// **'1. Nature of Service & Non-Regulated Status'**
   String get termsSection1Title;
 
   /// No description provided for @termsSection1Body.
   ///
   /// In en, this message translates to:
-  /// **'MyMoney is in active development and beta testing. The app is provided “as is” and “as available”, without warranties of any kind, express or implied. We do not warrant uninterrupted availability, error-free operation, or that every feature will meet every user’s requirements. Features, data formats, and availability may change as development continues.'**
+  /// **'MyMoney is a personal finance tracking, budgeting, record-keeping, and informational utility. It is NOT a bank, NBFC, payment aggregator, payment system operator, SEBI-registered investment adviser, research analyst, stockbroker, depository participant, chartered accountant, or legal/tax authority. MyMoney does not hold customer funds, execute payments or trades, process UPI transactions, or guarantee financial outcomes.'**
   String get termsSection1Body;
 
   /// No description provided for @termsSection2Title.
   ///
   /// In en, this message translates to:
-  /// **'2. Not financial, investment, tax, or banking advice'**
+  /// **'2. No Financial, Investment, Tax, or Legal Advice'**
   String get termsSection2Title;
 
   /// No description provided for @termsSection2Body.
   ///
   /// In en, this message translates to:
-  /// **'MyMoney is a personal finance tracking and educational tool. It is not a SEBI-registered investment adviser, broker, bank, or tax consultant. Suggestions, historical statistics, calculations, and AI assistant responses are informational only, may be incomplete or inaccurate, and are not personalized professional advice. No statement in the app guarantees accuracy, profit, or future performance.'**
+  /// **'Nothing displayed inside MyMoney—including budgets, charts, suggestions, spending alerts, savings projections, calculators (EMI, SIP, GST, FD, RD), or automated insights—constitutes financial, investment, legal, accounting, or tax advice. All investments (stocks, IPOs, mutual funds, gold, silver, commodities, FDs/RDs) carry risk; market-linked products can lose value and past performance is not indicative of future results. Always consult a qualified, SEBI-registered, or licensed professional before making financial or tax decisions.'**
   String get termsSection2Body;
 
   /// No description provided for @termsSection3Title.
   ///
   /// In en, this message translates to:
-  /// **'3. Market risk and your responsibility'**
+  /// **'3. Market Data, Commodity Benchmarks & External Sources'**
   String get termsSection3Title;
 
   /// No description provided for @termsSection3Body.
   ///
   /// In en, this message translates to:
-  /// **'Investments—including stocks, IPOs, gold, silver, mutual funds, index funds, fixed deposits, and recurring deposits—carry risks that vary by product and provider. Market-linked investments can lose value; past performance is not a reliable indicator of future results. You are responsible for independent research and due diligence and should consult a SEBI-registered or otherwise qualified financial professional before making decisions.'**
+  /// **'Live market rates, historical charts, FX rates, and commodity benchmarks (such as gold, silver, or copper references) are retrieved from free/public third-party sources where available. Data may be delayed, incomplete, interrupted, discontinued, or inaccurate due to upstream changes, network issues, or rate limits. MyMoney provides no warranty of real-time accuracy, completeness, or fitness for trading, and never generates synthetic or fabricated quotes as live data.'**
   String get termsSection3Body;
 
   /// No description provided for @termsSection4Title.
   ///
   /// In en, this message translates to:
-  /// **'4. Data accuracy and user decisions'**
+  /// **'4. Statement/CAS Import, OCR Scanning & AI Assistant'**
   String get termsSection4Title;
 
   /// No description provided for @termsSection4Body.
   ///
   /// In en, this message translates to:
-  /// **'You are responsible for entering, reviewing, and maintaining accurate records and for independently verifying balances, imports, budgets, calculations, and third-party data. Do not rely on the app as the only copy of important financial or tax records. Decisions and actions taken using MyMoney are your responsibility.'**
+  /// **'Bank statement parsing (PDF/CSV), CAS portfolio imports, bill/receipt OCR scanning, SMS/notification auto-detection, and AI assistant responses are automated convenience tools that may misread amounts, dates, merchants, categories, duplicate entries, or context. You are solely responsible for reviewing and verifying every imported transaction, scanned receipt, holding quantity, balance, and AI-generated answer against your official bank, broker, CDSL/NSDL/CAMS/KFintech statements, or primary documents.'**
   String get termsSection4Body;
 
   /// No description provided for @termsSection5Title.
   ///
   /// In en, this message translates to:
-  /// **'5. Limitation of liability and indemnification'**
+  /// **'5. RBI Payment-Protection & Interest/Compensation Estimators'**
   String get termsSection5Title;
 
   /// No description provided for @termsSection5Body.
   ///
   /// In en, this message translates to:
-  /// **'To the maximum extent permitted by applicable law, MyMoney, its creator/developer, and contributors are not liable for direct, indirect, incidental, special, consequential, or other loss or damage—including financial loss, missed gains, data discrepancies or loss, tax issues, or mishaps—arising from use of or inability to use the app, reliance on suggestions or AI outputs, or third-party integrations. To the extent allowed by applicable law, you agree to indemnify, defend, and hold harmless MyMoney, its creator/developer, and contributors against third-party claims, liabilities, damages, and reasonable costs arising from your unlawful use or misuse of the app or your violation of these terms.'**
+  /// **'Features that track failed-payment timelines, turnaround time (TAT) reminders, or estimated delayed-refund interest/compensation are purely informational aids based on general reference guidelines. They do not determine legal entitlement, force refunds, or replace official grievance redressal. You must independently verify current RBI circulars, NPCI rules, and your bank/PSP/merchant terms, and pursue any dispute through official bank grievance officers or the RBI Integrated Ombudsman Scheme.'**
   String get termsSection5Body;
 
   /// No description provided for @termsSection6Title.
   ///
   /// In en, this message translates to:
-  /// **'6. Third-party services and privacy'**
+  /// **'6. Local-First Storage (mymoney.db), Cloud Sync & Backups'**
   String get termsSection6Title;
 
   /// No description provided for @termsSection6Body.
   ///
   /// In en, this message translates to:
-  /// **'Authentication, messaging, cloud sync, file handling, and external information may rely on third-party services, including Supabase, WhatsApp/Twilio, app stores, and market-data providers. Those services are governed by their own terms, availability, and privacy practices. MyMoney does not control their operation. Review the applicable provider terms and avoid sharing information you do not want processed by a connected service.'**
+  /// **'MyMoney operates on a local-first architecture using an on-device SQLite database (mymoney.db). If you enable optional cloud sync, backups, or household sharing, your synced data is transmitted to and stored on configured third-party cloud infrastructure subject to their terms and availability. Do not rely on MyMoney as your sole copy of financial, accounting, or tax records—you are responsible for exporting and keeping independent backups.'**
   String get termsSection6Body;
 
   /// No description provided for @termsSection7Title.
   ///
   /// In en, this message translates to:
-  /// **'7. Updates to these terms'**
+  /// **'7. Device Security, Credentials & Third-Party Services/APIs'**
   String get termsSection7Title;
 
   /// No description provided for @termsSection7Body.
   ///
   /// In en, this message translates to:
-  /// **'We may revise these terms as MyMoney evolves. The current version and effective date will be shown in the app. Continued use after an update means you acknowledge the updated terms; where required, we will request renewed acceptance.'**
+  /// **'You are responsible for safeguarding your device, screen lock, biometric/PIN app lock, account passwords, recovery keys, and any API keys or exported backup files. External features (such as authentication, cloud sync, OTP/messaging, app updates via GitHub Releases, or market-data feeds) depend on third-party services outside MyMoney\'s control. MyMoney is not responsible for outages, policy changes, security incidents, or data handling by third-party providers.'**
   String get termsSection7Body;
-
-  /// No description provided for @termsLegalReviewNotice.
-  ///
-  /// In en, this message translates to:
-  /// **'Before full commercial launch, the developer should have this wording reviewed by a qualified lawyer for the applicable jurisdictions.'**
-  String get termsLegalReviewNotice;
 
   /// No description provided for @permissionNotificationsTitle.
   ///
@@ -13361,7 +13355,7 @@ abstract class AppLocalizations {
   /// No description provided for @importBankStatementDescription.
   ///
   /// In en, this message translates to:
-  /// **'Select a .pdf, .xlsx, or .csv bank / UPI statement.'**
+  /// **'Select a .pdf, .xlsx, .xls, or .csv bank / UPI statement.'**
   String get importBankStatementDescription;
 
   /// No description provided for @importUploaded.
@@ -15019,6 +15013,462 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Don\'t Show Again'**
   String get updateDontShowAgain;
+
+  /// No description provided for @termsQuickJumpLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to section'**
+  String get termsQuickJumpLabel;
+
+  /// No description provided for @termsAcceptanceFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'By continuing to use MyMoney, you confirm that you have read, understood, and agreed to these Terms & Conditions and acknowledge that MyMoney is a personal tracking tool—not a regulated financial institution or professional advisor.'**
+  String get termsAcceptanceFooter;
+
+  /// No description provided for @termsSection8Title.
+  ///
+  /// In en, this message translates to:
+  /// **'8. Acceptable Use & Prohibited Misuse'**
+  String get termsSection8Title;
+
+  /// No description provided for @termsSection8Body.
+  ///
+  /// In en, this message translates to:
+  /// **'You agree to use MyMoney only for lawful personal or authorized household record-keeping. You must not: (a) reverse engineer, tamper with, or exploit the app or its backend services; (b) upload malicious files, unlawful content, or another person\'s private financial records without authorization; (c) attempt to bypass authentication, rate limits, or account isolation; or (d) use automated scraping or abuse third-party APIs linked from the app.'**
+  String get termsSection8Body;
+
+  /// No description provided for @termsSection9Title.
+  ///
+  /// In en, this message translates to:
+  /// **'9. Intellectual Property & License'**
+  String get termsSection9Title;
+
+  /// No description provided for @termsSection9Body.
+  ///
+  /// In en, this message translates to:
+  /// **'The MyMoney brand name, logo mark, interface design, source code, illustrations, and documentation are protected by applicable intellectual property laws and remain the property of MyMoney\'s creator/contributors (or their respective open-source licensors). Subject to these terms, you are granted a limited, non-exclusive, revocable, non-transferable license to use the app for personal, non-commercial use. You retain ownership of the personal financial records you enter.'**
+  String get termsSection9Body;
+
+  /// No description provided for @termsSection10Title.
+  ///
+  /// In en, this message translates to:
+  /// **'10. Disclaimers & Limitation of Liability'**
+  String get termsSection10Title;
+
+  /// No description provided for @termsSection10Body.
+  ///
+  /// In en, this message translates to:
+  /// **'MyMoney is provided \"AS IS\" and \"AS AVAILABLE\", without warranties of any kind, express or implied, including merchantability, fitness for a particular purpose, accuracy, or uninterrupted availability. To the fullest extent permitted by applicable law, MyMoney, its creator, developers, and contributors shall NOT be liable for any direct, indirect, incidental, special, punitive, or consequential damages—including financial loss, missed profits, data loss or corruption, tax penalties, delayed refunds, or disputes—arising from use of or inability to use the app, reliance on calculations/AI/market data, or third-party service failures.'**
+  String get termsSection10Body;
+
+  /// No description provided for @termsSection11Title.
+  ///
+  /// In en, this message translates to:
+  /// **'11. Indemnification, Suspension & Termination'**
+  String get termsSection11Title;
+
+  /// No description provided for @termsSection11Body.
+  ///
+  /// In en, this message translates to:
+  /// **'To the fullest extent permitted by applicable law, you agree to indemnify, defend, and hold harmless MyMoney, its creator, developers, and contributors from any claims, losses, liabilities, damages, and reasonable legal expenses arising out of your misuse of the app, unlawful conduct, violation of these terms, or infringement of third-party rights. We reserve the right to suspend or discontinue cloud-connected features or access to any account engaging in abuse or unlawful activity. You may stop using MyMoney and delete your local/cloud data at any time.'**
+  String get termsSection11Body;
+
+  /// No description provided for @termsSection12Title.
+  ///
+  /// In en, this message translates to:
+  /// **'12. Governing Law, Jurisdiction (India) & Updates'**
+  String get termsSection12Title;
+
+  /// No description provided for @termsSection12Body.
+  ///
+  /// In en, this message translates to:
+  /// **'These Terms & Conditions are governed by and construed in accordance with the laws of India, without regard to conflict-of-law principles. Any dispute arising out of or relating to these terms or MyMoney shall be subject to the exclusive jurisdiction of the competent courts in India. We may update these terms as MyMoney evolves; the current version and effective date will be shown here. Continued use after an update signifies your acknowledgment and acceptance of the revised terms.'**
+  String get termsSection12Body;
+
+  /// No description provided for @fontScaleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Font Size'**
+  String get fontScaleTitle;
+
+  /// No description provided for @fontScaleSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scale text size comfortably across the entire app.'**
+  String get fontScaleSubtitle;
+
+  /// No description provided for @fontScaleCompact.
+  ///
+  /// In en, this message translates to:
+  /// **'Small'**
+  String get fontScaleCompact;
+
+  /// No description provided for @fontScaleNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get fontScaleNormal;
+
+  /// No description provided for @fontScaleLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get fontScaleLarge;
+
+  /// No description provided for @fontScaleExtraLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra Large'**
+  String get fontScaleExtraLarge;
+
+  /// No description provided for @fontScalePreviewText.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample balance: ₹48,250 · Cash + Card + UPI'**
+  String get fontScalePreviewText;
+
+  /// No description provided for @launcherViewToggleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Launcher View'**
+  String get launcherViewToggleTitle;
+
+  /// No description provided for @launcherViewToggleSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Default home view with clean category tiles and quick search (turn off for Normal View).'**
+  String get launcherViewToggleSubtitle;
+
+  /// No description provided for @launcherViewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Launcher View'**
+  String get launcherViewTitle;
+
+  /// No description provided for @launcherViewSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump directly to any MyMoney feature, tool, or setting.'**
+  String get launcherViewSubtitle;
+
+  /// No description provided for @launcherSwitchToNormalView.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal View'**
+  String get launcherSwitchToNormalView;
+
+  /// No description provided for @launcherSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search features, tools, reports, settings…'**
+  String get launcherSearchHint;
+
+  /// No description provided for @launcherNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching features found. Try another keyword.'**
+  String get launcherNoResults;
+
+  /// No description provided for @launcherCategoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get launcherCategoryAll;
+
+  /// No description provided for @launcherCategoryCore.
+  ///
+  /// In en, this message translates to:
+  /// **'Core & Ledger'**
+  String get launcherCategoryCore;
+
+  /// No description provided for @launcherCategoryPlanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Planning & Analysis'**
+  String get launcherCategoryPlanning;
+
+  /// No description provided for @launcherCategoryInvestments.
+  ///
+  /// In en, this message translates to:
+  /// **'Investments & Market'**
+  String get launcherCategoryInvestments;
+
+  /// No description provided for @launcherCategoryImportExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get launcherCategoryImportExport;
+
+  /// No description provided for @launcherCategoryUtilities.
+  ///
+  /// In en, this message translates to:
+  /// **'Utilities & Sync'**
+  String get launcherCategoryUtilities;
+
+  /// No description provided for @launcherCategorySettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings & Help'**
+  String get launcherCategorySettings;
+
+  /// No description provided for @launcherItemOverviewSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashboard summary & balances'**
+  String get launcherItemOverviewSub;
+
+  /// No description provided for @launcherItemTransactionsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Full ledger & filters'**
+  String get launcherItemTransactionsSub;
+
+  /// No description provided for @launcherItemAnalysisSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Charts & spending breakdown'**
+  String get launcherItemAnalysisSub;
+
+  /// No description provided for @launcherItemInvestmentsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Holdings, buys & sells'**
+  String get launcherItemInvestmentsSub;
+
+  /// No description provided for @launcherItemNewsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Curated market updates'**
+  String get launcherItemNewsSub;
+
+  /// No description provided for @launcherItemThemeSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark mode, font size & glass'**
+  String get launcherItemThemeSub;
+
+  /// No description provided for @launcherItemMoreSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Full menu, manual & profile'**
+  String get launcherItemMoreSub;
+
+  /// No description provided for @launcherItemTermsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Legal clauses & disclaimers'**
+  String get launcherItemTermsSub;
+
+  /// No description provided for @widgetQuickExpenseLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Expense'**
+  String get widgetQuickExpenseLabel;
+
+  /// No description provided for @widgetQuickIncomeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Income'**
+  String get widgetQuickIncomeLabel;
+
+  /// No description provided for @widgetQuickTransferLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Transfer'**
+  String get widgetQuickTransferLabel;
+
+  /// No description provided for @widgetQuickCalculatorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculator'**
+  String get widgetQuickCalculatorLabel;
+
+  /// No description provided for @widgetBudgetStatusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Budget Status'**
+  String get widgetBudgetStatusLabel;
+
+  /// No description provided for @studentOffersGroupTravel.
+  ///
+  /// In en, this message translates to:
+  /// **'Travel & Railways'**
+  String get studentOffersGroupTravel;
+
+  /// No description provided for @studentOffersGroupTech.
+  ///
+  /// In en, this message translates to:
+  /// **'Tech & Developer'**
+  String get studentOffersGroupTech;
+
+  /// No description provided for @studentOffersGroupProductivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Productivity & Learning'**
+  String get studentOffersGroupProductivity;
+
+  /// No description provided for @studentOffersGroupLifestyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lifestyle & Shopping'**
+  String get studentOffersGroupLifestyle;
+
+  /// No description provided for @studentOffersGroupFoodEntertainment.
+  ///
+  /// In en, this message translates to:
+  /// **'Food & Entertainment'**
+  String get studentOffersGroupFoodEntertainment;
+
+  /// No description provided for @studentOffersVerifyAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All Verification'**
+  String get studentOffersVerifyAll;
+
+  /// No description provided for @studentOffersVerifyIdCard.
+  ///
+  /// In en, this message translates to:
+  /// **'College ID Card'**
+  String get studentOffersVerifyIdCard;
+
+  /// No description provided for @studentOffersVerifyEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Student / .edu Email'**
+  String get studentOffersVerifyEmail;
+
+  /// No description provided for @studentOffersVerifyBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'ID Card + Email'**
+  String get studentOffersVerifyBoth;
+
+  /// No description provided for @studentOffersVerifyBadgeBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Both (ID + Email)'**
+  String get studentOffersVerifyBadgeBoth;
+
+  /// No description provided for @studentOffersVerifyReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Always verify current terms, eligibility, age/route limits, and official portal rules before booking or purchasing.'**
+  String get studentOffersVerifyReminder;
+
+  /// No description provided for @statementProgressTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyzing Statement'**
+  String get statementProgressTitle;
+
+  /// No description provided for @statementProgressStageReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading statement file...'**
+  String get statementProgressStageReading;
+
+  /// No description provided for @statementProgressStageCheckingText.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking selectable PDF text...'**
+  String get statementProgressStageCheckingText;
+
+  /// No description provided for @statementProgressStageRunningOcr.
+  ///
+  /// In en, this message translates to:
+  /// **'Running OCR on page {current} of {total}...'**
+  String statementProgressStageRunningOcr(int current, int total);
+
+  /// No description provided for @statementProgressStageRunningOcrGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Running OCR on scanned pages...'**
+  String get statementProgressStageRunningOcrGeneric;
+
+  /// No description provided for @statementProgressStageParsing.
+  ///
+  /// In en, this message translates to:
+  /// **'Parsing transactions...'**
+  String get statementProgressStageParsing;
+
+  /// No description provided for @statementProgressStagePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Building preview & CA report...'**
+  String get statementProgressStagePreview;
+
+  /// No description provided for @statementProgressPagesRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {current} of {total} processed • {remaining} remaining'**
+  String statementProgressPagesRemaining(int current, int total, int remaining);
+
+  /// No description provided for @statementProgressLinesFound.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} lines read'**
+  String statementProgressLinesFound(int count);
+
+  /// No description provided for @statementProgressTxFound.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} transactions detected'**
+  String statementProgressTxFound(int count);
+
+  /// No description provided for @statementProgressTip1.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything runs locally on your device — your statement never leaves your computer or phone.'**
+  String get statementProgressTip1;
+
+  /// No description provided for @statementProgressTip2.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanned PDFs take a little longer because each page is read carefully for accurate amounts.'**
+  String get statementProgressTip2;
+
+  /// No description provided for @statementProgressTip3.
+  ///
+  /// In en, this message translates to:
+  /// **'You can review duplicates and edit categories before anything affects your balances.'**
+  String get statementProgressTip3;
+
+  /// No description provided for @statementProgressCancelling.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelling safely...'**
+  String get statementProgressCancelling;
+
+  /// No description provided for @statementImportCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Statement import cancelled.'**
+  String get statementImportCancelled;
+
+  /// No description provided for @statementProgressStatusWarming.
+  ///
+  /// In en, this message translates to:
+  /// **'Warming up the local scanner...'**
+  String get statementProgressStatusWarming;
+
+  /// No description provided for @statementProgressStatusScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Sweeping pages for dates, narrations & amounts...'**
+  String get statementProgressStatusScanning;
+
+  /// No description provided for @statementProgressStatusStitching.
+  ///
+  /// In en, this message translates to:
+  /// **'Stitching multi-line rows across page breaks...'**
+  String get statementProgressStatusStitching;
+
+  /// No description provided for @statementProgressStatusFinishing.
+  ///
+  /// In en, this message translates to:
+  /// **'Double-checking totals and sorting categories...'**
+  String get statementProgressStatusFinishing;
 }
 
 class _AppLocalizationsDelegate

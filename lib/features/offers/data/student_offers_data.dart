@@ -1,6 +1,8 @@
 // Curated offline snapshot of https://www.studentoffers.co/ offers.
 // Loaded instantaneously on Web, macOS, and Android without CORS issues.
 
+enum StudentOfferVerification { studentId, collegeEmail, both }
+
 class StudentOfferItem {
   final String id;
   final String name;
@@ -10,6 +12,9 @@ class StudentOfferItem {
   final String claimUrl;
   final String location;
   final bool isGithubPack;
+  final StudentOfferVerification verificationType;
+  final List<String> howToClaimSteps;
+  final String? verificationNote;
 
   const StudentOfferItem({
     required this.id,
@@ -20,8 +25,48 @@ class StudentOfferItem {
     required this.claimUrl,
     this.location = 'Global',
     this.isGithubPack = false,
+    this.verificationType = StudentOfferVerification.collegeEmail,
+    this.howToClaimSteps = const [],
+    this.verificationNote,
   });
+
+  /// High-level filter group shown as primary category chips in the UI.
+  String get perkGroup {
+    switch (category) {
+      case 'Travel & Railways':
+      case 'Travel & Finance':
+        return 'Travel & Railways';
+      case 'AI & Machine Learning':
+      case 'Development Tools':
+      case 'Developer Tools':
+      case 'Cloud & Hosting':
+      case 'Security & Privacy':
+        return 'Tech & Developer';
+      case 'Productivity':
+      case 'Learning & Education':
+      case 'Design & Creative':
+      case 'Design & Creativity':
+      case 'Science & Research':
+        return 'Productivity & Learning';
+      case 'Media & Entertainment':
+      case 'Food & Entertainment':
+        return 'Food & Entertainment';
+      case 'Shopping & Lifestyle':
+      case 'Lifestyle & Shopping':
+      case 'Student Memberships':
+      default:
+        return 'Lifestyle & Shopping';
+    }
+  }
 }
+
+const List<String> kStudentOfferGroups = [
+  'Travel & Railways',
+  'Tech & Developer',
+  'Productivity & Learning',
+  'Lifestyle & Shopping',
+  'Food & Entertainment',
+];
 
 const String studentOffersSourceUrl = 'https://www.studentoffers.co/';
 const String studentOffersSnapshotDate = '2026-12-22';
@@ -816,6 +861,547 @@ const List<StudentOfferItem> kStudentOffers = [
     claimUrl: 'https://www.nationalexpress.com/en/students',
     location: 'UK',
     isGithubPack: false,
+  ),
+  // --- Expanded Travel & Railways (Hometown / Semester Trips) ---
+  StudentOfferItem(
+    id: 'mm-ir-concession',
+    name: 'Indian Railways — Student Concession (Hometown & Vacation)',
+    category: 'Travel & Railways',
+    benefitSummary:
+        'Student concession rules for travel between hometown and institute during vacations & approved trips',
+    description:
+        'Eligible students can apply for standard class (Second / Sleeper Class) fare concessions on home-to-college and approved academic journeys using an institute-signed concession form.',
+    claimUrl: 'https://www.indianrailways.gov.in/',
+    location: 'India',
+    verificationType: StudentOfferVerification.both,
+    howToClaimSteps: [
+      'Obtain the prescribed Indian Railways student concession form from your college/university office or station PRS counter.',
+      'Get the form signed and stamped by the Principal, Head of Department, or authorized Registrar for the hometown-to-institute route.',
+      'Present the signed form along with your original valid College ID Card at the railway reservation (PRS) counter while booking.',
+      'Carry both your original College ID Card and concession documentation during the entire journey for ticket inspection.',
+    ],
+    verificationNote:
+        'Concession percentages, eligible classes, age limits, and online vs. counter booking rules change periodically under Railway Board circulars. Always verify active rules on indianrailways.gov.in or at your local PRS counter before booking semester trips.',
+  ),
+  StudentOfferItem(
+    id: 'mm-ir-uts-pass',
+    name: 'IRCTC / UTS — Student Suburban Season Ticket (MST/QST)',
+    category: 'Travel & Railways',
+    benefitSummary:
+        'Concessional Monthly/Quarterly Season Tickets for daily suburban rail commute to college',
+    description:
+        'Save substantially on daily local train commutes between your residence and college station using student-concessional MST/QST passes issued by Zonal Railways.',
+    claimUrl: 'https://www.utsonmobile.indianrail.gov.in/',
+    location: 'India',
+    verificationType: StudentOfferVerification.both,
+    howToClaimSteps: [
+      'Request a student season-ticket concession certificate/form stamped by your institute.',
+      'Submit the form with your College ID Card and passport-size photo at the suburban station booking counter for your first pass.',
+      'Keep your College ID Card ready while commuting and renew before expiry (check UTS app eligibility in your zone).',
+    ],
+    verificationNote:
+        'Eligible zones, renewal options on UTS, and pass discounts vary by Zonal Railway (Central, Western, Southern, Eastern, etc.). Confirm current rules at your nearest station.',
+  ),
+  StudentOfferItem(
+    id: 'mm-indigo-student',
+    name: 'IndiGo — Student Fare Discount & Extra Baggage',
+    category: 'Travel & Railways',
+    benefitSummary:
+        'Up to 6% off base fare + extra checked baggage allowance on eligible domestic flights',
+    description:
+        'Great for semester-break hometown flights when carrying books and luggage across Indian cities.',
+    claimUrl: 'https://www.goindigo.in/add-on-services/student-discount.html',
+    location: 'India',
+    verificationType: StudentOfferVerification.studentId,
+    howToClaimSteps: [
+      'Select "Student" as the passenger type while searching on goindigo.in or the IndiGo mobile app.',
+      'Enter your college/school ID number during booking if prompted.',
+      'Carry your original valid College / School ID card for mandatory verification at airport check-in.',
+    ],
+    verificationNote:
+        'Discount percentage, extra baggage kg limit, blackout dates, and change/cancellation fees can change. Verify current terms on goindigo.in before payment.',
+  ),
+  StudentOfferItem(
+    id: 'mm-air-india-student',
+    name: 'Air India — Student Concession Fare',
+    category: 'Travel & Railways',
+    benefitSummary:
+        'Discounted base fare + additional baggage allowance on domestic & select international routes',
+    description:
+        'Flexible student airfares for enrolled students traveling home or abroad for university semesters.',
+    claimUrl:
+        'https://www.airindia.com/in/en/book/special-offers/student-concession.html',
+    location: 'India',
+    verificationType: StudentOfferVerification.studentId,
+    howToClaimSteps: [
+      'Choose "Student" under Concession Type on airindia.com or the Air India app.',
+      'Complete booking with the student\'s exact name matching government ID and college ID.',
+      'Show your valid original photo College ID card (and age proof if requested) at airport check-in.',
+    ],
+    verificationNote:
+        'Check eligible age bracket, route availability, and exact baggage allowance on airindia.com prior to booking.',
+  ),
+  StudentOfferItem(
+    id: 'mm-air-india-express-student',
+    name: 'Air India Express / Akasa Air — Student Special Fares',
+    category: 'Travel & Railways',
+    benefitSummary:
+        'Special student base fare discounts and extra baggage perks on participating domestic routes',
+    description:
+        'Compare low-cost carriers offering dedicated student fare buckets for intercity and hometown flights.',
+    claimUrl: 'https://www.airindiaexpress.com/',
+    location: 'India',
+    verificationType: StudentOfferVerification.studentId,
+    howToClaimSteps: [
+      'Toggle the "Student" special fare option while searching flights on the airline\'s official website or app.',
+      'Verify fare inclusions (checked baggage, seat, date-change fees) against standard saver fares.',
+      'Carry your original College ID card to the airport counter for verification.',
+    ],
+    verificationNote:
+        'Availability and baggage rules differ by airline, route, and season. Always confirm directly on the official airline site.',
+  ),
+  StudentOfferItem(
+    id: 'mm-redbus-student',
+    name: 'redBus / AbhiBus — Student Intercity Bus Offers',
+    category: 'Travel & Railways',
+    benefitSummary:
+        'Seasonal student coupon codes & operator discounts on intercity buses to hometowns',
+    description:
+        'Useful backup for hometown and hostel trips when train seats are waitlisted during semester breaks.',
+    claimUrl: 'https://www.redbus.in/offers',
+    location: 'India',
+    verificationType: StudentOfferVerification.studentId,
+    howToClaimSteps: [
+      'Browse the official Offers section on redBus or AbhiBus before paying for tickets.',
+      'Check individual bus operator policies for walk-in or counter student discounts.',
+      'Keep a physical or digital College ID card ready when boarding.',
+    ],
+    verificationNote:
+        'Promo codes rotate frequently with minimum fare rules and cancellation restrictions—verify terms before checkout.',
+  ),
+  StudentOfferItem(
+    id: 'mm-state-bus-pass',
+    name: 'State Transport (MSRTC / KSRTC / TSRTC / DTC) — Student Pass',
+    category: 'Travel & Railways',
+    benefitSummary:
+        'Subsidized monthly/semester concessional bus passes for daily college commutes',
+    description:
+        'State road transport corporations offer heavily subsidized passes for students traveling between home/hostel and campus.',
+    claimUrl: 'https://msrtc.maharashtra.gov.in/',
+    location: 'India',
+    verificationType: StudentOfferVerification.both,
+    howToClaimSteps: [
+      'Apply on your state transport portal (where available) or visit the nearest bus depot pass counter.',
+      'Submit your College ID Card, bonafide/fee receipt, passport-size photo, and residential address proof.',
+      'Collect your issued student pass and carry it alongside your College ID Card while traveling.',
+    ],
+    verificationNote:
+        'Subsidy rates, route distances, and semester validity rules depend on your specific state transport corporation.',
+  ),
+  StudentOfferItem(
+    id: 'mm-metro-student-pass',
+    name: 'City Metro Rail — Student Smart Card & Commute Discounts',
+    category: 'Travel & Railways',
+    benefitSummary:
+        'Discounted metro smart-card fares, off-peak savings, or student passes in supported cities',
+    description:
+        'Many Indian metro networks provide smart-card discounts or dedicated student pass programs for daily campus commutes.',
+    claimUrl: 'https://www.delhimetrorail.com/',
+    location: 'India',
+    verificationType: StudentOfferVerification.studentId,
+    howToClaimSteps: [
+      'Visit your city metro\'s official website (Delhi, Mumbai, Pune, Bengaluru, Chennai, Hyderabad, etc.) to check active student pass rules.',
+      'Apply with your valid College ID Card and bonafide certificate if a student-specific card is offered.',
+      'Use contactless smart cards / QR passes for any automatic trip or off-peak discounts.',
+    ],
+    verificationNote:
+        'Student pass availability and fare discounts vary by city metro authority—confirm current rules on your local metro portal.',
+  ),
+  StudentOfferItem(
+    id: 'mm-isic-card',
+    name: 'ISIC — International Student Identity Card',
+    category: 'Travel & Railways',
+    benefitSummary:
+        'Globally recognized student ID for discounts on flights, hostels, trains, museums & software',
+    description:
+        'Accepted across 130+ countries when your domestic college ID card is not recognized abroad or online.',
+    claimUrl: 'https://www.isic.org/',
+    location: 'Global',
+    verificationType: StudentOfferVerification.both,
+    howToClaimSteps: [
+      'Apply online via the official ISIC website for your country.',
+      'Upload proof of full-time enrollment (College ID card, enrollment letter, or .edu email verification).',
+      'Use the digital/physical ISIC card on partner airlines, Eurail/hostels, attractions, and software stores.',
+    ],
+    verificationNote:
+        'Card issuance typically has a small annual fee; verify current fee and active partner discounts before applying.',
+  ),
+  // --- Expanded Tech & Developer (.edu / GitHub Pack) ---
+  StudentOfferItem(
+    id: 'mm-github-pack',
+    name: 'GitHub Student Developer Pack',
+    category: 'Development Tools',
+    benefitSummary:
+        'Bundle of 70+ free developer tools, cloud credits, domains, IDEs, CI/CD & learning platforms',
+    description:
+        'The single highest-value student tech pack covering GitHub Copilot, DigitalOcean, Namecheap, JetBrains, Notion, and more.',
+    claimUrl: 'https://education.github.com/pack',
+    location: 'Global',
+    isGithubPack: true,
+    verificationType: StudentOfferVerification.both,
+    howToClaimSteps: [
+      'Sign in to GitHub and open education.github.com/pack.',
+      'Verify using your accredited .edu / .ac.in email or upload a clear photo of your valid College ID Card / enrollment letter.',
+      'Once approved, redeem partner offers individually from the Student Developer Pack dashboard.',
+    ],
+    verificationNote:
+        'Re-verification is required periodically while enrolled. Check individual partner credit expiry and renewal terms.',
+  ),
+  StudentOfferItem(
+    id: 'mm-jetbrains-edu',
+    name: 'JetBrains Educational License',
+    category: 'Development Tools',
+    benefitSummary:
+        'Free full access to IntelliJ IDEA Ultimate, PyCharm Pro, WebStorm, CLion, GoLand & more',
+    description:
+        'Complete professional IDE suite free for students, instructors, and academic classrooms.',
+    claimUrl: 'https://www.jetbrains.com/community/education/',
+    location: 'Global',
+    verificationType: StudentOfferVerification.collegeEmail,
+    howToClaimSteps: [
+      'Apply using your institutional email (.edu / .ac.in), GitHub Student Pack, or ISIC card.',
+      'Confirm the verification email sent to your college inbox.',
+      'Sign in to any JetBrains IDE with your account and renew annually while enrolled.',
+    ],
+    verificationNote:
+        'Licensed strictly for non-commercial educational use; review JetBrains license terms before commercial projects.',
+  ),
+  StudentOfferItem(
+    id: 'mm-azure-students',
+    name: 'Microsoft Azure for Students',
+    category: 'Cloud & Hosting',
+    benefitSummary:
+        '\$100 free cloud credits (no credit card required) + 25+ always-free cloud services',
+    description:
+        'Deploy student projects, databases, VMs, and AI APIs on Azure without entering a payment card.',
+    claimUrl: 'https://azure.microsoft.com/en-us/free/students/',
+    location: 'Global',
+    verificationType: StudentOfferVerification.collegeEmail,
+    howToClaimSteps: [
+      'Visit azure.microsoft.com/free/students and click "Start free".',
+      'Verify academic status using your accredited college/university email address (.edu / .ac.in).',
+      'Monitor your credit balance and set budget alerts inside the Azure portal.',
+    ],
+    verificationNote:
+        'Credits expire after 12 months unless renewed while eligible. Check service quotas before deploying heavy workloads.',
+  ),
+  StudentOfferItem(
+    id: 'mm-namecheap-me',
+    name: 'Namecheap (.me Student Domain + SSL)',
+    category: 'Development Tools',
+    benefitSummary:
+        'Free 1-year .me domain registration + SSL certificate for portfolios and hackathons',
+    description:
+        'Launch your personal website, resume site, or college project on a custom domain at zero first-year cost.',
+    claimUrl: 'https://nc.me/',
+    location: 'Global',
+    isGithubPack: true,
+    verificationType: StudentOfferVerification.both,
+    howToClaimSteps: [
+      'Verify your student status through GitHub Student Developer Pack or your .edu email at nc.me.',
+      'Search and claim an available .me domain along with the included SSL certificate.',
+      'Turn off auto-renew if you do not want to pay regular renewal pricing after year 1.',
+    ],
+    verificationNote:
+        'Free tier covers the first year only—verify renewal pricing before attaching a payment method.',
+  ),
+  // --- Expanded Productivity & Learning ---
+  StudentOfferItem(
+    id: 'mm-notion-edu',
+    name: 'Notion Education Plus Plan',
+    category: 'Productivity',
+    benefitSummary:
+        'Free Notion Plus plan features for students (unlimited blocks, uploads & 30-day history)',
+    description:
+        'Organize lecture notes, exam schedules, lab reports, and project trackers in one workspace.',
+    claimUrl: 'https://www.notion.so/product/notion-for-education',
+    location: 'Global',
+    verificationType: StudentOfferVerification.collegeEmail,
+    howToClaimSteps: [
+      'Sign up or change your Notion account email to your accredited .edu / .ac.in email.',
+      'Open Settings & Members → Plans and select "Get free education plan".',
+      'Verify the confirmation email sent to your institutional inbox.',
+    ],
+    verificationNote:
+        'Applies to individual student accounts at accredited colleges; team/multi-member workspaces may have separate pricing.',
+  ),
+  StudentOfferItem(
+    id: 'mm-canva-edu',
+    name: 'Canva for Education / Campus',
+    category: 'Design & Creative',
+    benefitSummary:
+        'Free premium templates, graphics, and collaborative design tools for eligible students',
+    description:
+        'Build presentations, posters, resumes, and society event creatives at no cost if your institute participates.',
+    claimUrl: 'https://www.canva.com/education/',
+    location: 'Global',
+    verificationType: StudentOfferVerification.collegeEmail,
+    howToClaimSteps: [
+      'Check eligibility with your school/college email address on Canva for Education.',
+      'For university students, confirm whether your institute offers a Canva for Campus license or join via a classroom invite.',
+      'Log in with your institutional email to unlock shared templates and brand kits.',
+    ],
+    verificationNote:
+        'Higher-education access depends on whether your college has an active Canva for Campus agreement.',
+  ),
+  StudentOfferItem(
+    id: 'mm-autodesk-edu',
+    name: 'Autodesk Education Plan (AutoCAD, Fusion, Revit)',
+    category: 'Design & Creative',
+    benefitSummary:
+        'Free 1-year renewable educational license to AutoCAD, Fusion, Revit, Maya & 3ds Max',
+    description:
+        'Essential CAD, 3D modeling, and architecture software for engineering and design students.',
+    claimUrl: 'https://www.autodesk.com/education/edu-software/overview',
+    location: 'Global',
+    verificationType: StudentOfferVerification.both,
+    howToClaimSteps: [
+      'Create an Autodesk account and click "Get Started" on the Education portal.',
+      'Verify student enrollment via SheerID using your college email, College ID Card, or enrollment letter.',
+      'Renew eligibility annually while enrolled to keep access active.',
+    ],
+    verificationNote:
+        'Educational licenses are strictly for learning/non-commercial projects; re-verify each academic year.',
+  ),
+  StudentOfferItem(
+    id: 'mm-overleaf-academic',
+    name: 'Overleaf & Academic Research Libraries (IEEE/ACM/JSTOR)',
+    category: 'Science & Research',
+    benefitSummary:
+        'Campus SSO access to collaborative LaTeX tools and peer-reviewed research journals',
+    description:
+        'Use your .edu / .ac.in email or campus Wi-Fi to access paywalled papers, thesis templates, and reference managers.',
+    claimUrl: 'https://www.overleaf.com/edu',
+    location: 'Global',
+    verificationType: StudentOfferVerification.collegeEmail,
+    howToClaimSteps: [
+      'Link your institutional (.edu / .ac.in) email in Overleaf settings to check for a campus-wide Pro license.',
+      'Check your university library portal for institutional SSO access to IEEE Xplore, ACM, Springer, or JSTOR.',
+      'Use official VPN/remote access provided by your library when researching off-campus.',
+    ],
+    verificationNote:
+        'Included journals and LaTeX add-ons depend on your institution\'s active library subscriptions.',
+  ),
+  // --- Expanded Lifestyle & Shopping (College ID Card & Student Portals) ---
+  StudentOfferItem(
+    id: 'mm-apple-edu',
+    name: 'Apple Education Store',
+    category: 'Shopping & Lifestyle',
+    benefitSummary:
+        'Education pricing discounts on Mac, iPad & accessories (plus seasonal Back-to-School perks)',
+    description:
+        'Lower student pricing online via UNiDAYS or in-store with a valid College ID card.',
+    claimUrl: 'https://www.apple.com/in-edu/store',
+    location: 'Global',
+    verificationType: StudentOfferVerification.both,
+    howToClaimSteps: [
+      'Visit the Apple Education Store online and verify via UNiDAYS using your college email or ID upload.',
+      'Or visit an Apple Store / authorized reseller carrying your valid College ID Card + government photo ID.',
+      'Compare the education price against seasonal bank/card cashback offers before checking out.',
+    ],
+    verificationNote:
+        'Annual purchase quantity limits apply. Check current eligible models and return terms on apple.com.',
+  ),
+  StudentOfferItem(
+    id: 'mm-samsung-student',
+    name: 'Samsung Student Advantage Program',
+    category: 'Shopping & Lifestyle',
+    benefitSummary:
+        'Up to 10–30% student discounts on Galaxy laptops, tablets, phones & monitors',
+    description:
+        'Direct OEM discounts and occasional accessory bundles for verified Indian college students.',
+    claimUrl: 'https://www.samsung.com/in/microsite/student-advantage/',
+    location: 'India',
+    verificationType: StudentOfferVerification.collegeEmail,
+    howToClaimSteps: [
+      'Open the Samsung Student Advantage portal and sign in using your .edu / .ac.in email address.',
+      'Complete OTP verification sent to your college inbox (or upload alternate student proof if supported).',
+      'Review exchange bonus, warranty, and card offers before completing checkout.',
+    ],
+    verificationNote:
+        'Discount rates and stock vary by model and promotion window; verify terms directly on samsung.com/in.',
+  ),
+  StudentOfferItem(
+    id: 'mm-laptop-student-stores',
+    name: 'Dell / Lenovo / HP Student Stores',
+    category: 'Shopping & Lifestyle',
+    benefitSummary:
+        'Student-only laptop discounts, warranty bundles & cashback offers on campus hardware',
+    description:
+        'Official OEM education stores often bundle discounted accidental-damage protection and bags.',
+    claimUrl: 'https://www.dell.com/en-in/lp/students',
+    location: 'India',
+    verificationType: StudentOfferVerification.both,
+    howToClaimSteps: [
+      'Visit the official student store page for Dell, Lenovo, or HP India.',
+      'Register with your college email or verify via SheerID / UNiDAYS with your College ID Card.',
+      'Check whether bank card/UPI cashback stacks with student coupon codes.',
+    ],
+    verificationNote:
+        'Compare final effective price (including warranty and bank offers) before placing an order.',
+  ),
+  StudentOfferItem(
+    id: 'mm-unidays-beans',
+    name: 'UNiDAYS & Student Beans (Apparel, Tech & Lifestyle)',
+    category: 'Shopping & Lifestyle',
+    benefitSummary:
+        'Verified student coupon portal for fashion, footwear, electronics, bookstores & more',
+    description:
+        'Single verification unlocks rotating discount codes across brands like Nike, Adidas, H&M, Levi\'s, and electronics stores.',
+    claimUrl: 'https://www.myunidays.com/',
+    location: 'Global',
+    verificationType: StudentOfferVerification.both,
+    howToClaimSteps: [
+      'Create a free account on UNiDAYS or Student Beans.',
+      'Verify once with your .edu / .ac.in email or upload a clear photo of your College ID Card.',
+      'Copy active online coupon codes or show your digital student ID at participating stores.',
+    ],
+    verificationNote:
+        'Partner brands, minimum order values, and discount percentages rotate regularly—verify terms per offer.',
+  ),
+  StudentOfferItem(
+    id: 'mm-bookstores-museums',
+    name: 'Museums, Monuments & Campus Bookstores (ID Card Perks)',
+    category: 'Shopping & Lifestyle',
+    benefitSummary:
+        'Concessional entry tickets at government museums/monuments & discounts at select bookstores',
+    description:
+        'Offline student savings available directly at ticket counters and independent bookstores with a valid College ID.',
+    claimUrl: 'https://asi.nic.in/',
+    location: 'India',
+    verificationType: StudentOfferVerification.studentId,
+    howToClaimSteps: [
+      'Carry your original physical College ID Card showing the current valid academic year.',
+      'Ask explicitly for student or concession pricing at the ticket or billing counter before paying.',
+      'Keep your ID handy during entry or verification checks.',
+    ],
+    verificationNote:
+        'Concessions depend on venue, state policy, and ID validity—always confirm at the counter before purchasing.',
+  ),
+  StudentOfferItem(
+    id: 'mm-amazon-student',
+    name: 'Amazon Prime Student / Youth Offer',
+    category: 'Shopping & Lifestyle',
+    benefitSummary:
+        'Discounted Prime membership (or Youth Offer cashback in India) with fast delivery & Prime Video',
+    description:
+        'Useful for hostel essentials, textbooks, electronics delivery, and entertainment.',
+    claimUrl: 'https://www.amazon.in/prime',
+    location: 'Global',
+    verificationType: StudentOfferVerification.collegeEmail,
+    howToClaimSteps: [
+      'Open Amazon Prime and look for the Student (global) or Youth Offer (India, ages 18–24) banner.',
+      'Verify student email (.edu) or age/ID proof as required for your region.',
+      'Check renewal pricing and set a reminder before the discounted term ends.',
+    ],
+    verificationNote:
+        'Eligibility differs by country—in India, Amazon typically offers Youth Offer cashback instead of a .edu trial.',
+  ),
+  // --- Expanded Food & Entertainment ---
+  StudentOfferItem(
+    id: 'mm-spotify-student',
+    name: 'Spotify Premium Student',
+    category: 'Food & Entertainment',
+    benefitSummary:
+        '~50% off Spotify Premium individual plan for verified higher-education students',
+    description:
+        'Ad-free music, offline downloads, and unlimited skips at a student-friendly monthly price.',
+    claimUrl: 'https://www.spotify.com/in-en/student/',
+    location: 'Global',
+    verificationType: StudentOfferVerification.both,
+    howToClaimSteps: [
+      'Select the Premium Student plan on spotify.com/student.',
+      'Verify your enrollment through SheerID using your college email or by uploading your College ID Card.',
+      'Re-verify every 12 months (typically up to 4 years total).',
+    ],
+    verificationNote:
+        'Confirm your college appears on SheerID and set a reminder before auto-renewal if you graduate.',
+  ),
+  StudentOfferItem(
+    id: 'mm-youtube-student',
+    name: 'YouTube Premium Student',
+    category: 'Food & Entertainment',
+    benefitSummary:
+        'Discounted ad-free YouTube + YouTube Music Premium for eligible college students',
+    description:
+        'Watch lectures and tutorials ad-free with background play and offline video downloads.',
+    claimUrl: 'https://www.youtube.com/premium/student',
+    location: 'Global',
+    verificationType: StudentOfferVerification.both,
+    howToClaimSteps: [
+      'Open youtube.com/premium/student while signed in to your Google account.',
+      'Complete SheerID verification using your institutional email or College ID Card upload.',
+      'Complete annual re-verification to retain the student rate.',
+    ],
+    verificationNote:
+        'Availability depends on eligible institutions listed in SheerID and your country\'s current pricing.',
+  ),
+  StudentOfferItem(
+    id: 'mm-apple-music-student',
+    name: 'Apple Music Student Plan',
+    category: 'Food & Entertainment',
+    benefitSummary:
+        'Discounted monthly student subscription (select regions bundle limited-time Apple TV+)',
+    description:
+        'High-audio-quality music streaming with student pricing verified via UNiDAYS.',
+    claimUrl: 'https://www.apple.com/in/apple-music/',
+    location: 'Global',
+    verificationType: StudentOfferVerification.both,
+    howToClaimSteps: [
+      'Choose the Student plan inside the Apple Music app or on apple.com.',
+      'Verify your enrollment status via UNiDAYS with your college email or ID card.',
+      'Confirm your monthly renewal rate before subscribing.',
+    ],
+    verificationNote:
+        'Bundle inclusions (like Apple TV+) vary by region and promotion period—verify current terms before checkout.',
+  ),
+  StudentOfferItem(
+    id: 'mm-campus-food-movies',
+    name: 'Campus Cafes, Food Outlets & Movie Theatres',
+    category: 'Food & Entertainment',
+    benefitSummary:
+        'Walk-in student combos, weekday cafe discounts & reduced movie/event tickets with ID card',
+    description:
+        'Local cafes near colleges, food courts, and multiplex chains frequently run weekday or student-night offers.',
+    claimUrl: 'https://in.bookmyshow.com/offers',
+    location: 'India',
+    verificationType: StudentOfferVerification.studentId,
+    howToClaimSteps: [
+      'Carry your original valid College ID Card when visiting cafes, restaurants, or cinema box offices.',
+      'Ask at the counter before ordering whether weekday student combos or ID-card discounts apply.',
+      'Check BookMyShow / District offers before booking movie tickets online.',
+    ],
+    verificationNote:
+        'Discounts are strictly outlet- and location-specific—verify availability and minimum bill rules before ordering.',
+  ),
+  StudentOfferItem(
+    id: 'mm-hackathons-events',
+    name: 'Campus Events, Hackathons & Tech Conferences',
+    category: 'Food & Entertainment',
+    benefitSummary:
+        'Free/discounted student passes, travel grants & meals at hackathons, meetups & fests',
+    description:
+        'Attend technical conferences, college fests, and hackathons at heavily reduced student ticket tiers.',
+    claimUrl: 'https://devfolio.co/hackathons',
+    location: 'Global',
+    verificationType: StudentOfferVerification.studentId,
+    howToClaimSteps: [
+      'Register using your college email address and select the Student ticket tier when available.',
+      'Bring your original College ID Card to event check-in for badge pickup.',
+      'Apply early if the hackathon or conference offers student travel reimbursements.',
+    ],
+    verificationNote:
+        'Check eligibility, refund policies, and travel-grant deadlines on each event\'s official registration page.',
   ),
 ];
 

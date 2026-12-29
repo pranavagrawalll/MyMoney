@@ -94,17 +94,15 @@ class _WelcomeSplashScreenState extends State<WelcomeSplashScreen>
                       children: [
                         Row(
                           children: [
-                            MyMoneyLogo(
+                            const MyMoneyLogo(
                               size: 48,
                               borderRadiusRatio: 0.3,
-                              backgroundColor: accent,
-                              foregroundColor: theme.colorScheme.onPrimary,
                             ),
                             const SizedBox(width: 12),
                             Text(
                               'MyMoney',
                               style: TextStyle(
-                                color: accent,
+                                color: MyMoneyLogo.titleColorFor(context),
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 1.5,
                               ),

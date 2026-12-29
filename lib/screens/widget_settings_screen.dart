@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/services/widget_sync_service.dart';
 import 'package:mymoney/theme/app_theme.dart';
@@ -121,7 +122,9 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
 
   Future<void> _pickGalleryBackground() async {
     try {
-      final files = await FilePicker.pickFiles(type: FileType.image);
+      final files = await AppLockService.instance.runWithExternalPickerGuard(
+        () => FilePicker.pickFiles(type: FileType.image),
+      );
       if (files.isEmpty) return;
       final path = files.first.path;
       if (path == null || path.isEmpty) {
