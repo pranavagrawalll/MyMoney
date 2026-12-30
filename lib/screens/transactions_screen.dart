@@ -82,6 +82,41 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   List<RefundRecord> _refundRecords = const [];
   Set<String> _dismissedDupGroups = const {};
   Set<String> _dismissedCreditMatches = const {};
+  List<LedgerDuplicateAlert>? _cachedDupAlerts;
+  List<RefundCreditMatchAlert>? _cachedCreditMatches;
+  List<Transaction>? _lastDupTxRef;
+  List<RefundRecord>? _lastDupRefundRef;
+  Set<String>? _lastDismissedDupRef;
+  Set<String>? _lastDismissedCreditRef;
+
+  void _ensureDuplicateAlertsCache() {
+    if (_cachedDupAlerts != null &&
+        _cachedCreditMatches != null &&
+        identical(_lastDupTxRef, widget.allTransactions) &&
+        identical(_lastDupRefundRef, _refundRecords) &&
+        identical(_lastDismissedDupRef, _dismissedDupGroups) &&
+        identical(_lastDismissedCreditRef, _dismissedCreditMatches)) {
+      return;
+    }
+    _lastDupTxRef = widget.allTransactions;
+    _lastDupRefundRef = _refundRecords;
+    _lastDismissedDupRef = _dismissedDupGroups;
+    _lastDismissedCreditRef = _dismissedCreditMatches;
+    final trackedTxIds = _refundRecords
+        .where((r) => r.sourceTransactionId != null)
+        .map((r) => r.sourceTransactionId!)
+        .toSet();
+    _cachedDupAlerts = DuplicateDetectionService.detectLedgerDuplicates(
+      widget.allTransactions,
+      dismissedGroupIds: _dismissedDupGroups,
+      alreadyTrackedTxIds: trackedTxIds,
+    );
+    _cachedCreditMatches = DuplicateDetectionService.detectRefundCreditMatches(
+      transactions: widget.allTransactions,
+      refunds: _refundRecords,
+      dismissedMatchKeys: _dismissedCreditMatches,
+    );
+  }
 
   RefundRepository get _refundRepo =>
       widget.refundRepository ?? RefundRepository();
@@ -209,20 +244,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     if (widget.allTransactions.isEmpty && _refundRecords.isEmpty) {
       return const [];
     }
-    final trackedTxIds = _refundRecords
-        .where((r) => r.sourceTransactionId != null)
-        .map((r) => r.sourceTransactionId!)
-        .toSet();
-    final dupAlerts = DuplicateDetectionService.detectLedgerDuplicates(
-      widget.allTransactions,
-      dismissedGroupIds: _dismissedDupGroups,
-      alreadyTrackedTxIds: trackedTxIds,
-    );
-    final creditMatches = DuplicateDetectionService.detectRefundCreditMatches(
-      transactions: widget.allTransactions,
-      refunds: _refundRecords,
-      dismissedMatchKeys: _dismissedCreditMatches,
-    );
+    _ensureDuplicateAlertsCache();
+    final dupAlerts = _cachedDupAlerts!;
+    final creditMatches = _cachedCreditMatches!;
     final widgets = <Widget>[];
     final theme = Theme.of(context);
 

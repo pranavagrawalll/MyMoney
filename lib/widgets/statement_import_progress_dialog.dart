@@ -52,6 +52,7 @@ class _StatementImportProgressDialogState
       vsync: this,
       duration: const Duration(milliseconds: 1800),
     );
+    widget.progressNotifier.addListener(_onProgressChanged);
     _tipTimer = Timer.periodic(const Duration(milliseconds: 3600), (_) {
       if (mounted) {
         setState(() => _tipIndex = (_tipIndex + 1) % 3);
@@ -62,6 +63,15 @@ class _StatementImportProgressDialogState
         setState(() => _milestoneTick = (_milestoneTick + 1) % 4);
       }
     });
+  }
+
+  void _onProgressChanged() {
+    if (widget.progressNotifier.value.progress >= 1.0) {
+      _scanController.stop();
+      _pulseController.stop();
+      _tipTimer?.cancel();
+      _milestoneTimer?.cancel();
+    }
   }
 
   @override
@@ -88,6 +98,7 @@ class _StatementImportProgressDialogState
 
   @override
   void dispose() {
+    widget.progressNotifier.removeListener(_onProgressChanged);
     _tipTimer?.cancel();
     _milestoneTimer?.cancel();
     _scanController.dispose();
@@ -167,9 +178,14 @@ class _StatementImportProgressDialogState
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final primaryAccent = widget.accentColor;
-    final headerEnd = Color.lerp(_emeraldDark, primaryAccent, 0.45) ?? _emeraldDark;
-    final headerStart = Color.lerp(_emerald, primaryAccent, 0.35) ?? _emerald;
+    final opaqueSurface = theme.colorScheme.surface.withValues(alpha: 1.0);
+    final primaryAccent = widget.accentColor.withValues(alpha: 1.0);
+    final headerEnd =
+        (Color.lerp(_emeraldDark, primaryAccent, 0.45) ?? _emeraldDark)
+            .withValues(alpha: 1.0);
+    final headerStart =
+        (Color.lerp(_emerald, primaryAccent, 0.35) ?? _emerald)
+            .withValues(alpha: 1.0);
 
     return PopScope(
       canPop: false,
@@ -179,28 +195,38 @@ class _StatementImportProgressDialogState
       child: Dialog(
         key: const ValueKey('statement_progress_dialog'),
         backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
-          child: Container(
-            clipBehavior: Clip.antiAlias,
+          child: DecoratedBox(
             decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
+              color: opaqueSurface,
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: (isDark ? Colors.white : _emerald).withValues(
-                  alpha: isDark ? 0.12 : 0.18,
-                ),
-              ),
               boxShadow: [
                 BoxShadow(
-                  color: headerEnd.withValues(alpha: isDark ? 0.35 : 0.22),
+                  color: headerEnd.withValues(alpha: isDark ? 0.38 : 0.24),
                   blurRadius: 32,
                   offset: const Offset(0, 14),
                 ),
               ],
             ),
-            child: ValueListenableBuilder<StatementImportProgress>(
+            child: Material(
+              key: const ValueKey('statement_progress_surface'),
+              color: opaqueSurface,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+                side: BorderSide(
+                  color: (isDark ? Colors.white : _emerald).withValues(
+                    alpha: isDark ? 0.14 : 0.22,
+                  ),
+                ),
+              ),
+              child: ValueListenableBuilder<StatementImportProgress>(
               valueListenable: widget.progressNotifier,
               builder: (context, progress, _) {
                 final targetValue = progress.progress.clamp(0.0, 1.0);
@@ -540,6 +566,7 @@ class _StatementImportProgressDialogState
                   ],
                 );
               },
+            ),
             ),
           ),
         ),

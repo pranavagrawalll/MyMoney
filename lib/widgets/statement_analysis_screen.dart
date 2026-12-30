@@ -1054,17 +1054,19 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                             window.startIndex,
                             window.endIndex + 1,
                           );
-                          return CustomPaint(
-                            painter: _PeriodBarChartPainter(
-                              buckets: visible,
-                              gridColor: theme.dividerColor,
-                              labelColor: theme.colorScheme.onSurfaceVariant,
-                              selectedIndex: hoveredVisIdx,
-                              showGrid: _config.showGridLines,
-                              showAverage: _config.showAverageLine,
-                              revealProgress: progress,
+                          return RepaintBoundary(
+                            child: CustomPaint(
+                              painter: _PeriodBarChartPainter(
+                                buckets: visible,
+                                gridColor: theme.dividerColor,
+                                labelColor: theme.colorScheme.onSurfaceVariant,
+                                selectedIndex: hoveredVisIdx,
+                                showGrid: _config.showGridLines,
+                                showAverage: _config.showAverageLine,
+                                revealProgress: progress,
+                              ),
+                              child: const SizedBox.expand(),
                             ),
-                            child: const SizedBox.expand(),
                           );
                         },
                       ),
@@ -1132,17 +1134,19 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                             window.startIndex,
                             window.endIndex + 1,
                           );
-                          return CustomPaint(
-                            painter: _CumulativeCashflowLinePainter(
-                              points: visible,
-                              lineColor: widget.chartColor,
-                              gridColor: theme.dividerColor,
-                              labelColor: theme.colorScheme.onSurfaceVariant,
-                              selectedIndex: hoveredVisIdx,
-                              showGrid: _config.showGridLines,
-                              revealProgress: progress,
+                          return RepaintBoundary(
+                            child: CustomPaint(
+                              painter: _CumulativeCashflowLinePainter(
+                                points: visible,
+                                lineColor: widget.chartColor,
+                                gridColor: theme.dividerColor,
+                                labelColor: theme.colorScheme.onSurfaceVariant,
+                                selectedIndex: hoveredVisIdx,
+                                showGrid: _config.showGridLines,
+                                revealProgress: progress,
+                              ),
+                              child: const SizedBox.expand(),
                             ),
-                            child: const SizedBox.expand(),
                           );
                         },
                       ),
@@ -1214,22 +1218,24 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                             child: AnimatedChartReveal(
                               revealKey:
                                   'stmt_pie_${report.categoryBreakdown.length}_${_config.donutStyle}',
-                              builder: (context, progress) => CustomPaint(
-                                painter: _CategoryDonutPainter(
-                                  slices: report.categoryBreakdown,
-                                  palette: _piePalette,
-                                  selectedIndex: _selectedPieSliceOrDefault(
-                                    _selectedPieIndex,
-                                    report.categoryBreakdown.length,
+                              builder: (context, progress) => RepaintBoundary(
+                                child: CustomPaint(
+                                  painter: _CategoryDonutPainter(
+                                    slices: report.categoryBreakdown,
+                                    palette: _piePalette,
+                                    selectedIndex: _selectedPieSliceOrDefault(
+                                      _selectedPieIndex,
+                                      report.categoryBreakdown.length,
+                                    ),
+                                    donutStyle: _config.donutStyle,
+                                    separatorColor: widget.cardColor,
+                                    textColor: theme.colorScheme.onSurface,
+                                    subTextColor:
+                                        theme.colorScheme.onSurfaceVariant,
+                                    totalAmount: report.totalExpense,
+                                    totalCount: report.expenseCount,
+                                    revealProgress: progress,
                                   ),
-                                  donutStyle: _config.donutStyle,
-                                  separatorColor: widget.cardColor,
-                                  textColor: theme.colorScheme.onSurface,
-                                  subTextColor:
-                                      theme.colorScheme.onSurfaceVariant,
-                                  totalAmount: report.totalExpense,
-                                  totalCount: report.expenseCount,
-                                  revealProgress: progress,
                                 ),
                               ),
                             ),
@@ -1496,17 +1502,19 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                             window.startIndex,
                             window.endIndex + 1,
                           );
-                          return CustomPaint(
-                            painter: _AmountHistogramPainter(
-                              bins: visible,
-                              barColor: widget.accentColor,
-                              gridColor: theme.dividerColor,
-                              labelColor: theme.colorScheme.onSurfaceVariant,
-                              selectedIndex: hoveredVisIdx,
-                              showGrid: _config.showGridLines,
-                              revealProgress: progress,
+                          return RepaintBoundary(
+                            child: CustomPaint(
+                              painter: _AmountHistogramPainter(
+                                bins: visible,
+                                barColor: widget.accentColor,
+                                gridColor: theme.dividerColor,
+                                labelColor: theme.colorScheme.onSurfaceVariant,
+                                selectedIndex: hoveredVisIdx,
+                                showGrid: _config.showGridLines,
+                                revealProgress: progress,
+                              ),
+                              child: const SizedBox.expand(),
                             ),
-                            child: const SizedBox.expand(),
                           );
                         },
                       ),
@@ -1553,27 +1561,29 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                       window.startIndex,
                       window.endIndex + 1,
                     );
-                    return CustomPaint(
-                      painter: _WeekdayBarPainter(
-                        days: visible,
-                        dayLabels: visible
-                            .map(
-                              (day) => _localizedWeekdayLabel(
-                                localizations,
-                                day.dayName,
-                              ),
-                            )
-                            .toList(growable: false),
-                        startDayOffset: window.startIndex,
-                        weekdayColor: widget.accentColor,
-                        weekendColor: const Color(0xFFF39C35),
-                        gridColor: theme.dividerColor,
-                        labelColor: theme.colorScheme.onSurfaceVariant,
-                        selectedIndex: hoveredVisIdx,
-                        showGrid: _config.showGridLines,
-                        revealProgress: progress,
+                    return RepaintBoundary(
+                      child: CustomPaint(
+                        painter: _WeekdayBarPainter(
+                          days: visible,
+                          dayLabels: visible
+                              .map(
+                                (day) => _localizedWeekdayLabel(
+                                  localizations,
+                                  day.dayName,
+                                ),
+                              )
+                              .toList(growable: false),
+                          startDayOffset: window.startIndex,
+                          weekdayColor: widget.accentColor,
+                          weekendColor: const Color(0xFFF39C35),
+                          gridColor: theme.dividerColor,
+                          labelColor: theme.colorScheme.onSurfaceVariant,
+                          selectedIndex: hoveredVisIdx,
+                          showGrid: _config.showGridLines,
+                          revealProgress: progress,
+                        ),
+                        child: const SizedBox.expand(),
                       ),
-                      child: const SizedBox.expand(),
                     );
                   },
                 ),

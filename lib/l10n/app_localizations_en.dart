@@ -1633,7 +1633,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get savePdfFile => 'Save PDF File';
 
   @override
-  String get statementAnalysisStandalone => 'Statement Analysis (Standalone)';
+  String get statementAnalysisStandalone => 'Statement Analysis';
 
   @override
   String get exportAsPdf => 'Export as PDF';

@@ -2988,7 +2988,7 @@ abstract class AppLocalizations {
   /// No description provided for @statementAnalysisStandalone.
   ///
   /// In en, this message translates to:
-  /// **'Statement Analysis (Standalone)'**
+  /// **'Statement Analysis'**
   String get statementAnalysisStandalone;
 
   /// No description provided for @exportAsPdf.

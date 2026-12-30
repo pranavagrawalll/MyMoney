@@ -17,15 +17,32 @@ Future<({String name, Uint8List bytes})?> showAnimatedStatementDropZoneDialog({
   required BuildContext context,
   required StatementFilePickerFn onPickFile,
   required Color accentColor,
-}) {
-  return showDialog<({String name, Uint8List bytes})>(
+}) async {
+  final themes = InheritedTheme.capture(
+    from: context,
+    to: Navigator.of(context, rootNavigator: true).context,
+  );
+  final route = DialogRoute<({String name, Uint8List bytes})>(
     context: context,
     barrierDismissible: true,
+    barrierColor: Colors.black.withValues(alpha: 0.56),
+    themes: themes,
     builder: (dialogContext) => _AnimatedDropZoneDialog(
       onPickFile: onPickFile,
       accentColor: accentColor,
     ),
   );
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final popFuture = navigator.push(route);
+  final result = await popFuture;
+  // Wait for the exit animation to fully remove this dialog from the overlay
+  // so subsequent progress/mode dialogs never stack on top of "Uploaded 100%".
+  try {
+    await route.completed;
+  } catch (_) {
+    // Route already completed/disposed.
+  }
+  return result;
 }
 
 class _AnimatedDropZoneDialog extends StatefulWidget {
@@ -48,7 +65,14 @@ class _AnimatedDropZoneDialogState extends State<_AnimatedDropZoneDialog>
   String? _fileName;
   Uint8List? _bytes;
   String? _errorMessage;
+  bool _isPopping = false;
   late final AnimationController _progressController;
+
+  void _popOnce([({String name, Uint8List bytes})? result]) {
+    if (_isPopping || !mounted) return;
+    _isPopping = true;
+    Navigator.of(context).pop(result);
+  }
 
   @override
   void initState() {
@@ -102,9 +126,11 @@ class _AnimatedDropZoneDialogState extends State<_AnimatedDropZoneDialog>
     await _progressController.forward();
     if (!mounted) return;
     setState(() => _stage = _UploadStage.done);
-    await Future<void>.delayed(const Duration(milliseconds: 140));
+    // Keep the green confirmation brief and yield so the next progress dialog
+    // paints immediately without looking stuck at 100%.
+    await Future<void>.delayed(const Duration(milliseconds: 90));
     if (mounted && _bytes != null && _fileName != null) {
-      Navigator.of(context).pop((name: _fileName!, bytes: _bytes!));
+      _popOnce((name: _fileName!, bytes: _bytes!));
     }
   }
 
@@ -361,7 +387,7 @@ class _AnimatedDropZoneDialogState extends State<_AnimatedDropZoneDialog>
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _isPopping ? null : () => _popOnce(),
           child: Text(localizations.importCancel),
         ),
       ],

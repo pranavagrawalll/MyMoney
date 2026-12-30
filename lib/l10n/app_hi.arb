@@ -669,7 +669,7 @@
   "exportDetailedPdfReport": "विस्तृत PDF रिपोर्ट निर्यात करें",
   "openPrintPdf": "PDF खोलें / प्रिंट करें",
   "savePdfFile": "PDF फ़ाइल सहेजें",
-  "statementAnalysisStandalone": "स्टेटमेंट विश्लेषण (स्टैंडअलोन)",
+  "statementAnalysisStandalone": "स्टेटमेंट विश्लेषण",
   "exportAsPdf": "PDF के रूप में निर्यात करें",
   "readOnlyDbUntouched": "केवल पढ़ें • DB अपरिवर्तित",
   "noTransactionsToPlot": "प्लॉट करने के लिए कोई लेन-देन नहीं।",

@@ -1,6 +1,6 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/services/bank_statement_parser_service.dart';
 import 'package:pdf/pdf.dart';
@@ -263,6 +263,119 @@ class StatementAnalysisReport {
     this.insights = const [],
     this.pdfInsightsOverride,
   });
+
+  /// Builds a [StatementAnalysisReport] asynchronously, offloading pure
+  /// aggregation to a background isolate for larger statements so the UI
+  /// stays smooth and responsive.
+  static Future<StatementAnalysisReport> fromParsedAsync(
+    ParsedStatementResult parsed, {
+    StatementAnalysisConfig config = const StatementAnalysisConfig(),
+    AppLocalizations? localizations,
+  }) async {
+    await Future<void>.delayed(Duration.zero);
+    final baseReport = parsed.transactions.length >= 250
+        ? await compute(_buildStatementAnalysisReportInBackground, (
+            parsed: parsed,
+            config: config,
+          ))
+        : StatementAnalysisReport.fromParsed(parsed, config: config);
+
+    if (localizations == null) return baseReport;
+
+    final localizedInsights = <String>[];
+    if (baseReport.categoryBreakdown.isNotEmpty) {
+      final topCat = baseReport.categoryBreakdown.first;
+      localizedInsights.add(
+        localizations.statementInsightTopCategory(
+          topCat.category,
+          topCat.sharePercent.toStringAsFixed(1),
+          topCat.count,
+        ),
+      );
+    }
+    if (baseReport.topMerchants.isNotEmpty &&
+        !baseReport.topMerchants.first.isIncome) {
+      final m = baseReport.topMerchants.first;
+      localizedInsights.add(
+        localizations.statementInsightHighestPayee(
+          m.merchant,
+          m.count,
+          m.totalAmount.toStringAsFixed(0),
+        ),
+      );
+    }
+    if (baseReport.periodBuckets.isNotEmpty) {
+      final highestOut = [...baseReport.periodBuckets]
+        ..sort((a, b) => b.expense.compareTo(a.expense));
+      localizedInsights.add(
+        localizations.statementInsightPeakOutflow(
+          highestOut.first.label,
+          highestOut.first.expense.toStringAsFixed(0),
+        ),
+      );
+    }
+    if (baseReport.totalExpense > 0) {
+      final weekdayTotal = baseReport.weekdaySpend
+          .take(5)
+          .fold<double>(0, (a, b) => a + b.totalExpense);
+      final weekendTotal = baseReport.weekdaySpend.length >= 7
+          ? baseReport.weekdaySpend[5].totalExpense +
+                baseReport.weekdaySpend[6].totalExpense
+          : 0.0;
+      final weekendPct = (weekendTotal / baseReport.totalExpense) * 100.0;
+      localizedInsights.add(
+        localizations.statementInsightWeekdayWeekend(
+          weekdayTotal.toStringAsFixed(0),
+          weekendTotal.toStringAsFixed(0),
+          weekendPct.toStringAsFixed(1),
+        ),
+      );
+    }
+    if (baseReport.totalIncome > 0 && baseReport.totalExpense > 0) {
+      final spanDays =
+          (baseReport.startDate != null && baseReport.endDate != null)
+          ? math.max(
+              1,
+              baseReport.endDate!.difference(baseReport.startDate!).inDays + 1,
+            )
+          : 1;
+      localizedInsights.add(
+        localizations.statementInsightCoverage(
+          (baseReport.totalIncome / baseReport.totalExpense).toStringAsFixed(2),
+          spanDays,
+        ),
+      );
+    }
+
+    return StatementAnalysisReport(
+      fileName: baseReport.fileName,
+      fileType: baseReport.fileType,
+      config: baseReport.config,
+      transactionCount: baseReport.transactionCount,
+      incomeCount: baseReport.incomeCount,
+      expenseCount: baseReport.expenseCount,
+      totalIncome: baseReport.totalIncome,
+      totalExpense: baseReport.totalExpense,
+      netCashflow: baseReport.netCashflow,
+      savingsRatePercent: baseReport.savingsRatePercent,
+      avgDailySpend: baseReport.avgDailySpend,
+      medianExpense: baseReport.medianExpense,
+      averageExpense: baseReport.averageExpense,
+      peakCashflow: baseReport.peakCashflow,
+      troughCashflow: baseReport.troughCashflow,
+      startDate: baseReport.startDate,
+      endDate: baseReport.endDate,
+      periodBuckets: baseReport.periodBuckets,
+      cumulativeCashflow: baseReport.cumulativeCashflow,
+      categoryBreakdown: baseReport.categoryBreakdown,
+      histogramBins: baseReport.histogramBins,
+      topMerchants: baseReport.topMerchants,
+      largestTransactions: baseReport.largestTransactions,
+      weekdaySpend: baseReport.weekdaySpend,
+      insights: localizedInsights,
+      pdfInsightsOverride: baseReport.pdfInsightsOverride,
+    );
+  }
 
   factory StatementAnalysisReport.fromParsed(
     ParsedStatementResult parsed, {
@@ -1797,4 +1910,13 @@ class StatementPdfExporter {
       ],
     );
   }
+}
+
+StatementAnalysisReport _buildStatementAnalysisReportInBackground(
+  ({ParsedStatementResult parsed, StatementAnalysisConfig config}) input,
+) {
+  return StatementAnalysisReport.fromParsed(
+    input.parsed,
+    config: input.config,
+  );
 }

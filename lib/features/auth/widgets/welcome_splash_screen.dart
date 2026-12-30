@@ -188,15 +188,42 @@ class _WelcomeSplashScreenState extends State<WelcomeSplashScreen>
                         ),
                         const SizedBox(height: 8),
                         Center(
-                          child: TextButton(
-                            key: const ValueKey('splash_sign_in_btn'),
-                            onPressed: widget.isReady
-                                ? () => _openAuth(AuthInitialMode.login)
-                                : null,
-                            child: Text(
-                              AppLocalizations.of(context).splashSignInPrompt,
-                              style: TextStyle(color: accent),
-                            ),
+                          child: Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                AppLocalizations.of(
+                                  context,
+                                ).authAlreadyHaveAccount,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              TextButton(
+                                key: const ValueKey('splash_sign_in_btn'),
+                                onPressed: widget.isReady
+                                    ? () => _openAuth(AuthInitialMode.login)
+                                    : null,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: accent,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 4,
+                                  ),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                child: Text(
+                                  AppLocalizations.of(context).authSignIn,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -223,12 +250,14 @@ class _SplashFeature extends StatelessWidget {
     children: [
       Icon(icon, size: 19, color: Theme.of(context).colorScheme.primary),
       const SizedBox(width: 10),
-      Text(
-        label,
-        style: TextStyle(
-          color: Theme.of(context).colorScheme.onSurface,
-          fontSize: 13.5,
-          fontWeight: FontWeight.w600,
+      Expanded(
+        child: Text(
+          label,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurface,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     ],

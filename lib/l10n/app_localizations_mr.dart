@@ -1596,7 +1596,7 @@ class AppLocalizationsMr extends AppLocalizations {
   String get savePdfFile => 'PDF फाईल जतन करा';
 
   @override
-  String get statementAnalysisStandalone => 'स्टेटमेंट विश्लेषण (स्वतंत्र)';
+  String get statementAnalysisStandalone => 'स्टेटमेंट विश्लेषण';
 
   @override
   String get exportAsPdf => 'PDF म्हणून निर्यात करा';

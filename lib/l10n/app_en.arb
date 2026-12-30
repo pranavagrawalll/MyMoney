@@ -725,7 +725,7 @@
   "exportDetailedPdfReport": "Export Detailed PDF Report",
   "openPrintPdf": "Open / Print PDF",
   "savePdfFile": "Save PDF File",
-  "statementAnalysisStandalone": "Statement Analysis (Standalone)",
+  "statementAnalysisStandalone": "Statement Analysis",
   "exportAsPdf": "Export as PDF",
   "readOnlyDbUntouched": "Read-only • DB untouched",
   "noTransactionsToPlot": "No transactions to plot.",

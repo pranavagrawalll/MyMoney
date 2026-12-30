@@ -57,7 +57,16 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
     super.dispose();
   }
 
+  List<CardCatalogEntry>? _cachedFilteredCatalog;
+  String? _cachedCatalogKey;
+
   List<CardCatalogEntry> get _filteredCatalog {
+    final key =
+        '$_selectedNetwork|$_selectedBank|$_selectedType|$_selectedCategory|${_catalogQuery.trim()}';
+    if (_cachedFilteredCatalog != null && _cachedCatalogKey == key) {
+      return _cachedFilteredCatalog!;
+    }
+    _cachedCatalogKey = key;
     final base = kIndianCardCatalog.where((entry) {
       if (_selectedNetwork != 'All' && entry.network != _selectedNetwork) {
         return false;
@@ -74,20 +83,22 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
       return true;
     });
     final q = _catalogQuery.trim();
-    if (q.isEmpty) return base.toList();
-    return FuzzySearch.filterAndRank<CardCatalogEntry>(
-      query: q,
-      items: base,
-      fieldsOf: (e) => [
-        e.name,
-        e.bank,
-        e.network,
-        e.cardType,
-        e.category,
-        e.summary,
-        ...e.keywords,
-      ],
-    );
+    _cachedFilteredCatalog = q.isEmpty
+        ? base.toList()
+        : FuzzySearch.filterAndRank<CardCatalogEntry>(
+            query: q,
+            items: base,
+            fieldsOf: (e) => [
+              e.name,
+              e.bank,
+              e.network,
+              e.cardType,
+              e.category,
+              e.summary,
+              ...e.keywords,
+            ],
+          );
+    return _cachedFilteredCatalog!;
   }
 
   bool get _hasActiveCatalogFilters =>

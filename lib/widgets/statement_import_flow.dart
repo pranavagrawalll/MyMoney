@@ -130,6 +130,37 @@ Future<({String name, Uint8List bytes})?> _pickStatementFile() async {
   });
 }
 
+/// Creates the non-fading modal route for [StatementImportProgressDialog].
+///
+/// Using `Duration.zero` with an identity transition builder ensures the card
+/// renders at full opacity (`1.0`) from the very first frame (e.g., `4%`) even
+/// if PDF decoding immediately engages the main thread, and never lingers
+/// half-transparent when replaced by the mode-selection dialog.
+RawDialogRoute<void> buildStatementProgressRoute({
+  required BuildContext context,
+  required CapturedThemes themes,
+  required String fileName,
+  required ValueNotifier<StatementImportProgress> progressNotifier,
+  required Color accentColor,
+  required VoidCallback onCancel,
+}) {
+  return RawDialogRoute<void>(
+    barrierDismissible: false,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: Colors.black.withValues(alpha: 0.56),
+    transitionDuration: Duration.zero,
+    transitionBuilder: (_, _, _, child) => child,
+    pageBuilder: (dialogContext, _, _) => themes.wrap(
+      StatementImportProgressDialog(
+        fileName: fileName,
+        progressNotifier: progressNotifier,
+        accentColor: accentColor,
+        onCancel: onCancel,
+      ),
+    ),
+  );
+}
+
 /// Launches the end-to-end Bank Statement Import & Analysis workflow:
 /// 1. Pick a `.pdf`, `.xlsx`, `.xls`, or `.csv` statement.
 /// 2. Parse transactions.
@@ -147,6 +178,11 @@ Future<void> startBankStatementImportFlow({
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   final navigator = Navigator.of(context);
+  final rootNavigator = Navigator.of(context, rootNavigator: true);
+  final dialogThemes = InheritedTheme.capture(
+    from: context,
+    to: rootNavigator.context,
+  );
 
   try {
     final pickedFile = await showAnimatedStatementDropZoneDialog(
@@ -176,8 +212,10 @@ Future<void> startBankStatementImportFlow({
       ),
     );
     var lastProgressUpdateMicros = 0;
+    var progressDisposed = false;
 
     void reportProgress(StatementImportProgress progress) {
+      if (progressDisposed) return;
       final now = DateTime.now().microsecondsSinceEpoch;
       final isBoundary =
           progress.progress >= 1.0 ||
@@ -189,19 +227,37 @@ Future<void> startBankStatementImportFlow({
       progressNotifier.value = progress;
     }
 
-    var progressDialogOpen = true;
-    showDialog<void>(
+    final progressRoute = buildStatementProgressRoute(
       context: context,
-      barrierDismissible: false,
-      builder: (_) => StatementImportProgressDialog(
-        fileName: fileName,
-        progressNotifier: progressNotifier,
-        accentColor: accentColor,
-        onCancel: () => cancelToken.cancel(),
-      ),
-    ).whenComplete(() {
-      progressDialogOpen = false;
-    });
+      themes: dialogThemes,
+      fileName: fileName,
+      progressNotifier: progressNotifier,
+      accentColor: accentColor,
+      onCancel: () => cancelToken.cancel(),
+    );
+    rootNavigator.push(progressRoute);
+
+    Future<void> closeProgressDialog() async {
+      // Immediately remove the progress route without running a slow fading
+      // pop transition so the card never lingers half-transparent/frozen over
+      // the screen during heavy parsing or when transitioning to the next modal.
+      if (progressRoute.isActive) {
+        rootNavigator.removeRoute(progressRoute);
+      }
+      if (!progressDisposed) {
+        progressDisposed = true;
+        progressNotifier.dispose();
+      }
+      await WidgetsBinding.instance.endOfFrame;
+    }
+
+    // Yield a frame so the progress dialog renders immediately before any
+    // heavy parsing/decoding starts (prevents the post-100% "Uploaded" freeze).
+    await Future<void>.delayed(const Duration(milliseconds: 16));
+    if (!context.mounted) {
+      await closeProgressDialog();
+      return;
+    }
 
     ParsedStatementResult parsed;
     try {
@@ -219,9 +275,10 @@ Future<void> startBankStatementImportFlow({
         reportProgress(
           const StatementImportProgress(
             stage: StatementImportStage.parsingTransactions,
-            progress: 0.45,
+            progress: 0.35,
           ),
         );
+        await Future<void>.delayed(Duration.zero);
         parsed = await BankStatementParserService.parseBytes(
           bytes: bytes,
           fileName: fileName,
@@ -232,16 +289,24 @@ Future<void> startBankStatementImportFlow({
         reportProgress(
           StatementImportProgress(
             stage: StatementImportStage.buildingPreview,
+            progress: 0.92,
+            transactionsFound: parsed.transactions.length,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        reportProgress(
+          StatementImportProgress(
+            stage: StatementImportStage.buildingPreview,
             progress: 1.0,
             transactionsFound: parsed.transactions.length,
           ),
         );
       }
+      // Yield one frame so the 100% finalizing state renders smoothly before
+      // dismissing the progress dialog and presenting the Mode Selection dialog.
+      await Future<void>.delayed(Duration.zero);
     } on StatementImportCancelledException {
-      if (progressDialogOpen && navigator.canPop()) {
-        navigator.pop();
-      }
-      progressNotifier.dispose();
+      await closeProgressDialog();
       if (!context.mounted) return;
       final localizations = AppLocalizations.of(context);
       messenger.showSnackBar(
@@ -249,17 +314,11 @@ Future<void> startBankStatementImportFlow({
       );
       return;
     } catch (_) {
-      if (progressDialogOpen && navigator.canPop()) {
-        navigator.pop();
-      }
-      progressNotifier.dispose();
+      await closeProgressDialog();
       rethrow;
     }
 
-    if (progressDialogOpen && navigator.canPop()) {
-      navigator.pop();
-    }
-    progressNotifier.dispose();
+    await closeProgressDialog();
     if (!context.mounted) return;
 
     if (parsed.transactions.isEmpty) {
@@ -307,10 +366,12 @@ Future<void> startBankStatementImportFlow({
 
       final sections = await showStatementReportSectionPicker(context);
       if (!context.mounted || sections == null || sections.isEmpty) return;
-      final report = StatementAnalysisReport.fromParsed(
+      final localizations = AppLocalizations.of(context);
+      final report = await StatementAnalysisReport.fromParsedAsync(
         reviewedParsed,
-        localizations: AppLocalizations.of(context),
+        localizations: localizations,
       );
+      if (!context.mounted) return;
       await navigator.push(
         AnimatedScreenRoute(
           builder: (_) => StatementAnalysisScreen(
@@ -366,9 +427,19 @@ Future<StatementImportMode?> showStatementImportModeDialog(
 ) {
   final theme = Theme.of(context);
   final localizations = AppLocalizations.of(context);
-  return showDialog<StatementImportMode>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
+  final rootNavigator = Navigator.of(context, rootNavigator: true);
+  final dialogThemes = InheritedTheme.capture(
+    from: context,
+    to: rootNavigator.context,
+  );
+  return rootNavigator.push<StatementImportMode>(
+    DialogRoute<StatementImportMode>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.56),
+      themes: dialogThemes,
+      builder: (dialogContext) => AlertDialog(
+      backgroundColor: theme.colorScheme.surface.withValues(alpha: 1.0),
+      surfaceTintColor: Colors.transparent,
       title: Text(localizations.statementChooseMode),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 440),
@@ -436,6 +507,7 @@ Future<StatementImportMode?> showStatementImportModeDialog(
           ),
         ),
       ),
+    ),
     ),
   );
 }

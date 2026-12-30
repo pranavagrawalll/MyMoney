@@ -398,6 +398,9 @@ class _AppGlobalSearchDialog extends StatefulWidget {
 
 class _AppGlobalSearchDialogState extends State<_AppGlobalSearchDialog> {
   late final TextEditingController _controller;
+  List<GlobalSearchHit>? _cachedHits;
+  String? _cachedQuery;
+  String? _cachedLocaleName;
 
   @override
   void initState() {
@@ -406,22 +409,47 @@ class _AppGlobalSearchDialogState extends State<_AppGlobalSearchDialog> {
   }
 
   @override
+  void didUpdateWidget(covariant _AppGlobalSearchDialog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.transactions, widget.transactions) ||
+        !identical(oldWidget.accounts, widget.accounts) ||
+        !identical(oldWidget.holdings, widget.holdings) ||
+        oldWidget.currency != widget.currency) {
+      _cachedHits = null;
+    }
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final hits = queryMyMoneyApp(
-      query: _controller.text,
-      localizations: AppLocalizations.of(context),
+  List<GlobalSearchHit> _resolveHits(AppLocalizations localizations) {
+    final currentQuery = _controller.text;
+    final localeName = localizations.localeName;
+    if (_cachedHits != null &&
+        _cachedQuery == currentQuery &&
+        _cachedLocaleName == localeName) {
+      return _cachedHits!;
+    }
+    _cachedQuery = currentQuery;
+    _cachedLocaleName = localeName;
+    _cachedHits = queryMyMoneyApp(
+      query: currentQuery,
+      localizations: localizations,
       transactions: widget.transactions,
       accounts: widget.accounts,
       holdings: widget.holdings,
       currency: widget.currency,
     );
+    return _cachedHits!;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final hits = _resolveHits(AppLocalizations.of(context));
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),

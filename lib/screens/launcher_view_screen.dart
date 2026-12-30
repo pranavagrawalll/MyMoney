@@ -29,7 +29,6 @@ class LauncherItem {
 /// Computes a balanced, symmetrical column count for icon/category grids
 /// based on available [width], viewport [aspectRatio], [textScale], and
 /// [itemCount] to avoid awkward orphan gaps.
-@visibleForTesting
 int computeBalancedGridColumns({
   required double width,
   required int itemCount,
@@ -105,6 +104,44 @@ class LauncherViewScreen extends StatefulWidget {
 class _LauncherViewScreenState extends State<LauncherViewScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
+  Map<String, List<LauncherItem>> _groupedByCategory = const {};
+  List<LauncherItem> _cachedSearchResults = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _rebuildGroupedCache();
+  }
+
+  @override
+  void didUpdateWidget(covariant LauncherViewScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.items, widget.items)) {
+      _rebuildGroupedCache();
+      _rebuildSearchCache();
+    }
+  }
+
+  void _rebuildGroupedCache() {
+    final map = <String, List<LauncherItem>>{};
+    for (final item in widget.items) {
+      map.putIfAbsent(item.categoryKey, () => []).add(item);
+    }
+    _groupedByCategory = map;
+  }
+
+  void _rebuildSearchCache() {
+    final q = _query.trim();
+    if (q.isEmpty) {
+      _cachedSearchResults = const [];
+      return;
+    }
+    _cachedSearchResults = FuzzySearch.filterAndRank<LauncherItem>(
+      query: q,
+      items: widget.items,
+      fieldsOf: (item) => [item.title, item.subtitle, ...item.keywords],
+    );
+  }
 
   @override
   void dispose() {
@@ -151,23 +188,7 @@ class _LauncherViewScreenState extends State<LauncherViewScreen> {
     ),
   ];
 
-  Map<String, List<LauncherItem>> get _groupedByCategory {
-    final map = <String, List<LauncherItem>>{};
-    for (final item in widget.items) {
-      map.putIfAbsent(item.categoryKey, () => []).add(item);
-    }
-    return map;
-  }
-
-  List<LauncherItem> get _searchResults {
-    final q = _query.trim();
-    if (q.isEmpty) return const [];
-    return FuzzySearch.filterAndRank<LauncherItem>(
-      query: q,
-      items: widget.items,
-      fieldsOf: (item) => [item.title, item.subtitle, ...item.keywords],
-    );
-  }
+  List<LauncherItem> get _searchResults => _cachedSearchResults;
 
   void _openCategoryPage(
     BuildContext context,
@@ -384,7 +405,10 @@ class _LauncherViewScreenState extends State<LauncherViewScreen> {
                     TextField(
                       key: const ValueKey('launcher_search_field'),
                       controller: _searchCtrl,
-                      onChanged: (v) => setState(() => _query = v),
+                      onChanged: (v) => setState(() {
+                        _query = v;
+                        _rebuildSearchCache();
+                      }),
                       decoration: InputDecoration(
                         hintText: l10n.launcherSearchHint,
                         prefixIcon: const Icon(Icons.search_rounded),
@@ -394,7 +418,10 @@ class _LauncherViewScreenState extends State<LauncherViewScreen> {
                                 icon: const Icon(Icons.clear_rounded),
                                 onPressed: () {
                                   _searchCtrl.clear();
-                                  setState(() => _query = '');
+                                  setState(() {
+                                    _query = '';
+                                    _cachedSearchResults = const [];
+                                  });
                                 },
                               )
                             : null,
@@ -611,6 +638,34 @@ class LauncherCategoryPage extends StatefulWidget {
 class _LauncherCategoryPageState extends State<LauncherCategoryPage> {
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
+  List<LauncherItem> _cachedFilteredItems = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _cachedFilteredItems = widget.items;
+  }
+
+  @override
+  void didUpdateWidget(covariant LauncherCategoryPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.items, widget.items)) {
+      _rebuildFilteredItems();
+    }
+  }
+
+  void _rebuildFilteredItems() {
+    final q = _query.trim();
+    if (q.isEmpty) {
+      _cachedFilteredItems = widget.items;
+      return;
+    }
+    _cachedFilteredItems = FuzzySearch.filterAndRank<LauncherItem>(
+      query: q,
+      items: widget.items,
+      fieldsOf: (item) => [item.title, item.subtitle, ...item.keywords],
+    );
+  }
 
   @override
   void dispose() {
@@ -618,15 +673,7 @@ class _LauncherCategoryPageState extends State<LauncherCategoryPage> {
     super.dispose();
   }
 
-  List<LauncherItem> get _filteredItems {
-    final q = _query.trim();
-    if (q.isEmpty) return widget.items;
-    return FuzzySearch.filterAndRank<LauncherItem>(
-      query: q,
-      items: widget.items,
-      fieldsOf: (item) => [item.title, item.subtitle, ...item.keywords],
-    );
-  }
+  List<LauncherItem> get _filteredItems => _cachedFilteredItems;
 
   @override
   Widget build(BuildContext context) {
@@ -662,7 +709,10 @@ class _LauncherCategoryPageState extends State<LauncherCategoryPage> {
                 child: TextField(
                   key: const ValueKey('launcher_category_search_field'),
                   controller: _searchCtrl,
-                  onChanged: (v) => setState(() => _query = v),
+                  onChanged: (v) => setState(() {
+                    _query = v;
+                    _rebuildFilteredItems();
+                  }),
                   decoration: InputDecoration(
                     hintText: l10n.launcherSearchHint,
                     prefixIcon: const Icon(Icons.search_rounded),
@@ -672,7 +722,10 @@ class _LauncherCategoryPageState extends State<LauncherCategoryPage> {
                             icon: const Icon(Icons.clear_rounded),
                             onPressed: () {
                               _searchCtrl.clear();
-                              setState(() => _query = '');
+                              setState(() {
+                                _query = '';
+                                _cachedFilteredItems = widget.items;
+                              });
                             },
                           )
                         : null,
@@ -715,43 +768,44 @@ class _LauncherCategoryPageState extends State<LauncherCategoryPage> {
                     : LayoutBuilder(
                         builder: (context, constraints) {
                           final width = constraints.maxWidth;
+                          final viewportSize = MediaQuery.sizeOf(context);
+                          final aspectRatio = viewportSize.height > 0
+                              ? viewportSize.width / viewportSize.height
+                              : 1.0;
                           final textScale = MediaQuery.of(context)
                               .textScaler
                               .scale(1.0);
-                          final cols = width >= 960
-                              ? (textScale > 1.2 ? 2 : 3)
-                              : width >= 620 && textScale <= 1.3
-                              ? 2
-                              : 1;
-                          const pad = 16.0;
-                          const spacing = 10.0;
-                          final tileWidth =
-                              (width - pad * 2 - spacing * (cols - 1)).clamp(
-                                160.0,
-                                1200.0,
-                              ) /
-                              cols;
-                          return SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(
-                              pad,
-                              2,
-                              pad,
-                              32,
+                          final cols = computeBalancedGridColumns(
+                            width: width,
+                            itemCount: filtered.length,
+                            textScale: textScale,
+                            aspectRatio: aspectRatio,
+                            compactCols: 2,
+                            mediumCols: 3,
+                            wideMaxCols: 4,
+                          );
+                          final tileHeight = (textScale > 1.25 ? 176.0 : 148.0)
+                              .clamp(140.0, 210.0);
+                          return GridView.builder(
+                            key: const ValueKey(
+                              'launcher_category_items_grid',
                             ),
-                            child: Wrap(
-                              spacing: spacing,
-                              runSpacing: spacing,
-                              children: filtered.map((item) {
-                                return SizedBox(
-                                  width: tileWidth,
-                                  child: _LauncherItemTile(
-                                    item: item,
-                                    palette: widget.palette,
-                                    popBeforeTap: true,
-                                  ),
-                                );
-                              }).toList(),
-                            ),
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: cols,
+                                  mainAxisSpacing: 12,
+                                  crossAxisSpacing: 12,
+                                  mainAxisExtent: tileHeight,
+                                ),
+                            itemCount: filtered.length,
+                            itemBuilder: (context, index) =>
+                                _LauncherIconGridCard(
+                                  item: filtered[index],
+                                  palette: widget.palette,
+                                  fallbackAccent: catAccent,
+                                  popBeforeTap: true,
+                                ),
                           );
                         },
                       ),
@@ -764,17 +818,101 @@ class _LauncherCategoryPageState extends State<LauncherCategoryPage> {
   }
 }
 
+class _LauncherIconGridCard extends StatelessWidget {
+  final LauncherItem item;
+  final ThemePalette palette;
+  final Color fallbackAccent;
+  final bool popBeforeTap;
+
+  const _LauncherIconGridCard({
+    required this.item,
+    required this.palette,
+    required this.fallbackAccent,
+    this.popBeforeTap = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final tileAccent = item.tint ?? fallbackAccent;
+    final iconFg = isDark
+        ? Color.lerp(tileAccent, Colors.white, 0.42)!
+        : tileAccent;
+
+    return Material(
+      color: theme.cardColor,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        key: ValueKey('launcher_item_${item.id}'),
+        onTap: () {
+          if (popBeforeTap && Navigator.of(context).canPop()) {
+            Navigator.of(context).pop();
+          }
+          item.onTap();
+        },
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: theme.colorScheme.outline.withValues(alpha: 0.3),
+            ),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  color: tileAccent.withValues(alpha: isDark ? 0.24 : 0.11),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(item.icon, size: 25, color: iconFg),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                item.title,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  height: 1.18,
+                ),
+              ),
+              if (item.subtitle.trim().isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(
+                  item.subtitle,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _LauncherItemTile extends StatelessWidget {
   final LauncherItem item;
   final ThemePalette palette;
   final String? categoryLabel;
-  final bool popBeforeTap;
 
   const _LauncherItemTile({
     required this.item,
     required this.palette,
     this.categoryLabel,
-    this.popBeforeTap = false,
   });
 
   @override
@@ -786,12 +924,7 @@ class _LauncherItemTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         key: ValueKey('launcher_item_${item.id}'),
-        onTap: () {
-          if (popBeforeTap && Navigator.of(context).canPop()) {
-            Navigator.of(context).pop();
-          }
-          item.onTap();
-        },
+        onTap: item.onTap,
         borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.all(14),

@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
+import 'package:mymoney/screens/launcher_view_screen.dart'
+    show computeBalancedGridColumns;
 import 'package:mymoney/screens/user_manual_screen.dart';
 import 'package:mymoney/services/tutorial_preferences.dart';
 import 'package:mymoney/theme/app_theme.dart';
@@ -437,17 +439,13 @@ class MoreScreen extends StatelessWidget {
                           fontSize: 15,
                         ),
                       ),
-                      childrenPadding: const EdgeInsets.only(bottom: 6),
+                      childrenPadding: const EdgeInsets.fromLTRB(12, 2, 12, 14),
                       children: [
-                        for (var i = 0; i < entry.value.items.length; i++) ...[
-                          if (i > 0)
-                            Divider(
-                              height: 1,
-                              indent: 62,
-                              color: theme.dividerColor.withValues(alpha: 0.35),
-                            ),
-                          _buildTile(theme, entry.value.items[i]),
-                        ],
+                        _buildIconGrid(
+                          context,
+                          theme,
+                          entry.value.items,
+                        ),
                       ],
                     ),
                   ),
@@ -569,25 +567,122 @@ class MoreScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildTile(ThemeData theme, _MoreMenuItem item) => ListTile(
-    key: item.key,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-    leading: CircleAvatar(
-      radius: 18,
-      backgroundColor: palette.accent.withValues(alpha: 0.1),
-      child: Icon(item.icon, color: palette.accent, size: 19),
-    ),
-    title: Text(
-      item.title,
-      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-    ),
-    subtitle: Text(
-      item.subtitle,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-    ),
-    trailing: const Icon(Icons.chevron_right_rounded, size: 20),
-    onTap: item.onTap,
-  );
+  Widget _buildIconGrid(
+    BuildContext context,
+    ThemeData theme,
+    List<_MoreMenuItem> items,
+  ) {
+    final isDark = theme.brightness == Brightness.dark;
+    final iconFg = isDark
+        ? Color.lerp(palette.accent, Colors.white, 0.42)!
+        : palette.accent;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final textScale = MediaQuery.of(context).textScaler.scale(1.0);
+        final viewport = MediaQuery.sizeOf(context);
+        final aspectRatio = viewport.height > 0
+            ? viewport.width / viewport.height
+            : 1.0;
+        final cols = computeBalancedGridColumns(
+          width: width,
+          itemCount: items.length,
+          textScale: textScale,
+          aspectRatio: aspectRatio,
+          compactCols: 2,
+          mediumCols: 3,
+          wideMaxCols: 4,
+        );
+        const spacing = 10.0;
+        final tileWidth =
+            ((width - spacing * (cols - 1)) / cols).clamp(110.0, 600.0);
+        final tileMinHeight = (textScale > 1.25 ? 124.0 : 108.0);
+
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            for (final item in items)
+              SizedBox(
+                width: tileWidth,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: tileMinHeight),
+                  child: Material(
+                    color: theme.colorScheme.surface.withValues(
+                      alpha: isDark ? 0.45 : 0.72,
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      key: item.key,
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: item.onTap,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: theme.colorScheme.outline.withValues(
+                              alpha: 0.22,
+                            ),
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: palette.accent.withValues(
+                                  alpha: isDark ? 0.22 : 0.10,
+                                ),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Icon(
+                                item.icon,
+                                color: iconFg,
+                                size: 22,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              item.title,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12.5,
+                                height: 1.18,
+                              ),
+                            ),
+                            if (item.subtitle.trim().isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                item.subtitle,
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
 }

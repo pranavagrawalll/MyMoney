@@ -969,18 +969,43 @@ class BankStatementParserService {
       final extractor = PdfTextExtractor(document);
       final pageCount = document.pages.count;
 
-      // Fast-path: run visual row extraction first and skip redundant heavy
-      // passes when it already yields valid transactions.
+      // Fast-path 1: structured column-aware extraction for tabular bank PDFs.
+      // Preserves X-coordinates so empty Debit/Credit cells never shift columns.
+      ParsedStatementResult? structuredParsed;
+      final structured = _extractStructuredPdfTable(extractor, pageCount);
+      if (structured != null && structured.rows.isNotEmpty) {
+        final candidate = _parseTabularRows(
+          structured.rows,
+          fileName: fileName,
+          fileType: 'pdf',
+        );
+        if (candidate.transactions.isNotEmpty) {
+          structuredParsed = candidate;
+        }
+      }
+
+      // Fast-path 2: run visual row extraction and compare coverage so a
+      // partial structured header match never silently drops rows.
       final visualText = _extractVisualRows(extractor, pageCount);
+      ParsedStatementResult? visualParsed;
       if (visualText.trim().isNotEmpty) {
-        final visualParsed = parsePdfExtractedText(
+        final candidate = parsePdfExtractedText(
           visualText,
           fileName: fileName,
         );
-        if (visualParsed.transactions.isNotEmpty) {
-          return visualParsed;
+        if (candidate.transactions.isNotEmpty) {
+          visualParsed = candidate;
         }
       }
+
+      if (structuredParsed != null && visualParsed != null) {
+        return visualParsed.transactions.length >
+                structuredParsed.transactions.length
+            ? visualParsed
+            : structuredParsed;
+      }
+      if (structuredParsed != null) return structuredParsed;
+      if (visualParsed != null) return visualParsed;
 
       final layoutBuffer = StringBuffer();
       for (var i = 0; i < pageCount; i++) {
@@ -1120,10 +1145,37 @@ class BankStatementParserService {
       }
       final extractor = PdfTextExtractor(document);
       final visualBuffer = StringBuffer();
+      _PdfTableColumns? activeColumns;
+      final structuredRows = <List<String>>[];
+      var hasStructuredHeader = false;
 
       for (var p = 0; p < pageCount; p++) {
         _throwIfCancelled(cancelToken);
-        final pageText = _extractVisualRowsForPage(extractor, p);
+        final pageResult = _extractStructuredPdfPage(
+          extractor,
+          p,
+          inheritedColumns: activeColumns,
+          previousDataRow:
+              hasStructuredHeader && structuredRows.length > 1
+                  ? structuredRows.last
+                  : null,
+        );
+        activeColumns = pageResult.columns ?? activeColumns;
+        if (pageResult.rows.isNotEmpty) {
+          if (!hasStructuredHeader) {
+            structuredRows.addAll(pageResult.rows);
+            hasStructuredHeader = true;
+          } else {
+            final startIdx =
+                activeColumns != null &&
+                    pageResult.rows.first.join('|') ==
+                        activeColumns.headerRow.join('|')
+                ? 1
+                : 0;
+            structuredRows.addAll(pageResult.rows.skip(startIdx));
+          }
+        }
+        final pageText = pageResult.flatText;
         if (pageText.isNotEmpty) {
           visualBuffer.write(pageText);
           linesFound += _countNonEmptyLines(pageText);
@@ -1144,12 +1196,13 @@ class BankStatementParserService {
       }
       visualText = visualBuffer.toString();
 
-      if (visualText.trim().isNotEmpty) {
+      ParsedStatementResult? structuredParsed;
+      if (hasStructuredHeader && structuredRows.length > 1) {
         _throwIfCancelled(cancelToken);
         onProgress?.call(
           StatementImportProgress(
             stage: StatementImportStage.parsingTransactions,
-            progress: 0.34,
+            progress: 0.55,
             currentPage: pageCount,
             totalPages: pageCount,
             linesFound: linesFound,
@@ -1157,23 +1210,71 @@ class BankStatementParserService {
           ),
         );
         await Future<void>.delayed(Duration.zero);
-        final visualParsed = parsePdfExtractedText(
+        final candidate = _parseTabularRows(
+          structuredRows,
+          fileName: fileName,
+          fileType: 'pdf',
+        );
+        if (candidate.transactions.isNotEmpty) {
+          structuredParsed = candidate;
+        }
+      }
+
+      ParsedStatementResult? visualParsed;
+      if (visualText.trim().isNotEmpty) {
+        _throwIfCancelled(cancelToken);
+        onProgress?.call(
+          StatementImportProgress(
+            stage: StatementImportStage.parsingTransactions,
+            progress: 0.68,
+            currentPage: pageCount,
+            totalPages: pageCount,
+            linesFound: linesFound,
+            transactionsFound:
+                structuredParsed?.transactions.length ?? txEstimate,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        final candidate = parsePdfExtractedText(
           visualText,
           fileName: fileName,
         );
-        if (visualParsed.transactions.isNotEmpty) {
-          onProgress?.call(
-            StatementImportProgress(
-              stage: StatementImportStage.buildingPreview,
-              progress: 1.0,
-              currentPage: pageCount,
-              totalPages: pageCount,
-              linesFound: linesFound,
-              transactionsFound: visualParsed.transactions.length,
-            ),
-          );
-          return visualParsed;
+        if (candidate.transactions.isNotEmpty) {
+          visualParsed = candidate;
         }
+      }
+
+      final bestSelectable =
+          (structuredParsed != null && visualParsed != null)
+          ? (visualParsed.transactions.length >
+                    structuredParsed.transactions.length
+                ? visualParsed
+                : structuredParsed)
+          : (structuredParsed ?? visualParsed);
+
+      if (bestSelectable != null) {
+        onProgress?.call(
+          StatementImportProgress(
+            stage: StatementImportStage.buildingPreview,
+            progress: 0.94,
+            currentPage: pageCount,
+            totalPages: pageCount,
+            linesFound: linesFound,
+            transactionsFound: bestSelectable.transactions.length,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        onProgress?.call(
+          StatementImportProgress(
+            stage: StatementImportStage.buildingPreview,
+            progress: 1.0,
+            currentPage: pageCount,
+            totalPages: pageCount,
+            linesFound: linesFound,
+            transactionsFound: bestSelectable.transactions.length,
+          ),
+        );
+        return bestSelectable;
       }
 
       // Fallback pass 2: layout text extraction
@@ -1379,6 +1480,15 @@ class BankStatementParserService {
     onProgress?.call(
       StatementImportProgress(
         stage: StatementImportStage.buildingPreview,
+        progress: 0.94,
+        linesFound: ocrLinesFound,
+        transactionsFound: ocrParsed.transactions.length,
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    onProgress?.call(
+      StatementImportProgress(
+        stage: StatementImportStage.buildingPreview,
         progress: 1.0,
         linesFound: ocrLinesFound,
         transactionsFound: ocrParsed.transactions.length,
@@ -1394,6 +1504,473 @@ class BankStatementParserService {
         'OCR read text from this scanned PDF, but no valid transaction rows were recognized. For best accuracy, export a text-selectable PDF, .xlsx, or .csv statement from your bank/UPI app.',
       ],
     );
+  }
+
+  static List<({double left, double right, String text})> _splitHeaderTokens(
+    List<TextLine> bandLines,
+  ) {
+    final keywordPattern = RegExp(
+      r'(?:txn\s*date|transaction\s*date|posting\s*date|value\s*(?:date|dt\.?)|date|narration|particulars?|description|remarks?|details?|chq\.?(?:/ref\.?\s*no\.?)?|cheque(?:\s*no\.?)?|ref(?:\s*no\.?)?|utr|dr/cr|cr/dr|txn\s*type|type|withdrawal(?:\s*amt\.?)?(?:\s*\(dr\))?|debit(?:\s*amt\.?)?(?:\s*\(dr\))?|paid\s*out|money\s*out|outflow|deposit(?:\s*amt\.?)?(?:\s*\(cr\))?|credit(?:\s*amt\.?)?(?:\s*\(cr\))?|paid\s*in|money\s*in|inflow|closing\s*bal(?:ance)?|running\s*bal(?:ance)?|balance|bal\.?|amount|amt\.?|\bdr\b|\bcr\b)',
+      caseSensitive: false,
+    );
+    final tokens = <({double left, double right, String text})>[];
+    for (final line in bandLines) {
+      final raw = line.text.trim();
+      if (raw.isEmpty) continue;
+      final totalLen = raw.length;
+      final width = line.bounds.right - line.bounds.left;
+      final wideParts = raw
+          .split(RegExp(r'\s{2,}'))
+          .where((p) => p.isNotEmpty)
+          .toList();
+      final partsToProcess = wideParts.length > 1 ? wideParts : [raw];
+      var cursor = 0;
+      for (final part in partsToProcess) {
+        final partIdx = raw.indexOf(part, cursor);
+        if (partIdx < 0) continue;
+        cursor = partIdx + part.length;
+        final matches = keywordPattern.allMatches(part).toList();
+        // If a single header chunk contains 2+ distinct column keywords
+        // separated by only 1 space (e.g. "Debit Credit Balance"), split them
+        // proportionally by character offset.
+        if (matches.length >= 2) {
+          for (final m in matches) {
+            final absStart = partIdx + m.start;
+            final absEnd = partIdx + m.end;
+            final left = line.bounds.left + (absStart / totalLen) * width;
+            final right = line.bounds.left + (absEnd / totalLen) * width;
+            tokens.add((
+              left: left,
+              right: right,
+              text: m.group(0)!.trim().toLowerCase(),
+            ));
+          }
+        } else {
+          final left = line.bounds.left + (partIdx / totalLen) * width;
+          final right =
+              line.bounds.left + ((partIdx + part.length) / totalLen) * width;
+          tokens.add((
+            left: left,
+            right: right,
+            text: part.toLowerCase(),
+          ));
+        }
+      }
+    }
+    return tokens;
+  }
+
+  static _PdfTableColumns? _detectPdfColumnsFromBand(
+    List<TextLine> bandLines, {
+    List<TextLine>? precedingBandLines,
+  }) {
+    final combinedLines = [
+      ...?precedingBandLines,
+      ...bandLines,
+    ];
+    final lowerWords = combinedLines
+        .map((l) => l.text.trim().toLowerCase())
+        .join(' ');
+    final hasDate = RegExp(r'\b(date|dt|txn dt)\b').hasMatch(lowerWords);
+    final hasMoney = RegExp(
+      r'\b(withdrawal|withdrawals|debit|debits|dr|paid out|money out|outflow|deposit|deposits|credit|credits|cr|paid in|money in|inflow|amount)\b',
+    ).hasMatch(lowerWords);
+    if (!hasDate || !hasMoney) return null;
+
+    final headerTokens = _splitHeaderTokens(combinedLines);
+    if (headerTokens.length < 3) return null;
+
+    ({double left, double right, double centerX})? boundsFor(
+      bool Function(String t) predicate,
+    ) {
+      for (final tok in headerTokens) {
+        if (predicate(tok.text)) {
+          return (
+            left: tok.left,
+            right: tok.right,
+            centerX: (tok.left + tok.right) / 2.0,
+          );
+        }
+      }
+      return null;
+    }
+
+    final dateB = boundsFor(
+      (t) =>
+          t == 'date' ||
+          t.contains('txn date') ||
+          t.contains('transaction date') ||
+          t.contains('posting date') ||
+          (t.contains('date') && !t.contains('value')),
+    );
+    final valueDateB = boundsFor(
+      (t) =>
+          t.contains('value date') ||
+          t.contains('value dt') ||
+          t == 'val dt' ||
+          t == 'val date',
+    );
+    final debitB = boundsFor(
+      (t) =>
+          !t.contains('dr/cr') &&
+          !t.contains('cr/dr') &&
+          (t.contains('withdrawal') ||
+              t.contains('debit') ||
+              t == 'dr' ||
+              t.contains('dr amt') ||
+              t.contains('paid out') ||
+              t.contains('money out') ||
+              t.contains('outflow')),
+    );
+    final creditB = boundsFor(
+      (t) =>
+          !t.contains('dr/cr') &&
+          !t.contains('cr/dr') &&
+          (t.contains('deposit') ||
+              t.contains('credit') ||
+              t == 'cr' ||
+              t.contains('cr amt') ||
+              t.contains('paid in') ||
+              t.contains('money in') ||
+              t.contains('inflow')),
+    );
+    final typeB = boundsFor(
+      (t) =>
+          t == 'type' ||
+          t.contains('dr/cr') ||
+          t.contains('cr/dr') ||
+          t.contains('txn type'),
+    );
+    final balanceB = boundsFor(
+      (t) => t.contains('closing bal') || t.contains('balance') || t == 'bal',
+    );
+    final descB = boundsFor(
+      (t) =>
+          t.contains('narration') ||
+          t.contains('particular') ||
+          t.contains('description') ||
+          t.contains('remark') ||
+          t.contains('detail'),
+    );
+    final refB = boundsFor(
+      (t) =>
+          t.contains('chq') ||
+          t.contains('cheque') ||
+          t.contains('ref') ||
+          t.contains('utr'),
+    );
+    final amountB = (debitB == null && creditB == null)
+        ? boundsFor((t) => t.contains('amount') || t == 'amt')
+        : null;
+
+    if (dateB == null) return null;
+    if (debitB == null && creditB == null && amountB == null) return null;
+
+    final cols = <({String key, double left, double right, double centerX})>[
+      (key: 'date', left: dateB.left, right: dateB.right, centerX: dateB.centerX),
+      if (descB != null)
+        (key: 'desc', left: descB.left, right: descB.right, centerX: descB.centerX),
+      if (refB != null)
+        (key: 'ref', left: refB.left, right: refB.right, centerX: refB.centerX),
+      if (valueDateB != null)
+        (
+          key: 'value_date',
+          left: valueDateB.left,
+          right: valueDateB.right,
+          centerX: valueDateB.centerX,
+        ),
+      if (typeB != null)
+        (key: 'type', left: typeB.left, right: typeB.right, centerX: typeB.centerX),
+      if (debitB != null)
+        (key: 'debit', left: debitB.left, right: debitB.right, centerX: debitB.centerX),
+      if (creditB != null)
+        (key: 'credit', left: creditB.left, right: creditB.right, centerX: creditB.centerX),
+      if (amountB != null)
+        (key: 'amount', left: amountB.left, right: amountB.right, centerX: amountB.centerX),
+      if (balanceB != null)
+        (key: 'balance', left: balanceB.left, right: balanceB.right, centerX: balanceB.centerX),
+    ]..sort((a, b) => a.centerX.compareTo(b.centerX));
+
+    // Require distinct horizontal anchors for amount/debit/credit vs balance.
+    if (cols.length < 3) return null;
+    return _PdfTableColumns(anchors: cols);
+  }
+
+  static ({
+    List<List<String>> rows,
+    _PdfTableColumns? columns,
+    String flatText,
+  })
+  _extractStructuredPdfPage(
+    PdfTextExtractor extractor,
+    int pageIndex, {
+    _PdfTableColumns? inheritedColumns,
+    List<String>? previousDataRow,
+  }) {
+    final textLines = extractor.extractTextLines(
+      startPageIndex: pageIndex,
+      endPageIndex: pageIndex,
+    );
+    final nonEmpty = textLines.where((l) => l.text.trim().isNotEmpty).toList();
+    if (nonEmpty.isEmpty) {
+      return (rows: const [], columns: inheritedColumns, flatText: '');
+    }
+
+    final heights = nonEmpty
+        .map((l) => l.bounds.height)
+        .where((h) => h > 0.5 && h < 48.0)
+        .toList()
+      ..sort();
+    final medianHeight = heights.isEmpty ? 10.0 : heights[heights.length ~/ 2];
+    final bandTolerance = (medianHeight * 0.48).clamp(3.2, 8.5);
+
+    double centerY(TextLine line) => line.bounds.top + line.bounds.height / 2.0;
+
+    final sorted = [...nonEmpty]
+      ..sort((a, b) {
+        final dy = centerY(a).compareTo(centerY(b));
+        return dy != 0 ? dy : a.bounds.left.compareTo(b.bounds.left);
+      });
+
+    final bands = <({double sumY, List<TextLine> lines})>[];
+    for (final line in sorted) {
+      final cy = centerY(line);
+      if (bands.isEmpty) {
+        bands.add((sumY: cy, lines: [line]));
+        continue;
+      }
+      final last = bands.last;
+      final avgY = last.sumY / last.lines.length;
+      if ((cy - avgY).abs() <= bandTolerance) {
+        last.lines.add(line);
+        bands[bands.length - 1] = (
+          sumY: last.sumY + cy,
+          lines: last.lines,
+        );
+      } else {
+        bands.add((sumY: cy, lines: [line]));
+      }
+    }
+
+    final flatOut = StringBuffer();
+    final structuredRows = <List<String>>[];
+    var activeColumns = inheritedColumns;
+    var emittedHeader = inheritedColumns != null;
+    var hasDataRow = false;
+    var allowContinuation = previousDataRow != null;
+    List<String>? lastDataRow = previousDataRow;
+    List<TextLine>? pendingHeaderLines;
+    List<TextLine>? justEmittedHeaderLines;
+
+    for (final band in bands) {
+      band.lines.sort((a, b) => a.bounds.left.compareTo(b.bounds.left));
+      final joinedLine = band.lines.map((e) => e.text.trim()).join(' ');
+      flatOut.writeln(joinedLine);
+
+      // Handle wrapped 2-line bank headers where line 1 already matched
+      // Date/Narration/Withdrawal/Deposit and line 2 finishes "Amt." / "Balance" / "Dt".
+      if (justEmittedHeaderLines != null &&
+          _startsWithDateToken(joinedLine) == null &&
+          RegExp(
+            r'^\s*(?:amt\.?|amount|balance|bal\.?|dt\.?|date|no\.?|ref\.?|cr|dr|\(dr\)|\(cr\))(?:\s+(?:amt\.?|amount|balance|bal\.?|dt\.?|date|no\.?|ref\.?|cr|dr|\(dr\)|\(cr\)))*\s*$',
+            caseSensitive: false,
+          ).hasMatch(joinedLine)) {
+        final mergedCols = _detectPdfColumnsFromBand(
+          band.lines,
+          precedingBandLines: justEmittedHeaderLines,
+        );
+        if (mergedCols != null &&
+            mergedCols.anchors.length >= (activeColumns?.anchors.length ?? 0)) {
+          activeColumns = mergedCols;
+          if (structuredRows.isNotEmpty && !hasDataRow) {
+            structuredRows[0] = mergedCols.headerRow;
+          }
+        }
+        justEmittedHeaderLines = null;
+        allowContinuation = false;
+        continue;
+      }
+      justEmittedHeaderLines = null;
+
+      final detectedCols =
+          _detectPdfColumnsFromBand(band.lines) ??
+          (pendingHeaderLines != null
+              ? _detectPdfColumnsFromBand(
+                  band.lines,
+                  precedingBandLines: pendingHeaderLines,
+                )
+              : null);
+      if (detectedCols != null) {
+        final combinedHeaderLines = [...?pendingHeaderLines, ...band.lines];
+        pendingHeaderLines = null;
+        // Only adopt a new column header if we haven't emitted one yet or
+        // its column keys match the inherited schema (avoids column index drift
+        // across pages).
+        if (!emittedHeader) {
+          activeColumns = detectedCols;
+          structuredRows.add(detectedCols.headerRow);
+          emittedHeader = true;
+          justEmittedHeaderLines = combinedHeaderLines;
+        } else if (activeColumns != null &&
+            detectedCols.headerRow.join('|') ==
+                activeColumns.headerRow.join('|')) {
+          activeColumns = detectedCols;
+        }
+        allowContinuation =
+            lastDataRow != null &&
+            activeColumns != null &&
+            !_rowHasAnyAmount(lastDataRow, activeColumns);
+        continue;
+      }
+
+      // Track potential first line of a 2-line bank table header
+      // (e.g., "Txn Value Description Ref Debit Credit Balance").
+      final lowerJoined = joinedLine.toLowerCase();
+      if (!emittedHeader &&
+          RegExp(
+            r'\b(withdrawal|debit|deposit|credit|description|narration|particular)\b',
+          ).hasMatch(lowerJoined) &&
+          _startsWithDateToken(joinedLine) == null) {
+        pendingHeaderLines = band.lines;
+      } else {
+        pendingHeaderLines = null;
+      }
+
+      if (activeColumns == null) continue;
+      if (_isPdfSummaryOrFooterLine(joinedLine)) {
+        // Still rescue any wrapped amount belonging to the active transaction
+        // if a narration line mentions "A/c No." or "IFSC" without summary totals.
+        final isTrueSummary = _isTrueStatementSummaryLine(joinedLine);
+        final isHardSummary = isTrueSummary || _isHardPageBoundaryLine(joinedLine);
+        if (allowContinuation && lastDataRow != null && !isTrueSummary) {
+          final rescued = activeColumns.mapBand(band.lines);
+          final descIdx = activeColumns.indexOf('desc');
+          final contDesc = rescued['desc'] ?? '';
+          if (!isHardSummary &&
+              descIdx != null &&
+              contDesc.isNotEmpty &&
+              !_isPdfNoiseLine(contDesc)) {
+            lastDataRow[descIdx] = '${lastDataRow[descIdx]} $contDesc'.trim();
+          }
+          for (final key in const ['debit', 'credit', 'amount', 'balance']) {
+            final colIdx = activeColumns.indexOf(key);
+            final contVal = rescued[key] ?? '';
+            if (!isHardSummary &&
+                colIdx != null &&
+                contVal.isNotEmpty &&
+                lastDataRow[colIdx].trim().isEmpty &&
+                _extractTrailingAmountTokens(contVal).isNotEmpty) {
+              lastDataRow[colIdx] = contVal;
+            }
+          }
+        }
+        if (isTrueSummary ||
+            (isHardSummary && _rowHasAnyAmount(lastDataRow, activeColumns))) {
+          allowContinuation = false;
+        }
+        continue;
+      }
+      if (_isPdfNoiseLine(joinedLine) || _isDateRangeHeaderLine(joinedLine)) {
+        if (_isTrueStatementSummaryLine(joinedLine) ||
+            (_isHardPageBoundaryLine(joinedLine) &&
+                _rowHasAnyAmount(lastDataRow, activeColumns))) {
+          allowContinuation = false;
+        }
+        continue;
+      }
+
+      final mapped = activeColumns.mapBand(band.lines);
+      var dateCell = mapped['date'] ?? '';
+      var dateMatch = _startsWithDateToken(dateCell);
+      // Rescue a valid row when slight column drift placed the row's primary
+      // date inside description/value_date alongside a numeric amount cell.
+      // Do NOT trigger this when the active previous row is still missing its
+      // amount (let the continuation branch attach the amount + keep narration).
+      final prevRowNeedsAmount =
+          allowContinuation &&
+          lastDataRow != null &&
+          !_rowHasAnyAmount(lastDataRow, activeColumns);
+      if (!prevRowNeedsAmount &&
+          (dateMatch == null || _parseDate(dateMatch.dateText) == null) &&
+          ((mapped['debit'] ?? '').trim().isNotEmpty ||
+              (mapped['credit'] ?? '').trim().isNotEmpty ||
+              (mapped['amount'] ?? '').trim().isNotEmpty)) {
+        final lineDate = _startsWithDateToken(joinedLine);
+        if (lineDate != null && _parseDate(lineDate.dateText) != null) {
+          dateMatch = lineDate;
+          mapped['date'] = lineDate.dateText;
+          final descVal = (mapped['desc'] ?? '').trim();
+          final descDate = _startsWithDateToken(descVal);
+          if (descDate != null && descDate.dateText == lineDate.dateText) {
+            mapped['desc'] = descVal.substring(descDate.endIndex).trim();
+          }
+        }
+      }
+      if (dateMatch != null && _parseDate(dateMatch.dateText) != null) {
+        final row = activeColumns.toRow(mapped);
+        structuredRows.add(row);
+        lastDataRow = row;
+        hasDataRow = true;
+        allowContinuation = true;
+      } else if (allowContinuation && lastDataRow != null) {
+        // Stitch multi-line narration AND any wrapped empty column cells.
+        final descIdx = activeColumns.indexOf('desc');
+        final contDesc = mapped['desc'] ?? '';
+        if (descIdx != null &&
+            contDesc.isNotEmpty &&
+            !_isPdfNoiseLine(contDesc)) {
+          lastDataRow[descIdx] = '${lastDataRow[descIdx]} $contDesc'.trim();
+        }
+        for (final key in const ['ref', 'type', 'debit', 'credit', 'amount', 'balance']) {
+          final colIdx = activeColumns.indexOf(key);
+          final contVal = mapped[key] ?? '';
+          if (colIdx != null &&
+              contVal.isNotEmpty &&
+              lastDataRow[colIdx].trim().isEmpty) {
+            lastDataRow[colIdx] = contVal;
+          }
+        }
+      }
+    }
+
+    // Preserve continuation pages even when they contain only 1 data row!
+    final validRows = hasDataRow ? structuredRows : const <List<String>>[];
+    return (
+      rows: validRows,
+      columns: activeColumns,
+      flatText: flatOut.toString(),
+    );
+  }
+
+  static ({List<List<String>> rows, _PdfTableColumns columns})?
+  _extractStructuredPdfTable(PdfTextExtractor extractor, int pageCount) {
+    _PdfTableColumns? activeColumns;
+    final allRows = <List<String>>[];
+    var hasHeader = false;
+    for (var p = 0; p < pageCount; p++) {
+      final page = _extractStructuredPdfPage(
+        extractor,
+        p,
+        inheritedColumns: activeColumns,
+        previousDataRow: hasHeader && allRows.length > 1 ? allRows.last : null,
+      );
+      activeColumns = page.columns ?? activeColumns;
+      if (page.rows.isNotEmpty) {
+        if (!hasHeader) {
+          allRows.addAll(page.rows);
+          hasHeader = true;
+        } else {
+          final startIdx =
+              activeColumns != null &&
+                  page.rows.first.join('|') == activeColumns.headerRow.join('|')
+              ? 1
+              : 0;
+          allRows.addAll(page.rows.skip(startIdx));
+        }
+      }
+    }
+    if (activeColumns == null || !hasHeader || allRows.length <= 1) return null;
+    return (rows: allRows, columns: activeColumns);
   }
 
   static String _extractVisualRowsForPage(
@@ -1489,9 +2066,76 @@ class BankStatementParserService {
 
     final records = <String>[];
     final current = StringBuffer();
+    double? seededOpeningBalance;
     for (final line in expandedLines) {
-      if (_isPdfNoiseLine(line) || _isDateRangeHeaderLine(line)) continue;
-      if (_startsWithDateToken(line) != null) {
+      // Seed previousBalance from an explicit opening balance line before
+      // skipping noise/footer lines.
+      if (seededOpeningBalance == null &&
+          records.isEmpty &&
+          RegExp(
+            r'\b(opening\s+bal(?:ance)?|balance\s+b/f|bal\s+b/f|brought\s+forward)\b',
+            caseSensitive: false,
+          ).hasMatch(line)) {
+        final obTokens = _extractTrailingAmountTokens(line);
+        if (obTokens.isNotEmpty) {
+          final obVal = obTokens.last.value;
+          if (obVal.isFinite && obVal >= 0 && obVal < 1e9) {
+            seededOpeningBalance = obVal;
+          }
+        }
+        continue;
+      }
+      if (_isPdfNoiseLine(line) ||
+          _isPdfSummaryOrFooterLine(line) ||
+          _isDateRangeHeaderLine(line)) {
+        // Always flush on true summary/footer terminators so summary totals can
+        // never attach to the last transaction. On repeated page headers (e.g.,
+        // "HDFC BANK LTD.", "Page No .: 2"), only flush when the active record
+        // already has an amount token so transactions split across a page break
+        // or mentioning a bank name on line 2 keep waiting for their amount line.
+        final isTrueSummary = _isTrueStatementSummaryLine(line);
+        final isPageHeader = _isHardPageBoundaryLine(line) ||
+            _isDateRangeHeaderLine(line);
+        if (current.isNotEmpty &&
+            (isTrueSummary ||
+                (isPageHeader &&
+                    _extractTrailingAmountTokens(current.toString())
+                        .isNotEmpty))) {
+          records.add(current.toString().trim());
+          current.clear();
+        }
+        continue;
+      }
+      final lineDate = _startsWithDateToken(line);
+      if (lineDate != null) {
+        // Guard against a wrapped Value Dt line belonging to the current
+        // transaction that has no amount token yet (e.g. HDFC multi-line row:
+        // line 1: "01/04/25 UPI-SWIGGY-...", line 2: "01/04/25 450.00 1,24,550.00").
+        // Require a real leading decimal/currency amount after the repeated date
+        // so a consecutive same-date transaction starting with a numeric ref ID
+        // or narration digits is NEVER merged into the prior record.
+        final currentText = current.toString();
+        if (current.isNotEmpty &&
+            _extractTrailingAmountTokens(currentText).isEmpty) {
+          final currentDate = _startsWithDateToken(currentText);
+          final parsedCurrDate =
+              currentDate != null ? _parseDate(currentDate.dateText) : null;
+          final parsedLineDate = _parseDate(lineDate.dateText);
+          final restAfterLineDate = line.substring(lineDate.endIndex).trim();
+          final restStartsWithAmount =
+              _extractTrailingAmountTokens(restAfterLineDate).isNotEmpty &&
+              RegExp(
+                r'^[+-]?\s*(?:₹|INR|Rs\.?)\s*\d|^[+-]?\s*\d{1,3}(?:,\d{2,3})*\.\d{1,2}(?:\s|$|Cr|Dr)|^[+-]?\s*\d+\.\d{1,2}(?:\s|$|Cr|Dr)',
+                caseSensitive: false,
+              ).hasMatch(restAfterLineDate);
+          if (parsedCurrDate != null &&
+              parsedLineDate != null &&
+              parsedCurrDate == parsedLineDate &&
+              restStartsWithAmount) {
+            current.write(' $restAfterLineDate');
+            continue;
+          }
+        }
         if (current.isNotEmpty) {
           records.add(current.toString().trim());
           current.clear();
@@ -1505,12 +2149,35 @@ class BankStatementParserService {
       records.add(current.toString().trim());
     }
 
+    // Detect newest-first (reverse chronological) statements so running-balance
+    // delta reconciliation always walks forward in time and never flips debits
+    // into credits on PhonePe/GPay/Paytm/credit-card/Kotak PDFs.
+    final recordDates = <DateTime>[];
+    for (final rec in records) {
+      final dm = _startsWithDateToken(rec);
+      final dt = dm != null ? _parseDate(dm.dateText) : null;
+      if (dt != null) recordDates.add(dt);
+    }
+    var ascCount = 0;
+    var descCount = 0;
+    for (var i = 1; i < recordDates.length; i++) {
+      if (recordDates[i].isAfter(recordDates[i - 1])) {
+        ascCount++;
+      } else if (recordDates[i].isBefore(recordDates[i - 1])) {
+        descCount++;
+      }
+    }
+    final isReverseChronological = descCount > ascCount;
+    final orderedRecords = isReverseChronological
+        ? records.reversed.toList()
+        : records;
+
     final transactions = <ParsedStatementTransaction>[];
     final warnings = <String>[];
-    double? previousBalance;
+    double? previousBalance = isReverseChronological ? null : seededOpeningBalance;
 
-    for (var idx = 0; idx < records.length; idx++) {
-      final record = records[idx];
+    for (var idx = 0; idx < orderedRecords.length; idx++) {
+      final record = orderedRecords[idx];
       final dateMatch = _startsWithDateToken(record);
       if (dateMatch == null) continue;
       final parsedDate = _parseDate(dateMatch.dateText);
@@ -1522,6 +2189,26 @@ class BankStatementParserService {
       if (valueDateMatch != null &&
           _parseDate(valueDateMatch.dateText) != null) {
         remainder = remainder.substring(valueDateMatch.endIndex).trim();
+      }
+
+      // Skip dated Opening/Closing balance / brought-forward rows so they are
+      // never counted as income or expense (seed previousBalance if opening).
+      if (RegExp(
+        r'^\s*(opening\s+bal(?:ance)?|closing\s+bal(?:ance)?|balance\s+[bc]/f|bal\s+[bc]/f|brought\s+forward|carried\s+forward)\b',
+        caseSensitive: false,
+      ).hasMatch(remainder)) {
+        final obTokens = _extractTrailingAmountTokens(remainder);
+        if (obTokens.isNotEmpty &&
+            RegExp(
+              r'opening|b/f|brought\s+forward',
+              caseSensitive: false,
+            ).hasMatch(remainder)) {
+          final obVal = obTokens.last.value;
+          if (obVal.isFinite && obVal >= 0 && obVal < 1e9) {
+            previousBalance = obVal;
+          }
+        }
+        continue;
       }
 
       final amountTokens = _extractTrailingAmountTokens(remainder);
@@ -1553,6 +2240,8 @@ class BankStatementParserService {
       double? credit;
       double? rowBalance;
       bool? isIncome;
+      var balanceReconciled = false;
+      var hasExplicitMarker = false;
 
       if (amountTokens.length >= 3) {
         // Common bank PDF pattern: Withdrawal | Deposit | Balance
@@ -1560,30 +2249,57 @@ class BankStatementParserService {
         // Amount | Balance (e.g., "Order 12.50 kg 450.00 9550.00").
         final tokFirst = amountTokens[amountTokens.length - 3];
         final tokSecond = amountTokens[amountTokens.length - 2];
+        final tokBal = amountTokens.last;
         final first = tokFirst.value;
         final second = tokSecond.value;
-        rowBalance = amountTokens.last.value;
+        rowBalance = tokBal.value;
         if (first > 0 && second == 0) {
-          debit = first;
-          isIncome = false;
+          // Cross-check running balance when available so reversed
+          // Deposit | Withdrawal | Balance layouts are still classified accurately.
+          if (previousBalance != null &&
+              (previousBalance + first - rowBalance).abs() <= 1.0 &&
+              (previousBalance - first - rowBalance).abs() > 1.0) {
+            credit = first;
+            isIncome = true;
+            balanceReconciled = true;
+          } else {
+            debit = first;
+            isIncome = false;
+            balanceReconciled = previousBalance != null &&
+                (previousBalance - first - rowBalance).abs() <= 1.0;
+          }
         } else if (second > 0 && first == 0) {
-          credit = second;
-          isIncome = true;
+          if (previousBalance != null &&
+              (previousBalance - second - rowBalance).abs() <= 1.0 &&
+              (previousBalance + second - rowBalance).abs() > 1.0) {
+            debit = second;
+            isIncome = false;
+            balanceReconciled = true;
+          } else {
+            credit = second;
+            isIncome = true;
+            balanceReconciled = previousBalance != null &&
+                (previousBalance + second - rowBalance).abs() <= 1.0;
+          }
         } else if (previousBalance != null) {
           // Prefer whichever candidate mathematically reconciles with the
           // running balance delta.
           if ((previousBalance - second - rowBalance).abs() <= 1.0) {
             isIncome = false;
             debit = second;
+            balanceReconciled = true;
           } else if ((previousBalance + second - rowBalance).abs() <= 1.0) {
             isIncome = true;
             credit = second;
+            balanceReconciled = true;
           } else if ((previousBalance - first - rowBalance).abs() <= 1.0) {
             isIncome = false;
             debit = first;
+            balanceReconciled = true;
           } else if ((previousBalance + first - rowBalance).abs() <= 1.0) {
             isIncome = true;
             credit = first;
+            balanceReconciled = true;
           } else if (rowBalance < previousBalance - 0.005) {
             isIncome = false;
             debit = second > 0 ? second : first;
@@ -1591,6 +2307,7 @@ class BankStatementParserService {
             isIncome = true;
             credit = second > 0 ? second : first;
           } else {
+            hasExplicitMarker = tokSecond.explicitCredit != null;
             isIncome =
                 tokSecond.explicitCredit ?? _inferDirectionFromText(rawDesc);
             if (isIncome) {
@@ -1601,9 +2318,13 @@ class BankStatementParserService {
           }
         } else {
           // First row or no prior balance: prefer the token right before balance
-          // so we don't drop the transaction to 0.
+          // (ignoring any Cr/Dr marker belonging to the balance column itself).
+          hasExplicitMarker = tokSecond.explicitCredit != null ||
+              tokFirst.explicitCredit != null;
           isIncome =
-              tokSecond.explicitCredit ?? _inferDirectionFromText(remainder);
+              tokSecond.explicitCredit ??
+              tokFirst.explicitCredit ??
+              _inferDirectionFromText(rawDesc);
           if (isIncome) {
             credit = second > 0 ? second : first;
           } else {
@@ -1615,16 +2336,37 @@ class BankStatementParserService {
         final amtTok = amountTokens[0];
         rowBalance = amountTokens[1].value;
         final amountAbs = amtTok.value.abs();
-        if (amtTok.explicitCredit != null) {
-          isIncome = amtTok.explicitCredit!;
-        } else if (previousBalance != null) {
-          if ((previousBalance - amountAbs - rowBalance).abs() <= 1.0) {
+        hasExplicitMarker = amtTok.explicitCredit != null;
+        if (previousBalance != null) {
+          final debitErr = (previousBalance - amountAbs - rowBalance).abs();
+          final creditErr = (previousBalance + amountAbs - rowBalance).abs();
+          // Prefer exact match (<= 0.05) first so tiny penny-drop credits
+          // (e.g., Rs. 0.50 or Rs. 1.00) never match debit within fuzzy <= 1.0.
+          if (debitErr <= 0.05 && debitErr < creditErr) {
             isIncome = false;
-          } else if ((previousBalance + amountAbs - rowBalance).abs() <= 1.0) {
+            balanceReconciled = true;
+          } else if (creditErr <= 0.05 && creditErr < debitErr) {
             isIncome = true;
-          } else {
+            balanceReconciled = true;
+          } else if (debitErr <= 1.0 && debitErr < creditErr) {
+            isIncome = false;
+            balanceReconciled = true;
+          } else if (creditErr <= 1.0 && creditErr < debitErr) {
+            isIncome = true;
+            balanceReconciled = true;
+          } else if (amtTok.explicitCredit != null) {
+            isIncome = amtTok.explicitCredit!;
+          } else if (_hasExplicitDirectionSignal(rawDesc)) {
+            // Avoid flipping signs due to a stale previousBalance after a
+            // missing/unparseable row when the narration explicitly says Cr/Dr.
+            isIncome = _inferDirectionFromText(rawDesc);
+          } else if ((rowBalance - previousBalance).abs() > 0.005) {
             isIncome = rowBalance > previousBalance;
+          } else {
+            isIncome = _inferDirectionFromText(rawDesc);
           }
+        } else if (amtTok.explicitCredit != null) {
+          isIncome = amtTok.explicitCredit!;
         } else {
           isIncome = _inferDirectionFromText(rawDesc);
         }
@@ -1634,9 +2376,18 @@ class BankStatementParserService {
           debit = amountAbs;
         }
       } else {
-        // Single amount token: Amount with optional Cr/Dr or +/- marker
+        // Single amount token: Amount with optional Cr/Dr or +/- marker.
         final amtTok = amountTokens[0];
         final amountAbs = amtTok.value.abs();
+        hasExplicitMarker = amtTok.explicitCredit != null;
+        // Guard against a balance-only continuation line with no Dr/Cr marker
+        // whose value merely repeats the previous running balance.
+        if (!hasExplicitMarker &&
+            previousBalance != null &&
+            (amountAbs - previousBalance).abs() <= 0.01) {
+          warnings.add('Skipped balance-only PDF line: $record');
+          continue;
+        }
         isIncome = amtTok.explicitCredit ?? _inferDirectionFromText(remainder);
         if (isIncome) {
           credit = amountAbs;
@@ -1645,15 +2396,32 @@ class BankStatementParserService {
         }
       }
 
-      if (rowBalance != null) {
-        previousBalance = rowBalance;
-      }
-
-      final amount = isIncome ? (credit ?? 0) : (debit ?? 0);
-      if (amount <= 0) {
+      // Guard against obviously corrupt/implausible amounts (e.g., an account
+      // number, reference ID, or concatenated running balance misread as a
+      // debit/expense) when not mathematically verified against running balance.
+      final candidateAmount = isIncome ? (credit ?? 0) : (debit ?? 0);
+      if (candidateAmount <= 0) {
         warnings.add('Skipped zero-amount row: $record');
         continue;
       }
+      if (!balanceReconciled &&
+          !hasExplicitMarker &&
+          candidateAmount >= 100000000.0) {
+        warnings.add('Skipped implausible balance/reference amount: $record');
+        continue;
+      }
+
+      // Only advance previousBalance when the balance value is plausible so
+      // one noisy/corrupted row cannot cascade and flip future Dr/Cr rows.
+      if (rowBalance != null && rowBalance.isFinite && rowBalance < 1e10) {
+        if (previousBalance == null ||
+            balanceReconciled ||
+            (rowBalance - previousBalance).abs() < 1e8) {
+          previousBalance = rowBalance;
+        }
+      }
+
+      final amount = candidateAmount;
 
       final cleanDesc = rawDesc.isEmpty ? 'Bank Transaction' : rawDesc;
       transactions.add(
@@ -1668,6 +2436,10 @@ class BankStatementParserService {
           suggestedMethod: inferPaymentMethod(cleanDesc),
         ),
       );
+    }
+
+    if (isReverseChronological && transactions.length > 1) {
+      transactions.setAll(0, transactions.reversed.toList());
     }
 
     return ParsedStatementResult(
@@ -1788,11 +2560,37 @@ class BankStatementParserService {
       );
     }
 
+    // Detect newest-first (reverse chronological) tabular statements so
+    // running-balance delta reconciliation walks forward in time.
+    final dataRows = rows.sublist(headerIndex + 1);
+    final tabDates = <DateTime>[];
+    for (final r in dataRows) {
+      if (cols.dateCol! < r.length) {
+        final dt = _parseDate(r[cols.dateCol!].trim());
+        if (dt != null) tabDates.add(dt);
+      }
+    }
+    var tabAsc = 0;
+    var tabDesc = 0;
+    for (var i = 1; i < tabDates.length; i++) {
+      if (tabDates[i].isAfter(tabDates[i - 1])) {
+        tabAsc++;
+      } else if (tabDates[i].isBefore(tabDates[i - 1])) {
+        tabDesc++;
+      }
+    }
+    final isTabReverseChronological = tabDesc > tabAsc;
+    final orderedDataRows = isTabReverseChronological
+        ? dataRows.reversed.toList()
+        : dataRows;
+
     final transactions = <ParsedStatementTransaction>[];
     final warnings = <String>[];
+    double? previousBalance;
 
-    for (var r = headerIndex + 1; r < rows.length; r++) {
-      final row = rows[r];
+    for (var offset = 0; offset < orderedDataRows.length; offset++) {
+      final r = headerIndex + 1 + offset;
+      final row = orderedDataRows[offset];
       if (row.every((c) => c.trim().isEmpty)) continue;
 
       String cellAt(int? col) =>
@@ -1817,6 +2615,27 @@ class BankStatementParserService {
         if (cols.secondaryDescCol != null) cellAt(cols.secondaryDescCol),
       ].where((s) => s.isNotEmpty).join(' • ');
 
+      final rowBalance = cols.balanceCol != null
+          ? _parseAmount(cellAt(cols.balanceCol))
+          : null;
+
+      // Skip explicit non-transaction Opening/Closing Balance summary rows
+      // even when they carry a valid date column value.
+      if (RegExp(
+        r'^\s*(opening\s+bal(?:ance)?|closing\s+bal(?:ance)?|balance\s+[bc]/f|bal\s+[bc]/f|brought\s+forward|carried\s+forward)\s*$',
+        caseSensitive: false,
+      ).hasMatch(desc)) {
+        if (rowBalance != null &&
+            rowBalance.isFinite &&
+            RegExp(
+              r'opening|b/f|brought\s+forward',
+              caseSensitive: false,
+            ).hasMatch(desc)) {
+          previousBalance = rowBalance;
+        }
+        continue;
+      }
+
       double? amount;
       bool? isIncome;
 
@@ -1826,9 +2645,51 @@ class BankStatementParserService {
         if ((creditVal ?? 0) > 0 && (debitVal ?? 0) <= 0) {
           amount = creditVal!.abs();
           isIncome = true;
+          if (previousBalance != null && rowBalance != null) {
+            final debitErr = (previousBalance - amount - rowBalance).abs();
+            final creditErr = (previousBalance + amount - rowBalance).abs();
+            // Prefer exact match (<= 0.05) before fuzzy tolerance so tiny
+            // penny-drop credits (Rs. 0.50 / Rs. 1.00) never flip signs.
+            if (debitErr <= 0.05 && creditErr > 0.05) {
+              isIncome = false;
+            } else if (debitErr <= 1.0 && creditErr > 1.0) {
+              isIncome = false;
+            }
+          }
         } else if ((debitVal ?? 0) > 0 && (creditVal ?? 0) <= 0) {
           amount = debitVal!.abs();
           isIncome = false;
+          if (previousBalance != null && rowBalance != null) {
+            final debitErr = (previousBalance - amount - rowBalance).abs();
+            final creditErr = (previousBalance + amount - rowBalance).abs();
+            if (creditErr <= 0.05 && debitErr > 0.05) {
+              isIncome = true;
+            } else if (creditErr <= 1.0 && debitErr > 1.0) {
+              isIncome = true;
+            }
+          }
+        } else if ((debitVal ?? 0) > 0 &&
+            (creditVal ?? 0) > 0 &&
+            previousBalance != null &&
+            rowBalance != null) {
+          // Tie-break rare dual-populated OCR/PDF rows using running balance.
+          final dAmt = debitVal!.abs();
+          final cAmt = creditVal!.abs();
+          final debitErr = (previousBalance - dAmt - rowBalance).abs();
+          final creditErr = (previousBalance + cAmt - rowBalance).abs();
+          if (debitErr <= 0.05 && debitErr < creditErr) {
+            amount = dAmt;
+            isIncome = false;
+          } else if (creditErr <= 0.05 && creditErr < debitErr) {
+            amount = cAmt;
+            isIncome = true;
+          } else if (debitErr <= 1.0 && debitErr < creditErr) {
+            amount = dAmt;
+            isIncome = false;
+          } else if (creditErr <= 1.0 && creditErr < debitErr) {
+            amount = cAmt;
+            isIncome = true;
+          }
         }
       }
 
@@ -1840,8 +2701,20 @@ class BankStatementParserService {
         );
         if (parsedAmt != null && parsedAmt.amount > 0) {
           amount = parsedAmt.amount;
-          isIncome = parsedAmt.isIncome ?? _inferDirectionFromText(desc);
+          isIncome = parsedAmt.isIncome;
+          if (isIncome == null && previousBalance != null && rowBalance != null) {
+            if ((previousBalance + amount - rowBalance).abs() <= 1.0) {
+              isIncome = true;
+            } else if ((previousBalance - amount - rowBalance).abs() <= 1.0) {
+              isIncome = false;
+            }
+          }
+          isIncome ??= _inferDirectionFromText(desc);
         }
+      }
+
+      if (rowBalance != null && rowBalance.isFinite && rowBalance < 1e10) {
+        previousBalance = rowBalance;
       }
 
       if (amount == null || amount <= 0) {
@@ -1869,6 +2742,10 @@ class BankStatementParserService {
           ),
         ),
       );
+    }
+
+    if (isTabReverseChronological && transactions.length > 1) {
+      transactions.setAll(0, transactions.reversed.toList());
     }
 
     return ParsedStatementResult(
@@ -1925,6 +2802,7 @@ class BankStatementParserService {
     int? debitCol,
     int? creditCol,
     int? amountCol,
+    int? balanceCol,
     int? typeCol,
     int? categoryCol,
     int? methodCol,
@@ -1965,19 +2843,23 @@ class BankStatementParserService {
     );
     final debitCol = findCol(
       (h) =>
-          h.contains('debit') ||
-          h.contains('withdrawal') ||
-          h == 'dr' ||
-          h.contains('dr amt') ||
-          h.contains('paid out'),
+          !h.contains('dr/cr') &&
+          !h.contains('cr/dr') &&
+          (h.contains('debit') ||
+              h.contains('withdrawal') ||
+              h == 'dr' ||
+              h.contains('dr amt') ||
+              h.contains('paid out')),
     );
     final creditCol = findCol(
       (h) =>
-          h.contains('credit') ||
-          h.contains('deposit') ||
-          h == 'cr' ||
-          h.contains('cr amt') ||
-          h.contains('paid in'),
+          !h.contains('dr/cr') &&
+          !h.contains('cr/dr') &&
+          (h.contains('credit') ||
+              h.contains('deposit') ||
+              h == 'cr' ||
+              h.contains('cr amt') ||
+              h.contains('paid in')),
     );
     final amountCol =
         findCol(
@@ -1987,6 +2869,13 @@ class BankStatementParserService {
               h.contains('amount ('),
         ) ??
         findCol((h) => h.contains('amount'));
+    final balanceCol = findCol(
+      (h) =>
+          h.contains('closing bal') ||
+          h.contains('running bal') ||
+          h.contains('balance') ||
+          h == 'bal',
+    );
     final typeCol = findCol(
       (h) =>
           h == 'type' ||
@@ -2007,6 +2896,7 @@ class BankStatementParserService {
       debitCol: debitCol,
       creditCol: creditCol,
       amountCol: amountCol,
+      balanceCol: balanceCol,
       typeCol: typeCol,
       categoryCol: categoryCol,
       methodCol: methodCol,
@@ -2073,6 +2963,13 @@ class BankStatementParserService {
   static double? _parseAmount(String raw) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty || trimmed == '-' || trimmed == '--') return null;
+    // Reject date strings (e.g., HDFC "Value Dt" "01/04/25" or "2025-04-01")
+    // so stripping separators never turns a date into a bogus amount (10425).
+    if (RegExp(
+      r'^\d{1,2}\s*[/.\-]\s*\d{1,2}\s*[/.\-]\s*\d{2,4}$|^\d{4}\s*[/.\-]\s*\d{1,2}\s*[/.\-]\s*\d{1,2}$',
+    ).hasMatch(trimmed)) {
+      return null;
+    }
     final negativeParens = trimmed.startsWith('(') && trimmed.endsWith(')');
     var cleaned = trimmed
         .replaceAll(RegExp(r'(?:₹|INR|Rs\.?)\s*', caseSensitive: false), '')
@@ -2225,14 +3122,81 @@ class BankStatementParserService {
     return months[raw.trim().toLowerCase()];
   }
 
+  static bool _rowHasAnyAmount(List<String>? row, _PdfTableColumns columns) {
+    if (row == null) return false;
+    for (final key in const ['debit', 'credit', 'amount']) {
+      final idx = columns.indexOf(key);
+      if (idx != null && idx < row.length && row[idx].trim().isNotEmpty) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static bool _isTrueStatementSummaryLine(String line) {
+    if (_startsWithDateToken(line) != null) return false;
+    return RegExp(
+      r'\b(statement\s+summary|summary\s+of\s+account|total\s+debits?|total\s+credits?|total\s+withdrawals?|total\s+deposits?|grand\s+total|sub\s*total|page\s+total|dr\s+count|cr\s+count|end\s+of\s+statement|generated\s+on|generated\s+by|printed\s+on|requesting\s+branch|contents\s+of\s+this\s+statement|computer\s+generated\s+statement|registered\s+office)\b',
+      caseSensitive: false,
+    ).hasMatch(line);
+  }
+
+  static bool _isHardPageBoundaryLine(String line) {
+    if (_startsWithDateToken(line) != null) return false;
+    final l = line.toLowerCase().trim();
+    if (l.isEmpty) return false;
+    return RegExp(
+      r'^(?:\|?\s*)?(?:hdfc\s+bank\s+(?:ltd|limited|gstin)\b|page\s+(?:no\.?\s*[:.]?\s*)?\d+\b|statement\s+of\s+account\b|statement\s+summary\b|from\s*:\s*\d|to\s*:\s*\d|contents\s+of\s+this\s+statement\b|this\s+is\s+a\s+computer\s+generated\b|registered\s+office\b|generated\s+(?:on|by)\b|requesting\s+branch\b|closing\s+balance\s+includes\b|\*\*\s*(?:continue|end\s+of\s+statement)|address\s*:|gstin\s*[:\-]|gstn\s*[:\-]|account\s+(?:no|number|branch|type|status)\s*[:.]|cust(?:omer)?\s+id\s*[:.]|od\s+limit\s*[:.]|currency\s*:\s*inr|joint\s+holders?\s*[:.]|nomination\s*[:.]|rtgs/neft\s+ifsc\b|ifsc\s*[:.]|micr\s*[:.]|branch\s+code\s*[:.]|city\s*:|state\s*:|pin\s*(?:code)?\s*:|email\s*:|phone\s*(?:no\.?)?\s*:)',
+      caseSensitive: false,
+    ).hasMatch(l) ||
+        l.contains('we understand your world') ||
+        l.contains('state account branch gstn') ||
+        l.contains('gstin number details') ||
+        (l.contains('date') &&
+            (l.contains('narration') ||
+                l.contains('particulars') ||
+                l.contains('transaction details') ||
+                l.contains('description')));
+  }
+
+  static bool _isPdfSummaryOrFooterLine(String line) {
+    // Never drop an actual dated transaction row just because its narration
+    // mentions a footer word.
+    if (_startsWithDateToken(line) != null) return false;
+    final l = line.toLowerCase().trim();
+    if (l.isEmpty) return true;
+    return RegExp(
+      r'\b(statement\s+summary|summary\s+of\s+account|total\s+debits?|total\s+credits?|total\s+withdrawals?|total\s+deposits?|grand\s+total|sub\s*total|page\s+total|carried\s+forward|brought\s+forward|balance\s+[bc]/f|bal\s+[bc]/f|closing\s+bal(?:ance)?|opening\s+bal(?:ance)?|dr\s+count|cr\s+count|end\s+of\s+statement|generated\s+on|generated\s+by|printed\s+on|requesting\s+branch|contents\s+of\s+this\s+statement|computer\s+generated\s+statement|registered\s+office|hdfc\s+bank\s+(?:ltd|limited|gstin)|account\s+number|account\s+no\.?|a/c\s+no\.?|ifsc\s*code?|micr\s*code?|branch\s+code|customer\s+id|cust\s+id|od\s+limit|nominee\s+registered|nomination\s*:|joint\s+holders?\s*:|gstin\s*[:\-]|gstn\s*[:\-]|we\s+understand\s+your\s+world)\b',
+      caseSensitive: false,
+    ).hasMatch(l) ||
+        RegExp(r'^totals?\s*[:\-]?\s*[\d,.\s]+$', caseSensitive: false)
+            .hasMatch(l) ||
+        RegExp(r'^\*\s*closing\s+balance\s+includes', caseSensitive: false)
+            .hasMatch(l) ||
+        RegExp(r'^(?:address|city|state|pin\s*code|pincode|email|phone\s*no\.?)\s*:', caseSensitive: false)
+            .hasMatch(l);
+  }
+
   static bool _isPdfNoiseLine(String line) {
-    final l = line.toLowerCase();
+    final l = line.toLowerCase().trim();
     // Never drop an actual dated transaction row just because its narration
     // mentions header/footer keywords.
     if (_startsWithDateToken(line) != null) return false;
     if (l.contains('statement of account') ||
         l.contains('transaction statement for') ||
         l.contains('system generated statement') ||
+        l.contains('computer generated statement') ||
+        l.contains('we understand your world') ||
+        l.contains('contents of this statement') ||
+        l.contains('registered office address') ||
+        (l.contains('hdfc bank') &&
+            !l.contains('upi') &&
+            !l.contains('neft') &&
+            !l.contains('imps') &&
+            !l.contains('rtgs') &&
+            !l.contains('credit card') &&
+            !l.contains('loan') &&
+            !l.contains('emi')) ||
         (l.contains('date') &&
             (l.contains('narration') ||
                 l.contains('particulars') ||
@@ -2241,7 +3205,14 @@ class BankStatementParserService {
       return true;
     }
     return l.startsWith('page ') ||
+        l.startsWith('page\t') ||
+        RegExp(r'^\|?\s*page\s+(?:no\.?\s*[:.]?\s*)?\d+', caseSensitive: false)
+            .hasMatch(l) ||
+        l.startsWith('from :') ||
+        l.startsWith('from:') ||
         l.startsWith('**continued') ||
+        l.startsWith('**continue') ||
+        l.startsWith('**end of statement') ||
         l.startsWith('continued on') ||
         l.contains('disclaimer') ||
         l.contains('opening balance') ||
@@ -2350,6 +3321,61 @@ class BankStatementParserService {
     return null;
   }
 
+  static bool _isNonAmountContext(String line, int matchStart, String numStr) {
+    final leadingWs = numStr.length - numStr.trimLeft().length;
+    final trimmed = numStr.trim();
+    final effectiveStart = matchStart + leadingWs;
+    final effectiveEnd = math.min(line.length, effectiveStart + trimmed.length);
+    // Skip fragments that are part of a date like "12.04.2026" or time "10.30 AM".
+    final before = line.substring(0, effectiveStart);
+    final after = line.substring(effectiveEnd);
+    if (RegExp(r'^[./]\d{2,4}\b').hasMatch(after)) {
+      return true;
+    }
+    if (RegExp(r'\b\d{1,2}[./]$').hasMatch(before)) {
+      return true;
+    }
+    // Check whether the number carries an explicit currency symbol.
+    final hasCurrency = RegExp(
+      r'(?:₹|INR|Rs\.?)',
+      caseSensitive: false,
+    ).hasMatch(trimmed);
+    if (!hasCurrency) {
+      // Skip numbers embedded inside UPI IDs, emails, versions, or longer
+      // alphanumeric tokens (e.g., "user12.34@okaxis", "123.4567", "v2.10").
+      // Allow explicit CR/DR prefixes glued to a valid decimal amount (e.g., "CR500.00").
+      if (RegExp(r'^[@A-Za-z0-9_]').hasMatch(after)) {
+        return true;
+      }
+      if (RegExp(r'[@A-Za-z0-9_]$').hasMatch(before)) {
+        final gluedDirPrefix = RegExp(
+          r'(?:^|[\s|/])(?:cr|dr)$',
+          caseSensitive: false,
+        ).hasMatch(before);
+        if (!gluedDirPrefix) {
+          return true;
+        }
+      }
+      // Skip numbers immediately preceded by account/reference/phone/ID labels.
+      final windowStart = math.max(0, effectiveStart - 22);
+      final prefixWindow =
+          line.substring(windowStart, effectiveStart).toLowerCase();
+      if (RegExp(
+        r'(?:a/c|ac\s*no|account|utr|rrn|ref(?:\s*no)?|chq|cheque|txn\s*id|transaction\s*id|order\s*id|ifsc|micr|mob|phone|tel|card\s*no|id)\s*[:#/\-.]*\s*$',
+      ).hasMatch(prefixWindow)) {
+        return true;
+      }
+      // Reject long unformatted digit strings (e.g., account/UTR/phone numbers)
+      // that have no thousands commas and 9+ integer digits.
+      final digitsOnly = trimmed.replaceAll(RegExp(r'[^0-9.]'), '');
+      final intPart = digitsOnly.split('.').first;
+      if (!trimmed.contains(',') && intPart.length >= 9) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   static List<({double value, int startIndex, bool? explicitCredit})>
   _extractTrailingAmountTokens(String line) {
     // 1. Match currency-prefixed amounts (with or without decimals: ₹450, ₹1,250.50, INR 450, Rs. 500)
@@ -2364,6 +3390,7 @@ class BankStatementParserService {
       final leadingMarker = m.group(1)?.toLowerCase();
       final numStr = m.group(2)!;
       final trailingMarker = m.group(3)?.toLowerCase();
+      if (_isNonAmountContext(line, m.start, m.group(0)!)) continue;
       final parsed = _parseAmount(numStr);
       if (parsed == null) continue;
       final marker = trailingMarker ?? leadingMarker;
@@ -2406,10 +3433,37 @@ class BankStatementParserService {
     return results;
   }
 
+  static bool _hasExplicitDirectionSignal(String text) {
+    final lower = text.toLowerCase();
+    return RegExp(
+      r'\b(neft\s+cr|imps\s+cr|rtgs\s+cr|upi\s+cr|ft\s+cr|tpt\s+cr|ach\s+c|ecs\s+cr|by\s+transfer|by\s+clearing|by\s+clg|by\s+cash|credit\s+interest|int\.?\s*pd|rev[- ]|reversal|refund|cashback|salary|payroll|dividend|neft\s+dr|imps\s+dr|rtgs\s+dr|upi\s+dr|ach\s+d|ecs\s+dr|to\s+transfer|payment\s+from\s+phone|atw|cwdr|pos\s+debit|credit\s+card|cc\s+bill|card\s+bill|credited|debited)\b',
+    ).hasMatch(lower);
+  }
+
   static bool _inferDirectionFromText(String text) {
     final lower = text.toLowerCase();
+    // Explicit bank rail direction markers first (common in HDFC narrations).
+    // Guard "credit card" / "credit limit" before matching generic "credit".
     if (RegExp(
-      r'\b(credit|credited|cr|received from|refund from|cashback|salary|payroll|dividend|interest|added to)\b',
+      r'\b(credit\s+card(?:\s+bill|\s+payment)?|cc\s+bill|card\s+bill|credit\s+limit|credit\s+score)\b',
+    ).hasMatch(lower) &&
+        !RegExp(
+          r'\b(refund|reversal|cashback|credited|neft\s+cr|imps\s+cr|rtgs\s+cr)\b',
+        ).hasMatch(lower)) {
+      return false;
+    }
+    if (RegExp(
+      r'\b(neft\s+cr|imps\s+cr|rtgs\s+cr|upi\s+cr|ft\s+cr|tpt\s+cr|ach\s+c|ecs\s+cr|by\s+transfer|by\s+clearing|by\s+clg|by\s+cash|credit\s+interest|int\.?\s*pd)\b',
+    ).hasMatch(lower)) {
+      return true;
+    }
+    if (RegExp(
+      r'\b(neft\s+dr|imps\s+dr|rtgs\s+dr|upi\s+dr|ach\s+d|ecs\s+dr|to\s+transfer|payment\s+from\s+phone|atw|cwdr|pos\s+debit)\b',
+    ).hasMatch(lower)) {
+      return false;
+    }
+    if (RegExp(
+      r'\b(credit|credited|cr|received from|refund from|refund|reversal|cashback|salary|payroll|dividend|interest|added to)\b',
     ).hasMatch(lower)) {
       return true;
     }
@@ -2579,6 +3633,171 @@ class BankStatementParserService {
     }
     return null;
   }
+}
+
+class _PdfTableColumns {
+  final List<({String key, double left, double right, double centerX})> anchors;
+
+  const _PdfTableColumns({required this.anchors});
+
+  static const _numericKeys = {'debit', 'credit', 'amount', 'balance'};
+
+  List<String> get headerRow => [
+    for (final a in anchors)
+      switch (a.key) {
+        'date' => 'Date',
+        'desc' => 'Description',
+        'ref' => 'Reference',
+        'value_date' => 'Value Date',
+        'type' => 'Type',
+        'debit' => 'Debit',
+        'credit' => 'Credit',
+        'amount' => 'Amount',
+        'balance' => 'Balance',
+        _ => a.key,
+      },
+  ];
+
+  int? indexOf(String key) {
+    for (var i = 0; i < anchors.length; i++) {
+      if (anchors[i].key == key) return i;
+    }
+    return null;
+  }
+
+  String _nearestColumnKey(double left, double right, String text) {
+    final trimmed = text.trim();
+    final cx = (left + right) / 2.0;
+    final looksDate = RegExp(
+      r'^\d{1,2}\s*[/.\-]\s*\d{1,2}\s*[/.\-]\s*\d{2,4}$|^\d{4}\s*[/.\-]\s*\d{1,2}\s*[/.\-]\s*\d{1,2}$',
+    ).hasMatch(trimmed);
+    final looksRefNumber = RegExp(r'^\d{9,20}$').hasMatch(trimmed);
+    final looksNumeric =
+        !looksDate &&
+        !looksRefNumber &&
+        RegExp(
+          r'^[+-]?\s*(?:₹|INR|Rs\.?)?\s*\d[\d,]*(?:\.\d{1,2})?\s*(?:Cr|Dr)?$',
+          caseSensitive: false,
+        ).hasMatch(trimmed);
+
+    var bestKey = anchors.first.key;
+    var bestScore = double.infinity;
+
+    for (final a in anchors) {
+      final isNumericCol = _numericKeys.contains(a.key);
+      double score;
+      if (looksDate && (a.key == 'date' || a.key == 'value_date')) {
+        score = math.min((left - a.left).abs(), (cx - a.centerX).abs());
+      } else if (looksDate && isNumericCol) {
+        score = (cx - a.centerX).abs() + 200.0;
+      } else if (looksRefNumber && a.key == 'ref') {
+        score = math.min((left - a.left).abs(), (cx - a.centerX).abs());
+      } else if (looksRefNumber && isNumericCol) {
+        score = (cx - a.centerX).abs() + 200.0;
+      } else if (looksNumeric && isNumericCol) {
+        // Prefer right-edge alignment or center proximity for numeric cells,
+        // matching how bank PDF statements lay out Debit/Credit/Balance.
+        final rightDist = (right - a.right).abs();
+        final centerDist = (cx - a.centerX).abs();
+        score = math.min(rightDist, centerDist);
+      } else if (!looksNumeric && a.key == 'desc') {
+        final leftDist = (left - a.left).abs();
+        final centerDist = (cx - a.centerX).abs();
+        score = math.min(leftDist, centerDist);
+        // Narration spans horizontally from its left edge to the next column.
+        final nextLeft = _nextAnchorLeft(a.key);
+        if (nextLeft != null && left >= a.left - 8.0 && right <= nextLeft + 8.0) {
+          score = math.min(score, (left - a.left).abs());
+        }
+      } else {
+        score = (cx - a.centerX).abs();
+        if (looksNumeric && a.key == 'desc') {
+          // Slightly bias pure amount strings away from description column.
+          score += 24.0;
+        } else if (!looksNumeric && !looksDate && !looksRefNumber && isNumericCol) {
+          // Keep text/narration continuations out of numeric amount columns.
+          score += 80.0;
+        }
+      }
+      if (score < bestScore) {
+        bestScore = score;
+        bestKey = a.key;
+      }
+    }
+    return bestKey;
+  }
+
+  double? _nextAnchorLeft(String key) {
+    for (var i = 0; i < anchors.length - 1; i++) {
+      if (anchors[i].key == key) {
+        return anchors[i + 1].left;
+      }
+    }
+    return null;
+  }
+
+  static List<String> _splitMergedTableCellText(String raw) {
+    final wideParts = raw
+        .split(RegExp(r'\s{2,}'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (wideParts.length > 1) return wideParts;
+
+    // Only split off a leading date token when Syncfusion merges a date cell
+    // with the narration cell on a single space (e.g. "01/04/25 UPI-SWIGGY").
+    // Never linearly interpolate single-space numeric pairs because proportional
+    // X-offsets shift right-aligned Withdrawal cells into the Deposit column.
+    final trimmed = raw.trim();
+    final dateMatch = BankStatementParserService._startsWithDateToken(trimmed);
+    if (dateMatch != null && dateMatch.endIndex < trimmed.length) {
+      final afterDate = trimmed.substring(dateMatch.endIndex).trimLeft();
+      if (afterDate.isNotEmpty) {
+        return [
+          trimmed.substring(0, dateMatch.endIndex).trim(),
+          afterDate,
+        ];
+      }
+    }
+    return [raw];
+  }
+
+  Map<String, String> mapBand(List<TextLine> lines) {
+    final map = <String, StringBuffer>{};
+    for (final line in lines) {
+      final raw = line.text.trim();
+      if (raw.isEmpty) continue;
+      // Split merged multi-column TextLines on 2+ spaces OR leading date /
+      // trailing amount+balance pairs using proportional X spans.
+      final parts = _splitMergedTableCellText(raw);
+      if (parts.length <= 1) {
+        final key = _nearestColumnKey(line.bounds.left, line.bounds.right, raw);
+        final buf = map.putIfAbsent(key, StringBuffer.new);
+        if (buf.isNotEmpty) buf.write(' ');
+        buf.write(raw);
+      } else {
+        final totalLen = raw.length;
+        final width = line.bounds.right - line.bounds.left;
+        var cursor = 0;
+        for (final part in parts) {
+          final idx = raw.indexOf(part, cursor);
+          if (idx < 0) continue;
+          final left = line.bounds.left + (idx / totalLen) * width;
+          final right =
+              line.bounds.left + ((idx + part.length) / totalLen) * width;
+          final key = _nearestColumnKey(left, right, part);
+          final buf = map.putIfAbsent(key, StringBuffer.new);
+          if (buf.isNotEmpty) buf.write(' ');
+          buf.write(part);
+          cursor = idx + part.length;
+        }
+      }
+    }
+    return {for (final e in map.entries) e.key: e.value.toString().trim()};
+  }
+
+  List<String> toRow(Map<String, String> mapped) => [
+    for (final a in anchors) mapped[a.key] ?? '',
+  ];
 }
 
 ParsedStatementResult _parseTabularStatementInBackground(
