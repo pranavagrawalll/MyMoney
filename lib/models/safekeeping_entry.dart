@@ -8,6 +8,7 @@ class SafekeepingEntry {
   final DateTime date;
   final String? notes;
   final bool isReturned;
+  final String? accountId;
 
   const SafekeepingEntry({
     required this.id,
@@ -17,6 +18,7 @@ class SafekeepingEntry {
     required this.date,
     this.notes,
     this.isReturned = false,
+    this.accountId,
   });
 
   double get principalAmount => amount;
@@ -31,6 +33,8 @@ class SafekeepingEntry {
     String? notes,
     bool clearNotes = false,
     bool? isReturned,
+    String? accountId,
+    bool clearAccountId = false,
   }) => SafekeepingEntry(
     id: id,
     counterparty: counterparty ?? this.counterparty,
@@ -39,6 +43,7 @@ class SafekeepingEntry {
     date: date ?? this.date,
     notes: clearNotes ? null : (notes ?? this.notes),
     isReturned: isReturned ?? this.isReturned,
+    accountId: clearAccountId ? null : (accountId ?? this.accountId),
   );
 
   Map<String, Object?> toMap() {
@@ -51,6 +56,7 @@ class SafekeepingEntry {
       'entry_date': date.toIso8601String(),
       'notes': notes?.trim().isEmpty == true ? null : notes?.trim(),
       'status': isReturned ? 'returned' : 'open',
+      'account_id': accountId,
       'created_at': now,
       'updated_at': now,
       'deleted_at': null,
@@ -66,6 +72,7 @@ class SafekeepingEntry {
       date: DateTime.parse(map['entry_date'] as String),
       notes: map['notes'] as String?,
       isReturned: map['status'] == 'returned',
+      accountId: map['account_id'] as String?,
     );
   }
 }

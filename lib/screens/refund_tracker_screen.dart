@@ -14,8 +14,10 @@ import 'package:mymoney/services/refund_mode_preferences.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
+import 'package:mymoney/widgets/from_transactions_picker.dart';
 import 'package:mymoney/widgets/page_tutorial_overlay.dart';
 import 'package:mymoney/widgets/undo_delete_toast.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class RefundTrackerScreen extends StatefulWidget {
   final ThemePalette? palette;
@@ -289,6 +291,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
         forceReceivedMode || (existing?.status ?? 'pending') == 'received';
     DateTime receivedDate = existing?.receivedDate ?? DateTime.now();
     bool alsoCreditLedger = false;
+    String? sourceTransactionId = existing?.sourceTransactionId;
     String? selectedAccountId = widget.accounts.isNotEmpty
         ? widget.accounts.first.id
         : null;
@@ -377,7 +380,38 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        key: const ValueKey('refund_from_transactions_btn'),
+                        icon: const Icon(Icons.receipt_long_rounded, size: 18),
+                        label: const Text('From Transactions'),
+                        onPressed: () async {
+                          final picked = await showFromTransactionsPicker(
+                            ctx,
+                            title: 'Link Refund to Transaction',
+                            currency: widget.currency,
+                            accentColor: palette.accent,
+                          );
+                          if (picked == null) return;
+                          setModalState(() {
+                            sourceTransactionId = picked.id;
+                            sourceCtrl.text = picked.title;
+                            expectedCtrl.text = picked.amount.toStringAsFixed(2);
+                            blockedDate = picked.date;
+                            if (reasonCtrl.text.trim().isEmpty) {
+                              reasonCtrl.text =
+                                  'Refund for ${picked.category} transaction';
+                            }
+                            if (picked.accountId != null &&
+                                widget.accounts
+                                    .any((a) => a.id == picked.accountId)) {
+                              selectedAccountId = picked.accountId;
+                            }
+                            alsoCreditLedger = true;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 10),
                       TextField(
                         controller: sourceCtrl,
                         decoration: InputDecoration(
@@ -892,8 +926,7 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                               refundType:
                                   existing?.refundType ??
                                   RefundRecord.typeGeneral,
-                              sourceTransactionId:
-                                  existing?.sourceTransactionId,
+                              sourceTransactionId: sourceTransactionId,
                               expectedEtaDate: existing?.expectedEtaDate,
                               utrRef: existing?.utrRef,
                               detectionSource: existing?.detectionSource,
@@ -1225,6 +1258,86 @@ class _RefundTrackerScreenState extends State<RefundTrackerScreen> {
                       ),
                     ),
                   ),
+                const SizedBox(height: 18),
+                Container(
+                  key: const ValueKey('rbi_complaint_card'),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF991B1B),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF991B1B).withValues(alpha: 0.25),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.gavel_rounded,
+                        color: Colors.white,
+                        size: 26,
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'No proper refund received',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14.5,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'File an official grievance on the RBI Complaint Management System (CMS).',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton.icon(
+                        key: const ValueKey('rbi_complaint_button'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF991B1B),
+                          textStyle: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                        onPressed: () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          final uri = Uri.parse('https://cms.rbi.org.in/');
+                          final launched = await launchUrl(
+                            uri,
+                            mode: LaunchMode.externalApplication,
+                          );
+                          if (!launched && mounted) {
+                            messenger.showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Open https://cms.rbi.org.in/ in your browser.',
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                        label: const Text('RBI Complaint'),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           );

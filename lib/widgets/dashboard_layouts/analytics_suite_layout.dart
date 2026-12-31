@@ -95,7 +95,7 @@ class _AnalyticsSuiteDashboardLayoutState
                 rows: [
                   (
                     label: 'Net',
-                    value: CurrencyFormatter.format(
+                    value: CurrencyFormatter.formatVisible(
                       pt.net,
                       currency: data.currency,
                       showPositiveSign: true,
@@ -231,7 +231,7 @@ class _AnalyticsSuiteDashboardLayoutState
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      '${c.category}: ${CurrencyFormatter.format(c.amount, currency: data.currency)}',
+                      '${c.category}: ${CurrencyFormatter.formatVisible(c.amount, currency: data.currency)}',
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,

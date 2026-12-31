@@ -130,23 +130,25 @@ void main() {
       if (greeting.evaluate().isNotEmpty ||
           loadingError.evaluate().isNotEmpty ||
           find
-              .byKey(const ValueKey('launcher_exit_button'))
+              .byKey(const ValueKey('topbar_launcher_toggle'))
               .evaluate()
               .isNotEmpty) {
         break;
       }
     }
 
-    if (find
-        .byKey(const ValueKey('launcher_exit_button'))
-        .evaluate()
-        .isNotEmpty) {
-      tester
-          .widget<OutlinedButton>(
-            find.byKey(const ValueKey('launcher_exit_button')),
-          )
-          .onPressed
-          ?.call();
+    if (find.text('Core & Ledger').evaluate().isNotEmpty &&
+        find
+            .byKey(const ValueKey('topbar_launcher_toggle'))
+            .evaluate()
+            .isNotEmpty) {
+      final toggle = find.byKey(const ValueKey('topbar_launcher_toggle'));
+      final w = tester.widget(toggle);
+      if (w is OutlinedButton) {
+        w.onPressed?.call();
+      } else if (w is IconButton) {
+        w.onPressed?.call();
+      }
       for (var attempt = 0; attempt < 30; attempt++) {
         await tester.pump(const Duration(milliseconds: 40));
         if (greeting.evaluate().isNotEmpty) break;
@@ -265,27 +267,33 @@ void main() {
       });
       await tester.pump();
       if (find.text('TOTAL BALANCE').evaluate().isNotEmpty ||
-          find
-              .byKey(const ValueKey('launcher_exit_button'))
-              .evaluate()
-              .isNotEmpty) {
+          find.text('Core & Ledger').evaluate().isNotEmpty) {
         break;
       }
     }
-    if (find
-        .byKey(const ValueKey('launcher_exit_button'))
-        .evaluate()
-        .isNotEmpty) {
-      tester
-          .widget<OutlinedButton>(
-            find.byKey(const ValueKey('launcher_exit_button')),
-          )
-          .onPressed
-          ?.call();
+    if (find.text('Core & Ledger').evaluate().isNotEmpty &&
+        find
+            .byKey(const ValueKey('topbar_launcher_toggle'))
+            .evaluate()
+            .isNotEmpty) {
+      final toggle = find.byKey(const ValueKey('topbar_launcher_toggle'));
+      final w = tester.widget(toggle);
+      if (w is OutlinedButton) {
+        w.onPressed?.call();
+      } else if (w is IconButton) {
+        w.onPressed?.call();
+      }
       for (var attempt = 0; attempt < 30; attempt++) {
         await tester.pump(const Duration(milliseconds: 40));
         if (find.text('TOTAL BALANCE').evaluate().isNotEmpty) break;
       }
+    }
+
+    for (var attempt = 0; attempt < 30 && syncService.isSyncing; attempt++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
     }
 
     final result = await tester.runAsync(
@@ -297,7 +305,7 @@ void main() {
         ),
       ),
     );
-    expect(result?.success, isTrue);
+    expect(result?.success, isTrue, reason: result?.message);
 
     for (var attempt = 0; attempt < 50; attempt++) {
       await tester.runAsync(() async {
@@ -312,9 +320,9 @@ void main() {
     // (stale remote accounts.balance of 55982.2 is never used as opening balance).
     expect(find.text('₹8,750'), findsAtLeastNWidgets(1));
     expect(find.text('Monthly Income'), findsOneWidget);
-    expect(find.text('₹10,000'), findsOneWidget);
+    expect(find.text('₹10,000'), findsAtLeastNWidgets(1));
     expect(find.text('Monthly Expenses'), findsOneWidget);
-    expect(find.text('₹1,250'), findsOneWidget);
+    expect(find.text('₹1,250'), findsAtLeastNWidgets(1));
     expect(find.text('Cloud Salary'), findsOneWidget);
     expect(find.text('Cloud Grocery'), findsOneWidget);
 

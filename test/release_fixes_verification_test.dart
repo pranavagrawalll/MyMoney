@@ -59,7 +59,7 @@ void main() {
       expect(find.text('खाता और त्वरित सेटिंग्स'), findsOneWidget);
       expect(find.text('भाषा'), findsOneWidget);
       expect(find.text('उधार देना / लेना'), findsOneWidget);
-      expect(find.text('परिवार और ग्रुप विभाजन'), findsOneWidget);
+      expect(find.text('ग्रुप विभाजन'), findsOneWidget);
     });
 
     testWidgets('MoreScreen renders Marathi translations across headers and tiles',
@@ -96,7 +96,7 @@ void main() {
       expect(find.text('खाते व जलद सेटिंग्ज'), findsOneWidget);
       expect(find.text('भाषा'), findsOneWidget);
       expect(find.text('उधार देणे / घेणे'), findsOneWidget);
-      expect(find.text('कुटुंब व गट खर्च विभागणी'), findsOneWidget);
+      expect(find.text('गट विभागणी'), findsOneWidget);
     });
   });
 

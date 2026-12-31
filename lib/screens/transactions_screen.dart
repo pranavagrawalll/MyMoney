@@ -175,7 +175,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           behavior: SnackBarBehavior.floating,
           content: Text(
             l10n.transactionTrackedDuplicateRefund(
-              CurrencyFormatter.format(
+              CurrencyFormatter.formatVisible(
                 record.expectedAmount,
                 currency: widget.currency,
               ),
@@ -205,7 +205,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         content: Text(
           AppLocalizations.of(context).transactionMarkedRefunded(
             match.pendingRefund.source,
-            CurrencyFormatter.format(
+            CurrencyFormatter.formatVisible(
               match.creditTransaction.amount,
               currency: widget.currency,
             ),
@@ -277,7 +277,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     child: Text(
                       AppLocalizations.of(context)
                           .transactionPendingDuplicateRefundArrived(
-                            CurrencyFormatter.format(
+                            CurrencyFormatter.formatVisible(
                               match.pendingRefund.expectedAmount,
                               currency: widget.currency,
                             ),
@@ -350,14 +350,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       alert.occurrenceCount == 2
                           ? AppLocalizations.of(context)
                                 .transactionPossibleDuplicateTwice(
-                                  CurrencyFormatter.format(
+                                  CurrencyFormatter.formatVisible(
                                     alert.singleAmount,
                                     currency: widget.currency,
                                   ),
                                 )
                           : AppLocalizations.of(context)
                                 .transactionPossibleDuplicateMultiple(
-                                  CurrencyFormatter.format(
+                                  CurrencyFormatter.formatVisible(
                                     alert.singleAmount,
                                     currency: widget.currency,
                                   ),

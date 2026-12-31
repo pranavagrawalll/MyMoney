@@ -161,9 +161,9 @@ void main() {
       expect(find.byKey(const ValueKey('launcher_item_budget')), findsOneWidget);
       expect(find.byKey(const ValueKey('launcher_item_tx')), findsNothing);
 
-      await tester.tap(find.byKey(const ValueKey('launcher_exit_button')));
-      await tester.pump();
-      expect(exited, isTrue);
+      expect(find.byKey(const ValueKey('launcher_exit_button')), findsNothing);
+      expect(find.text('Normal View'), findsNothing);
+      expect(exited, isFalse);
     });
 
     testWidgets('renders cleanly at 1.28x text scale on 320px width', (tester) async {

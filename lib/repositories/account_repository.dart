@@ -162,6 +162,64 @@ class AccountRepository {
           (row['total'] as num?)?.toDouble() ?? 0.0;
     }
 
+    // Lending / Borrowing liquid balance impact (only for entries linked to an account).
+    final lendingNetByAccount = <String, double>{};
+    try {
+      final lendRows = await db.rawQuery('''
+        SELECT account_id,
+               COALESCE(SUM(CASE WHEN UPPER(direction) = 'BORROWED' THEN principal_amount ELSE -principal_amount END), 0) AS net
+        FROM lending_entries
+        WHERE deleted_at IS NULL AND account_id IS NOT NULL
+        GROUP BY account_id
+      ''');
+      for (final row in lendRows) {
+        final accountId = row['account_id']?.toString();
+        if (accountId == null || accountId.isEmpty) continue;
+        lendingNetByAccount[accountId] =
+            (lendingNetByAccount[accountId] ?? 0.0) +
+            ((row['net'] as num?)?.toDouble() ?? 0.0);
+      }
+
+      final repRows = await db.rawQuery('''
+        SELECT r.account_id AS account_id,
+               COALESCE(SUM(CASE WHEN UPPER(e.direction) = 'LENT' THEN r.amount ELSE -r.amount END), 0) AS net
+        FROM lending_repayments r
+        INNER JOIN lending_entries e ON e.id = r.lending_id
+        WHERE e.deleted_at IS NULL AND r.account_id IS NOT NULL
+        GROUP BY r.account_id
+      ''');
+      for (final row in repRows) {
+        final accountId = row['account_id']?.toString();
+        if (accountId == null || accountId.isEmpty) continue;
+        lendingNetByAccount[accountId] =
+            (lendingNetByAccount[accountId] ?? 0.0) +
+            ((row['net'] as num?)?.toDouble() ?? 0.0);
+      }
+    } catch (_) {
+      // Pre-v17 databases without account_id column remain untouched.
+    }
+
+    // Safekeeping liquid balance impact (only for open entries linked to an account;
+    // returned entries net to 0 on the linked account).
+    final safekeepingNetByAccount = <String, double>{};
+    try {
+      final skRows = await db.rawQuery('''
+        SELECT account_id,
+               COALESCE(SUM(CASE WHEN LOWER(direction) = 'taken' THEN amount ELSE -amount END), 0) AS net
+        FROM safekeeping_entries
+        WHERE deleted_at IS NULL AND status = 'open' AND account_id IS NOT NULL
+        GROUP BY account_id
+      ''');
+      for (final row in skRows) {
+        final accountId = row['account_id']?.toString();
+        if (accountId == null || accountId.isEmpty) continue;
+        safekeepingNetByAccount[accountId] =
+            (row['net'] as num?)?.toDouble() ?? 0.0;
+      }
+    } catch (_) {
+      // Pre-v17 databases without account_id column remain untouched.
+    }
+
     final now = DateTime.now().toIso8601String();
     var anyChanged = false;
     for (final row in accounts) {
@@ -174,7 +232,9 @@ class AccountRepository {
             (txNetByAccount[id] ?? 0.0) +
             (invNetByAccount[id] ?? 0.0) +
             (transferInByAccount[id] ?? 0.0) -
-            (transferOutByAccount[id] ?? 0.0),
+            (transferOutByAccount[id] ?? 0.0) +
+            (lendingNetByAccount[id] ?? 0.0) +
+            (safekeepingNetByAccount[id] ?? 0.0),
       );
       final current = (row['balance'] as num?)?.toDouble() ?? 0.0;
       final changed =

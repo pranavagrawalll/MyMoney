@@ -114,10 +114,25 @@ class _TotpSetupDialogState extends State<_TotpSetupDialog> {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
-                  QrImageView(
-                    data: _enrollment!.uri,
-                    size: 190,
-                    backgroundColor: Colors.white,
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFD1D5DB)),
+                    ),
+                    child: SizedBox(
+                      width: 190,
+                      height: 190,
+                      child: QrImageView(
+                        data: _enrollment!.uri,
+                        version: QrVersions.auto,
+                        size: 190,
+                        backgroundColor: Colors.white,
+                        errorCorrectionLevel: QrErrorCorrectLevel.M,
+                        gapless: false,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   SelectableText(

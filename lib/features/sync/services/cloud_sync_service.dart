@@ -78,9 +78,13 @@ class CloudSyncService extends ChangeNotifier {
   CloudSyncConfig? _activeConfigOverride;
   Timer? _debounceTimer;
   Timer? _retryTimer;
+  Timer? _periodicSyncTimer;
   bool _pendingResyncAfterCurrent = false;
   bool _hasQueuedChanges = false;
   int _retryAttempt = 0;
+  int _consecutiveAutoResyncs = 0;
+  DateTime? _lastPushCompletedAt;
+  final Set<String> _recentPushedKeys = <String>{};
 
   RealtimeClient? _realtimeClient;
   RealtimeChannel? _realtimeChannel;
@@ -116,11 +120,13 @@ class CloudSyncService extends ChangeNotifier {
       _pendingResyncAfterCurrent ||
       _hasQueuedChanges;
 
-  static const Duration defaultDebounceDelay = Duration(milliseconds: 180);
-  static const Duration _realtimePullDelay = Duration(milliseconds: 120);
+  static const Duration defaultDebounceDelay = Duration(milliseconds: 350);
+  static const Duration _realtimePullDelay = Duration(milliseconds: 400);
+  static const Duration _realtimeEchoSuppressWindow = Duration(seconds: 4);
   static const Duration _realtimeFallbackPollInterval = Duration(seconds: 60);
-  static const Duration _fullPullInterval = Duration(minutes: 10);
+  static const Duration _fullPullInterval = Duration(minutes: 5);
   static const Duration _incrementalCursorOverlap = Duration(minutes: 2);
+  static const int _maxConsecutiveAutoResyncs = 2;
   static const int _deleteBatchSize = 100;
   static const List<Duration> _retryBackoffSteps = [
     Duration(seconds: 10),
@@ -161,6 +167,10 @@ class CloudSyncService extends ChangeNotifier {
     'autopay_mandates': 'autopay_mandates',
   };
 
+  static const Set<String> _localOnlyAccountColumns = {
+    'account_nickname',
+  };
+
   static const Set<String> _localOnlyFinanceTransactionColumns = {
     'bill_attachment_path',
     'bill_attachment_name',
@@ -170,6 +180,9 @@ class CloudSyncService extends ChangeNotifier {
     'bill_invoice_number',
     'is_bill_scanned',
     'tags',
+    'transaction_nickname',
+    'transaction_time',
+    'timezone_offset',
   };
 
   static const Set<String> _localOnlyRefundTrackerColumns = {
@@ -182,6 +195,7 @@ class CloudSyncService extends ChangeNotifier {
   };
 
   static const Map<String, Set<String>> _localOnlyColumnsByTable = {
+    'accounts': _localOnlyAccountColumns,
     'finance_transactions': _localOnlyFinanceTransactionColumns,
     'refund_trackers': _localOnlyRefundTrackerColumns,
   };
@@ -198,9 +212,14 @@ class CloudSyncService extends ChangeNotifier {
     if (_activeAccount?.id != account?.id) {
       _debounceTimer?.cancel();
       _retryTimer?.cancel();
+      _periodicSyncTimer?.cancel();
+      _periodicSyncTimer = null;
       _pendingResyncAfterCurrent = false;
       _hasQueuedChanges = false;
       _retryAttempt = 0;
+      _consecutiveAutoResyncs = 0;
+      _lastPushCompletedAt = null;
+      _recentPushedKeys.clear();
       _syncState = CloudSyncState.idle;
       _lastStatusMessage = null;
       _lastSyncedAt = null;
@@ -211,6 +230,25 @@ class CloudSyncService extends ChangeNotifier {
     }
     _activeAccount = account;
     _activeConfigOverride = configOverride;
+    if (account != null) {
+      _startPeriodicSyncTimer();
+    }
+  }
+
+  /// Starts a reliable periodic sync (default every 5 minutes, admin-configurable)
+  /// so devices always converge even if a realtime socket drops silently.
+  void _startPeriodicSyncTimer() {
+    if (LocalVaultFs.isTestEnvironment) return;
+    _periodicSyncTimer?.cancel();
+    final mins = AppRemoteConfig.instance.syncIntervalMinutes.clamp(1, 60);
+    _periodicSyncTimer = Timer.periodic(Duration(minutes: mins), (_) {
+      final target = _activeAccount;
+      if (target == null || _isSyncing) return;
+      if (!AppRemoteConfig.instance.cloudSyncEnabled) return;
+      unawaited(
+        syncNow(account: target, configOverride: _activeConfigOverride),
+      );
+    });
   }
 
   /// Cancels any scheduled debounce or retry timers without clearing account
@@ -220,15 +258,22 @@ class CloudSyncService extends ChangeNotifier {
     _debounceTimer = null;
     _retryTimer?.cancel();
     _retryTimer = null;
+    _periodicSyncTimer?.cancel();
+    _periodicSyncTimer = null;
   }
 
   /// Clears active account context and tears down timers and Realtime sockets.
   void detachActiveAccount() {
     _debounceTimer?.cancel();
     _retryTimer?.cancel();
+    _periodicSyncTimer?.cancel();
+    _periodicSyncTimer = null;
     _pendingResyncAfterCurrent = false;
     _hasQueuedChanges = false;
     _retryAttempt = 0;
+    _consecutiveAutoResyncs = 0;
+    _lastPushCompletedAt = null;
+    _recentPushedKeys.clear();
     _activeAccount = null;
     _activeConfigOverride = null;
     _syncState = CloudSyncState.idle;
@@ -243,6 +288,8 @@ class CloudSyncService extends ChangeNotifier {
     final account = _activeAccount;
     if (account == null) return;
     _hasQueuedChanges = true;
+    _consecutiveAutoResyncs = 0;
+    if (LocalVaultFs.isTestEnvironment && !_hasCustomClient) return;
     scheduleAutoSync(account: account, delay: defaultDebounceDelay);
   }
 
@@ -257,6 +304,7 @@ class CloudSyncService extends ChangeNotifier {
     if (target == null) return;
     if (account != null) _activeAccount = account;
     if (configOverride != null) _activeConfigOverride = configOverride;
+    if (LocalVaultFs.isTestEnvironment && !_hasCustomClient) return;
 
     _retryTimer?.cancel();
     if (_isSyncing) {
@@ -347,10 +395,26 @@ class CloudSyncService extends ChangeNotifier {
             column: 'owner_account_id',
             value: ownerId,
           ),
-          callback: (_) {
+          callback: (payload) {
+            // Suppress Realtime echo events caused by our own recent upsert so
+            // syncing never enters a self-triggered infinite loop.
+            final recordId =
+                payload.newRecord['id']?.toString() ??
+                payload.oldRecord['id']?.toString();
+            final pushAt = _lastPushCompletedAt;
+            if (pushAt != null &&
+                DateTime.now().difference(pushAt) <
+                    _realtimeEchoSuppressWindow) {
+              if (recordId == null ||
+                  _recentPushedKeys.contains('$table:$recordId')) {
+                return;
+              }
+            }
             _pendingRealtimeTables.add(table);
             if (_isSyncing) {
-              _pendingResyncAfterCurrent = true;
+              if (_consecutiveAutoResyncs < _maxConsecutiveAutoResyncs) {
+                _pendingResyncAfterCurrent = true;
+              }
               return;
             }
             scheduleAutoSync(
@@ -979,7 +1043,10 @@ class CloudSyncService extends ChangeNotifier {
           final rowHash = _computeRowHash(copy);
           final cachedHash = _lastSyncedRowHashes['$table:$id'];
           final isUnchangedFromRemote =
-              remoteRow != null && rowHash == _computeRowHash(remoteRow);
+              remoteRow != null &&
+              (rowHash == _computeRowHash(remoteRow) ||
+                  _computeRowHash(copy, includeTimestamps: false) ==
+                      _computeRowHash(remoteRow, includeTimestamps: false));
           if (!forcePushCorrectedAccount &&
               (isUnchangedFromRemote ||
                   (cachedHash != null && cachedHash == rowHash))) {
@@ -1024,6 +1091,14 @@ class CloudSyncService extends ChangeNotifier {
             );
           }),
         );
+
+        _lastPushCompletedAt = DateTime.now();
+        _recentPushedKeys.clear();
+        for (final res in pushedTables) {
+          for (final id in res.hashes.keys) {
+            _recentPushedKeys.add('${res.table}:$id');
+          }
+        }
 
         await db.transaction((txn) async {
           for (final res in pushedTables) {
@@ -1121,12 +1196,20 @@ class CloudSyncService extends ChangeNotifier {
 
       if (_pendingResyncAfterCurrent && _activeAccount != null) {
         _pendingResyncAfterCurrent = false;
-        scheduleAutoSync(
-          account: _activeAccount,
-          delay: const Duration(milliseconds: 250),
-        );
+        if (_hasQueuedChanges ||
+            _consecutiveAutoResyncs < _maxConsecutiveAutoResyncs) {
+          if (!_hasQueuedChanges) _consecutiveAutoResyncs++;
+          scheduleAutoSync(
+            account: _activeAccount,
+            delay: const Duration(milliseconds: 500),
+          );
+        } else {
+          _consecutiveAutoResyncs = 0;
+        }
       } else if (shouldRetryLater && _activeAccount != null) {
         _scheduleOfflineRetry();
+      } else {
+        _consecutiveAutoResyncs = 0;
       }
     }
   }
@@ -1260,7 +1343,10 @@ class CloudSyncService extends ChangeNotifier {
     return parsed.toUtc().toIso8601String();
   }
 
-  static String _computeRowHash(Map<String, dynamic> row) {
+  static String _computeRowHash(
+    Map<String, dynamic> row, {
+    bool includeTimestamps = true,
+  }) {
     final normalized = <String, dynamic>{};
     final keys =
         row.keys
@@ -1268,6 +1354,9 @@ class CloudSyncService extends ChangeNotifier {
               (k) =>
                   k != 'sync_status' &&
                   k != 'owner_account_id' &&
+                  (includeTimestamps ||
+                      (k != 'created_at' && k != 'updated_at')) &&
+                  !_localOnlyAccountColumns.contains(k) &&
                   !_localOnlyFinanceTransactionColumns.contains(k) &&
                   !_localOnlyRefundTrackerColumns.contains(k),
             )

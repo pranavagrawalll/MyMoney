@@ -31,6 +31,7 @@ class _AppLockScreenState extends State<AppLockScreen>
     duration: const Duration(milliseconds: 1600),
   )..repeat(reverse: true);
   final TextEditingController _pinController = TextEditingController();
+  final TextEditingController _confirmPinController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   bool _verifying = false;
   bool _showPinEntry = false;
@@ -42,8 +43,29 @@ class _AppLockScreenState extends State<AppLockScreen>
   void dispose() {
     _pulseController.dispose();
     _pinController.dispose();
+    _confirmPinController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  Future<void> _setupMandatoryPin() async {
+    final pin = _pinController.text.trim();
+    final confirm = _confirmPinController.text.trim();
+    if (pin.length < 4 || pin.length > 6) {
+      setState(() => _error = 'Choose a 4 to 6 digit App Lock PIN.');
+      return;
+    }
+    if (pin != confirm) {
+      setState(() => _error = 'PINs do not match.');
+      return;
+    }
+    setState(() {
+      _verifying = true;
+      _error = null;
+    });
+    await widget.service.completeMandatoryPinSetup(pin);
+    if (!mounted) return;
+    setState(() => _verifying = false);
   }
 
   Future<void> _unlockBiometric() async {
@@ -209,7 +231,10 @@ class _AppLockScreenState extends State<AppLockScreen>
                           ),
                           const SizedBox(height: 22),
                           Text(
-                            l10n?.appLockTitle ?? 'MyMoney is locked',
+                            widget.service.needsMandatorySetup
+                                ? 'Set Up Separate App Lock'
+                                : (l10n?.appLockTitle ?? 'MyMoney is locked'),
+                            textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 23,
                               fontWeight: FontWeight.w800,
@@ -219,7 +244,9 @@ class _AppLockScreenState extends State<AppLockScreen>
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            _showPasswordEntry
+                            widget.service.needsMandatorySetup
+                                ? 'Stay signed in safely. Create a 4–6 digit App Lock PIN (separate from your account sign-in password) or enable Passkey / Biometrics.'
+                                : _showPasswordEntry
                                 ? 'Enter your account password to unlock MyMoney.'
                                 : (l10n?.appLockSubtitle ??
                                       'Verify with Face ID, Touch ID, Fingerprint, or Passkey to continue.'),
@@ -230,7 +257,70 @@ class _AppLockScreenState extends State<AppLockScreen>
                               height: 1.4,
                             ),
                           ),
-                          if (_showPinEntry && !_showPasswordEntry) ...[
+                          if (widget.service.needsMandatorySetup) ...[
+                            const SizedBox(height: 18),
+                            TextField(
+                              key: const ValueKey('app_lock_setup_pin_field'),
+                              controller: _pinController,
+                              obscureText: true,
+                              keyboardType: TextInputType.number,
+                              maxLength: 6,
+                              textAlign: TextAlign.center,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 8,
+                                color: _emeraldDeep,
+                              ),
+                              decoration: InputDecoration(
+                                counterText: '',
+                                labelText: 'App Lock PIN (4–6 digits)',
+                                filled: true,
+                                fillColor: const Color(0xFFF2F7F5),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide.none,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            TextField(
+                              key: const ValueKey(
+                                'app_lock_setup_confirm_pin_field',
+                              ),
+                              controller: _confirmPinController,
+                              obscureText: true,
+                              keyboardType: TextInputType.number,
+                              maxLength: 6,
+                              textAlign: TextAlign.center,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 8,
+                                color: _emeraldDeep,
+                              ),
+                              decoration: InputDecoration(
+                                counterText: '',
+                                labelText: 'Confirm App Lock PIN',
+                                filled: true,
+                                fillColor: const Color(0xFFF2F7F5),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide.none,
+                                ),
+                              ),
+                              onSubmitted: (_) => _setupMandatoryPin(),
+                            ),
+                          ],
+                          if (!widget.service.needsMandatorySetup &&
+                              _showPinEntry &&
+                              !_showPasswordEntry) ...[
                             const SizedBox(height: 20),
                             TextField(
                               key: const ValueKey('app_lock_pin_field'),
@@ -345,11 +435,13 @@ class _AppLockScreenState extends State<AppLockScreen>
                               key: const ValueKey('app_lock_unlock_btn'),
                               onPressed: _verifying
                                   ? null
-                                  : (_showPasswordEntry
-                                        ? _unlockWithPassword
-                                        : (_showPinEntry
-                                              ? _unlockWithPin
-                                              : _unlockBiometric)),
+                                  : (widget.service.needsMandatorySetup
+                                        ? _setupMandatoryPin
+                                        : (_showPasswordEntry
+                                              ? _unlockWithPassword
+                                              : (_showPinEntry
+                                                    ? _unlockWithPin
+                                                    : _unlockBiometric))),
                               style: FilledButton.styleFrom(
                                 backgroundColor: _emeraldDeep,
                                 foregroundColor: Colors.white,
@@ -370,20 +462,25 @@ class _AppLockScreenState extends State<AppLockScreen>
                                       ),
                                     )
                                   : Icon(
-                                      (_showPinEntry || _showPasswordEntry)
-                                          ? Icons.lock_open_rounded
-                                          : Icons.fingerprint_rounded,
+                                      widget.service.needsMandatorySetup
+                                          ? Icons.shield_outlined
+                                          : ((_showPinEntry ||
+                                                    _showPasswordEntry)
+                                                ? Icons.lock_open_rounded
+                                                : Icons.fingerprint_rounded),
                                     ),
                               label: Text(
                                 _verifying
                                     ? (l10n?.appLockVerifying ?? 'Verifying…')
-                                    : (_showPasswordEntry
-                                          ? 'Unlock with Password'
-                                          : (_showPinEntry
-                                                ? (l10n?.appLockUnlockWithPin ??
-                                                      'Unlock with PIN')
-                                                : (l10n?.appLockUnlockBiometrics ??
-                                                      'Unlock with Biometrics / Passkey'))),
+                                    : (widget.service.needsMandatorySetup
+                                          ? 'Save App Lock PIN & Continue'
+                                          : (_showPasswordEntry
+                                                ? 'Unlock with Password'
+                                                : (_showPinEntry
+                                                      ? (l10n?.appLockUnlockWithPin ??
+                                                            'Unlock with PIN')
+                                                      : (l10n?.appLockUnlockBiometrics ??
+                                                            'Unlock with Biometrics / Passkey')))),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
                                 ),

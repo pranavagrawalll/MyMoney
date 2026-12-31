@@ -182,7 +182,7 @@ void main() {
       AppDatabase.setDatabasePathForTesting(dbPath);
       final upgraded = await AppDatabase.instance.database;
 
-      expect(await upgraded.getVersion(), 16);
+      expect(await upgraded.getVersion(), 18);
 
       final transactionColumns = await upgraded.rawQuery(
         'PRAGMA table_info(finance_transactions)',
@@ -192,7 +192,35 @@ void main() {
           .toSet();
       expect(
         transactionColumnNames,
-        containsAll(['bill_content_hash', 'bill_gstin', 'bill_invoice_number']),
+        containsAll([
+          'bill_content_hash',
+          'bill_gstin',
+          'bill_invoice_number',
+          'transaction_nickname',
+          'transaction_time',
+          'timezone_offset',
+        ]),
+      );
+      final accountColumns = await upgraded.rawQuery(
+        'PRAGMA table_info(accounts)',
+      );
+      expect(
+        accountColumns.map((row) => row['name']?.toString()).toSet(),
+        contains('account_nickname'),
+      );
+      final lendingColumns = await upgraded.rawQuery(
+        'PRAGMA table_info(lending_entries)',
+      );
+      expect(
+        lendingColumns.map((row) => row['name']?.toString()).toSet(),
+        contains('account_id'),
+      );
+      final skColumns = await upgraded.rawQuery(
+        'PRAGMA table_info(safekeeping_entries)',
+      );
+      expect(
+        skColumns.map((row) => row['name']?.toString()).toSet(),
+        contains('account_id'),
       );
       final coinColumns = await upgraded.rawQuery(
         'PRAGMA table_info(coins_ledger)',

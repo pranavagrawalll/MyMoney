@@ -69,6 +69,75 @@ void _drawChartText(
   painter.paint(canvas, offset);
 }
 
+String _formatCompactVolume(double volume) {
+  if (!volume.isFinite || volume <= 0) return '0';
+  if (volume >= 10000000) {
+    return '${(volume / 10000000).toStringAsFixed(2)}Cr';
+  }
+  if (volume >= 100000) {
+    return '${(volume / 100000).toStringAsFixed(1)}L';
+  }
+  if (volume >= 1000) {
+    return '${(volume / 1000).toStringAsFixed(1)}K';
+  }
+  return volume.toStringAsFixed(0);
+}
+
+/// Converts a candle series' volume values into accurate per-bar volumes.
+/// If an intraday feed reports strictly monotonically non-decreasing cumulative
+/// session volume, this converts it into per-candle delta volume so bars reflect
+/// real bar-by-bar activity instead of a flat rising staircase.
+List<double> computeEffectiveVolumeSeries(
+  List<HistoricalPricePoint> points, {
+  required bool isIntraday,
+}) {
+  final raw = [
+    for (final p in points)
+      (p.volume != null && p.volume!.isFinite && p.volume! > 0)
+          ? p.volume!
+          : 0.0,
+  ];
+  if (!isIntraday || raw.length < 4) return raw;
+  var positiveCount = 0;
+  var strictlyIncreasingSteps = 0;
+  var monotonic = true;
+  double? prev;
+  for (final v in raw) {
+    if (v <= 0) continue;
+    positiveCount++;
+    if (prev != null) {
+      if (v < prev) {
+        monotonic = false;
+        break;
+      }
+      if (v > prev) strictlyIncreasingSteps++;
+    }
+    prev = v;
+  }
+  final firstPos = raw.firstWhere((v) => v > 0, orElse: () => 0.0);
+  final lastPos = raw.lastWhere((v) => v > 0, orElse: () => 0.0);
+  final looksCumulative =
+      monotonic &&
+      positiveCount >= 4 &&
+      strictlyIncreasingSteps >= 3 &&
+      firstPos > 0 &&
+      lastPos > firstPos * 3.0;
+  if (!looksCumulative) return raw;
+  final deltas = List<double>.filled(raw.length, 0.0);
+  double? prevCum;
+  for (var i = 0; i < raw.length; i++) {
+    final v = raw[i];
+    if (v <= 0) continue;
+    if (prevCum == null) {
+      deltas[i] = v;
+    } else {
+      deltas[i] = math.max(0.0, v - prevCum);
+    }
+    prevCum = v;
+  }
+  return deltas;
+}
+
 bool _nullableListEquals(List<double?> a, List<double?> b) {
   if (identical(a, b)) return true;
   if (a.length != b.length) return false;
@@ -258,6 +327,7 @@ void _drawPriceMarkerAndAxes(
   Color labelColor,
   int? selectedIndex,
   bool isIntraday, {
+  List<double>? effectiveVolumes,
   bool showGrid = true,
   bool showTooltip = true,
 }) {
@@ -362,9 +432,17 @@ void _drawPriceMarkerAndAxes(
       final when = isIntraday
           ? '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}'
           : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
+      final displayVol = (effectiveVolumes != null &&
+              selectedIndex >= 0 &&
+              selectedIndex < effectiveVolumes.length)
+          ? effectiveVolumes[selectedIndex]
+          : (p.volume ?? 0.0);
+      final volText = displayVol > 0
+          ? '  V:${_formatCompactVolume(displayVol)}'
+          : '';
       final hud = p.hasOhlc
-          ? '$when  O:${p.open!.toStringAsFixed(1)}  H:${p.high!.toStringAsFixed(1)}  L:${p.low!.toStringAsFixed(1)}  C:${p.price.toStringAsFixed(1)}'
-          : '$when  ₹${p.price.toStringAsFixed(2)}';
+          ? '$when  O:${p.open!.toStringAsFixed(1)}  H:${p.high!.toStringAsFixed(1)}  L:${p.low!.toStringAsFixed(1)}  C:${p.price.toStringAsFixed(1)}$volText'
+          : '$when  ₹${p.price.toStringAsFixed(2)}$volText';
       final tp = TextPainter(
         text: TextSpan(
           text: hud,
@@ -431,19 +509,25 @@ class MarketCandlestickChartPainter extends CustomPainter {
     const padLeft = 6.0;
     const rightAxisWidth = 72.0;
     const bottomAxisHeight = 20.0;
-    final hasVolume = showVolume && points.any((p) => (p.volume ?? 0) > 0);
+    final effectiveVolumes = computeEffectiveVolumeSeries(
+      points,
+      isIntraday: isIntraday,
+    );
+    final positiveVolumes =
+        effectiveVolumes.where((v) => v.isFinite && v > 0).toList()..sort();
+    final hasVolume = showVolume && positiveVolumes.isNotEmpty;
     final totalChartHeight = math.max(
       1.0,
       size.height - padTop - bottomAxisHeight,
     );
-    final priceHeight = hasVolume ? totalChartHeight * 0.78 : totalChartHeight;
+    final priceHeight = hasVolume ? totalChartHeight * 0.72 : totalChartHeight;
     final priceRect = Rect.fromLTWH(
       padLeft,
       padTop,
       math.max(1.0, size.width - padLeft - rightAxisWidth),
       math.max(1.0, priceHeight),
     );
-    final volumeTop = priceRect.bottom + 4;
+    final volumeTop = priceRect.bottom + 8;
     final volumeHeight = math.max(
       0.0,
       size.height - bottomAxisHeight - volumeTop,
@@ -451,7 +535,17 @@ class MarketCandlestickChartPainter extends CustomPainter {
 
     double rawMin = double.infinity;
     double rawMax = double.negativeInfinity;
-    double maxVol = 0;
+    final maxVol = positiveVolumes.isEmpty ? 0.0 : positiveVolumes.last;
+    // Prevent a single extreme auction/outlier spike from crushing normal bars
+    // flat, while keeping normal datasets strictly linear (0..maxVol).
+    double scaleMaxVol = maxVol;
+    if (positiveVolumes.length >= 8) {
+      final p95Idx = ((positiveVolumes.length - 1) * 0.95).floor();
+      final p95 = positiveVolumes[p95Idx];
+      if (p95 > 0 && maxVol > p95 * 2.0) {
+        scaleMaxVol = p95 * 1.35;
+      }
+    }
     for (final p in points) {
       final lo = p.low ?? p.price;
       final hi = p.high ?? p.price;
@@ -459,7 +553,6 @@ class MarketCandlestickChartPainter extends CustomPainter {
       if (hi > rawMax) rawMax = hi;
       if (p.price < rawMin) rawMin = p.price;
       if (p.price > rawMax) rawMax = p.price;
-      if ((p.volume ?? 0) > maxVol) maxVol = p.volume!;
     }
     final (minVal, maxVal) = _expandPriceBounds(
       rawMin,
@@ -532,18 +625,20 @@ class MarketCandlestickChartPainter extends CustomPainter {
       final cx = priceRect.left + slot * i + slot / 2;
       final closeY = yFor(p.price);
 
+      final prevPrice = i > 0 ? points[i - 1].price : p.price;
+      final isBullishBar = p.hasOhlc ? p.price >= p.open! : p.price >= prevPrice;
+      final barColor = isBullishBar ? upTone : downTone;
+
       if (p.hasOhlc) {
         final open = p.open!;
         final high = p.high!;
         final low = p.low!;
-        final bullish = p.price >= open;
-        final color = bullish ? upTone : downTone;
 
         canvas.drawLine(
           Offset(cx, yFor(high)),
           Offset(cx, yFor(low)),
           Paint()
-            ..color = color
+            ..color = barColor
             ..strokeWidth = wickWidth,
         );
 
@@ -555,39 +650,103 @@ class MarketCandlestickChartPainter extends CustomPainter {
           Rect.fromLTWH(cx - bodyWidth / 2, topY, bodyWidth, bodyHeight),
           const Radius.circular(1.2),
         );
-        if (bullish && hollowBullish && bodyWidth >= 2.5) {
+        if (isBullishBar && hollowBullish && bodyWidth >= 2.5) {
           canvas.drawRRect(
             bodyRect,
             Paint()
-              ..color = color
+              ..color = barColor
               ..style = PaintingStyle.stroke
               ..strokeWidth = 1.2,
           );
         } else {
-          canvas.drawRRect(bodyRect, Paint()..color = color);
-        }
-
-        if (hasVolume &&
-            (p.volume ?? 0) > 0 &&
-            maxVol > 0 &&
-            volumeHeight > 4) {
-          final vHeight = (p.volume! / maxVol) * volumeHeight;
-          canvas.drawRect(
-            Rect.fromLTWH(
-              cx - bodyWidth / 2,
-              volumeTop + volumeHeight - vHeight,
-              bodyWidth,
-              vHeight,
-            ),
-            Paint()..color = color.withValues(alpha: 0.25),
-          );
+          canvas.drawRRect(bodyRect, Paint()..color = barColor);
         }
       } else {
-        final prevPrice = i > 0 ? points[i - 1].price : p.price;
-        final color = p.price >= prevPrice
-            ? Colors.green.shade700
-            : Colors.red.shade700;
-        canvas.drawCircle(Offset(cx, closeY), 3.0, Paint()..color = color);
+        canvas.drawCircle(Offset(cx, closeY), 3.0, Paint()..color = barColor);
+      }
+
+      // Render accurate, properly aligned volume bars beneath every point
+      // (even when OHLC is unavailable) inside the dedicated volume sub-pane.
+      final vol = effectiveVolumes[i];
+      if (hasVolume &&
+          vol.isFinite &&
+          vol > 0 &&
+          scaleMaxVol > 0 &&
+          volumeHeight > 4) {
+        final isCappedSpike = vol > scaleMaxVol;
+        final ratio = (vol / scaleMaxVol).clamp(0.0, 1.0);
+        final vHeight = math.max(2.0, ratio * volumeHeight);
+        final volBarWidth = math.max(1.2, bodyWidth * 0.90);
+        final barRect = Rect.fromLTWH(
+          cx - volBarWidth / 2,
+          volumeTop + volumeHeight - vHeight,
+          volBarWidth,
+          vHeight,
+        );
+        final isSelected = selectedIndex == i;
+        canvas.drawRect(
+          barRect,
+          Paint()..color = barColor.withValues(alpha: isSelected ? 0.92 : 0.48),
+        );
+        if (isSelected) {
+          canvas.drawRect(
+            barRect,
+            Paint()
+              ..color = barColor
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.0,
+          );
+        }
+        if (isCappedSpike) {
+          // Subtle indicator line showing this bar exceeded the visual p95 cap.
+          canvas.drawLine(
+            Offset(barRect.left, volumeTop),
+            Offset(barRect.right, volumeTop),
+            Paint()
+              ..color = barColor
+              ..strokeWidth = 1.5,
+          );
+        }
+      }
+    }
+
+    if (hasVolume && scaleMaxVol > 0 && volumeHeight > 10) {
+      final dividerY = volumeTop - 3;
+      canvas.drawLine(
+        Offset(priceRect.left, dividerY),
+        Offset(priceRect.right, dividerY),
+        Paint()
+          ..color = gridColor.withValues(alpha: 0.45)
+          ..strokeWidth = 0.8,
+      );
+      if (volumeHeight >= 28 && showGrid) {
+        final midY = volumeTop + volumeHeight * 0.5;
+        for (double x = priceRect.left; x < priceRect.right; x += 6) {
+          canvas.drawLine(
+            Offset(x, midY),
+            Offset(math.min(x + 3, priceRect.right), midY),
+            Paint()
+              ..color = gridColor.withValues(alpha: 0.35)
+              ..strokeWidth = 0.6,
+          );
+        }
+      }
+      _drawChartText(
+        canvas,
+        'Vol ${_formatCompactVolume(scaleMaxVol)}',
+        Offset(priceRect.right + 6, volumeTop),
+        labelColor.withValues(alpha: 0.85),
+      );
+      if (volumeHeight >= 34) {
+        final bottomVolLabel = scaleMaxVol < maxVol
+            ? 'Peak ${_formatCompactVolume(maxVol)}'
+            : '0';
+        _drawChartText(
+          canvas,
+          bottomVolLabel,
+          Offset(priceRect.right + 6, volumeTop + volumeHeight - 10),
+          labelColor.withValues(alpha: 0.65),
+        );
       }
     }
 
@@ -605,6 +764,7 @@ class MarketCandlestickChartPainter extends CustomPainter {
       labelColor,
       selectedIndex,
       isIntraday,
+      effectiveVolumes: effectiveVolumes,
       showGrid: showGrid,
       showTooltip: showTooltip,
     );

@@ -320,7 +320,7 @@
   "importCasPdf": "Import CAS PDF (CAMS / KFintech)",
   "exportDataTitle": "Export Data & Reports",
   "smartRulesTitle": "Smart Rules & AI Engine",
-  "householdTitle": "Household & Group Splitting",
+  "householdTitle": "Group Splitting",
   "languageTitle": "Language",
   "permissionsTitle": "Permissions",
   "allow": "Allow",
@@ -371,7 +371,7 @@
   "budgetPlannerTitle": "Budget Planner",
   "budgetPlannerSubtitle": "Spending limits & emergency-excluded tracking",
   "lendingSubtitle": "IOUs, custom reminders & loan calculator",
-  "householdSubtitle": "Shared family budgets & unlimited free bill splitting",
+  "householdSubtitle": "Shared budgets & unlimited free bill splitting",
   "smartRulesSubtitle": "UPI cleanup, smart matching rules & batch sorting",
   "smartCalculatorTitle": "Smart Calculator & FX",
   "smartCalculatorSubtitle": "Basic/Scientific, live currency rates, EMI, Loan, SIP, GST & split",
@@ -3488,7 +3488,7 @@
       }
     }
   },
-  "householdCreateGroupDialogTitle": "Create Household / Group",
+  "householdCreateGroupDialogTitle": "Create Group",
   "householdCreate": "Create",
   "householdGroupNameLabel": "Group Name",
   "householdGroupNameHint": "e.g. Home Budget, Goa Trip",

@@ -392,7 +392,7 @@ abstract final class PageTutorials {
       TutorialStep(
         title: 'Tools, Trackers & Exports',
         description:
-            'Access Budgets, Lending, Safekeeping, Household, Refunds, Autopay, GST, Smart Calculator, and Export Data (choose Regular Report or CA Report in your preferred format & save location).',
+            'Access Budgets, Lending, Safekeeping, Group Splitting, Refunds, Autopay, GST, Smart Calculator, and Export Data (choose Regular Report or CA Report in your preferred format & save location).',
         icon: Icons.grid_view_rounded,
         targetId: 'more.tools',
         fallbackAlignment: Alignment(0, 0.22),
@@ -617,7 +617,7 @@ abstract final class PageTutorials {
       TutorialStep(
         title: 'Search Any Person',
         description:
-            'Find combined Lending, Safekeeping, and Household balances for any individual in one view.',
+            'Find combined Lending, Safekeeping, and Group Splitting balances for any individual in one view.',
         icon: Icons.search_rounded,
         targetId: 'individuals.search',
         fallbackAlignment: Alignment(0, -0.55),

@@ -60,9 +60,9 @@ class SplitSummaryDashboardLayout extends StatelessWidget {
           const SizedBox(height: 10),
           if (data.accounts.isEmpty)
             Text(
-              'Cash: ${CurrencyFormatter.format(data.cashBalance, currency: data.currency)}\n'
-              'Card: ${CurrencyFormatter.format(data.cardBalance, currency: data.currency)}\n'
-              'UPI: ${CurrencyFormatter.format(data.upiBalance, currency: data.currency)}',
+              'Cash: ${CurrencyFormatter.formatVisible(data.cashBalance, currency: data.currency)}\n'
+              'Card: ${CurrencyFormatter.formatVisible(data.cardBalance, currency: data.currency)}\n'
+              'UPI: ${CurrencyFormatter.formatVisible(data.upiBalance, currency: data.currency)}',
               style: const TextStyle(fontSize: 13, height: 1.6),
             )
           else
@@ -80,7 +80,7 @@ class SplitSummaryDashboardLayout extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      CurrencyFormatter.format(
+                      CurrencyFormatter.formatVisible(
                         a.balance,
                         currency: data.currency,
                       ),

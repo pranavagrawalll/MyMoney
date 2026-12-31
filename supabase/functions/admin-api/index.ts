@@ -388,11 +388,27 @@ async function handleAction(
         news_feed_enabled: "features",
         passkey_login_enabled: "features",
         help_support_enabled: "features",
+        custom_categories_enabled: "features",
+        hide_amounts_enabled: "features",
+        transaction_templates_enabled: "features",
+        group_splitting_enabled: "features",
+        qr_invites_enabled: "features",
+        contacts_discovery_enabled: "features",
+        lending_balance_sync_enabled: "features",
+        overlay_popups_enabled: "features",
+        mandatory_app_lock_enabled: "features",
+        sync_interval_minutes: "features",
       };
       const permission = requiredForKey[key];
       if (!permission || !has(permission)) throw new Error("Forbidden or unsupported app config key");
       if (key === "maintenance_message" && (typeof value !== "string" || value.length > 500)) throw new Error("Invalid maintenance message");
-      if (key !== "maintenance_message" && typeof value !== "boolean") throw new Error("Config value must be boolean");
+      if (key === "sync_interval_minutes") {
+        if (typeof value !== "number" || !Number.isFinite(value) || value < 1 || value > 60) {
+          throw new Error("sync_interval_minutes must be between 1 and 60");
+        }
+      } else if (key !== "maintenance_message" && typeof value !== "boolean") {
+        throw new Error("Config value must be boolean");
+      }
       const { data: oldRow, error: readError } = await service.from("app_config").select("*").eq("key", key).maybeSingle();
       if (readError) throw readError;
       const { data, error } = await service.from("app_config").upsert({

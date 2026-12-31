@@ -486,7 +486,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get smartRulesTitle => 'स्मार्ट नियम और AI इंजन';
 
   @override
-  String get householdTitle => 'परिवार और ग्रुप विभाजन';
+  String get householdTitle => 'ग्रुप विभाजन';
 
   @override
   String get languageTitle => 'भाषा';
@@ -649,8 +649,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get lendingSubtitle => 'उधार रिकॉर्ड, कस्टम रिमाइंडर और लोन कैलकुलेटर';
 
   @override
-  String get householdSubtitle =>
-      'साझा पारिवारिक बजट और असीमित मुफ़्त बिल विभाजन';
+  String get householdSubtitle => 'साझा बजट और असीमित मुफ़्त बिल विभाजन';
 
   @override
   String get smartRulesSubtitle =>
@@ -5413,7 +5412,7 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get householdCreateGroupDialogTitle => 'परिवार / समूह बनाएँ';
+  String get householdCreateGroupDialogTitle => 'समूह बनाएँ';
 
   @override
   String get householdCreate => 'बनाएँ';

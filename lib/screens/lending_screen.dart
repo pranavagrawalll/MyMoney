@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
+import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/lending_entry.dart';
 import 'package:mymoney/models/page_tutorial.dart';
+import 'package:mymoney/repositories/account_repository.dart';
 import 'package:mymoney/repositories/lending_repository.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/services/lending_alert_service.dart';
@@ -40,6 +42,7 @@ class _LendingScreenState extends State<LendingScreen>
 
   List<LendingEntry> _entries = const [];
   List<LendingDueAlert> _dueAlerts = const [];
+  List<FinanceAccount> _accounts = const [];
   bool _loading = true;
   String? _error;
 
@@ -76,12 +79,17 @@ class _LendingScreenState extends State<LendingScreen>
     });
     try {
       final entries = await _repository.getEntries();
+      final accounts = await AccountRepository().getAccounts().catchError(
+        (_) => const <FinanceAccount>[],
+      );
       final alerts = await LendingAlertService.instance.checkDueAlerts(
         triggerSystemNotifications: false,
+        includePeriodicNoDueDate: true,
       );
       if (!mounted) return;
       setState(() {
         _entries = entries;
+        _accounts = accounts;
         _dueAlerts = alerts;
         _loading = false;
       });
@@ -125,6 +133,8 @@ class _LendingScreenState extends State<LendingScreen>
     var interestType = existing?.interestType ?? LendingInterestType.none;
     var startDate = existing?.startDate ?? DateTime.now();
     DateTime? dueDate = existing?.dueDate;
+    String? selectedAccountId = existing?.accountId ??
+        (_accounts.isNotEmpty ? _accounts.first.id : null);
 
     final saved = await showDialog<bool>(
       context: context,
@@ -197,6 +207,34 @@ class _LendingScreenState extends State<LendingScreen>
                         border: const OutlineInputBorder(),
                       ),
                     ),
+                    if (_accounts.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        initialValue: _accounts.any((a) => a.id == selectedAccountId)
+                            ? selectedAccountId
+                            : _accounts.first.id,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: direction == LendingDirection.lent
+                              ? 'Deduct from Account'
+                              : 'Credit to Account',
+                          border: const OutlineInputBorder(),
+                        ),
+                        items: _accounts
+                            .map(
+                              (a) => DropdownMenuItem(
+                                value: a.id,
+                                child: Text(
+                                  '${a.displayName} (${a.type})',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (v) =>
+                            setModalState(() => selectedAccountId = v),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     DropdownButtonFormField<LendingInterestType>(
                       initialValue: interestType,
@@ -435,6 +473,7 @@ class _LendingScreenState extends State<LendingScreen>
       ),
       lastAlertForDate: existing?.lastAlertForDate,
       notes: notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim(),
+      accountId: selectedAccountId,
       isSettled: existing?.isSettled ?? false,
       repayments: existing?.repayments ?? const [],
     );
@@ -1049,12 +1088,40 @@ class _LendingScreenState extends State<LendingScreen>
                   style: theme.textTheme.labelSmall,
                 ),
                 const SizedBox(width: 8),
-                if (!entry.isSettled)
+                if (!entry.isSettled) ...[
                   TextButton.icon(
                     onPressed: () => _showAddRepaymentDialog(entry),
                     icon: const Icon(Icons.payments_outlined, size: 16),
                     label: Text(l10n.repayLabel),
                   ),
+                  FilledButton.tonalIcon(
+                    key: ValueKey('lending_settle_${entry.id}'),
+                    onPressed: () async {
+                      await _repository.settleEntry(
+                        entry.id,
+                        accountId: entry.accountId,
+                      );
+                      widget.onChanged?.call();
+                      await _load();
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            entry.direction == LendingDirection.lent
+                                ? 'Marked received & settled (mil gaya)!'
+                                : 'Marked repaid & returned (lautaa diya)!',
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.check_circle_rounded, size: 16),
+                    label: Text(
+                      entry.direction == LendingDirection.lent
+                          ? 'Received (Mil gaya)'
+                          : 'Repaid (Lautaa diya)',
+                    ),
+                  ),
+                ],
                 IconButton(
                   tooltip: l10n.lendingEditEntryTitle,
                   icon: const Icon(Icons.edit_outlined, size: 18),

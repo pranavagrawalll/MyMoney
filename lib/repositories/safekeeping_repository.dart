@@ -1,5 +1,7 @@
 import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/models/safekeeping_entry.dart';
+import 'package:mymoney/repositories/account_repository.dart';
 
 class SafekeepingTotals {
   final double given;
@@ -53,7 +55,13 @@ class SafekeepingRepository {
       throw ArgumentError('Enter an amount greater than zero.');
     }
     final db = await _appDatabase.database;
-    await db.insert('safekeeping_entries', entry.toMap());
+    await db.transaction((txn) async {
+      await txn.insert('safekeeping_entries', entry.toMap());
+      if (entry.accountId != null) {
+        await AccountRepository.recomputeAllAccountBalancesInDb(txn);
+      }
+    });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   Future<void> updateEntry(SafekeepingEntry entry) async {
@@ -67,48 +75,64 @@ class SafekeepingRepository {
     final map = entry.toMap()
       ..remove('created_at')
       ..remove('deleted_at');
-    await db.update(
-      'safekeeping_entries',
-      map,
-      where: 'id = ? AND deleted_at IS NULL',
-      whereArgs: [entry.id],
-    );
+    await db.transaction((txn) async {
+      await txn.update(
+        'safekeeping_entries',
+        map,
+        where: 'id = ? AND deleted_at IS NULL',
+        whereArgs: [entry.id],
+      );
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
+    });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   Future<void> markReturned(String id, {bool returned = true}) async {
     final db = await _appDatabase.database;
-    await db.update(
-      'safekeeping_entries',
-      {
-        'status': returned ? 'returned' : 'open',
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      },
-      where: 'id = ? AND deleted_at IS NULL',
-      whereArgs: [id],
-    );
+    await db.transaction((txn) async {
+      await txn.update(
+        'safekeeping_entries',
+        {
+          'status': returned ? 'returned' : 'open',
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        },
+        where: 'id = ? AND deleted_at IS NULL',
+        whereArgs: [id],
+      );
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
+    });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   Future<void> deleteEntry(String id) async {
     final db = await _appDatabase.database;
     final now = DateTime.now().toUtc().toIso8601String();
-    await db.update(
-      'safekeeping_entries',
-      {'deleted_at': now, 'updated_at': now},
-      where: 'id = ? AND deleted_at IS NULL',
-      whereArgs: [id],
-    );
+    await db.transaction((txn) async {
+      await txn.update(
+        'safekeeping_entries',
+        {'deleted_at': now, 'updated_at': now},
+        where: 'id = ? AND deleted_at IS NULL',
+        whereArgs: [id],
+      );
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
+    });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   Future<void> restoreEntry(String id) async {
     final db = await _appDatabase.database;
-    await db.update(
-      'safekeeping_entries',
-      {
-        'deleted_at': null,
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      },
-      where: 'id = ? AND deleted_at IS NOT NULL',
-      whereArgs: [id],
-    );
+    await db.transaction((txn) async {
+      await txn.update(
+        'safekeeping_entries',
+        {
+          'deleted_at': null,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        },
+        where: 'id = ? AND deleted_at IS NOT NULL',
+        whereArgs: [id],
+      );
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
+    });
+    CloudSyncService.instance.notifyLocalChange();
   }
 }

@@ -502,33 +502,39 @@ void main() {
           );
           await tester.pump();
           if (find.text('Good day! 👋').evaluate().isNotEmpty ||
-              find
-                  .byKey(const ValueKey('launcher_exit_button'))
-                  .evaluate()
-                  .isNotEmpty) {
+              find.text('Core & Ledger').evaluate().isNotEmpty) {
             break;
           }
         }
-        if (find
-            .byKey(const ValueKey('launcher_exit_button'))
-            .evaluate()
-            .isNotEmpty) {
-          tester
-              .widget<OutlinedButton>(
-                find.byKey(const ValueKey('launcher_exit_button')),
-              )
-              .onPressed
-              ?.call();
-          await tester.pump(const Duration(milliseconds: 200));
+        if (find.text('Core & Ledger').evaluate().isNotEmpty &&
+            find
+                .byKey(const ValueKey('topbar_launcher_toggle'))
+                .evaluate()
+                .isNotEmpty) {
+          final toggle = find.byKey(const ValueKey('topbar_launcher_toggle'));
+          final w = tester.widget(toggle);
+          if (w is OutlinedButton) {
+            w.onPressed?.call();
+          } else if (w is IconButton) {
+            w.onPressed?.call();
+          }
+          for (var i = 0; i < 40; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 25)),
+            );
+            await tester.pump(const Duration(milliseconds: 40));
+            if (find.text('Food / Mess').evaluate().isNotEmpty) break;
+          }
         }
 
-        // All six sections are present; Market Watch remains inside Investment.
+        // Suggestions moved to More to declutter the primary sidebar while keeping Group Splitting accessible.
         expect(find.text('MyMoney'), findsOneWidget);
         expect(find.text('Home'), findsAtLeastNWidgets(1));
         expect(find.text('Transactions'), findsOneWidget);
         expect(find.text('Analysis'), findsOneWidget);
         expect(find.text('Investment'), findsOneWidget);
-        expect(find.text('Suggestions'), findsOneWidget);
+        expect(find.text('Group Splitting'), findsOneWidget);
+        expect(find.text('Suggestions'), findsNothing);
         expect(find.text('More'), findsOneWidget);
         expect(find.text('Market Watch'), findsNothing);
 
@@ -617,24 +623,29 @@ void main() {
           );
           await tester.pump();
           if (find.text('Good day! 👋').evaluate().isNotEmpty ||
-              find
-                  .byKey(const ValueKey('launcher_exit_button'))
-                  .evaluate()
-                  .isNotEmpty) {
+              find.text('Core & Ledger').evaluate().isNotEmpty) {
             break;
           }
         }
-        if (find
-            .byKey(const ValueKey('launcher_exit_button'))
-            .evaluate()
-            .isNotEmpty) {
-          tester
-              .widget<OutlinedButton>(
-                find.byKey(const ValueKey('launcher_exit_button')),
-              )
-              .onPressed
-              ?.call();
-          await tester.pump(const Duration(milliseconds: 200));
+        if (find.text('Core & Ledger').evaluate().isNotEmpty &&
+            find
+                .byKey(const ValueKey('topbar_launcher_toggle'))
+                .evaluate()
+                .isNotEmpty) {
+          final toggle = find.byKey(const ValueKey('topbar_launcher_toggle'));
+          final w = tester.widget(toggle);
+          if (w is OutlinedButton) {
+            w.onPressed?.call();
+          } else if (w is IconButton) {
+            w.onPressed?.call();
+          }
+          for (var i = 0; i < 40; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 25)),
+            );
+            await tester.pump(const Duration(milliseconds: 40));
+            if (find.text('Food / Mess').evaluate().isNotEmpty) break;
+          }
         }
 
         expect(find.byType(MyMoneyBottomNavBar), findsOneWidget);
@@ -717,7 +728,30 @@ void main() {
           () => Future<void>.delayed(const Duration(milliseconds: 50)),
         );
         await tester.pump();
-        if (find.text('Good day! 👋').evaluate().isNotEmpty) break;
+        if (find.text('Good day! 👋').evaluate().isNotEmpty ||
+            find.text('Core & Ledger').evaluate().isNotEmpty) {
+          break;
+        }
+      }
+      if (find.text('Core & Ledger').evaluate().isNotEmpty &&
+          find
+              .byKey(const ValueKey('topbar_launcher_toggle'))
+              .evaluate()
+              .isNotEmpty) {
+        final toggle = find.byKey(const ValueKey('topbar_launcher_toggle'));
+        final w = tester.widget(toggle);
+        if (w is OutlinedButton) {
+          w.onPressed?.call();
+        } else if (w is IconButton) {
+          w.onPressed?.call();
+        }
+        for (var i = 0; i < 40; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          );
+          await tester.pump(const Duration(milliseconds: 40));
+          if (find.text('Good day! 👋').evaluate().isNotEmpty) break;
+        }
       }
 
       await tester.tap(

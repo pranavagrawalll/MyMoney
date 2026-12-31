@@ -12,6 +12,7 @@ class LendingRepayment {
   final double amount;
   final DateTime repaymentDate;
   final String? notes;
+  final String? accountId;
 
   const LendingRepayment({
     required this.id,
@@ -19,6 +20,7 @@ class LendingRepayment {
     required this.amount,
     required this.repaymentDate,
     this.notes,
+    this.accountId,
   });
 
   Map<String, dynamic> toMap() => {
@@ -27,6 +29,7 @@ class LendingRepayment {
     'amount': amount,
     'repayment_date': repaymentDate.toIso8601String(),
     'notes': notes,
+    'account_id': accountId,
     'created_at': DateTime.now().toIso8601String(),
   };
 
@@ -37,6 +40,7 @@ class LendingRepayment {
         amount: (map['amount'] as num).toDouble(),
         repaymentDate: DateTime.parse(map['repayment_date'] as String),
         notes: map['notes'] as String?,
+        accountId: map['account_id'] as String?,
       );
 }
 
@@ -53,6 +57,7 @@ class LendingEntry {
   final String? lastAlertForDate;
   final String? notes;
   final bool isSettled;
+  final String? accountId;
   final List<LendingRepayment> repayments;
 
   const LendingEntry({
@@ -68,6 +73,7 @@ class LendingEntry {
     this.lastAlertForDate,
     this.notes,
     this.isSettled = false,
+    this.accountId,
     this.repayments = const [],
   });
 
@@ -147,6 +153,7 @@ class LendingEntry {
     String? lastAlertForDate,
     String? notes,
     bool? isSettled,
+    String? accountId,
     List<LendingRepayment>? repayments,
   }) => LendingEntry(
     id: id,
@@ -161,6 +168,7 @@ class LendingEntry {
     lastAlertForDate: lastAlertForDate ?? this.lastAlertForDate,
     notes: notes ?? this.notes,
     isSettled: isSettled ?? this.isSettled,
+    accountId: accountId ?? this.accountId,
     repayments: repayments ?? this.repayments,
   );
 
@@ -182,6 +190,7 @@ class LendingEntry {
       'reminder_days_before': reminderDaysBefore,
       'last_alert_for_date': lastAlertForDate,
       'notes': notes,
+      'account_id': accountId,
       'status': isSettled ? 'settled' : 'active',
       'created_at': now,
       'updated_at': now,
@@ -215,6 +224,7 @@ class LendingEntry {
           (map['reminder_days_before'] as num?)?.toInt() ?? 3,
       lastAlertForDate: map['last_alert_for_date'] as String?,
       notes: map['notes'] as String?,
+      accountId: map['account_id'] as String?,
       isSettled: (map['status']?.toString() ?? 'active') == 'settled',
       repayments: repayments,
     );

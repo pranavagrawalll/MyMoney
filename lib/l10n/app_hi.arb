@@ -320,7 +320,7 @@
   "importCasPdf": "CAS PDF इम्पोर्ट करें (CAMS / KFintech)",
   "exportDataTitle": "डेटा और रिपोर्ट एक्सपोर्ट",
   "smartRulesTitle": "स्मार्ट नियम और AI इंजन",
-  "householdTitle": "परिवार और ग्रुप विभाजन",
+  "householdTitle": "ग्रुप विभाजन",
   "languageTitle": "भाषा",
   "permissionsTitle": "अनुमतियाँ",
   "allow": "अनुमति दें",
@@ -371,7 +371,7 @@
   "budgetPlannerTitle": "बजट प्लानर",
   "budgetPlannerSubtitle": "खर्च सीमा और आपातकाल-मुक्त ट्रैकिंग",
   "lendingSubtitle": "उधार रिकॉर्ड, कस्टम रिमाइंडर और लोन कैलकुलेटर",
-  "householdSubtitle": "साझा पारिवारिक बजट और असीमित मुफ़्त बिल विभाजन",
+  "householdSubtitle": "साझा बजट और असीमित मुफ़्त बिल विभाजन",
   "smartRulesSubtitle": "UPI सफ़ाई, स्मार्ट मिलान नियम और बैच सॉर्टिंग",
   "smartCalculatorTitle": "स्मार्ट कैलकुलेटर और FX",
   "smartCalculatorSubtitle": "सामान्य/वैज्ञानिक, लाइव मुद्रा दरें, EMI, लोन, SIP, GST और विभाजन",
@@ -3432,7 +3432,7 @@
       }
     }
   },
-  "householdCreateGroupDialogTitle": "परिवार / समूह बनाएँ",
+  "householdCreateGroupDialogTitle": "समूह बनाएँ",
   "householdCreate": "बनाएँ",
   "householdGroupNameLabel": "समूह का नाम",
   "householdGroupNameHint": "जैसे: घर का बजट, गोवा यात्रा",

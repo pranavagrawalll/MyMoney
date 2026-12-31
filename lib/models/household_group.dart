@@ -60,11 +60,67 @@ class SettleUpTransfer {
   });
 }
 
+class GroupInviteRequest {
+  final String id;
+  final String groupId;
+  final String groupName;
+  final String fromIdentifier; // username, email, or phone
+  final String targetIdentifier;
+  final String status; // 'pending', 'accepted', 'declined'
+  final DateTime createdAt;
+
+  const GroupInviteRequest({
+    required this.id,
+    required this.groupId,
+    required this.groupName,
+    required this.fromIdentifier,
+    required this.targetIdentifier,
+    this.status = 'pending',
+    required this.createdAt,
+  });
+
+  bool get isPending => status == 'pending';
+
+  GroupInviteRequest copyWith({String? status}) => GroupInviteRequest(
+    id: id,
+    groupId: groupId,
+    groupName: groupName,
+    fromIdentifier: fromIdentifier,
+    targetIdentifier: targetIdentifier,
+    status: status ?? this.status,
+    createdAt: createdAt,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'group_id': groupId,
+    'group_name': groupName,
+    'from_identifier': fromIdentifier,
+    'target_identifier': targetIdentifier,
+    'status': status,
+    'created_at': createdAt.toIso8601String(),
+  };
+
+  factory GroupInviteRequest.fromJson(Map<String, dynamic> json) =>
+      GroupInviteRequest(
+        id: json['id']?.toString() ?? '',
+        groupId: json['group_id']?.toString() ?? '',
+        groupName: json['group_name']?.toString() ?? 'Group',
+        fromIdentifier: json['from_identifier']?.toString() ?? '',
+        targetIdentifier: json['target_identifier']?.toString() ?? '',
+        status: json['status']?.toString() ?? 'pending',
+        createdAt:
+            DateTime.tryParse(json['created_at']?.toString() ?? '') ??
+            DateTime.now(),
+      );
+}
+
 class HouseholdGroup {
   final String id;
   final String name;
   final double monthlyBudget;
   final List<String> members;
+  final Map<String, String> memberNicknames;
   final List<HouseholdExpense> expenses;
   final DateTime createdAt;
 
@@ -73,9 +129,31 @@ class HouseholdGroup {
     required this.name,
     this.monthlyBudget = 0,
     required this.members,
+    this.memberNicknames = const {},
     this.expenses = const [],
     required this.createdAt,
   });
+
+  String displayNameFor(String member) {
+    final nick = memberNicknames[member]?.trim();
+    return (nick != null && nick.isNotEmpty) ? nick : member;
+  }
+
+  HouseholdGroup copyWith({
+    String? name,
+    double? monthlyBudget,
+    List<String>? members,
+    Map<String, String>? memberNicknames,
+    List<HouseholdExpense>? expenses,
+  }) => HouseholdGroup(
+    id: id,
+    name: name ?? this.name,
+    monthlyBudget: monthlyBudget ?? this.monthlyBudget,
+    members: members ?? this.members,
+    memberNicknames: memberNicknames ?? this.memberNicknames,
+    expenses: expenses ?? this.expenses,
+    createdAt: createdAt,
+  );
 
   double get totalSpent =>
       expenses.fold<double>(0, (sum, e) => sum + e.amount);
@@ -150,18 +228,35 @@ class HouseholdGroup {
     'name': name,
     'monthly_budget': monthlyBudget,
     'members': members,
+    'member_nicknames': memberNicknames,
     'expenses': expenses.map((e) => e.toJson()).toList(),
     'created_at': createdAt.toIso8601String(),
   };
 
-  factory HouseholdGroup.fromJson(Map<String, dynamic> json) => HouseholdGroup(
-    id: json['id'] as String,
-    name: json['name'] as String,
-    monthlyBudget: (json['monthly_budget'] as num?)?.toDouble() ?? 0,
-    members: (json['members'] as List<dynamic>).map((e) => e.toString()).toList(),
-    expenses: (json['expenses'] as List<dynamic>? ?? const [])
-        .map((e) => HouseholdExpense.fromJson(Map<String, dynamic>.from(e as Map)))
-        .toList(),
-    createdAt: DateTime.parse(json['created_at'] as String),
-  );
+  factory HouseholdGroup.fromJson(Map<String, dynamic> json) {
+    final rawNicks = json['member_nicknames'];
+    final nicknames = <String, String>{};
+    if (rawNicks is Map) {
+      rawNicks.forEach((k, v) {
+        if (k != null && v != null && v.toString().trim().isNotEmpty) {
+          nicknames[k.toString()] = v.toString().trim();
+        }
+      });
+    }
+    return HouseholdGroup(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      monthlyBudget: (json['monthly_budget'] as num?)?.toDouble() ?? 0,
+      members:
+          (json['members'] as List<dynamic>).map((e) => e.toString()).toList(),
+      memberNicknames: nicknames,
+      expenses: (json['expenses'] as List<dynamic>? ?? const [])
+          .map(
+            (e) =>
+                HouseholdExpense.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList(),
+      createdAt: DateTime.parse(json['created_at'] as String),
+    );
+  }
 }

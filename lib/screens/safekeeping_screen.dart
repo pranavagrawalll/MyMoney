@@ -4,8 +4,10 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
+import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/page_tutorial.dart';
 import 'package:mymoney/models/safekeeping_entry.dart';
+import 'package:mymoney/repositories/account_repository.dart';
 import 'package:mymoney/repositories/safekeeping_repository.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/theme/app_theme.dart';
@@ -35,6 +37,7 @@ class SafekeepingScreen extends StatefulWidget {
 class _SafekeepingScreenState extends State<SafekeepingScreen> {
   late final SafekeepingRepository _repository;
   List<SafekeepingEntry> _entries = const [];
+  List<FinanceAccount> _accounts = const [];
   SafekeepingTotals _totals = const SafekeepingTotals(given: 0, taken: 0);
   bool _loading = true;
   SafekeepingEntry? _pendingDeleteEntry;
@@ -59,11 +62,15 @@ class _SafekeepingScreenState extends State<SafekeepingScreen> {
     final values = await Future.wait([
       _repository.getEntries(),
       _repository.getOpenTotals(),
+      AccountRepository().getAccounts().catchError(
+        (_) => const <FinanceAccount>[],
+      ),
     ]);
     if (!mounted) return;
     setState(() {
       _entries = values[0] as List<SafekeepingEntry>;
       _totals = values[1] as SafekeepingTotals;
+      _accounts = values[2] as List<FinanceAccount>;
       _loading = false;
     });
   }
@@ -71,7 +78,7 @@ class _SafekeepingScreenState extends State<SafekeepingScreen> {
   Future<void> _addEntry() async {
     final entry = await showDialog<SafekeepingEntry>(
       context: context,
-      builder: (_) => const _SafekeepingEntryDialog(),
+      builder: (_) => _SafekeepingEntryDialog(accounts: _accounts),
     );
     if (entry == null || !mounted) return;
     await _repository.addEntry(entry);
@@ -92,7 +99,10 @@ class _SafekeepingScreenState extends State<SafekeepingScreen> {
   Future<void> _editEntry(SafekeepingEntry existing) async {
     final updated = await showDialog<SafekeepingEntry>(
       context: context,
-      builder: (_) => _SafekeepingEntryDialog(existing: existing),
+      builder: (_) => _SafekeepingEntryDialog(
+        existing: existing,
+        accounts: _accounts,
+      ),
     );
     if (updated == null || !mounted) return;
     await _repository.updateEntry(updated);
@@ -394,8 +404,9 @@ class _SafekeepingScreenState extends State<SafekeepingScreen> {
 
 class _SafekeepingEntryDialog extends StatefulWidget {
   final SafekeepingEntry? existing;
+  final List<FinanceAccount> accounts;
 
-  const _SafekeepingEntryDialog({this.existing});
+  const _SafekeepingEntryDialog({this.existing, this.accounts = const []});
 
   @override
   State<_SafekeepingEntryDialog> createState() =>
@@ -409,6 +420,7 @@ class _SafekeepingEntryDialogState extends State<_SafekeepingEntryDialog> {
   late final TextEditingController _notesController;
   late SafekeepingDirection _direction;
   late DateTime _entryDate;
+  String? _selectedAccountId;
 
   @override
   void initState() {
@@ -423,6 +435,8 @@ class _SafekeepingEntryDialogState extends State<_SafekeepingEntryDialog> {
     _notesController = TextEditingController(text: existing?.notes ?? '');
     _direction = existing?.direction ?? SafekeepingDirection.given;
     _entryDate = existing?.date ?? DateTime.now();
+    _selectedAccountId = existing?.accountId ??
+        (widget.accounts.isNotEmpty ? widget.accounts.first.id : null);
   }
 
   @override
@@ -448,6 +462,7 @@ class _SafekeepingEntryDialogState extends State<_SafekeepingEntryDialog> {
                   ? null
                   : _notesController.text.trim(),
               clearNotes: _notesController.text.trim().isEmpty,
+              accountId: _selectedAccountId,
             )
           : SafekeepingEntry(
               id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -456,6 +471,7 @@ class _SafekeepingEntryDialogState extends State<_SafekeepingEntryDialog> {
               amount: amount,
               date: _entryDate,
               notes: _notesController.text.trim(),
+              accountId: _selectedAccountId,
             ),
     );
   }
@@ -510,6 +526,34 @@ class _SafekeepingEntryDialogState extends State<_SafekeepingEntryDialog> {
                       ? null
                       : l10n.safeKeepingNameRequired,
                 ),
+                if (widget.accounts.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: widget.accounts
+                            .any((a) => a.id == _selectedAccountId)
+                        ? _selectedAccountId
+                        : widget.accounts.first.id,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: _direction == SafekeepingDirection.given
+                          ? 'Deduct from Account'
+                          : 'Credit to Account',
+                      border: const OutlineInputBorder(),
+                    ),
+                    items: widget.accounts
+                        .map(
+                          (a) => DropdownMenuItem(
+                            value: a.id,
+                            child: Text(
+                              '${a.displayName} (${a.type})',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) => setState(() => _selectedAccountId = v),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _amountController,

@@ -263,7 +263,7 @@ class _HorizBar extends StatelessWidget {
               child: Text(label, style: const TextStyle(fontSize: 11.5)),
             ),
             Text(
-              CurrencyFormatter.format(value, currency: currency),
+              CurrencyFormatter.formatVisible(value, currency: currency),
               style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
             ),
           ],

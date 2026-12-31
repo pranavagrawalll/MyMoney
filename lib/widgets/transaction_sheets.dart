@@ -5,6 +5,9 @@ import 'package:mymoney/core/motion/motion_tokens.dart';
 import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/finance_transaction.dart';
 import 'package:mymoney/services/bill_scan_service.dart';
+import 'package:mymoney/services/custom_category_service.dart';
+import 'package:mymoney/services/transaction_template_service.dart';
+import 'package:mymoney/widgets/category_selector_pills.dart';
 
 enum AddEntryMode { expense, income, transfer, emergency }
 
@@ -46,6 +49,18 @@ class AddTransactionSheet extends StatefulWidget {
     String? billAttachmentName,
   })?
   onSaveWithBill;
+  final Future<void> Function({
+    required String title,
+    required String category,
+    required String method,
+    required double amount,
+    required bool isIncome,
+    String? accountId,
+    DateTime? date,
+    String? billAttachmentPath,
+    String? billAttachmentName,
+  })?
+  onSaveWithDate;
   final VoidCallback? onScanBill;
   final AddEntryMode initialMode;
   final String? initialTitle;
@@ -57,6 +72,7 @@ class AddTransactionSheet extends StatefulWidget {
     super.key,
     required this.onSave,
     this.onSaveWithBill,
+    this.onSaveWithDate,
     this.onScanBill,
     this.accounts = const [],
     this.onSaveTransfer,
@@ -88,26 +104,9 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   bool _savedSuccess = false;
   double _swapTurns = 0.0;
   PickedBillAttachment? _attachedBill;
-
-  static const List<String> _categories = [
-    'Food',
-    'Groceries',
-    'Fuel',
-    'Travel',
-    'Shopping',
-    'Bills',
-    'Subscriptions',
-    'Entertainment',
-    'Clothing',
-    'Friends',
-    'Education',
-    'Health',
-    'Personal',
-    'Salary',
-    'Business',
-    'Work',
-    'Other',
-  ];
+  TimeOfDay? _selectedTime;
+  bool _autoLocalTime = true;
+  bool _saveAsTemplate = false;
 
   static const List<String> _methods = [
     'Cash',
@@ -131,9 +130,10 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
           : '',
     );
     if (widget.initialCategory != null &&
-        _categories.contains(widget.initialCategory)) {
+        widget.initialCategory!.trim().isNotEmpty) {
       category = widget.initialCategory!;
     }
+    CustomCategoryService.instance.load();
     if (widget.initialMethod != null &&
         _methods.contains(widget.initialMethod)) {
       method = widget.initialMethod!;
@@ -345,9 +345,33 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
       return;
     }
 
+    final nowLocal = DateTime.now();
+    final effectiveTime = _autoLocalTime
+        ? TimeOfDay.fromDateTime(nowLocal)
+        : (_selectedTime ?? TimeOfDay.fromDateTime(nowLocal));
+    final txDateTime = DateTime(
+      nowLocal.year,
+      nowLocal.month,
+      nowLocal.day,
+      effectiveTime.hour,
+      effectiveTime.minute,
+    );
+
     setState(() => isSaving = true);
     try {
-      if (widget.onSaveWithBill != null) {
+      if (widget.onSaveWithDate != null) {
+        await widget.onSaveWithDate!(
+          title: title,
+          category: category,
+          method: method,
+          amount: amount,
+          isIncome: _mode == AddEntryMode.income,
+          accountId: _selectedAccountId,
+          date: txDateTime,
+          billAttachmentPath: _attachedBill?.path,
+          billAttachmentName: _attachedBill?.name,
+        );
+      } else if (widget.onSaveWithBill != null) {
         await widget.onSaveWithBill!(
           title: title,
           category: category,
@@ -366,6 +390,16 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
           amount: amount,
           isIncome: _mode == AddEntryMode.income,
           accountId: _selectedAccountId,
+        );
+      }
+      if (_saveAsTemplate) {
+        await TransactionTemplateService.instance.addTemplate(
+          title: title,
+          amount: amount,
+          category: category,
+          method: method,
+          accountId: _selectedAccountId,
+          isIncome: _mode == AddEntryMode.income,
         );
       }
       await _finishWithSuccessPulse();
@@ -727,28 +761,106 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                             ),
                           ),
                           const SizedBox(height: 14),
-                          DropdownButtonFormField<String>(
-                            initialValue: category,
-                            decoration: InputDecoration(
-                              labelText: AppLocalizations.of(context)
-                                  .categoryLabel,
-                              border: OutlineInputBorder(),
-                            ),
-                            items: _categories
-                                .map(
-                                  (value) => DropdownMenuItem(
-                                    value: value,
-                                    child: Text(value),
-                                  ),
-                                )
-                                .toList(),
-                            onChanged: (value) {
-                              if (value != null) {
-                                setState(() => category = value);
-                              }
-                            },
+                          CategorySelectorPills(
+                            selectedCategory: category,
+                            isIncome: _mode == AddEntryMode.income,
+                            onSelected: (value) =>
+                                setState(() => category = value),
                           ),
                           const SizedBox(height: 14),
+                          // Optional Transaction Time + Auto Local Timezone Time
+                          Builder(
+                            builder: (ctx) {
+                              final now = DateTime.now();
+                              final tz = now.timeZoneName;
+                              final dispTime = _autoLocalTime
+                                  ? TimeOfDay.fromDateTime(now).format(ctx)
+                                  : (_selectedTime ??
+                                            TimeOfDay.fromDateTime(now))
+                                        .format(ctx);
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: theme
+                                      .colorScheme
+                                      .surfaceContainerHighest
+                                      .withValues(alpha: 0.35),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.schedule_rounded,
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Time: $dispTime ($tz)',
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    TextButton(
+                                      key: const ValueKey(
+                                        'tx_pick_time_button',
+                                      ),
+                                      onPressed: () async {
+                                        final picked = await showTimePicker(
+                                          context: ctx,
+                                          initialTime:
+                                              _selectedTime ??
+                                              TimeOfDay.fromDateTime(
+                                                DateTime.now(),
+                                              ),
+                                        );
+                                        if (picked != null) {
+                                          setState(() {
+                                            _selectedTime = picked;
+                                            _autoLocalTime = false;
+                                          });
+                                        }
+                                      },
+                                      child: const Text('Set'),
+                                    ),
+                                    if (!_autoLocalTime)
+                                      TextButton(
+                                        onPressed: () => setState(
+                                          () => _autoLocalTime = true,
+                                        ),
+                                        child: const Text('Auto'),
+                                      ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 10),
+                          if (_mode == AddEntryMode.expense ||
+                              _mode == AddEntryMode.income)
+                            CheckboxListTile(
+                              key: const ValueKey('save_as_template_checkbox'),
+                              contentPadding: EdgeInsets.zero,
+                              dense: true,
+                              value: _saveAsTemplate,
+                              onChanged: (v) =>
+                                  setState(() => _saveAsTemplate = v ?? false),
+                              title: const Text(
+                                'Save as quick one-tap template',
+                                style: TextStyle(fontSize: 13),
+                              ),
+                              subtitle: const Text(
+                                'Appears on Home screen for instant logging later.',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                          const SizedBox(height: 10),
                           if (widget.accounts.isNotEmpty) ...[
                             DropdownButtonFormField<String>(
                               initialValue: _selectedAccountId,

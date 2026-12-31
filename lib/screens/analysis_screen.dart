@@ -128,7 +128,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             child: AnimatedMetricValue(
               value: amount,
               builder: (context, v) => Text(
-                CurrencyFormatter.format(v, currency: widget.currency),
+                CurrencyFormatter.formatVisible(v, currency: widget.currency),
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
@@ -292,7 +292,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   ),
                 ),
                 Text(
-                  CurrencyFormatter.format(
+                  CurrencyFormatter.formatVisible(
                     entry.value.income,
                     currency: widget.currency,
                     showPositiveSign: true,
@@ -397,7 +397,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     ),
                   ),
                   Text(
-                    CurrencyFormatter.format(
+                    CurrencyFormatter.formatVisible(
                       acct.balance,
                       currency: widget.currency,
                     ),
@@ -416,7 +416,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 children: [
                   Text(
                     AppLocalizations.of(context).analysisIncomeAmount(
-                      CurrencyFormatter.format(
+                      CurrencyFormatter.formatVisible(
                         inc,
                         currency: widget.currency,
                         showPositiveSign: true,
@@ -445,7 +445,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   if (xferIn > 0)
                     Text(
                       AppLocalizations.of(context).analysisTransferInAmount(
-                        CurrencyFormatter.format(
+                        CurrencyFormatter.formatVisible(
                           xferIn,
                           currency: widget.currency,
                           showPositiveSign: true,
@@ -535,12 +535,12 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             children: [
               _miniStat(
                 l10n.lentShort,
-                CurrencyFormatter.format(lentOpen, currency: widget.currency),
+                CurrencyFormatter.formatVisible(lentOpen, currency: widget.currency),
                 incomeColor,
               ),
               _miniStat(
                 l10n.borrowedLoansShort,
-                CurrencyFormatter.format(
+                CurrencyFormatter.formatVisible(
                   borrowedOpen,
                   currency: widget.currency,
                 ),
@@ -548,17 +548,17 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
               ),
               _miniStat(
                 l10n.safeKeepingGiven,
-                CurrencyFormatter.format(skGiven, currency: widget.currency),
+                CurrencyFormatter.formatVisible(skGiven, currency: widget.currency),
                 widget.palette.accent,
               ),
               _miniStat(
                 l10n.safeKeepingTaken,
-                CurrencyFormatter.format(skTaken, currency: widget.currency),
+                CurrencyFormatter.formatVisible(skTaken, currency: widget.currency),
                 theme.colorScheme.tertiary,
               ),
               _miniStat(
                 l10n.netPositionLabel,
-                CurrencyFormatter.format(
+                CurrencyFormatter.formatVisible(
                   projectedNetWorth,
                   currency: widget.currency,
                 ),

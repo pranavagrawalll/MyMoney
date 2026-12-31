@@ -1,8 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
+import 'package:mymoney/models/finance_account.dart';
+import 'package:mymoney/services/amount_visibility_service.dart';
+import 'package:mymoney/services/custom_category_service.dart';
+import 'package:mymoney/services/transaction_template_service.dart';
 import 'package:mymoney/theme/app_theme.dart';
+import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/utils/fuzzy_search.dart';
+import 'package:mymoney/widgets/hide_amount_toggle_button.dart';
 import 'package:mymoney/widgets/mymoney_logo.dart';
+import 'package:mymoney/widgets/saved_templates_bar.dart';
 
 class LauncherItem {
   final String id;
@@ -83,6 +90,11 @@ class LauncherViewScreen extends StatefulWidget {
   final ThemePalette palette;
   final List<LauncherItem> items;
   final VoidCallback onExitLauncherView;
+  final double totalBalance;
+  final String currency;
+  final List<FinanceAccount> accounts;
+  final bool showSavedTemplates;
+  final Future<void> Function(TransactionTemplate)? onTriggerTemplate;
   final VoidCallback? onOpenQuickExpense;
   final VoidCallback? onOpenQuickIncome;
   final VoidCallback? onOpenQuickTransfer;
@@ -92,6 +104,11 @@ class LauncherViewScreen extends StatefulWidget {
     required this.palette,
     required this.items,
     required this.onExitLauncherView,
+    this.totalBalance = 0,
+    this.currency = '₹',
+    this.accounts = const [],
+    this.showSavedTemplates = true,
+    this.onTriggerTemplate,
     this.onOpenQuickExpense,
     this.onOpenQuickIncome,
     this.onOpenQuickTransfer,
@@ -111,6 +128,7 @@ class _LauncherViewScreenState extends State<LauncherViewScreen> {
   void initState() {
     super.initState();
     _rebuildGroupedCache();
+    TransactionTemplateService.instance.ensureLoaded();
   }
 
   @override
@@ -291,70 +309,94 @@ class _LauncherViewScreenState extends State<LauncherViewScreen> {
                           ),
                         ),
                       ),
-                      child: Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        alignment: WrapAlignment.spaceBetween,
+                      child: Row(
                         children: [
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 520),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const MyMoneyLogo(
-                                  size: 38,
-                                  borderRadiusRatio: 0.26,
-                                  showBorderOnDark: false,
-                                ),
-                                const SizedBox(width: 12),
-                                Flexible(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        l10n.launcherViewTitle,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 19,
-                                          fontWeight: FontWeight.w800,
-                                        ),
+                          const MyMoneyLogo(
+                            size: 40,
+                            borderRadiusRatio: 0.26,
+                            showBorderOnDark: false,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: ListenableBuilder(
+                              listenable: AmountVisibilityService.instance,
+                              builder: (context, _) {
+                                final formattedTotal =
+                                    CurrencyFormatter.formatVisible(
+                                      widget.totalBalance,
+                                      currency: widget.currency,
+                                      decimals: 2,
+                                    );
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Text(
+                                      'MyMoney',
+                                      key: ValueKey('launcher_app_name'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.2,
+                                        height: 1.15,
                                       ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        l10n.launcherViewSubtitle,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: Colors.white70,
-                                          fontSize: 12.5,
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 1,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        Text(
+                                          l10n.totalBalanceUpper,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white70,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: 0.9,
+                                          ),
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
+                                        AnimatedSwitcher(
+                                          duration: const Duration(
+                                            milliseconds: 220,
+                                          ),
+                                          switchInCurve: Curves.easeOutCubic,
+                                          child: Text(
+                                            formattedTotal,
+                                            key: ValueKey(formattedTotal),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 19,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: -0.2,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                );
+                              },
                             ),
                           ),
-                          OutlinedButton.icon(
-                            key: const ValueKey('launcher_exit_button'),
-                            onPressed: widget.onExitLauncherView,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.white,
-                              side: const BorderSide(color: Colors.white54),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 9,
-                              ),
+                          const SizedBox(width: 8),
+                          const HideAmountToggleButton(
+                            key: ValueKey('launcher_banner_eye_toggle'),
+                            color: Colors.white,
+                            iconSize: 18,
+                            constraints: BoxConstraints.tightFor(
+                              width: 34,
+                              height: 34,
                             ),
-                            icon: const Icon(
-                              Icons.dashboard_outlined,
-                              size: 17,
-                            ),
-                            label: Text(l10n.launcherSwitchToNormalView),
+                            padding: EdgeInsets.all(6),
                           ),
                         ],
                       ),
@@ -399,6 +441,17 @@ class _LauncherViewScreenState extends State<LauncherViewScreen> {
                         ],
                       ),
                       const SizedBox(height: 14),
+                    ],
+
+                    // Toggleable & customisable 1-tap saved template feed buttons
+                    if (widget.showSavedTemplates) ...[
+                      _LauncherTemplatesSection(
+                        palette: widget.palette,
+                        currency: widget.currency,
+                        accounts: widget.accounts,
+                        onTriggerTemplate: widget.onTriggerTemplate,
+                      ),
+                      const SizedBox(height: 12),
                     ],
 
                     // Typo-tolerant search bar
@@ -897,6 +950,407 @@ class _LauncherIconGridCard extends StatelessWidget {
                 ),
               ],
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LauncherTemplatesSection extends StatelessWidget {
+  final ThemePalette palette;
+  final String currency;
+  final List<FinanceAccount> accounts;
+  final Future<void> Function(TransactionTemplate)? onTriggerTemplate;
+
+  const _LauncherTemplatesSection({
+    required this.palette,
+    required this.currency,
+    required this.accounts,
+    this.onTriggerTemplate,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final service = TransactionTemplateService.instance;
+    final theme = Theme.of(context);
+    final accent = palette.accent;
+
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        service,
+        AmountVisibilityService.instance,
+        CustomCategoryService.instance,
+      ]),
+      builder: (context, _) {
+        final showBar = service.showOnLauncher;
+        final visibleTemplates = service.visibleTemplates;
+
+        return Container(
+          key: const ValueKey('launcher_templates_section'),
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(
+            color: theme.cardColor,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: theme.colorScheme.outline.withValues(alpha: 0.28),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LayoutBuilder(
+                builder: (context, headerConstraints) {
+                  final titleGroup = Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Icon(
+                          Icons.bolt_rounded,
+                          size: 15,
+                          color: accent,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          '1-Tap Templates',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                  final actionGroup = Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        key: const ValueKey('launcher_templates_toggle_btn'),
+                        tooltip: showBar ? 'Hide templates' : 'Show templates',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 32,
+                          height: 32,
+                        ),
+                        padding: EdgeInsets.zero,
+                        icon: Icon(
+                          showBar
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          size: 18,
+                          color: showBar
+                              ? accent
+                              : theme.colorScheme.onSurfaceVariant,
+                        ),
+                        onPressed: () => service.setShowOnLauncher(!showBar),
+                      ),
+                      const SizedBox(width: 2),
+                      TextButton.icon(
+                        key: const ValueKey('launcher_templates_customize_btn'),
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () => showTemplateManagerSheet(
+                          context,
+                          accounts: accounts,
+                          currency: currency,
+                          accentColor: accent,
+                          forLauncher: true,
+                        ),
+                        icon: const Icon(Icons.tune_rounded, size: 15),
+                        label: const Text('Customize'),
+                      ),
+                    ],
+                  );
+                  final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+                  final useWrappedHeader =
+                      headerConstraints.maxWidth < 290 || textScale > 1.2;
+                  if (useWrappedHeader) {
+                    return Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [titleGroup, actionGroup],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: titleGroup),
+                      const SizedBox(width: 8),
+                      actionGroup,
+                    ],
+                  );
+                },
+              ),
+              if (showBar) ...[
+                const SizedBox(height: 10),
+                if (visibleTemplates.isEmpty)
+                  Wrap(
+                    spacing: 9,
+                    runSpacing: 9,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        child: Text(
+                          'No active templates yet. Save quick 1-tap buttons like Coffee or Metro.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      _LauncherAddTemplatePill(
+                        key: const ValueKey('launcher_templates_add_empty_btn'),
+                        accent: accent,
+                        onTap: () => showTemplateEditorDialog(
+                          context,
+                          accounts: accounts,
+                          currency: currency,
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  Wrap(
+                    key: const ValueKey('launcher_templates_wrap'),
+                    spacing: 9,
+                    runSpacing: 9,
+                    children: [
+                      for (final tpl in visibleTemplates)
+                        _LauncherTemplateButton(
+                          template: tpl,
+                          currency: currency,
+                          onTap: () {
+                            if (onTriggerTemplate != null) {
+                              onTriggerTemplate!(tpl);
+                            } else {
+                              showTemplateEditorDialog(
+                                context,
+                                existing: tpl,
+                                accounts: accounts,
+                                currency: currency,
+                              );
+                            }
+                          },
+                          onLongPress: () => showTemplateEditorDialog(
+                            context,
+                            existing: tpl,
+                            accounts: accounts,
+                            currency: currency,
+                          ),
+                        ),
+                      _LauncherAddTemplatePill(
+                        key: const ValueKey('launcher_templates_add_btn'),
+                        accent: accent,
+                        onTap: () => showTemplateEditorDialog(
+                          context,
+                          accounts: accounts,
+                          currency: currency,
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _LauncherAddTemplatePill extends StatefulWidget {
+  final Color accent;
+  final VoidCallback onTap;
+
+  const _LauncherAddTemplatePill({
+    super.key,
+    required this.accent,
+    required this.onTap,
+  });
+
+  @override
+  State<_LauncherAddTemplatePill> createState() =>
+      _LauncherAddTemplatePillState();
+}
+
+class _LauncherAddTemplatePillState extends State<_LauncherAddTemplatePill> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AnimatedScale(
+      scale: _pressed
+          ? 0.96
+          : _hovered
+          ? 1.025
+          : 1,
+      duration: const Duration(milliseconds: 150),
+      curve: Curves.easeOutCubic,
+      child: Material(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(
+          alpha: theme.brightness == Brightness.dark ? 0.35 : 0.45,
+        ),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: widget.onTap,
+          onHover: (hovered) => setState(() => _hovered = hovered),
+          onTapDown: (_) => setState(() => _pressed = true),
+          onTapUp: (_) => setState(() => _pressed = false),
+          onTapCancel: () => setState(() => _pressed = false),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: _hovered
+                    ? widget.accent.withValues(alpha: 0.72)
+                    : theme.colorScheme.outline.withValues(alpha: 0.34),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.add_rounded, size: 17, color: widget.accent),
+                const SizedBox(width: 6),
+                Text(
+                  'Add',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LauncherTemplateButton extends StatefulWidget {
+  final TransactionTemplate template;
+  final String currency;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+
+  const _LauncherTemplateButton({
+    required this.template,
+    required this.currency,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
+  @override
+  State<_LauncherTemplateButton> createState() =>
+      _LauncherTemplateButtonState();
+}
+
+class _LauncherTemplateButtonState extends State<_LauncherTemplateButton> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cat = CustomCategoryService.instance.resolve(widget.template.category);
+    final formatted = CurrencyFormatter.formatVisible(
+      widget.template.amount,
+      currency: widget.currency,
+      decimals: 0,
+    );
+    return AnimatedScale(
+      scale: _pressed
+          ? 0.96
+          : _hovered
+          ? 1.025
+          : 1,
+      duration: const Duration(milliseconds: 150),
+      curve: Curves.easeOutCubic,
+      child: Tooltip(
+        message:
+            'Tap to log ${widget.template.title} ($formatted · ${widget.template.method}). Hold to edit.',
+        child: Material(
+          color: isDark
+              ? theme.colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.42,
+                )
+              : theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            key: ValueKey('launcher_template_pill_${widget.template.id}'),
+            borderRadius: BorderRadius.circular(14),
+            onTap: widget.onTap,
+            onLongPress: widget.onLongPress,
+            onHover: (hovered) => setState(() => _hovered = hovered),
+            onTapDown: (_) => setState(() => _pressed = true),
+            onTapUp: (_) => setState(() => _pressed = false),
+            onTapCancel: () => setState(() => _pressed = false),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: _hovered
+                      ? cat.color.withValues(alpha: 0.78)
+                      : theme.colorScheme.outline.withValues(alpha: 0.36),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(cat.icon, size: 17, color: cat.color),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: widget.template.title,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                          TextSpan(
+                            text: ' · $formatted',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

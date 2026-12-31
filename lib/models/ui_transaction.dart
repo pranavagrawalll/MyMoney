@@ -27,6 +27,9 @@ class Transaction {
   final double? interestRate;
   final double? finalAmount;
   final String? entryStatus;
+  final String? nickname;
+  final String? transactionTime;
+  final String? timezoneOffset;
 
   const Transaction({
     required this.id,
@@ -55,6 +58,9 @@ class Transaction {
     this.interestRate,
     this.finalAmount,
     this.entryStatus,
+    this.nickname,
+    this.transactionTime,
+    this.timezoneOffset,
   });
 
   bool get hasBillAttachment =>

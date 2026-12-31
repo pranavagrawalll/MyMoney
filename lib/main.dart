@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mymoney/database/app_database.dart';
@@ -70,16 +71,20 @@ import 'package:mymoney/screens/trash_screen.dart';
 import 'package:mymoney/screens/tx_detector_settings_screen.dart';
 import 'package:mymoney/screens/widget_settings_screen.dart';
 import 'package:mymoney/services/android_tx_detector_service.dart';
+import 'package:mymoney/services/amount_visibility_service.dart';
 import 'package:mymoney/services/app_update_service.dart';
 import 'package:mymoney/services/autopay_alert_service.dart';
 import 'package:mymoney/services/bill_scan_service.dart';
 import 'package:mymoney/services/budget_alert_service.dart';
+import 'package:mymoney/services/custom_category_service.dart';
 import 'package:mymoney/services/household_sync_service.dart';
 import 'package:mymoney/services/locale_service.dart';
 import 'package:mymoney/services/macos_menubar_service.dart';
 import 'package:mymoney/services/notification_transaction_parser.dart';
+import 'package:mymoney/services/transaction_template_service.dart';
 import 'package:mymoney/services/widget_sync_service.dart';
 import 'package:mymoney/services/windows_tray_service.dart';
+import 'package:mymoney/widgets/hide_amount_toggle_button.dart';
 import 'package:mymoney/widgets/language_picker_sheet.dart';
 import 'package:mymoney/widgets/permission_onboarding_flow.dart';
 import 'package:mymoney/theme/app_theme.dart';
@@ -168,7 +173,9 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
     // on cold/warm launch (including widget deep-link taps) without waiting on
     // remote config network requests.
     if (!_authService.isInitialized) {
-      await _authService.initialize();
+      // Keep verified users signed in across restarts; AppLockScreen enforces
+      // separate Passkey / PIN lock protection on unlock.
+      await _authService.initialize(restorePersistentSession: true);
     }
     _loadedScopeAccountId = _authService.activeAccountId;
     unawaited(
@@ -186,6 +193,7 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
     if (nextId != _loadedScopeAccountId) {
       _loadedScopeAccountId = nextId;
       unawaited(controller.load(accountId: nextId));
+      unawaited(TransactionTemplateService.instance.load(accountId: nextId));
     }
     if (mounted) setState(() {});
   }
@@ -525,7 +533,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       .fold<double>(0, (s, e) => s + e.finalAmount);
   String get currency => '₹';
 
-  static const int _newsTabIndex = 5;
+  static const int _groupSplittingTabIndex = 5;
+  static const int _newsTabIndex = 6;
   static const _remoteFeatureKeys = [
     'finance_news_enabled',
     'market_watch_enabled',
@@ -540,6 +549,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     'calendar_view_enabled',
     'investments_enabled',
     'cloud_sync_enabled',
+    'group_splitting_enabled',
+    'hide_amounts_enabled',
+    'transaction_templates_enabled',
+    'custom_categories_enabled',
   ];
   Map<String, bool> _lastRemoteFeatureStates = {};
 
@@ -553,6 +566,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       (icon: Icons.analytics_rounded, label: l10n.navAnalysis),
       (icon: Icons.trending_up_rounded, label: l10n.navInvestment),
       (icon: Icons.lightbulb_outline_rounded, label: l10n.navSuggestions),
+      (icon: Icons.groups_rounded, label: l10n.householdTitle),
       if (_newsEnabled) (icon: Icons.newspaper_rounded, label: l10n.navNews),
       (icon: Icons.grid_view_rounded, label: l10n.navMore),
     ];
@@ -564,7 +578,22 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     AppLockService.instance.addListener(_onAppLockChanged);
     unawaited(
-      AppLockService.instance.load(accountId: _authService.currentAccount?.id),
+      AppLockService.instance
+          .load(
+            accountId: _authService.currentAccount?.id,
+            requireLockWhenConfigured: true,
+          )
+          .then((_) {
+            if (_remoteConfig.mandatoryAppLockEnabled) {
+              AppLockService.instance.requireMandatoryLockSetupIfUnconfigured();
+            }
+          }),
+    );
+    AmountVisibilityService.instance.addListener(_onAmountVisibilityChanged);
+    unawaited(
+      AmountVisibilityService.instance.load(
+        accountId: _authService.currentAccount?.id,
+      ),
     );
     _lastNewsEnabled = _newsEnabled;
     _lastSmsAutodetectEnabled = _remoteConfig.smsAutodetectEnabled;
@@ -578,6 +607,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     );
     unawaited(
       TutorialPreferences.instance.load(
+        accountId: _authService.currentAccount?.id,
+      ),
+    );
+    unawaited(
+      TransactionTemplateService.instance.load(
         accountId: _authService.currentAccount?.id,
       ),
     );
@@ -683,6 +717,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     unawaited(_loadFinanceData());
   }
 
+  void _onAmountVisibilityChanged() {
+    if (mounted) setState(() {});
+  }
+
   String _holdingBadgeKey(InvestmentHolding h) =>
       '${h.assetType}|${h.symbol ?? ''}|${h.assetName}';
 
@@ -737,11 +775,25 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   void _selectTab(int index) {
+    ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
     setState(() {
       selectedIndex = index;
       if (index == 1) _markTransactionsSeen();
       if (index == 3) _markInvestmentsSeen();
     });
+  }
+
+  bool get _isViewingLauncher =>
+      widget.controller.launcherViewEnabled && selectedIndex == 0;
+
+  void _toggleLauncherView() {
+    ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
+    if (_isViewingLauncher) {
+      widget.controller.setLauncherViewEnabled(false);
+      return;
+    }
+    widget.controller.setLauncherViewEnabled(true);
+    if (selectedIndex != 0) _selectTab(0);
   }
 
   void _openLiveMarketsFromHome() {
@@ -800,6 +852,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     AppLockService.instance.removeListener(_onAppLockChanged);
+    AmountVisibilityService.instance.removeListener(_onAmountVisibilityChanged);
     if (_pendingDeleteTx != null) {
       unawaited(_commitPendingDelete(_pendingDeleteTx!, reload: false));
     }
@@ -820,7 +873,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _initTxDetector() async {
-    if (!_remoteConfig.smsAutodetectEnabled) return;
+    // Never initialize SMS/overlay detection or prompts on Web builds.
+    if (kIsWeb || !_remoteConfig.smsAutodetectEnabled) return;
     final detector = AndroidTxDetectorService.instance;
     await detector.startListening();
     if (_txDetectorSub != null) return;
@@ -829,9 +883,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         _promptDetectedTransactions([candidate]);
       }
     });
-    final pending = await detector.pollPendingNativeDetections();
-    if (mounted && pending.isNotEmpty) {
-      _promptDetectedTransactions(pending);
+    try {
+      final pending = await detector.pollPendingNativeDetections();
+      if (mounted && pending.isNotEmpty) {
+        _promptDetectedTransactions(pending);
+      }
+    } catch (_) {
+      // Ignore if DB closed during navigation/test teardown.
     }
   }
 
@@ -890,7 +948,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   Future<void> _promptDetectedTransactions(
     List<DetectedTransactionCandidate> candidates,
   ) async {
-    if (!mounted ||
+    // Never show native/overlay popups on Web builds.
+    if (kIsWeb ||
+        !mounted ||
         !_remoteConfig.smsAutodetectEnabled ||
         _showingDetectedTxPrompt ||
         candidates.isEmpty) {
@@ -1180,6 +1240,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   billAttachmentName: item.billAttachmentName,
                   billFingerprint: item.billFingerprint,
                   isBillScanned: item.isBillScanned,
+                  nickname: item.nickname,
+                  transactionTime: item.transactionTime,
+                  timezoneOffset: item.timezoneOffset,
                 ),
               ),
               ...loadedInvestmentActivity.map(
@@ -1298,6 +1361,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       });
       await _loadBudgetOverview(loadGeneration: loadGeneration);
       await _checkAutopayAlerts();
+      unawaited(CustomCategoryService.instance.load());
+      unawaited(
+        TransactionTemplateService.instance.load(
+          accountId: _authService.activeAccountId,
+        ),
+      );
       unawaited(_syncWidgets());
     } catch (error, stackTrace) {
       debugPrint('MYMONEY DATABASE ERROR: $error');
@@ -1577,6 +1646,32 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     return _accountsByType[fallbackType];
   }
 
+  Future<void> _triggerSavedTemplate(TransactionTemplate tpl) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await addTransaction(
+        title: tpl.title,
+        category: tpl.category,
+        method: tpl.method,
+        amount: tpl.amount,
+        isIncome: tpl.isIncome,
+        accountId: tpl.accountId,
+        date: DateTime.now(),
+      );
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text('Logged "${tpl.title}" now!')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Could not log "${tpl.title}": $error'),
+        ),
+      );
+    }
+  }
+
   Future<void> addTransaction({
     required String title,
     required String category,
@@ -1622,6 +1717,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final txDate = date ?? DateTime.now();
     final txId = DateTime.now().microsecondsSinceEpoch.toString();
 
+    final tzOffset = txDate.timeZoneOffset;
+    final tzSign = tzOffset.isNegative ? '-' : '+';
+    final tzAbsMins = tzOffset.inMinutes.abs();
+    final tzFormatted =
+        '$tzSign${(tzAbsMins ~/ 60).toString().padLeft(2, '0')}:${(tzAbsMins % 60).toString().padLeft(2, '0')}';
+    final timeFormatted =
+        '${txDate.hour.toString().padLeft(2, '0')}:${txDate.minute.toString().padLeft(2, '0')}';
+
     final financeTransaction = FinanceTransaction(
       id: txId,
       accountId: account.id,
@@ -1640,6 +1743,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       billGstin: billGstin,
       billInvoiceNumber: billInvoiceNumber,
       isBillScanned: isBillScanned,
+      transactionTime: timeFormatted,
+      timezoneOffset: tzFormatted,
     );
 
     // Optimistic UI update (0ms perceived latency) — rolled back if SQLite fails.
@@ -1851,6 +1956,28 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               amount: amount,
               isIncome: isIncome,
               accountId: accountId,
+              billAttachmentPath: billAttachmentPath,
+              billAttachmentName: billAttachmentName,
+            ),
+        onSaveWithDate:
+            ({
+              required String title,
+              required String category,
+              required String method,
+              required double amount,
+              required bool isIncome,
+              String? accountId,
+              DateTime? date,
+              String? billAttachmentPath,
+              String? billAttachmentName,
+            }) => addTransaction(
+              title: title,
+              category: category,
+              method: method,
+              amount: amount,
+              isIncome: isIncome,
+              accountId: accountId,
+              date: date,
               billAttachmentPath: billAttachmentPath,
               billAttachmentName: billAttachmentName,
             ),
@@ -2247,9 +2374,28 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           palette: palette,
           currency: currency,
           accounts: _accounts,
+          onRecordDebitInLedger:
+              ({
+                required String title,
+                required double amount,
+                required String accountId,
+                required String method,
+                required DateTime date,
+              }) => addTransaction(
+                title: title,
+                category: 'Bills',
+                method: method,
+                amount: amount,
+                isIncome: false,
+                accountId: accountId,
+                date: date,
+              ),
         ),
       ),
     );
+    if (mounted) {
+      await _loadFinanceData();
+    }
   }
 
   Future<WidgetSnapshot?> _syncWidgets({bool force = false}) {
@@ -2917,6 +3063,26 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             Expanded(
               child: Row(
                 children: [
+                  if (hideSidebarForLauncher)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 2),
+                      child: Builder(
+                        builder: (btnContext) => Tooltip(
+                          message: AppLocalizations.of(btnContext).navMore,
+                          child: IconButton(
+                            key: const ValueKey('launcher_menu_drawer_button'),
+                            constraints: minTapConstraints,
+                            style: IconButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: const EdgeInsets.all(6),
+                            ),
+                            onPressed: () =>
+                                Scaffold.maybeOf(btnContext)?.openDrawer(),
+                            icon: const Icon(Icons.menu_rounded, size: 22),
+                          ),
+                        ),
+                      ),
+                    ),
                   const MyMoneyLogo(size: 26),
                   SizedBox(width: compactMobile ? 5 : 8),
                   Flexible(
@@ -2979,7 +3145,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             ),
           if (compactMobile)
             Tooltip(
-              message: widget.controller.launcherViewEnabled
+              message: _isViewingLauncher
                   ? AppLocalizations.of(context).launcherSwitchToNormalView
                   : AppLocalizations.of(context).launcherViewTitle,
               child: IconButton(
@@ -2989,19 +3155,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   padding: const EdgeInsets.all(6),
                 ),
-                onPressed: () {
-                  final next = !widget.controller.launcherViewEnabled;
-                  widget.controller.setLauncherViewEnabled(next);
-                  if (next && selectedIndex != 0) _selectTab(0);
-                },
+                onPressed: _toggleLauncherView,
                 icon: Icon(
-                  widget.controller.launcherViewEnabled
+                  _isViewingLauncher
                       ? Icons.dashboard_outlined
                       : Icons.apps_rounded,
                   size: 20,
-                  color: widget.controller.launcherViewEnabled
-                      ? palette.accent
-                      : null,
+                  color: _isViewingLauncher ? palette.accent : null,
                 ),
               ),
             )
@@ -3009,16 +3169,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             Padding(
               padding: const EdgeInsets.only(right: 4),
               child: Tooltip(
-                message: widget.controller.launcherViewEnabled
+                message: _isViewingLauncher
                     ? AppLocalizations.of(context).launcherSwitchToNormalView
                     : AppLocalizations.of(context).launcherViewTitle,
                 child: OutlinedButton.icon(
                   key: const ValueKey('topbar_launcher_toggle'),
-                  onPressed: () {
-                    final next = !widget.controller.launcherViewEnabled;
-                    widget.controller.setLauncherViewEnabled(next);
-                    if (next && selectedIndex != 0) _selectTab(0);
-                  },
+                  onPressed: _toggleLauncherView,
                   style: OutlinedButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(
@@ -3026,22 +3182,22 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                       vertical: 6,
                     ),
                     side: BorderSide(
-                      color: widget.controller.launcherViewEnabled
+                      color: _isViewingLauncher
                           ? palette.accent.withValues(alpha: 0.55)
                           : theme.colorScheme.outline.withValues(alpha: 0.45),
                     ),
-                    foregroundColor: widget.controller.launcherViewEnabled
+                    foregroundColor: _isViewingLauncher
                         ? palette.accent
                         : theme.colorScheme.onSurface,
                   ),
                   icon: Icon(
-                    widget.controller.launcherViewEnabled
+                    _isViewingLauncher
                         ? Icons.dashboard_outlined
                         : Icons.apps_rounded,
                     size: 16,
                   ),
                   label: Text(
-                    widget.controller.launcherViewEnabled
+                    _isViewingLauncher
                         ? AppLocalizations.of(context)
                               .launcherSwitchToNormalView
                         : AppLocalizations.of(context).launcherViewTitle,
@@ -3052,6 +3208,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   ),
                 ),
               ),
+            ),
+          if (_remoteConfig.hideAmountsEnabled)
+            HideAmountToggleButton(
+              iconSize: 20,
+              constraints: minTapConstraints,
+              padding: compactMobile ? const EdgeInsets.all(6) : null,
             ),
           Tooltip(
             message: AppLocalizations.of(context).mainSearchTooltip,
@@ -3180,7 +3342,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     });
   }
 
-  Widget _buildSideNavigation() {
+  Widget _buildSideNavigation({VoidCallback? onAfterSelect}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final unseenTxCount = !_seenStateLoaded
         ? 0
@@ -3191,29 +3353,47 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               .where((h) => !_seenInvKeys.contains(_holdingBadgeKey(h)))
               .length;
     final l10n = AppLocalizations.of(context);
+    // Suggestions lives inside More (and Launcher/Search) to keep the
+    // left navigation sidebar decluttered while keeping Group Splitting handy.
     final sidebarItems = [
-      VideoSidebarNavItem(icon: Icons.home_rounded, label: l10n.navHome),
+      VideoSidebarNavItem(
+        icon: Icons.home_rounded,
+        label: l10n.navHome,
+        targetIndex: 0,
+      ),
       VideoSidebarNavItem(
         icon: Icons.receipt_long_rounded,
         label: l10n.navTransactions,
         badgeCount: unseenTxCount > 0 ? unseenTxCount : null,
+        targetIndex: 1,
       ),
       VideoSidebarNavItem(
         icon: Icons.analytics_rounded,
         label: l10n.navAnalysis,
+        targetIndex: 2,
       ),
       VideoSidebarNavItem(
         icon: Icons.trending_up_rounded,
         label: l10n.navInvestment,
         badgeCount: unseenInvCount > 0 ? unseenInvCount : null,
+        targetIndex: 3,
       ),
       VideoSidebarNavItem(
-        icon: Icons.lightbulb_outline_rounded,
-        label: l10n.navSuggestions,
+        icon: Icons.groups_rounded,
+        label: l10n.householdTitle,
+        targetIndex: _groupSplittingTabIndex,
       ),
       if (_newsEnabled)
-        VideoSidebarNavItem(icon: Icons.newspaper_rounded, label: l10n.navNews),
-      VideoSidebarNavItem(icon: Icons.grid_view_rounded, label: l10n.navMore),
+        VideoSidebarNavItem(
+          icon: Icons.newspaper_rounded,
+          label: l10n.navNews,
+          targetIndex: _newsTabIndex,
+        ),
+      VideoSidebarNavItem(
+        icon: Icons.grid_view_rounded,
+        label: l10n.navMore,
+        targetIndex: _moreTabIndex,
+      ),
     ];
 
     return VideoNavigationSidebar(
@@ -3229,7 +3409,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       currency: currency,
       onToggleCollapsed: () =>
           setState(() => _sidebarCollapsed = !_sidebarCollapsed),
-      onSelectTab: _selectTab,
+      onSelectTab: (index) {
+        onAfterSelect?.call();
+        _selectTab(index);
+      },
       onSelectSearchHit: _handleSearchHit,
       onOpenGlobalSearch: _openGlobalSearch,
       onToggleDarkMode: (dark) =>
@@ -3265,6 +3448,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       };
     }
     if (index == 4) return PageTutorials.suggestionsKey;
+    if (index == _groupSplittingTabIndex) return PageTutorials.overviewKey;
     if (_newsEnabled && index == _newsTabIndex) return PageTutorials.newsKey;
     return PageTutorials.moreKey;
   }
@@ -3300,6 +3484,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           ? LauncherViewScreen(
               palette: palette,
               items: _buildLauncherItems(context),
+              totalBalance: totalBalance,
+              currency: currency,
+              accounts: _accounts,
+              showSavedTemplates: _remoteConfig.transactionTemplatesEnabled,
+              onTriggerTemplate: _triggerSavedTemplate,
               onExitLauncherView: () =>
                   widget.controller.setLauncherViewEnabled(false),
               onOpenQuickExpense: () => WidgetQuickLogDialog.show(
@@ -3313,47 +3502,49 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               onOpenQuickTransfer: showTransferSheet,
             )
           : OverviewScreen(
-        palette: palette,
-        layoutPreset: widget.controller.dashboardLayout,
-        currency: currency,
-        isLoading: _isLoadingFinanceData,
-        loadError: _loadError,
-        totalBalance: totalBalance,
-        monthlyIncome: monthlyIncome,
-        monthlyExpense: monthlyExpense,
-        totalInvestedAmount: totalInvestedAmount,
-        cashBalance: cashBalance,
-        cardBalance: cardBalance,
-        upiBalance: upiBalance,
-        totalLentReceivable: totalLentReceivable,
-        totalBorrowedPayable: totalBorrowedPayable,
-        totalSafekeepingGiven: totalSafekeepingGiven,
-        totalSafekeepingTaken: totalSafekeepingTaken,
-        accounts: _accounts,
-        homeBudget: _homeBudget,
-        budgetOverviewLoading: _budgetOverviewLoading,
-        savingsGoal: _savingsGoal,
-        recentTransactions: activeTransactions,
-        onRetry: _loadFinanceData,
-        onAddTransaction: showAddTransaction,
-        onAddEmergency: showAddEmergencyTransaction,
-        onTransfer: showTransferSheet,
-        onManageAccounts: _openManageAccounts,
-        onImportStatement: _openStatementImport,
-        onOpenBudget: _openBudget,
-        onOpenRefunds: _openRefunds,
-        onOpenAutopay: _openAutopay,
-        onViewAllTransactions: () => _selectTab(1),
-        onOpenInvestment: () => _selectTab(3),
-        onOpenLiveMarkets: _openLiveMarketsFromHome,
-        onOpenLending: _openLending,
-        onOpenSafekeeping: _openSafekeeping,
-        onQuickAddTransaction: showAddTransaction,
-        onSaveSavingsGoal: _saveSavingsGoal,
-        onOpenCustomizeLayout: showThemeSettings,
-        onEditEmergency: _editEmergencyTransaction,
-        onDeleteTransaction: _deleteTransaction,
-      ),
+              palette: palette,
+              layoutPreset: widget.controller.dashboardLayout,
+              currency: currency,
+              isLoading: _isLoadingFinanceData,
+              loadError: _loadError,
+              totalBalance: totalBalance,
+              monthlyIncome: monthlyIncome,
+              monthlyExpense: monthlyExpense,
+              totalInvestedAmount: totalInvestedAmount,
+              cashBalance: cashBalance,
+              cardBalance: cardBalance,
+              upiBalance: upiBalance,
+              totalLentReceivable: totalLentReceivable,
+              totalBorrowedPayable: totalBorrowedPayable,
+              totalSafekeepingGiven: totalSafekeepingGiven,
+              totalSafekeepingTaken: totalSafekeepingTaken,
+              accounts: _accounts,
+              homeBudget: _homeBudget,
+              budgetOverviewLoading: _budgetOverviewLoading,
+              savingsGoal: _savingsGoal,
+              recentTransactions: activeTransactions,
+              onRetry: _loadFinanceData,
+              onAddTransaction: showAddTransaction,
+              onAddEmergency: showAddEmergencyTransaction,
+              onTransfer: showTransferSheet,
+              onManageAccounts: _openManageAccounts,
+              onImportStatement: _openStatementImport,
+              onOpenBudget: _openBudget,
+              onOpenRefunds: _openRefunds,
+              onOpenAutopay: _openAutopay,
+              onViewAllTransactions: () => _selectTab(1),
+              onOpenInvestment: () => _selectTab(3),
+              onOpenLiveMarkets: _openLiveMarketsFromHome,
+              onOpenLending: _openLending,
+              onOpenSafekeeping: _openSafekeeping,
+              onQuickAddTransaction: showAddTransaction,
+              onSaveSavingsGoal: _saveSavingsGoal,
+              onOpenCustomizeLayout: showThemeSettings,
+              onEditEmergency: _editEmergencyTransaction,
+              onDeleteTransaction: _deleteTransaction,
+              showSavedTemplates: _remoteConfig.transactionTemplatesEnabled,
+              onTriggerTemplate: _triggerSavedTemplate,
+            ),
       TransactionsScreen(
         allTransactions: activeTransactions,
         accounts: _accounts,
@@ -3438,6 +3629,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           : _DisabledFeatureScreen(
               AppLocalizations.of(context).mainDisabledSuggestionsName,
             ),
+      HouseholdScreen(
+        embedded: true,
+        accentColor: palette.accent,
+        onChanged: _loadFinanceData,
+      ),
       if (_newsEnabled)
         FinanceNewsScreen(onBack: () => _selectTab(0)),
       MoreScreen(
@@ -3568,15 +3764,27 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                     widget.controller.launcherViewEnabled && selectedIndex == 0;
                 final showPersistentSidebar =
                     isDesktop && !hideSidebarForLauncher;
+                final hideBottomNavForLauncher =
+                    !isDesktop && hideSidebarForLauncher;
                 return Scaffold(
                   backgroundColor: widget.controller.liquidGlass
                       ? Colors.transparent
                       : palette.background,
-                  extendBody: widget.controller.liquidGlass && !isDesktop,
-                  drawer: isDesktop && hideSidebarForLauncher
+                  extendBody:
+                      widget.controller.liquidGlass &&
+                      !isDesktop &&
+                      !hideBottomNavForLauncher,
+                  drawer: hideSidebarForLauncher
                       ? Drawer(
                           width: _sidebarWidth.clamp(220.0, 320.0),
-                          child: SafeArea(child: _buildSideNavigation()),
+                          child: SafeArea(
+                            child: Builder(
+                              builder: (drawerContext) => _buildSideNavigation(
+                                onAfterSelect: () =>
+                                    Navigator.of(drawerContext).maybePop(),
+                              ),
+                            ),
+                          ),
                         )
                       : null,
                   body: SafeArea(
@@ -3713,7 +3921,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                       ],
                     ),
                   ),
-                  bottomNavigationBar: isDesktop
+                  bottomNavigationBar: (isDesktop || hideBottomNavForLauncher)
                       ? null
                       : MyMoneyBottomNavBar(
                           selectedIndex: selectedIndex < 4 ? selectedIndex : 4,

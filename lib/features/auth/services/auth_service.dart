@@ -18,6 +18,7 @@ import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/features/sync/services/supabase_auth_bridge.dart';
+import 'package:mymoney/services/input_sanitizer.dart';
 
 class AuthException implements Exception {
   final String message;
@@ -101,11 +102,14 @@ class AuthService extends ChangeNotifier {
         .toList();
   }
 
-  /// Initializes account metadata cleanly while enforcing password-gated entry:
-  /// - Never auto-logs in from cached session tokens or active IDs.
-  /// - Remembers [rememberedAccount] so the Welcome screen can pre-select it.
-  /// - Keeps SQLite locked (`_activeAccountId = null`) until credentials pass.
-  Future<void> initialize() async {
+  /// Initializes account metadata cleanly:
+  /// - When [restorePersistentSession] is `true` (used by `MyMoneyApp` on
+  ///   launch), keeps verified users signed in across app restarts whenever a
+  ///   valid persisted session token exists, while relying on the separate
+  ///   [AppLockService] Passkey/PIN gate to unlock the UI.
+  /// - When `false` (default for raw unit tests), enforces password-gated entry
+  ///   while keeping [rememberedAccount] pre-selected.
+  Future<void> initialize({bool restorePersistentSession = false}) async {
     _cachedRootPath = await _storage.getRootDirectoryPath();
     await _loadRegistry();
 
@@ -136,6 +140,22 @@ class AuthService extends ChangeNotifier {
     _lastSignedInAccountId = candidateId;
     if (candidateId != null) {
       await _sessionStorage.writeLastSignedInAccountId(candidateId);
+    }
+
+    if (restorePersistentSession && savedActiveId != null && candidateId == savedActiveId) {
+      final matched = _accounts.where((a) => a.id == savedActiveId).firstOrNull;
+      final hasToken = await _sessionStorage.hasSessionToken(savedActiveId);
+      if (matched != null && matched.emailVerified && hasToken) {
+        final savedSignedIn = await _sessionStorage.readSignedInAccountIds();
+        _signedInAccountIds = savedSignedIn.contains(savedActiveId)
+            ? savedSignedIn
+            : [savedActiveId, ...savedSignedIn];
+        _activeAccountId = savedActiveId;
+        await _activateAccountScope(_activeAccountId);
+        _initialized = true;
+        notifyListeners();
+        return;
+      }
     }
 
     _signedInAccountIds = [];
@@ -193,15 +213,18 @@ class AuthService extends ChangeNotifier {
     bool notify = true,
   }) async {
     await _sessionStorage.issueSessionToken(account.id);
-    if (!_signedInAccountIds.contains(account.id)) {
-      _signedInAccountIds = [..._signedInAccountIds, account.id];
-    }
+    final nextSignedIn = _signedInAccountIds.contains(account.id)
+        ? _signedInAccountIds
+        : [..._signedInAccountIds, account.id];
+    await _sessionStorage.writeLastSignedInAccountId(account.id);
+    await _sessionStorage.writeSignedInAccountIds(nextSignedIn);
+    await _sessionStorage.writeActiveAccountId(account.id);
+    // Activate the account's isolated SQLite scope before exposing the new
+    // currentAccount so no rebuild or listener can hit an un-scoped database.
+    await _activateAccountScope(account.id);
+    _signedInAccountIds = nextSignedIn;
     _activeAccountId = account.id;
     _lastSignedInAccountId = account.id;
-    await _sessionStorage.writeLastSignedInAccountId(account.id);
-    await _sessionStorage.writeSignedInAccountIds(_signedInAccountIds);
-    await _sessionStorage.writeActiveAccountId(_activeAccountId);
-    await _activateAccountScope(_activeAccountId);
     if (notify) notifyListeners();
   }
 
@@ -239,24 +262,38 @@ class AuthService extends ChangeNotifier {
     bool notify = true,
   }) async {
     _cachedRootPath ??= await _storage.getRootDirectoryPath();
+    final usernameError = InputSanitizer.validateUsername(username);
+    if (usernameError != null) {
+      throw AuthException(usernameError);
+    }
+    final passwordError = InputSanitizer.validatePassword(
+      password,
+      isSignUp: true,
+    );
+    if (passwordError != null) {
+      throw AuthException(passwordError);
+    }
+    final emailError = InputSanitizer.validateEmail(email);
+    if (emailError != null) {
+      throw AuthException(emailError);
+    }
+    if (InputSanitizer.containsDangerousPayload(fullName) ||
+        InputSanitizer.containsDangerousPayload(occupation) ||
+        (bioOrNotes != null &&
+            InputSanitizer.containsDangerousPayload(bioOrNotes))) {
+      throw const AuthException(
+        'Invalid script or HTML characters detected in profile details.',
+      );
+    }
+
     final cleanUsername = username.trim();
     final cleanEmail = email.trim();
-    final cleanFullName = fullName.trim();
-    final cleanOccupation = occupation.trim();
+    final cleanFullName = InputSanitizer.sanitizeDisplayText(fullName);
+    final cleanOccupation = InputSanitizer.sanitizeDisplayText(occupation);
     final computedAge = calculateAge(dateOfBirth);
 
     if (dateOfBirth != null && computedAge == null) {
       throw const AuthException('Date of birth cannot be in the future.');
-    }
-
-    if (cleanUsername.length < 3) {
-      throw const AuthException('Username must be at least 3 characters.');
-    }
-    if (password.length < 6) {
-      throw const AuthException('Password must be at least 6 characters.');
-    }
-    if (!cleanEmail.contains('@') || !cleanEmail.contains('.')) {
-      throw const AuthException('Please enter a valid Email ID.');
     }
     if (cleanFullName.isEmpty) {
       throw const AuthException('Please enter your Full Name.');
@@ -380,6 +417,14 @@ class AuthService extends ChangeNotifier {
   }) async {
     final configFuture = CloudSyncConfig.load();
     _cachedRootPath ??= await _storage.getRootDirectoryPath();
+    final idError = InputSanitizer.validateUsername(username, allowEmail: true);
+    if (idError != null) {
+      throw AuthException(idError);
+    }
+    final pwError = InputSanitizer.validatePassword(password);
+    if (pwError != null) {
+      throw AuthException(pwError);
+    }
     final key = username.trim().toLowerCase();
     if (key.isEmpty || password.isEmpty) {
       throw const AuthException('Enter both username and password.');

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/models/ui_transaction.dart';
+import 'package:mymoney/services/amount_visibility_service.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
@@ -105,15 +106,17 @@ class TransactionTile extends StatelessWidget {
         ? '${transaction.category} • ${transaction.accountName ?? transaction.method}${transaction.interestRate != null ? ' • ${transaction.interestRate == 0 ? '0% int.' : '${transaction.interestRate}% int.'}' : ''}'
         : '${transaction.category} • ${transaction.accountName ?? transaction.method} • ${formatTime(transaction.date)}';
 
+    final hidden = AmountVisibilityService.instance.isHidden;
     final formattedAmount = transaction.isTransfer
-        ? CurrencyFormatter.format(transaction.amount, currency: currency)
-        : CurrencyFormatter.formatSigned(
+        ? CurrencyFormatter.formatVisible(transaction.amount, currency: currency)
+        : CurrencyFormatter.formatSignedVisible(
             transaction.amount,
             isIncome: transaction.isIncome,
             currency: currency,
           );
     final semanticValue = [
       metaLabel,
+      if (hidden) 'Amount hidden',
       if (transaction.isEmergency) 'Emergency',
       if (transaction.isInvestment) 'Investment',
       if (transaction.isTransfer) 'Transfer',
@@ -185,11 +188,28 @@ class TransactionTile extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          transaction.title,
+                          (transaction.nickname != null &&
+                                  transaction.nickname!.trim().isNotEmpty)
+                              ? transaction.nickname!.trim()
+                              : transaction.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
+                        if (transaction.nickname != null &&
+                            transaction.nickname!.trim().isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 1),
+                            child: Text(
+                              transaction.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
                         const SizedBox(height: 4),
                         Wrap(
                           spacing: 6,

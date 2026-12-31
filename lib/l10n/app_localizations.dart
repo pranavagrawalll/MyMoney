@@ -894,7 +894,7 @@ abstract class AppLocalizations {
   /// No description provided for @householdTitle.
   ///
   /// In en, this message translates to:
-  /// **'Household & Group Splitting'**
+  /// **'Group Splitting'**
   String get householdTitle;
 
   /// No description provided for @languageTitle.
@@ -1200,7 +1200,7 @@ abstract class AppLocalizations {
   /// No description provided for @householdSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Shared family budgets & unlimited free bill splitting'**
+  /// **'Shared budgets & unlimited free bill splitting'**
   String get householdSubtitle;
 
   /// No description provided for @smartRulesSubtitle.
@@ -9320,7 +9320,7 @@ abstract class AppLocalizations {
   /// No description provided for @householdCreateGroupDialogTitle.
   ///
   /// In en, this message translates to:
-  /// **'Create Household / Group'**
+  /// **'Create Group'**
   String get householdCreateGroupDialogTitle;
 
   /// No description provided for @householdCreate.

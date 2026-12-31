@@ -1,7 +1,59 @@
+import 'package:mymoney/services/amount_visibility_service.dart';
+
 /// Shared Indian currency & number formatter for MyMoney.
 /// Always places `-` before the currency symbol (`-₹13,000.00` / `-₹13,000`).
 class CurrencyFormatter {
   const CurrencyFormatter._();
+
+  /// Returns `••••` when the global Hide Amount eye toggle is active.
+  static String formatVisible(
+    double amount, {
+    String currency = '₹',
+    int decimals = 0,
+    bool showPositiveSign = false,
+  }) {
+    if (AmountVisibilityService.instance.isHidden) {
+      return '$currency${AmountVisibilityService.maskedValue}';
+    }
+    return format(
+      amount,
+      currency: currency,
+      decimals: decimals,
+      showPositiveSign: showPositiveSign,
+    );
+  }
+
+  static String formatSignedVisible(
+    double amount, {
+    required bool isIncome,
+    String currency = '₹',
+    int decimals = 0,
+  }) {
+    if (AmountVisibilityService.instance.isHidden) {
+      return '${isIncome ? '+' : '-'}$currency${AmountVisibilityService.maskedValue}';
+    }
+    return formatSigned(
+      amount,
+      isIncome: isIncome,
+      currency: currency,
+      decimals: decimals,
+    );
+  }
+
+  static String formatCompactVisible(
+    double amount, {
+    String currency = '₹',
+    bool showPositiveSign = false,
+  }) {
+    if (AmountVisibilityService.instance.isHidden) {
+      return '$currency${AmountVisibilityService.maskedValue}';
+    }
+    return formatCompact(
+      amount,
+      currency: currency,
+      showPositiveSign: showPositiveSign,
+    );
+  }
 
   static String formatIndianDigits(int value) {
     final s = value.abs().toString();

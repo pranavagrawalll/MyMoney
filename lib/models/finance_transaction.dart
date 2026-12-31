@@ -18,6 +18,9 @@ class FinanceTransaction {
   final String? billInvoiceNumber;
   final bool isBillScanned;
   final String? tags;
+  final String? nickname;
+  final String? transactionTime;
+  final String? timezoneOffset;
 
   const FinanceTransaction({
     required this.id,
@@ -39,6 +42,9 @@ class FinanceTransaction {
     this.billInvoiceNumber,
     this.isBillScanned = false,
     this.tags,
+    this.nickname,
+    this.transactionTime,
+    this.timezoneOffset,
   });
 
   // Convert transaction into SQLite-compatible data.
@@ -65,6 +71,9 @@ class FinanceTransaction {
       'bill_invoice_number': billInvoiceNumber,
       'is_bill_scanned': isBillScanned ? 1 : 0,
       'tags': tags,
+      'transaction_nickname': nickname,
+      'transaction_time': transactionTime,
+      'timezone_offset': timezoneOffset,
       'created_at': now,
       'updated_at': now,
       'sync_status': 'pending',
@@ -93,6 +102,9 @@ class FinanceTransaction {
       billInvoiceNumber: map['bill_invoice_number'] as String?,
       isBillScanned: ((map['is_bill_scanned'] as num?)?.toInt() ?? 0) == 1,
       tags: map['tags'] as String?,
+      nickname: map['transaction_nickname'] as String?,
+      transactionTime: map['transaction_time'] as String?,
+      timezoneOffset: map['timezone_offset'] as String?,
     );
   }
 }

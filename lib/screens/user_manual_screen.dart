@@ -688,7 +688,7 @@ const List<ManualSection> _englishSections = [
           'Autopay: Scheduled mandates, EMIs, and subscriptions with upcoming alerts.',
           'Lending & Borrowing: Opens directly inside Analysis (matching Autopay) with the IOU ledger and built-in Loan EMI Calculator.',
           'Safekeeping: Opens directly inside Analysis to track money given/taken for safekeeping with Mark Returned and Undo.',
-          'Individuals: Unified per-person net balance combining Lending, Safekeeping, and Household entries.',
+          'Individuals: Unified per-person net balance combining Lending, Safekeeping, and Group Splitting entries.',
         ],
         tip: 'Opening tools from Home, More, or Analysis keeps you inside the main app shell without jarring full-screen detours.',
       ),

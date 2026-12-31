@@ -10,6 +10,7 @@ import 'package:mymoney/repositories/autopay_repository.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/app_animations.dart';
+import 'package:mymoney/widgets/from_transactions_picker.dart';
 import 'package:mymoney/widgets/page_tutorial_overlay.dart';
 import 'package:mymoney/widgets/undo_delete_toast.dart';
 
@@ -19,6 +20,14 @@ class AutopayScreen extends StatefulWidget {
   final bool embedded;
   final List<FinanceAccount> accounts;
   final AutopayRepository? repository;
+  final Future<void> Function({
+    required String title,
+    required double amount,
+    required String accountId,
+    required String method,
+    required DateTime date,
+  })?
+  onRecordDebitInLedger;
 
   const AutopayScreen({
     super.key,
@@ -27,6 +36,7 @@ class AutopayScreen extends StatefulWidget {
     this.embedded = false,
     this.accounts = const [],
     this.repository,
+    this.onRecordDebitInLedger,
   });
 
   @override
@@ -194,7 +204,35 @@ class _AutopayScreenState extends State<AutopayScreen> {
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        key: const ValueKey('autopay_from_transactions_btn'),
+                        icon: const Icon(Icons.receipt_long_rounded, size: 18),
+                        label: const Text('From Transactions'),
+                        onPressed: () async {
+                          final picked = await showFromTransactionsPicker(
+                            ctx,
+                            title: 'Pick Recurring Transaction',
+                            currency: widget.currency,
+                            accentColor: palette.accent,
+                          );
+                          if (picked == null) return;
+                          setModalState(() {
+                            nameCtrl.text = picked.title;
+                            amountCtrl.text = picked.amount.toStringAsFixed(2);
+                            paymentMethod = picked.paymentMethod;
+                            if (picked.accountId != null &&
+                                widget.accounts
+                                    .any((a) => a.id == picked.accountId)) {
+                              selectedAccountId = picked.accountId;
+                            }
+                            nextDebitDate = picked.date.add(
+                              const Duration(days: 30),
+                            );
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 10),
                       TextField(
                         controller: nameCtrl,
                         decoration: InputDecoration(
@@ -503,6 +541,7 @@ class _AutopayScreenState extends State<AutopayScreen> {
   }
 
   Future<void> _advanceCycle(AutopayMandate m) async {
+    final debitDate = m.nextDebitDate;
     final next = m.computeNextCycleDate();
     await _repo.updateMandate(
       AutopayMandate(
@@ -518,6 +557,27 @@ class _AutopayScreenState extends State<AutopayScreen> {
         lastAlertForDate: null,
       ),
     );
+    // Automatically reflect autopay debit in main Transactions & Overall Balance.
+    final resolvedAccountId = m.accountId ??
+        (widget.accounts.isNotEmpty ? widget.accounts.first.id : null);
+    if (widget.onRecordDebitInLedger != null && resolvedAccountId != null) {
+      await widget.onRecordDebitInLedger!(
+        title: 'Autopay • ${m.name}',
+        amount: m.amount,
+        accountId: resolvedAccountId,
+        method: m.paymentMethod,
+        date: debitDate,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Logged ${_fmtAmount(m.amount)} debit for ${m.name} and advanced cycle.',
+            ),
+          ),
+        );
+      }
+    }
     await _loadData();
   }
 

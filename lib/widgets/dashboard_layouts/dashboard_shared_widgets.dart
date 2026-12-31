@@ -8,11 +8,16 @@ import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/savings_goal.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/repositories/budget_repository.dart';
+import 'package:mymoney/services/amount_visibility_service.dart';
+import 'package:mymoney/services/custom_category_service.dart';
+import 'package:mymoney/services/transaction_template_service.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/charts/chart_theme_helpers.dart';
+import 'package:mymoney/widgets/hide_amount_toggle_button.dart';
 import 'package:mymoney/widgets/page_tutorial_overlay.dart';
+import 'package:mymoney/widgets/saved_templates_bar.dart';
 import 'package:mymoney/widgets/transaction_tile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -65,6 +70,8 @@ class DashboardViewData {
   onSaveSavingsGoal;
   final Future<void> Function(Transaction) onEditEmergency;
   final Future<void> Function(Transaction) onDeleteTransaction;
+  final Future<void> Function(TransactionTemplate)? onTriggerTemplate;
+  final bool showSavedTemplates;
 
   const DashboardViewData({
     required this.palette,
@@ -102,6 +109,8 @@ class DashboardViewData {
     this.onSaveSavingsGoal,
     required this.onEditEmergency,
     required this.onDeleteTransaction,
+    this.onTriggerTemplate,
+    this.showSavedTemplates = true,
   });
 
   double get totalReceivable => totalLentReceivable + totalSafekeepingGiven;
@@ -367,23 +376,45 @@ class DashboardHeroBalanceCard extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(width: 6),
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  shape: BoxShape.circle,
+                ),
+                child: const HideAmountToggleButton(
+                  key: ValueKey('hero_balance_eye_toggle_wrapper'),
+                  color: Colors.white,
+                  iconSize: 17,
+                  constraints: BoxConstraints.tightFor(width: 30, height: 30),
+                  padding: EdgeInsets.all(6),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: AnimatedMetricValue(
-              value: data.totalBalance,
-              builder: (context, animated) => Text(
-                CurrencyFormatter.format(
-                  animated,
-                  currency: data.currency,
-                  decimals: 2,
-                ),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 34,
-                  fontWeight: FontWeight.w800,
+          ListenableBuilder(
+            listenable: AmountVisibilityService.instance,
+            builder: (context, _) => FittedBox(
+              fit: BoxFit.scaleDown,
+              child: AnimatedMetricValue(
+                value: data.totalBalance,
+                builder: (context, animated) => AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  switchInCurve: Curves.easeOutCubic,
+                  child: Text(
+                    CurrencyFormatter.formatVisible(
+                      animated,
+                      currency: data.currency,
+                      decimals: 2,
+                    ),
+                    key: ValueKey(AmountVisibilityService.instance.isHidden),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 34,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -415,7 +446,7 @@ class DashboardHeroBalanceCard extends StatelessWidget {
                 runSpacing: 4,
                 children: [
                   Text(
-                    '${l10n.netPositionLabel}: ${CurrencyFormatter.format(data.netPositionWithObligations, currency: data.currency)}',
+                    '${l10n.netPositionLabel}: ${CurrencyFormatter.formatVisible(data.netPositionWithObligations, currency: data.currency)}',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,
@@ -424,7 +455,7 @@ class DashboardHeroBalanceCard extends StatelessWidget {
                   ),
                   if (data.totalReceivable > 0)
                     Text(
-                      '${l10n.toReceiveLabel}: ${CurrencyFormatter.format(data.totalReceivable, currency: data.currency)}',
+                      '${l10n.toReceiveLabel}: ${CurrencyFormatter.formatVisible(data.totalReceivable, currency: data.currency)}',
                       style: const TextStyle(
                         color: Colors.white70,
                         fontSize: 11.5,
@@ -433,7 +464,7 @@ class DashboardHeroBalanceCard extends StatelessWidget {
                     ),
                   if (data.totalPayable > 0)
                     Text(
-                      '${l10n.toPayLabel}: ${CurrencyFormatter.format(data.totalPayable, currency: data.currency)}',
+                      '${l10n.toPayLabel}: ${CurrencyFormatter.formatVisible(data.totalPayable, currency: data.currency)}',
                       style: const TextStyle(
                         color: Colors.white70,
                         fontSize: 11.5,
@@ -592,7 +623,7 @@ class DashboardCommitmentsCard extends StatelessWidget {
             children: [
               _CommitmentMetricPill(
                 label: l10n.lentShort,
-                value: CurrencyFormatter.format(
+                value: CurrencyFormatter.formatVisible(
                   data.totalLentReceivable,
                   currency: data.currency,
                 ),
@@ -600,7 +631,7 @@ class DashboardCommitmentsCard extends StatelessWidget {
               ),
               _CommitmentMetricPill(
                 label: l10n.borrowedLoansShort,
-                value: CurrencyFormatter.format(
+                value: CurrencyFormatter.formatVisible(
                   data.totalBorrowedPayable,
                   currency: data.currency,
                 ),
@@ -608,7 +639,7 @@ class DashboardCommitmentsCard extends StatelessWidget {
               ),
               _CommitmentMetricPill(
                 label: l10n.safeKeepingGiven,
-                value: CurrencyFormatter.format(
+                value: CurrencyFormatter.formatVisible(
                   data.totalSafekeepingGiven,
                   currency: data.currency,
                 ),
@@ -616,7 +647,7 @@ class DashboardCommitmentsCard extends StatelessWidget {
               ),
               _CommitmentMetricPill(
                 label: l10n.safeKeepingTaken,
-                value: CurrencyFormatter.format(
+                value: CurrencyFormatter.formatVisible(
                   data.totalSafekeepingTaken,
                   currency: data.currency,
                 ),
@@ -624,7 +655,7 @@ class DashboardCommitmentsCard extends StatelessWidget {
               ),
               _CommitmentMetricPill(
                 label: l10n.netPositionLabel,
-                value: CurrencyFormatter.format(
+                value: CurrencyFormatter.formatVisible(
                   data.netPositionWithObligations,
                   currency: data.currency,
                 ),
@@ -914,6 +945,7 @@ class _DashboardQuickActionsBarState extends State<DashboardQuickActionsBar> {
   void initState() {
     super.initState();
     _loadShortcuts();
+    TransactionTemplateService.instance.ensureLoaded();
   }
 
   Future<void> _loadShortcuts() async {
@@ -953,6 +985,9 @@ class _DashboardQuickActionsBarState extends State<DashboardQuickActionsBar> {
     builder: (context) => _QuickShortcutManagerSheet(
       shortcuts: _shortcuts,
       icons: _icons,
+      accounts: widget.data.accounts,
+      currency: widget.data.currency,
+      accentColor: widget.data.palette.accent,
       onChanged: _saveShortcuts,
     ),
   );
@@ -1012,39 +1047,90 @@ class _DashboardQuickActionsBarState extends State<DashboardQuickActionsBar> {
     final data = widget.data;
     final palette = data.palette;
     final l10n = AppLocalizations.of(context);
+    final templateService = TransactionTemplateService.instance;
 
     return TutorialAnchor(
       id: 'overview.actions',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          DashboardSectionHeading(
-            title: AppLocalizations.of(context).quickAddTitle,
-            accent: theme.colorScheme.primary,
-            actionLabel: AppLocalizations.of(context).edit,
-            onAction: _openShortcutManager,
-          ),
-          const SizedBox(height: 10),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 280),
-            curve: Curves.easeOutCubic,
-            child: Wrap(
-              spacing: 9,
-              runSpacing: 9,
-              children: [
-                for (final shortcut in _shortcuts.where((item) => item.visible))
-                  _ActionPill(
-                    key: ValueKey(shortcut.id),
-                    icon: _icons[shortcut.iconKey]!,
-                    label: _dashboardShortcutLabel(l10n, shortcut),
-                    color: shortcut.isIncome ? incomeColor : palette.accent,
-                    cardColor: palette.card,
-                    onTap: () => _activate(shortcut),
-                  ),
-              ],
-            ),
-          ),
-        ],
+      child: ListenableBuilder(
+        listenable: Listenable.merge([
+          templateService,
+          AmountVisibilityService.instance,
+          CustomCategoryService.instance,
+        ]),
+        builder: (context, _) {
+          final templates =
+              data.showSavedTemplates &&
+                  templateService.showOnHome &&
+                  data.onTriggerTemplate != null
+              ? templateService.visibleTemplates
+              : const <TransactionTemplate>[];
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DashboardSectionHeading(
+                title: AppLocalizations.of(context).quickAddTitle,
+                accent: theme.colorScheme.primary,
+                actionLabel: AppLocalizations.of(context).edit,
+                onAction: _openShortcutManager,
+              ),
+              const SizedBox(height: 10),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topLeft,
+                child: Wrap(
+                  key: templates.isNotEmpty
+                      ? const ValueKey('quick_add_templates_wrap')
+                      : null,
+                  spacing: 9,
+                  runSpacing: 9,
+                  children: [
+                    for (final tpl in templates)
+                      _QuickTemplatePill(
+                        key: ValueKey('template_pill_${tpl.id}'),
+                        template: tpl,
+                        currency: data.currency,
+                        cardColor: palette.card,
+                        onTap: () => data.onTriggerTemplate!(tpl),
+                        onEdit: () => showTemplateEditorDialog(
+                          context,
+                          existing: tpl,
+                          accounts: data.accounts,
+                          currency: data.currency,
+                        ),
+                        onDelete: () async {
+                          final messenger = ScaffoldMessenger.maybeOf(context);
+                          final idx = templateService.templates.indexWhere(
+                            (t) => t.id == tpl.id,
+                          );
+                          await templateService.deleteTemplate(tpl.id);
+                          if (!context.mounted) return;
+                          showTemplateRemovedSnackBar(
+                            context,
+                            template: tpl,
+                            index: idx >= 0 ? idx : null,
+                            accentColor: palette.accent,
+                            messenger: messenger,
+                          );
+                        },
+                      ),
+                    for (final shortcut in _shortcuts.where(
+                      (item) => item.visible,
+                    ))
+                      _ActionPill(
+                        key: ValueKey(shortcut.id),
+                        icon: _icons[shortcut.iconKey]!,
+                        label: _dashboardShortcutLabel(l10n, shortcut),
+                        color: shortcut.isIncome ? incomeColor : palette.accent,
+                        cardColor: palette.card,
+                        onTap: () => _activate(shortcut),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -1053,11 +1139,17 @@ class _DashboardQuickActionsBarState extends State<DashboardQuickActionsBar> {
 class _QuickShortcutManagerSheet extends StatefulWidget {
   final List<_QuickShortcut> shortcuts;
   final Map<String, IconData> icons;
+  final List<FinanceAccount> accounts;
+  final String currency;
+  final Color accentColor;
   final ValueChanged<List<_QuickShortcut>> onChanged;
 
   const _QuickShortcutManagerSheet({
     required this.shortcuts,
     required this.icons,
+    this.accounts = const [],
+    this.currency = '₹',
+    required this.accentColor,
     required this.onChanged,
   });
 
@@ -1298,6 +1390,19 @@ class _QuickShortcutManagerSheetState
                     ),
                   ),
                 ),
+                TextButton.icon(
+                  key: const ValueKey('manage_quick_add_templates_btn'),
+                  onPressed: () => showTemplateManagerSheet(
+                    context,
+                    accounts: widget.accounts,
+                    currency: widget.currency,
+                    accentColor: widget.accentColor,
+                    forLauncher: false,
+                  ),
+                  icon: const Icon(Icons.bolt_rounded, size: 18),
+                  label: const Text('Templates'),
+                ),
+                const SizedBox(width: 4),
                 FilledButton.icon(
                   onPressed: _addShortcut,
                   icon: const Icon(Icons.add_rounded),
@@ -1455,6 +1560,146 @@ String _dashboardIconLabel(AppLocalizations l10n, String iconKey) =>
       _ => iconKey,
     };
 
+class _QuickTemplatePill extends StatefulWidget {
+  final TransactionTemplate template;
+  final String currency;
+  final Color cardColor;
+  final VoidCallback onTap;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  const _QuickTemplatePill({
+    super.key,
+    required this.template,
+    required this.currency,
+    required this.cardColor,
+    required this.onTap,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  @override
+  State<_QuickTemplatePill> createState() => _QuickTemplatePillState();
+}
+
+class _QuickTemplatePillState extends State<_QuickTemplatePill> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final liquidGlass = LiquidGlassScope.of(context);
+    final cat = CustomCategoryService.instance.resolve(widget.template.category);
+    final formatted = CurrencyFormatter.formatVisible(
+      widget.template.amount,
+      currency: widget.currency,
+      decimals: 0,
+    );
+    final accent = cat.color;
+    return AnimatedScale(
+      scale: _pressed
+          ? 0.96
+          : _hovered
+          ? 1.025
+          : 1,
+      duration: const Duration(milliseconds: 150),
+      curve: Curves.easeOutCubic,
+      child: Tooltip(
+        message:
+            '1-tap log ${widget.template.title} ($formatted · ${widget.template.method}). Hold to edit.',
+        child: LiquidGlassSurface(
+          tintColor: widget.cardColor,
+          accentColor: accent,
+          borderRadius: BorderRadius.circular(14),
+          borderColorOverride: _hovered
+              ? accent.withValues(alpha: 0.78)
+              : (liquidGlass
+                    ? null
+                    : theme.colorScheme.outline.withValues(alpha: 0.4)),
+          blurSigma: 16,
+          shadows: liquidGlass
+              ? [
+                  BoxShadow(
+                    color: accent.withValues(alpha: _hovered ? 0.16 : 0.08),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : null,
+          child: InkWell(
+            onTap: widget.onTap,
+            onLongPress: widget.onEdit,
+            onHover: (hovered) => setState(() => _hovered = hovered),
+            onTapDown: (_) => setState(() => _pressed = true),
+            onTapUp: (_) => setState(() => _pressed = false),
+            onTapCancel: () => setState(() => _pressed = false),
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(13, 10, 8, 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(cat.icon, size: 17, color: accent),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: widget.template.title,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                          TextSpan(
+                            text: ' · $formatted',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Container(
+                    width: 1,
+                    height: 14,
+                    color: theme.colorScheme.outline.withValues(alpha: 0.28),
+                  ),
+                  const SizedBox(width: 3),
+                  Tooltip(
+                    message: 'Remove template',
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: widget.onDelete,
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 14,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ActionPill extends StatefulWidget {
   final IconData icon;
   final String label;
@@ -1606,7 +1851,7 @@ class DashboardSummaryKpiCard extends StatelessWidget {
             child: AnimatedMetricValue(
               value: amount,
               builder: (context, animated) => Text(
-                CurrencyFormatter.format(animated, currency: currency),
+                CurrencyFormatter.formatVisible(animated, currency: currency),
                 style: TextStyle(
                   fontSize: 21,
                   fontWeight: FontWeight.bold,
@@ -1796,11 +2041,11 @@ class DashboardBudgetCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 l10n.dashboardSpentOf(
-                  CurrencyFormatter.format(
+                  CurrencyFormatter.formatVisible(
                     budget.spent,
                     currency: data.currency,
                   ),
-                  CurrencyFormatter.format(
+                  CurrencyFormatter.formatVisible(
                     budget.amount,
                     currency: data.currency,
                   ),
@@ -1875,7 +2120,7 @@ class _BudgetPaceValue extends StatelessWidget {
       AnimatedMetricValue(
         value: value,
         builder: (context, amount) => Text(
-          CurrencyFormatter.format(amount, currency: currency),
+          CurrencyFormatter.formatVisible(amount, currency: currency),
           style: TextStyle(
             color: color,
             fontSize: 16,
@@ -2076,7 +2321,7 @@ class DashboardSavingsGoalCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${CurrencyFormatter.format(goal.savedAmount, currency: data.currency)} of ${CurrencyFormatter.format(goal.targetAmount, currency: data.currency)}',
+                        '${CurrencyFormatter.formatVisible(goal.savedAmount, currency: data.currency)} of ${CurrencyFormatter.formatVisible(goal.targetAmount, currency: data.currency)}',
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
@@ -2351,7 +2596,7 @@ class DashboardWeeklyInsightCard extends StatelessWidget {
                 AnimatedMetricValue(
                   value: category.amount,
                   builder: (context, amount) => Text(
-                    CurrencyFormatter.format(amount, currency: data.currency),
+                    CurrencyFormatter.formatVisible(amount, currency: data.currency),
                     style: TextStyle(
                       color: data.palette.accent,
                       fontWeight: FontWeight.w800,
@@ -2516,7 +2761,7 @@ class _AcctTile extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              CurrencyFormatter.format(amount, currency: currency),
+              CurrencyFormatter.formatVisible(amount, currency: currency),
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
           ),

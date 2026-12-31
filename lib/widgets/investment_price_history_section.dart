@@ -1494,6 +1494,23 @@ class _InvestmentPriceHistorySectionState
                         ),
                       ),
                     ),
+                    if (_visibleGraphItems.length <
+                        MarketGraphPreferences.labels.length)
+                      ActionChip(
+                        key: const ValueKey('restore_hidden_graphs_chip'),
+                        avatar: const Icon(Icons.visibility_rounded, size: 15),
+                        label: Text(
+                          '${MarketGraphPreferences.labels.length - _visibleGraphItems.length} hidden · Restore',
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {
+                          final all = MarketGraphPreferences.defaults;
+                          setState(() => _visibleGraphItems = all);
+                          widget.onVisibilityChanged?.call(Set.from(all));
+                          unawaited(MarketGraphPreferences.save(all));
+                        },
+                      ),
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(0, 40),
@@ -2240,6 +2257,15 @@ class _InvestmentPriceHistorySectionState
                               final deltaPct = prev > 0
                                   ? ((p.price - prev) / prev) * 100
                                   : null;
+                              final effectiveVols =
+                                  computeEffectiveVolumeSeries(
+                                    fullPoints,
+                                    isIntraday:
+                                        _range == '1D' && _isGrowwAsset,
+                                  );
+                              final barVol = globalIdx < effectiveVols.length
+                                  ? effectiveVols[globalIdx]
+                                  : (p.volume ?? 0.0);
                               return ChartFloatingTooltip(
                                 title: _date(p.date, includeTime: p.isIntraday),
                                 anchorFractionX: anchorX,
@@ -2266,6 +2292,12 @@ class _InvestmentPriceHistorySectionState
                                       value:
                                           '₹${p.price.toStringAsFixed(2)} / ${_localizedUnit(localizations)}',
                                       color: theme.colorScheme.primary,
+                                    ),
+                                  if (barVol.isFinite && barVol > 0)
+                                    (
+                                      label: 'Volume',
+                                      value: _compactVol(barVol),
+                                      color: theme.colorScheme.onSurfaceVariant,
                                     ),
                                 ],
                               );
@@ -2910,11 +2942,27 @@ class _InvestmentPriceHistorySectionState
               ],
               if (_isGraphVisible('comparison')) ...[
                 const Divider(height: 28),
-                Text(
-                  _asset == 'Stocks'
-                      ? localizations.marketStockComparisonTitle
-                      : localizations.marketAssetComparisonTitle,
-                  style: theme.textTheme.titleMedium,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _asset == 'Stocks'
+                            ? localizations.marketStockComparisonTitle
+                            : localizations.marketAssetComparisonTitle,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                    TextButton.icon(
+                      key: const ValueKey('hide_comparison_graph_btn'),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        foregroundColor: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      onPressed: () => _toggleGraphItem('comparison'),
+                      icon: const Icon(Icons.visibility_off_outlined, size: 16),
+                      label: const Text('Hide'),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 6),
                 MarketComparisonLegend(
@@ -3025,11 +3073,27 @@ class _InvestmentPriceHistorySectionState
                   },
                 ),
               ],
-              if (_asset == 'Gold') ...[
+              if (_asset == 'Gold' && _isGraphVisible('goldPurity')) ...[
                 const Divider(height: 28),
-                Text(
-                  AppLocalizations.of(context).goldPurityComparisonTitle,
-                  style: theme.textTheme.titleMedium,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        AppLocalizations.of(context).goldPurityComparisonTitle,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                    TextButton.icon(
+                      key: const ValueKey('hide_gold_purity_graph_btn'),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        foregroundColor: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      onPressed: () => _toggleGraphItem('goldPurity'),
+                      icon: const Icon(Icons.visibility_off_outlined, size: 16),
+                      label: const Text('Hide'),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 6),
                 MarketComparisonLegend(

@@ -28,22 +28,35 @@ class LendingAlertService {
   final FlutterLocalNotificationsPlugin _notifications =
       FlutterLocalNotificationsPlugin();
 
+  /// Checks active Lent/Borrowed entries for both due-date window alerts and
+  /// periodic weekly reminders on open items without a due date (never on Web).
   Future<List<LendingDueAlert>> checkDueAlerts({
     DateTime? asOf,
     bool triggerSystemNotifications = true,
+    bool includePeriodicNoDueDate = false,
   }) async {
     final now = asOf ?? DateTime.now();
     final entries = await _repository.getEntries(includeSettled: false);
     final alerts = <LendingDueAlert>[];
 
     for (final entry in entries) {
-      if (!entry.isWithinReminderWindow(asOf: now)) continue;
+      final hasDueWindow = entry.isWithinReminderWindow(asOf: now);
+      final ageDays = now.difference(entry.startDate).inDays;
+      final isPeriodicDue =
+          includePeriodicNoDueDate &&
+          entry.dueDate == null &&
+          ageDays >= 7 &&
+          ageDays % 7 == 0;
+      if (!hasDueWindow && !isPeriodicDue) continue;
       final days = entry.daysUntilDue(asOf: now) ?? 0;
       final alert = LendingDueAlert(entry: entry, daysRemaining: days);
       alerts.add(alert);
 
-      final dueKey = entry.dueDate?.toIso8601String().split('T').first ?? '';
+      final todayKey = now.toIso8601String().split('T').first;
+      final dueKey = entry.dueDate?.toIso8601String().split('T').first ??
+          'periodic_$todayKey';
       if (triggerSystemNotifications &&
+          !kIsWeb &&
           dueKey.isNotEmpty &&
           entry.lastAlertForDate != dueKey) {
         await _repository.markAlertSent(entry.id, dueKey);

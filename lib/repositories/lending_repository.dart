@@ -1,5 +1,7 @@
 import 'package:mymoney/database/app_database.dart';
+import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/models/lending_entry.dart';
+import 'package:mymoney/repositories/account_repository.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class LendingRepository {
@@ -56,23 +58,33 @@ class LendingRepository {
   Future<void> addEntry(LendingEntry entry) async {
     _validateEntry(entry);
     final db = await _appDatabase.database;
-    await db.insert(
-      'lending_entries',
-      entry.toMap(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.transaction((txn) async {
+      await txn.insert(
+        'lending_entries',
+        entry.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      if (entry.accountId != null) {
+        await AccountRepository.recomputeAllAccountBalancesInDb(txn);
+      }
+    });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   Future<void> updateEntry(LendingEntry entry) async {
     _validateEntry(entry);
     final db = await _appDatabase.database;
     final map = entry.toMap()..remove('created_at');
-    await db.update(
-      'lending_entries',
-      map,
-      where: 'id = ?',
-      whereArgs: [entry.id],
-    );
+    await db.transaction((txn) async {
+      await txn.update(
+        'lending_entries',
+        map,
+        where: 'id = ?',
+        whereArgs: [entry.id],
+      );
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
+    });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   Future<void> addRepayment(LendingRepayment repayment) async {
@@ -81,13 +93,30 @@ class LendingRepository {
     }
     final db = await _appDatabase.database;
     await db.transaction((txn) async {
-      await txn.insert('lending_repayments', repayment.toMap());
       final entryRows = await txn.query(
         'lending_entries',
         where: 'id = ? AND deleted_at IS NULL',
         whereArgs: [repayment.lendingId],
         limit: 1,
       );
+      final effectiveAccountId =
+          repayment.accountId ??
+          (entryRows.isNotEmpty
+              ? entryRows.first['account_id'] as String?
+              : null);
+      final effectiveRepayment = repayment.accountId == null &&
+              effectiveAccountId != null
+          ? LendingRepayment(
+              id: repayment.id,
+              lendingId: repayment.lendingId,
+              amount: repayment.amount,
+              repaymentDate: repayment.repaymentDate,
+              notes: repayment.notes,
+              accountId: effectiveAccountId,
+            )
+          : repayment;
+
+      await txn.insert('lending_repayments', effectiveRepayment.toMap());
       if (entryRows.isEmpty) return;
       final repRows = await txn.query(
         'lending_repayments',
@@ -104,20 +133,85 @@ class LendingRepository {
           whereArgs: [entry.id],
         );
       }
+      if (effectiveAccountId != null) {
+        await AccountRepository.recomputeAllAccountBalancesInDb(txn);
+      }
     });
+    CloudSyncService.instance.notifyLocalChange();
+  }
+
+  /// Explicitly marks a lent entry as Received/Settled ("mil gaya") or a
+  /// borrowed entry as Repaid/Returned ("lautaa diya"), recording the remaining
+  /// balance against [accountId] (or the entry's linked account) atomically.
+  Future<void> settleEntry(
+    String id, {
+    String? accountId,
+    String? notes,
+  }) async {
+    final db = await _appDatabase.database;
+    await db.transaction((txn) async {
+      final entryRows = await txn.query(
+        'lending_entries',
+        where: 'id = ? AND deleted_at IS NULL',
+        whereArgs: [id],
+        limit: 1,
+      );
+      if (entryRows.isEmpty) return;
+      final repRows = await txn.query(
+        'lending_repayments',
+        where: 'lending_id = ?',
+        whereArgs: [id],
+      );
+      final entry = LendingEntry.fromMap(
+        entryRows.first,
+        repayments: repRows.map(LendingRepayment.fromMap).toList(),
+      );
+      final remaining = entry.remainingBalance();
+      final effectiveAccountId = accountId ?? entry.accountId;
+      if (remaining > 0.01 && !entry.isSettled) {
+        final label = entry.direction == LendingDirection.lent
+            ? 'Received / Settled (Mil gaya)'
+            : 'Repaid / Returned (Lautaa diya)';
+        await txn.insert('lending_repayments', {
+          'id': 'rep_settle_${DateTime.now().microsecondsSinceEpoch}',
+          'lending_id': id,
+          'amount': remaining,
+          'repayment_date': DateTime.now().toIso8601String(),
+          'notes': (notes != null && notes.trim().isNotEmpty)
+              ? notes.trim()
+              : label,
+          'account_id': effectiveAccountId,
+          'created_at': DateTime.now().toIso8601String(),
+        });
+      }
+      await txn.update(
+        'lending_entries',
+        {'status': 'settled', 'updated_at': DateTime.now().toIso8601String()},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      if (effectiveAccountId != null) {
+        await AccountRepository.recomputeAllAccountBalancesInDb(txn);
+      }
+    });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   Future<void> markSettled(String id, {bool settled = true}) async {
     final db = await _appDatabase.database;
-    await db.update(
-      'lending_entries',
-      {
-        'status': settled ? 'settled' : 'active',
-        'updated_at': DateTime.now().toIso8601String(),
-      },
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    await db.transaction((txn) async {
+      await txn.update(
+        'lending_entries',
+        {
+          'status': settled ? 'settled' : 'active',
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
+    });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   Future<void> markAlertSent(String id, String cycleKey) async {
@@ -135,27 +229,35 @@ class LendingRepository {
 
   Future<void> deleteEntry(String id) async {
     final db = await _appDatabase.database;
-    await db.update(
-      'lending_entries',
-      {
-        'deleted_at': DateTime.now().toIso8601String(),
-        'updated_at': DateTime.now().toIso8601String(),
-      },
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    await db.transaction((txn) async {
+      await txn.update(
+        'lending_entries',
+        {
+          'deleted_at': DateTime.now().toIso8601String(),
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
+    });
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   Future<void> restoreEntry(String id) async {
     final db = await _appDatabase.database;
-    await db.update(
-      'lending_entries',
-      {
-        'deleted_at': null,
-        'updated_at': DateTime.now().toIso8601String(),
-      },
-      where: 'id = ? AND deleted_at IS NOT NULL',
-      whereArgs: [id],
-    );
+    await db.transaction((txn) async {
+      await txn.update(
+        'lending_entries',
+        {
+          'deleted_at': null,
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        where: 'id = ? AND deleted_at IS NOT NULL',
+        whereArgs: [id],
+      );
+      await AccountRepository.recomputeAllAccountBalancesInDb(txn);
+    });
+    CloudSyncService.instance.notifyLocalChange();
   }
 }

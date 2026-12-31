@@ -320,7 +320,7 @@
   "importCasPdf": "CAS PDF आयात करा (CAMS / KFintech)",
   "exportDataTitle": "डेटा व अहवाल निर्यात",
   "smartRulesTitle": "स्मार्ट नियम आणि AI इंजिन",
-  "householdTitle": "कुटुंब व गट खर्च विभागणी",
+  "householdTitle": "गट विभागणी",
   "languageTitle": "भाषा",
   "permissionsTitle": "परवानग्या",
   "allow": "परवानगी द्या",
@@ -371,7 +371,7 @@
   "budgetPlannerTitle": "बजेट प्लॅनर",
   "budgetPlannerSubtitle": "खर्च मर्यादा आणि आपत्कालीन-मुक्त ट्रॅकिंग",
   "lendingSubtitle": "उधार नोंदी, कस्टम रिमाइंडर्स व कर्ज कॅल्क्युलेटर",
-  "householdSubtitle": "सामायिक कौटुंबिक बजेट व अमर्याद मोफत बिल विभागणी",
+  "householdSubtitle": "सामायिक बजेट व अमर्याद मोफत बिल विभागणी",
   "smartRulesSubtitle": "UPI स्वच्छता, स्मार्ट नियम व बॅच सॉर्टिंग",
   "smartCalculatorTitle": "स्मार्ट कॅल्क्युलेटर व FX",
   "smartCalculatorSubtitle": "सामान्य/वैज्ञानिक, थेट चलन दर, EMI, कर्ज, SIP, GST व विभागणी",
@@ -3432,7 +3432,7 @@
       }
     }
   },
-  "householdCreateGroupDialogTitle": "कुटुंब / गट तयार करा",
+  "householdCreateGroupDialogTitle": "गट तयार करा",
   "householdCreate": "तयार करा",
   "householdGroupNameLabel": "गटाचे नाव",
   "householdGroupNameHint": "उदा. घराचे बजेट, गोवा सहल",

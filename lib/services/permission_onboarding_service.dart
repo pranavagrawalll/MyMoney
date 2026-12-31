@@ -105,9 +105,13 @@ class PermissionOnboardingService {
     ),
   ];
 
-  static List<PermissionItemSpec> specsForCurrentPlatform() => allSpecs
-      .where((spec) => !spec.androidOnly || isAndroid)
-      .toList();
+  static List<PermissionItemSpec> specsForCurrentPlatform() {
+    // Web browsers must never show mobile-only permission onboarding prompts.
+    if (kIsWeb) return const [];
+    return allSpecs
+        .where((spec) => !spec.androidOnly || isAndroid)
+        .toList();
+  }
 
   Future<PermissionDecision> getDecision(OnboardingPermission perm) async {
     final prefs = await SharedPreferences.getInstance();

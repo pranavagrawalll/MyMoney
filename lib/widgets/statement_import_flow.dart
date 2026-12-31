@@ -12,6 +12,8 @@ import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/models/finance_transaction.dart';
 import 'package:mymoney/repositories/transaction_repository.dart';
 import 'package:mymoney/services/bank_statement_parser_service.dart';
+import 'package:mymoney/services/import_file_security_guard.dart';
+import 'package:mymoney/services/input_sanitizer.dart';
 import 'package:mymoney/services/statement_analysis_service.dart';
 import 'package:mymoney/services/web_pdf_ocr_bridge.dart';
 import 'package:mymoney/widgets/app_animations.dart';
@@ -118,7 +120,7 @@ Future<({String name, Uint8List bytes})?> _pickStatementFile() async {
 
     final picked = await FilePicker.pickFiles(
       type: FileType.custom,
-      allowedExtensions: const ['pdf', 'xlsx', 'xls', 'csv'],
+      allowedExtensions: ImportFileSecurityGuard.allowedExtensionsList,
     );
     if (picked.isEmpty) return null;
     final file = picked.first;
@@ -128,6 +130,13 @@ Future<({String name, Uint8List bytes})?> _pickStatementFile() async {
       throw ArgumentError('Statement file must be 20 MB or smaller.');
     }
     final bytes = await file.readAsBytes();
+    final check = ImportFileSecurityGuard.validate(
+      fileName: file.name,
+      bytes: bytes,
+    );
+    if (!check.isValid) {
+      throw ArgumentError(check.errorMessage ?? 'File blocked for security.');
+    }
     return (name: file.name, bytes: bytes);
   });
 }
@@ -197,6 +206,21 @@ Future<void> startBankStatementImportFlow({
 
     final fileName = pickedFile.name;
     final bytes = pickedFile.bytes;
+    final guardResult = ImportFileSecurityGuard.validate(
+      fileName: fileName,
+      bytes: bytes,
+    );
+    if (!guardResult.isValid) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            guardResult.errorMessage ??
+                'File blocked for security. Allowed formats: PDF, XLS, XLSX, CSV, CAS.',
+          ),
+        ),
+      );
+      return;
+    }
     if (bytes.isEmpty) {
       final localizations = AppLocalizations.of(context);
       messenger.showSnackBar(
@@ -402,12 +426,20 @@ Future<void> startBankStatementImportFlow({
     }
 
     if (mode == StatementImportMode.analyse) {
+      String? reviewedAccountId;
+      String? reviewedAccountNickname;
       final reviewedParsed = await navigator.push<ParsedStatementResult>(
         AnimatedScreenRoute(
           builder: (_) => StatementCategoryReviewScreen(
             parsed: parsed,
+            accounts: accounts,
             accentColor: accentColor,
             cardColor: cardColor,
+            onAccountSelected: (accountId, nickname) {
+              reviewedAccountId = accountId;
+              reviewedAccountNickname = nickname;
+            },
+            onAccountNicknameUpdated: onDatabaseUpdated,
           ),
         ),
       );
@@ -430,6 +462,10 @@ Future<void> startBankStatementImportFlow({
             accentColor: accentColor,
             cardColor: cardColor,
             chartColor: chartColor,
+            accounts: accounts,
+            initialAccountId: reviewedAccountId,
+            initialAccountNickname: reviewedAccountNickname,
+            onAccountNicknameUpdated: onDatabaseUpdated,
           ),
         ),
       );
@@ -563,14 +599,20 @@ Future<StatementImportMode?> showStatementImportModeDialog(
 
 class StatementCategoryReviewScreen extends StatefulWidget {
   final ParsedStatementResult parsed;
+  final List<FinanceAccount> accounts;
   final Color accentColor;
   final Color cardColor;
+  final void Function(String? accountId, String? nickname)? onAccountSelected;
+  final Future<void> Function()? onAccountNicknameUpdated;
 
   const StatementCategoryReviewScreen({
     super.key,
     required this.parsed,
+    this.accounts = const [],
     required this.accentColor,
     required this.cardColor,
+    this.onAccountSelected,
+    this.onAccountNicknameUpdated,
   });
 
   @override
@@ -581,12 +623,38 @@ class StatementCategoryReviewScreen extends StatefulWidget {
 class _StatementCategoryReviewScreenState
     extends State<StatementCategoryReviewScreen> {
   late final List<ParsedStatementTransaction> _rows;
+  late List<FinanceAccount> _accounts;
+  String? _selectedAccountId;
   bool _onlyUncategorized = false;
 
   @override
   void initState() {
     super.initState();
     _rows = List<ParsedStatementTransaction>.from(widget.parsed.transactions);
+    _accounts = List<FinanceAccount>.from(widget.accounts);
+    if (_accounts.isNotEmpty) {
+      final preferred = _accounts
+          .where((a) => a.type.toLowerCase() == 'upi')
+          .firstOrNull;
+      final initial = preferred ?? _accounts.first;
+      _selectedAccountId = initial.id;
+    }
+  }
+
+  Future<void> _editTransactionNickname(int index) async {
+    final tx = _rows[index];
+    final result = await _showEditTransactionNicknameDialog(
+      context,
+      transactionTitle: tx.title,
+      initialNickname: tx.nickname,
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      _rows[index] = tx.copyWith(
+        nickname: result.isEmpty ? null : result,
+        clearNickname: result.isEmpty,
+      );
+    });
   }
 
   String _fmtDate(DateTime dt) =>
@@ -639,6 +707,35 @@ class _StatementCategoryReviewScreenState
                       ? null
                       : (v) => setState(() => _onlyUncategorized = v),
                 ),
+                if (_accounts.isNotEmpty)
+                  DropdownButton<String>(
+                    value: _selectedAccountId,
+                    isDense: true,
+                    items: _accounts
+                        .map(
+                          (a) => DropdownMenuItem(
+                            value: a.id,
+                            child: Text(
+                              a.nickname?.isNotEmpty == true
+                                  ? '${a.nickname} (${a.type})'
+                                  : '${a.name} (${a.type})',
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      if (val == null) return;
+                      setState(() {
+                        _selectedAccountId = val;
+                      });
+                    },
+                  ),
+                Chip(
+                  avatar: const Icon(Icons.edit_note_rounded, size: 16),
+                  label: const Text('Tap any transaction to add a nickname'),
+                  visualDensity: VisualDensity.compact,
+                ),
               ],
             ),
           ),
@@ -673,16 +770,54 @@ class _StatementCategoryReviewScreenState
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        tx.title,
+                                        (tx.nickname != null &&
+                                                tx.nickname!.trim().isNotEmpty)
+                                            ? tx.nickname!.trim()
+                                            : tx.title,
                                         style: const TextStyle(
                                           fontWeight: FontWeight.w700,
                                           fontSize: 14.5,
                                         ),
                                       ),
+                                      if (tx.nickname != null &&
+                                          tx.nickname!.trim().isNotEmpty)
+                                        Text(
+                                          tx.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                        ),
                                       const SizedBox(height: 2),
                                       Text(
                                         '${_fmtDate(tx.date)} • ${tx.isIncome ? '+' : '-'}₹${tx.amount.toStringAsFixed(0)}',
                                         style: theme.textTheme.bodySmall,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      ActionChip(
+                                        key: ValueKey(
+                                          'review_tx_nickname_btn_$idx',
+                                        ),
+                                        visualDensity: VisualDensity.compact,
+                                        avatar: const Icon(
+                                          Icons.edit_outlined,
+                                          size: 14,
+                                        ),
+                                        label: Text(
+                                          (tx.nickname != null &&
+                                                  tx.nickname!
+                                                      .trim()
+                                                      .isNotEmpty)
+                                              ? 'Edit Nickname: ${tx.nickname!.trim()}'
+                                              : 'Transaction Nickname',
+                                          style: const TextStyle(fontSize: 11.5),
+                                        ),
+                                        onPressed: () =>
+                                            _editTransactionNickname(idx),
                                       ),
                                     ],
                                   ),
@@ -744,6 +879,10 @@ class _StatementCategoryReviewScreenState
                   ),
                   FilledButton.icon(
                     onPressed: () {
+                      widget.onAccountSelected?.call(
+                        _selectedAccountId,
+                        null,
+                      );
                       Navigator.of(context).pop(
                         ParsedStatementResult(
                           fileName: widget.parsed.fileName,
@@ -829,6 +968,7 @@ class _ModeOptionCard extends StatelessWidget {
 class _ReviewRowItem {
   final ParsedStatementTransaction parsed;
   String title;
+  String? nickname;
   String category;
   String? accountOverrideId;
   final List<DuplicateMatch> matches;
@@ -839,6 +979,7 @@ class _ReviewRowItem {
     required this.matches,
     required this.resolution,
   }) : title = parsed.title,
+       nickname = parsed.nickname,
        category = parsed.category;
 
   bool get isFlaggedDuplicate => matches.isNotEmpty;
@@ -870,11 +1011,12 @@ class StatementAutoFeedReviewScreen extends StatefulWidget {
 class _StatementAutoFeedReviewScreenState
     extends State<StatementAutoFeedReviewScreen> {
   late final List<_ReviewRowItem> _items;
+  late final List<FinanceAccount> _accountsList;
   late String _defaultAccountId;
   bool _saving = false;
   bool _onlyOtherCategories = false;
 
-  List<FinanceAccount> get _selectableAccounts => widget.accounts
+  List<FinanceAccount> get _selectableAccounts => _accountsList
       .where(
         (a) =>
             a.type.toLowerCase() == 'cash' ||
@@ -887,15 +1029,15 @@ class _StatementAutoFeedReviewScreenState
   @override
   void initState() {
     super.initState();
+    _accountsList = List<FinanceAccount>.from(widget.accounts);
     final selectable = _selectableAccounts.isNotEmpty
         ? _selectableAccounts
-        : widget.accounts;
-    _defaultAccountId = selectable
-        .firstWhere(
-          (a) => a.type.toLowerCase() == 'upi',
-          orElse: () => selectable.first,
-        )
-        .id;
+        : _accountsList;
+    final defaultAcct = selectable.firstWhere(
+      (a) => a.type.toLowerCase() == 'upi',
+      orElse: () => selectable.first,
+    );
+    _defaultAccountId = defaultAcct.id;
 
     _items = widget.parsed.transactions.map((tx) {
       final matches = BankStatementParserService.findPotentialDuplicates(
@@ -962,6 +1104,16 @@ class _StatementAutoFeedReviewScreenState
     }
   }
 
+  Future<void> _editNickname(_ReviewRowItem item) async {
+    final updated = await _showEditTransactionNicknameDialog(
+      context,
+      transactionTitle: item.title,
+      initialNickname: item.nickname,
+    );
+    if (updated == null || !mounted) return;
+    setState(() => item.nickname = updated.isEmpty ? null : updated);
+  }
+
   int get _readyInsertCount => _items
       .where(
         (i) =>
@@ -1006,6 +1158,7 @@ class _StatementAutoFeedReviewScreenState
             description: item.parsed.rawDescription,
             isEmergency: target.isEmergency,
             emergencyReason: target.emergencyReason,
+            nickname: item.nickname,
           ),
         );
       } else {
@@ -1021,6 +1174,7 @@ class _StatementAutoFeedReviewScreenState
             isIncome: item.parsed.isIncome,
             date: item.parsed.date,
             description: item.parsed.rawDescription,
+            nickname: item.nickname,
           ),
         );
       }
@@ -1138,14 +1292,16 @@ class _StatementAutoFeedReviewScreenState
                                 (a) => DropdownMenuItem(
                                   value: a.id,
                                   child: Text(
-                                    '${_localizedMethodLabel(localizations, a)} (₹${a.balance.toStringAsFixed(0)})',
+                                    '${a.nickname?.isNotEmpty == true ? a.nickname! : _localizedMethodLabel(localizations, a)} (₹${a.balance.toStringAsFixed(0)})',
                                   ),
                                 ),
                               )
                               .toList(),
                           onChanged: (value) {
                             if (value == null) return;
-                            setState(() => _defaultAccountId = value);
+                            setState(() {
+                              _defaultAccountId = value;
+                            });
                           },
                         ),
                       ],
@@ -1298,7 +1454,12 @@ class _StatementAutoFeedReviewScreenState
                                         children: [
                                           Flexible(
                                             child: Text(
-                                              item.title,
+                                              (item.nickname != null &&
+                                                      item.nickname!
+                                                          .trim()
+                                                          .isNotEmpty)
+                                                  ? item.nickname!.trim()
+                                                  : item.title,
                                               style: TextStyle(
                                                 fontSize: 15,
                                                 fontWeight: FontWeight.w700,
@@ -1318,6 +1479,19 @@ class _StatementAutoFeedReviewScreenState
                                           ),
                                         ],
                                       ),
+                                      if (item.nickname != null &&
+                                          item.nickname!.trim().isNotEmpty)
+                                        Text(
+                                          item.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                        ),
                                       const SizedBox(height: 2),
                                       Text(
                                         '${_fmtDate(parsed.date)} • ${parsed.rawDescription}',
@@ -1401,6 +1575,24 @@ class _StatementAutoFeedReviewScreenState
                                     setState(() => item.accountOverrideId = v);
                                   }
                                 },
+                              ),
+                              ActionChip(
+                                key: ValueKey(
+                                  'autofeed_tx_nickname_btn_${item.parsed.tempId}',
+                                ),
+                                visualDensity: VisualDensity.compact,
+                                avatar: const Icon(
+                                  Icons.label_outline_rounded,
+                                  size: 14,
+                                ),
+                                label: Text(
+                                  (item.nickname != null &&
+                                          item.nickname!.trim().isNotEmpty)
+                                      ? 'Nickname: ${item.nickname!.trim()}'
+                                      : 'Add Nickname',
+                                  style: const TextStyle(fontSize: 11.5),
+                                ),
+                                onPressed: () => _editNickname(item),
                               ),
                             ],
                           ),
@@ -1581,6 +1773,111 @@ class _EditTitleDialogState extends State<_EditTitleDialog> {
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: Text(localizations.save),
+        ),
+      ],
+    );
+  }
+}
+
+Future<String?> _showEditTransactionNicknameDialog(
+  BuildContext context, {
+  required String transactionTitle,
+  String? initialNickname,
+}) => showDialog<String>(
+  context: context,
+  builder: (_) => _EditTransactionNicknameDialog(
+    transactionTitle: transactionTitle,
+    initialNickname: initialNickname,
+  ),
+);
+
+class _EditTransactionNicknameDialog extends StatefulWidget {
+  final String transactionTitle;
+  final String? initialNickname;
+
+  const _EditTransactionNicknameDialog({
+    required this.transactionTitle,
+    this.initialNickname,
+  });
+
+  @override
+  State<_EditTransactionNicknameDialog> createState() =>
+      _EditTransactionNicknameDialogState();
+}
+
+class _EditTransactionNicknameDialogState
+    extends State<_EditTransactionNicknameDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialNickname ?? '');
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  String _sanitize(String raw) => InputSanitizer.sanitizeDisplayText(
+    raw,
+    maxLength: InputSanitizer.maxNicknameLength,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final localizations = AppLocalizations.of(context);
+    final hasExisting =
+        widget.initialNickname != null &&
+        widget.initialNickname!.trim().isNotEmpty;
+    return AlertDialog(
+      title: const Text('Transaction Nickname'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            widget.transactionTitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            key: const ValueKey('tx_nickname_dialog_field'),
+            controller: _controller,
+            autofocus: true,
+            textInputAction: TextInputAction.done,
+            decoration: const InputDecoration(
+              labelText: 'Custom nickname',
+              hintText: 'e.g. Friday Dinner, Office Cab',
+              prefixIcon: Icon(Icons.label_outline_rounded, size: 18),
+              border: OutlineInputBorder(),
+            ),
+            onSubmitted: (v) => Navigator.of(context).pop(_sanitize(v)),
+          ),
+        ],
+      ),
+      actions: [
+        if (hasExisting)
+          TextButton(
+            key: const ValueKey('tx_nickname_clear_btn'),
+            onPressed: () => Navigator.of(context).pop(''),
+            child: const Text('Clear'),
+          ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(localizations.cancel),
+        ),
+        FilledButton(
+          key: const ValueKey('tx_nickname_save_btn'),
+          onPressed: () =>
+              Navigator.of(context).pop(_sanitize(_controller.text)),
           child: Text(localizations.save),
         ),
       ],

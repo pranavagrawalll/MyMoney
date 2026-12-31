@@ -11,6 +11,7 @@ import 'package:mymoney/widgets/dashboard_layouts/dashboard_shared_widgets.dart'
 import 'package:mymoney/widgets/dashboard_layouts/portal_glass_layout.dart';
 import 'package:mymoney/widgets/dashboard_layouts/split_summary_layout.dart';
 import 'package:mymoney/widgets/app_animations.dart';
+import 'package:mymoney/services/transaction_template_service.dart';
 
 class OverviewScreen extends StatelessWidget {
   final ThemePalette palette;
@@ -66,6 +67,8 @@ class OverviewScreen extends StatelessWidget {
   final VoidCallback? onOpenCustomizeLayout;
   final Future<void> Function(Transaction) onEditEmergency;
   final Future<void> Function(Transaction) onDeleteTransaction;
+  final Future<void> Function(TransactionTemplate)? onTriggerTemplate;
+  final bool showSavedTemplates;
 
   const OverviewScreen({
     super.key,
@@ -109,6 +112,8 @@ class OverviewScreen extends StatelessWidget {
     this.onOpenCustomizeLayout,
     required this.onEditEmergency,
     required this.onDeleteTransaction,
+    this.onTriggerTemplate,
+    this.showSavedTemplates = true,
   });
 
   @override
@@ -178,6 +183,8 @@ class OverviewScreen extends StatelessWidget {
       onSaveSavingsGoal: onSaveSavingsGoal,
       onEditEmergency: onEditEmergency,
       onDeleteTransaction: onDeleteTransaction,
+      onTriggerTemplate: onTriggerTemplate,
+      showSavedTemplates: showSavedTemplates,
     );
 
     return LayoutBuilder(
@@ -296,7 +303,7 @@ class OverviewScreen extends StatelessWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               layoutWidget,
               const SizedBox(height: 16),
               DashboardCommitmentsCard(data: viewData),

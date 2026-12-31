@@ -14,11 +14,11 @@ class PermissionOnboardingFlow {
     BuildContext context, {
     bool forceAll = false,
   }) async {
+    // Never show mobile/native permission dialogs on Web builds.
+    if (kIsWeb) return;
     // Avoid blocking automated widget tests with an unrequested modal dialog;
     // Settings → Permissions (forceAll: true) still opens the flow anytime.
-    if (!forceAll &&
-        !kIsWeb &&
-        Platform.environment.containsKey('FLUTTER_TEST')) {
+    if (!forceAll && Platform.environment.containsKey('FLUTTER_TEST')) {
       return;
     }
     final service = PermissionOnboardingService.instance;

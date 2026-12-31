@@ -74,6 +74,7 @@ class ParsedStatementTransaction {
   final double amount;
   final bool isIncome;
   final String? suggestedMethod;
+  final String? nickname;
 
   const ParsedStatementTransaction({
     required this.tempId,
@@ -84,6 +85,7 @@ class ParsedStatementTransaction {
     required this.amount,
     required this.isIncome,
     this.suggestedMethod,
+    this.nickname,
   });
 
   ParsedStatementTransaction copyWith({
@@ -93,6 +95,8 @@ class ParsedStatementTransaction {
     double? amount,
     bool? isIncome,
     String? suggestedMethod,
+    String? nickname,
+    bool clearNickname = false,
   }) {
     return ParsedStatementTransaction(
       tempId: tempId,
@@ -103,6 +107,7 @@ class ParsedStatementTransaction {
       amount: amount ?? this.amount,
       isIncome: isIncome ?? this.isIncome,
       suggestedMethod: suggestedMethod ?? this.suggestedMethod,
+      nickname: clearNickname ? null : (nickname ?? this.nickname),
     );
   }
 }
@@ -4629,57 +4634,57 @@ class BankStatementParserService {
     }
 
     if (RegExp(
-      r'\b(blinkit|zepto|instamart|bigbasket|dmart|jiomart|grocer|grocery|supermarket|kirana|fresh|vegetables|dairy|milk)\b',
+      r'\b(blinkit|zepto|instamart|bigbasket|dmart|jiomart|grocer|grocery|supermarket|kirana|fresh|vegetables|dairy|milk|nature basket|more retail|reliance smart|ratnadeep|spencer)\b',
     ).hasMatch(d)) {
       return 'Groceries';
     }
     if (RegExp(
-      r'\b(petrol|diesel|fuel|hpcl|bpcl|iocl|indianoil|indian oil|shell|cng|bunk|pump)\b',
+      r'\b(petrol|diesel|fuel|hpcl|bpcl|iocl|indianoil|indian oil|shell|cng|bunk|pump|nayara|essar|ev charg|ather|ola electric)\b',
     ).hasMatch(d)) {
       return 'Fuel';
     }
     if (RegExp(
-      r'\b(swiggy|zomato|cafe|coffee|starbucks|mcdonald|domino|pizza|kfc|burger|restaurant|dining|bakery|chai|tea|canteen|mess|food)\b',
+      r'\b(swiggy|zomato|eatsure|magicpin|dunzo|cafe|coffee|starbucks|mcdonald|domino|pizza|kfc|burger|restaurant|dining|bakery|chai|tea|canteen|mess|food|barbeque|bistro|haldiram|third wave|blue tokai|ccd)\b',
     ).hasMatch(d)) {
       return 'Food';
     }
     if (RegExp(
-      r'\b(netflix|spotify|prime video|hotstar|jiohotstar|youtube|icloud|google one|adobe|chatgpt|openai|subscription|membership)\b',
+      r'\b(netflix|spotify|prime video|hotstar|jiohotstar|sonyliv|zee5|youtube|apple music|icloud|google one|adobe|chatgpt|openai|claude|notion|figma|canva|github|subscription|membership)\b',
     ).hasMatch(d)) {
       return 'Subscriptions';
     }
     if (RegExp(
-      r'\b(bookmyshow|pvr|inox|cinema|movie|concert|steam|playstation|xbox|gaming)\b',
+      r'\b(bookmyshow|pvr|inox|cinepolis|cinema|movie|concert|steam|playstation|xbox|epic games|gaming|district|insider)\b',
     ).hasMatch(d)) {
       return 'Entertainment';
     }
     if (RegExp(
-      r'\b(uber|ola|rapido|metro|irctc|railway|flight|indigo|vistara|air india|makemytrip|goibibo|redbus|fastag|toll|parking|cab|hotel|oyo|airbnb)\b',
+      r'\b(uber|ola|rapido|blusmart|namma yatri|metro|dmrc|bmtc|irctc|railway|flight|indigo|vistara|air india|akasa|spicejet|makemytrip|goibibo|cleartrip|easemytrip|redbus|fastag|toll|parking|cab|hotel|oyo|airbnb|agoda)\b',
     ).hasMatch(d)) {
       return 'Travel';
     }
     if (RegExp(
-      r'\b(zerodha|groww|upstox|angel|kuvera|coin|sip|mutual fund|nse|bse|stock|sgb|ppf|nps)\b',
+      r'\b(zerodha|groww|upstox|angel|indmoney|smallcase|etmoney|kuvera|coin|sip|mutual fund|nse|bse|stock|sgb|ppf|nps|epf|fd |fixed deposit)\b',
     ).hasMatch(d)) {
       return 'Investment';
     }
     if (RegExp(
-      r'\b(udemy|coursera|school|college|tuition|university|fees|exam|book|books|unacademy|stationery)\b',
+      r'\b(udemy|coursera|edx|skillshare|school|college|tuition|university|fees|exam|book|books|crossword|unacademy|byjus|physicswallah|stationery)\b',
     ).hasMatch(d)) {
       return 'Education';
     }
     if (RegExp(
-      r'\b(amazon|flipkart|myntra|ajio|nykaa|meesho|retail|store|mall|mart|decathlon|apple store|croma|reliance digital|tata cliq|ikea|zudio|westside)\b',
+      r'\b(amazon|flipkart|myntra|ajio|nykaa|meesho|mamaearth|lenskart|pepperfry|urban ladder|retail|store|mall|mart|decathlon|apple store|croma|reliance digital|vijay sales|tata cliq|ikea|zudio|westside|uniqlo|h m|zara|pantaloons|shoppers stop)\b',
     ).hasMatch(d)) {
       return 'Shopping';
     }
     if (RegExp(
-      r'\b(electricity|water|gas|bescom|msedcl|tata power|adani|jio|airtel|vodafone|vi|broadband|fiber|recharge|bill|rent|maintenance|emi|loan|insurance|lic)\b',
+      r'\b(electricity|water|gas|indane|bharatgas|hp gas|bescom|msedcl|mahavitaran|tata power|adani|bses|jio|airtel|vodafone|vi|bsnl|act fibernet|hathway|broadband|fiber|recharge|bill|rent|nobroker|cred rent|maintenance|mygate|emi|loan|insurance|lic|hdfc life|icici lombard|star health|acko)\b',
     ).hasMatch(d)) {
       return 'Bills';
     }
     if (RegExp(
-      r'\b(pharma|pharmacy|apollo|medplus|pharmeasy|1mg|netmeds|hospital|clinic|doctor|diagnostic|lab|health|dental|medical)\b',
+      r'\b(pharma|pharmacy|apollo|medplus|pharmeasy|1mg|tata 1mg|netmeds|hospital|clinic|doctor|practo|diagnostic|thyrocare|lal path|lab|health|dental|medical|cult fit|gym)\b',
     ).hasMatch(d)) {
       return 'Health';
     }

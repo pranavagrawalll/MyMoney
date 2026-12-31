@@ -803,7 +803,19 @@ class InvestmentHistoricalPriceService {
         final dayHigh = points.map((p) => p.high ?? p.price).reduce(math.max);
         final dayLow = points.map((p) => p.low ?? p.price).reduce(math.min);
         final dayClose = last.price;
-        final dayVol = last.volume;
+        final hasAnyVol = points.any(
+          (p) => p.volume != null && p.volume!.isFinite && p.volume! > 0,
+        );
+        final dayVol = hasAnyVol
+            ? points.fold<double>(
+                0.0,
+                (sum, p) =>
+                    sum +
+                    ((p.volume != null && p.volume!.isFinite && p.volume! > 0)
+                        ? p.volume!
+                        : 0.0),
+              )
+            : null;
         final day =
             '${last.date.year.toString().padLeft(4, '0')}-${last.date.month.toString().padLeft(2, '0')}-${last.date.day.toString().padLeft(2, '0')}';
 

@@ -16,6 +16,7 @@ class MarketGraphPreferences {
     'weeklyAverage': 'Weekly Average',
     'histogram': 'Histogram',
     'comparison': 'Indexed Performance Comparison',
+    'goldPurity': 'Gold Purity Comparison',
     'growwStocks': 'Groww Stocks',
     'growwEtfs': 'Groww ETFs',
   };

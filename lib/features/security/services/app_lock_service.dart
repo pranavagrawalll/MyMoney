@@ -37,11 +37,13 @@ class AppLockService extends ChangeNotifier {
   bool _supported = false;
   bool _hasFallbackPin = false;
   bool _loaded = false;
+  bool _needsMandatorySetup = false;
   int _externalPickerSuppressionDepth = 0;
   String? _accountId;
 
   bool get isEnabled => _enabled;
-  bool get isLocked => _enabled && _isLocked;
+  bool get isLocked => (_enabled && _isLocked) || _needsMandatorySetup;
+  bool get needsMandatorySetup => _needsMandatorySetup;
   bool get isSupported => _supported;
   bool get hasFallbackPin => _hasFallbackPin;
   bool get isLoaded => _loaded;
@@ -85,7 +87,10 @@ class AppLockService extends ChangeNotifier {
     return sha256.convert(utf8.encode('mymoney_pin:$salt:$pin')).toString();
   }
 
-  Future<void> load({String? accountId}) async {
+  Future<void> load({
+    String? accountId,
+    bool requireLockWhenConfigured = false,
+  }) async {
     _accountId = accountId;
     final prefs = await SharedPreferences.getInstance();
     _enabled = prefs.getBool(_prefKey(accountId)) ?? false;
@@ -94,11 +99,46 @@ class AppLockService extends ChangeNotifier {
     _supported = await _checkSupport();
     _loaded = true;
     // Lock on fresh launch if enabled and device supports biometrics or has a fallback PIN.
-    if (_enabled && (_supported || _hasFallbackPin)) {
+    if ((_enabled && (_supported || _hasFallbackPin)) ||
+        (requireLockWhenConfigured && _hasFallbackPin)) {
+      _enabled = true;
       _isLocked = true;
+      _needsMandatorySetup = false;
     } else if (_enabled && !_supported && !_hasFallbackPin) {
       _isLocked = false;
+      _needsMandatorySetup = false;
     }
+    notifyListeners();
+  }
+
+  /// Ensures a separate App Lock PIN or Passkey is configured on persistent
+  /// launches so returning users never bypass device lock protection.
+  void requireMandatoryLockSetupIfUnconfigured() {
+    if (_enabled && (_supported || _hasFallbackPin)) {
+      _isLocked = true;
+      _needsMandatorySetup = false;
+    } else if (_hasFallbackPin) {
+      _enabled = true;
+      _isLocked = true;
+      _needsMandatorySetup = false;
+    } else {
+      _needsMandatorySetup = true;
+    }
+    notifyListeners();
+  }
+
+  /// Completes mandatory separate App Lock PIN setup (enabling lock immediately
+  /// without forcing the user to sign in with their password again).
+  Future<void> completeMandatoryPinSetup(
+    String pin, {
+    String? accountId,
+  }) async {
+    await setFallbackPin(pin, accountId: accountId);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_prefKey(accountId), true);
+    _enabled = true;
+    _needsMandatorySetup = false;
+    _isLocked = false;
     notifyListeners();
   }
 
@@ -308,6 +348,7 @@ class AppLockService extends ChangeNotifier {
     _enabled = enabled;
     _supported = supported;
     _isLocked = enabled;
+    _needsMandatorySetup = false;
     _loaded = true;
     _externalPickerSuppressionDepth = 0;
     notifyListeners();

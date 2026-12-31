@@ -8,8 +8,10 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
+import 'package:mymoney/models/finance_account.dart';
 import 'package:mymoney/services/bank_statement_parser_service.dart';
 import 'package:mymoney/services/ca_statement_report_service.dart';
+import 'package:mymoney/services/input_sanitizer.dart';
 import 'package:mymoney/services/statement_analysis_service.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
@@ -111,6 +113,10 @@ class StatementAnalysisScreen extends StatefulWidget {
   final Color accentColor;
   final Color cardColor;
   final Color chartColor;
+  final List<FinanceAccount> accounts;
+  final String? initialAccountId;
+  final String? initialAccountNickname;
+  final Future<void> Function()? onAccountNicknameUpdated;
 
   const StatementAnalysisScreen({
     super.key,
@@ -120,6 +126,10 @@ class StatementAnalysisScreen extends StatefulWidget {
     required this.accentColor,
     required this.cardColor,
     required this.chartColor,
+    this.accounts = const [],
+    this.initialAccountId,
+    this.initialAccountNickname,
+    this.onAccountNicknameUpdated,
   });
 
   @override
@@ -133,6 +143,9 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
   late StatementAnalysisReport _activeReport;
   bool _exportingPdf = false;
   int? _selectedPieIndex;
+  late final List<FinanceAccount> _accounts;
+  String? _selectedAccountId;
+  final Map<String, String> _transactionNicknames = {};
 
   final ChartZoomController _barZoom = ChartZoomController();
   final ChartZoomController _lineZoom = ChartZoomController();
@@ -188,6 +201,43 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
     _sections = Set<StatementReportSection>.from(widget.initialSections);
     _config = widget.report.config;
     _activeReport = widget.report;
+    _accounts = List<FinanceAccount>.from(widget.accounts);
+    _selectedAccountId =
+        widget.initialAccountId ??
+        (_accounts.isNotEmpty ? _accounts.first.id : null);
+    for (final tx in widget.report.largestTransactions) {
+      final n = tx.nickname?.trim();
+      if (n != null && n.isNotEmpty) {
+        _transactionNicknames[tx.tempId] = n;
+      }
+    }
+    final parsedTx = widget.parsedSource?.transactions ?? const [];
+    for (final tx in parsedTx) {
+      final n = tx.nickname?.trim();
+      if (n != null && n.isNotEmpty) {
+        _transactionNicknames[tx.tempId] = n;
+      }
+    }
+  }
+
+  Future<void> _editTransactionNickname(ParsedStatementTransaction tx) async {
+    final current = _transactionNicknames[tx.tempId] ?? tx.nickname ?? '';
+    final result = await showDialog<String>(
+      context: context,
+      builder: (_) => _AnalysisTxNicknameDialog(
+        transactionTitle: tx.title,
+        initialNickname: current,
+        accentColor: widget.accentColor,
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      if (result.isEmpty) {
+        _transactionNicknames.remove(tx.tempId);
+      } else {
+        _transactionNicknames[tx.tempId] = result;
+      }
+    });
   }
 
   void _applyConfig(StatementAnalysisConfig next) {
@@ -869,6 +919,38 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (_accounts.isNotEmpty)
+                        DropdownButton<String>(
+                          value: _selectedAccountId,
+                          isDense: true,
+                          items: _accounts
+                              .map(
+                                (a) => DropdownMenuItem(
+                                  value: a.id,
+                                  child: Text(
+                                    a.nickname?.isNotEmpty == true
+                                        ? '${a.nickname} (${a.type})'
+                                        : '${a.name} (${a.type})',
+                                    style: const TextStyle(fontSize: 13),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (val) {
+                            if (val == null) return;
+                            setState(() {
+                              _selectedAccountId = val;
+                            });
+                          },
+                        ),
+                    ],
                   ),
                   if (widget.parsedSource != null) ...[
                     const SizedBox(height: 10),
@@ -1702,7 +1784,36 @@ class _StatementAnalysisScreenState extends State<StatementAnalysisScreen> {
                       DataRow(
                         cells: [
                           DataCell(Text(_fmtDate(tx.date))),
-                          DataCell(Text(tx.title)),
+                          DataCell(
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Tooltip(
+                                    message:
+                                        _transactionNicknames[tx.tempId] != null
+                                        ? 'Original: ${tx.title}'
+                                        : tx.title,
+                                    child: Text(
+                                      _transactionNicknames[tx.tempId] ??
+                                          tx.title,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  key: ValueKey(
+                                    'analysis_tx_nickname_btn_${tx.tempId}',
+                                  ),
+                                  tooltip: 'Edit transaction nickname',
+                                  visualDensity: VisualDensity.compact,
+                                  iconSize: 16,
+                                  icon: const Icon(Icons.edit_outlined),
+                                  onPressed: () => _editTransactionNickname(tx),
+                                ),
+                              ],
+                            ),
+                          ),
                           DataCell(Text(tx.category)),
                           DataCell(
                             Text(
@@ -2443,4 +2554,89 @@ class _WeekdayBarPainter extends CustomPainter {
       oldDelegate.selectedIndex != selectedIndex ||
       oldDelegate.showGrid != showGrid ||
       oldDelegate.revealProgress != revealProgress;
+}
+
+class _AnalysisTxNicknameDialog extends StatefulWidget {
+  final String transactionTitle;
+  final String initialNickname;
+  final Color accentColor;
+
+  const _AnalysisTxNicknameDialog({
+    required this.transactionTitle,
+    required this.initialNickname,
+    required this.accentColor,
+  });
+
+  @override
+  State<_AnalysisTxNicknameDialog> createState() =>
+      _AnalysisTxNicknameDialogState();
+}
+
+class _AnalysisTxNicknameDialogState extends State<_AnalysisTxNicknameDialog> {
+  late final TextEditingController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.initialNickname);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  String _sanitize(String raw) => InputSanitizer.sanitizeDisplayText(
+    raw,
+    maxLength: InputSanitizer.maxNicknameLength,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Transaction Nickname'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            widget.transactionTitle,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            key: const ValueKey('analysis_tx_nickname_dialog_field'),
+            controller: _ctrl,
+            autofocus: true,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (v) => Navigator.of(context).pop(_sanitize(v)),
+            decoration: const InputDecoration(
+              labelText: 'Custom nickname',
+              hintText: 'e.g. Friday Dinner, Office Commute',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        if (widget.initialNickname.isNotEmpty)
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(''),
+            child: const Text('Clear'),
+          ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: widget.accentColor),
+          onPressed: () => Navigator.of(context).pop(_sanitize(_ctrl.text)),
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
 }

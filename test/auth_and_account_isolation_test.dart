@@ -131,6 +131,7 @@ void main() {
     });
 
     tearDown(() async {
+      CloudSyncService.instance.detachActiveAccount();
       await auth.resetForTesting();
       AccountStorageService.setRootDirectoryForTesting(null);
       await AppDatabase.instance.close();
@@ -787,6 +788,7 @@ void main() {
     });
 
     tearDown(() async {
+      CloudSyncService.instance.detachActiveAccount();
       await auth.resetForTesting();
       AccountStorageService.setRootDirectoryForTesting(null);
       await AppDatabase.instance.close();
@@ -852,32 +854,33 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('login_submit_btn')));
 
         for (var i = 0; i < 80; i++) {
-          await tester.pump(const Duration(milliseconds: 20));
           await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 80)),
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
           );
-          await tester.pump(const Duration(milliseconds: 20));
+          await tester.pump();
           if (find.text('Good day! 👋').evaluate().isNotEmpty ||
-              find
-                  .byKey(const ValueKey('launcher_exit_button'))
-                  .evaluate()
-                  .isNotEmpty) {
+              find.text('Core & Ledger').evaluate().isNotEmpty) {
             break;
           }
         }
 
-        if (find
-            .byKey(const ValueKey('launcher_exit_button'))
-            .evaluate()
-            .isNotEmpty) {
-          tester
-              .widget<OutlinedButton>(
-                find.byKey(const ValueKey('launcher_exit_button')),
-              )
-              .onPressed
-              ?.call();
-          for (var i = 0; i < 40; i++) {
-            await tester.pump(const Duration(milliseconds: 30));
+        if (find.text('Core & Ledger').evaluate().isNotEmpty &&
+            find
+                .byKey(const ValueKey('topbar_launcher_toggle'))
+                .evaluate()
+                .isNotEmpty) {
+          final toggle = find.byKey(const ValueKey('topbar_launcher_toggle'));
+          final w = tester.widget(toggle);
+          if (w is OutlinedButton) {
+            w.onPressed?.call();
+          } else if (w is IconButton) {
+            w.onPressed?.call();
+          }
+          for (var i = 0; i < 60; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 50)),
+            );
+            await tester.pump();
             if (find.text('Good day! 👋').evaluate().isNotEmpty) break;
           }
         }

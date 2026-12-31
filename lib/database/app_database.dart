@@ -15,17 +15,20 @@ class AppDatabase {
   static String? _activeAccountDatabasePath;
   static bool _enforceAccountScope = false;
   static Future<void>? _platformInitialization;
+  static bool _platformInitialized = false;
 
   /// Installs the appropriate SQLite factory exactly once, before any global
   /// sqflite API is used. Web uses SQLite/WASM + IndexedDB; FFI is desktop
   /// only, and Android/iOS retain the native sqflite plugin factory.
   static Future<void> initializePlatform() {
+    if (_platformInitialized) return Future<void>.value();
     return _platformInitialization ??= _initializePlatform();
   }
 
   static Future<void> _initializePlatform() async {
     if (kIsWeb) {
       databaseFactory = databaseFactoryFfiWeb;
+      _platformInitialized = true;
       return;
     }
     switch (defaultTargetPlatform) {
@@ -34,11 +37,13 @@ class AppDatabase {
       case TargetPlatform.linux:
         sqfliteFfiInit();
         databaseFactory = databaseFactoryFfi;
+        _platformInitialized = true;
         return;
       case TargetPlatform.android:
       case TargetPlatform.iOS:
       case TargetPlatform.fuchsia:
         // sqflite registers its native platform factory automatically.
+        _platformInitialized = true;
         return;
     }
   }
@@ -66,7 +71,7 @@ class AppDatabase {
     _databasePathOverride = path;
   }
 
-  static const int _databaseVersion = 16;
+  static const int _databaseVersion = 18;
   static const String _databaseName = 'mymoney.db';
 
   static const String retentionSettingKey = 'trash_retention_days';
@@ -102,13 +107,13 @@ class AppDatabase {
   }
 
   Future<Database> _initDatabase() async {
-    await initializePlatform();
+    if (!_platformInitialized) {
+      await initializePlatform();
+    }
 
-    final databasePath = await getDatabasesPath();
+    final explicitPath = _databasePathOverride ?? _activeAccountDatabasePath;
     final path =
-        _databasePathOverride ??
-        _activeAccountDatabasePath ??
-        join(databasePath, _databaseName);
+        explicitPath ?? join(await getDatabasesPath(), _databaseName);
 
     return openDatabase(
       path,
@@ -134,6 +139,7 @@ class AppDatabase {
         type TEXT NOT NULL,
         balance REAL NOT NULL DEFAULT 0,
         currency TEXT NOT NULL DEFAULT 'INR',
+        account_nickname TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         deleted_at TEXT
@@ -162,6 +168,9 @@ class AppDatabase {
         bill_invoice_number TEXT,
         is_bill_scanned INTEGER NOT NULL DEFAULT 0 CHECK (is_bill_scanned IN (0, 1)),
         tags TEXT,
+        transaction_nickname TEXT,
+        transaction_time TEXT,
+        timezone_offset TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         deleted_at TEXT,
@@ -424,6 +433,7 @@ class AppDatabase {
         reminder_days_before INTEGER NOT NULL DEFAULT 3,
         last_alert_for_date TEXT,
         notes TEXT,
+        account_id TEXT,
         status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'settled')),
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
@@ -439,6 +449,7 @@ class AppDatabase {
         amount REAL NOT NULL CHECK (amount > 0),
         entry_date TEXT NOT NULL,
         notes TEXT,
+        account_id TEXT,
         status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'returned')),
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
@@ -453,6 +464,7 @@ class AppDatabase {
         amount REAL NOT NULL CHECK (amount > 0),
         repayment_date TEXT NOT NULL,
         notes TEXT,
+        account_id TEXT,
         created_at TEXT NOT NULL
       )
     ''');
@@ -1183,6 +1195,40 @@ class AppDatabase {
           'ALTER TABLE coins_ledger ADD COLUMN bill_content_hash TEXT',
         );
       }
+    }
+
+    Future<void> addColIfMissing(
+      String table,
+      String column,
+      String definition,
+    ) async {
+      final cols = await db.rawQuery('PRAGMA table_info($table)');
+      final names = cols
+          .map((r) => r['name']?.toString())
+          .whereType<String>()
+          .toSet();
+      if (!names.contains(column)) {
+        await db.execute(
+          'ALTER TABLE $table ADD COLUMN $column $definition',
+        );
+      }
+    }
+
+    if (oldVersion < 17) {
+      await addColIfMissing('accounts', 'account_nickname', 'TEXT');
+      await addColIfMissing('finance_transactions', 'transaction_time', 'TEXT');
+      await addColIfMissing('finance_transactions', 'timezone_offset', 'TEXT');
+      await addColIfMissing('lending_entries', 'account_id', 'TEXT');
+      await addColIfMissing('lending_repayments', 'account_id', 'TEXT');
+      await addColIfMissing('safekeeping_entries', 'account_id', 'TEXT');
+    }
+
+    if (oldVersion < 18) {
+      await addColIfMissing(
+        'finance_transactions',
+        'transaction_nickname',
+        'TEXT',
+      );
     }
   }
 

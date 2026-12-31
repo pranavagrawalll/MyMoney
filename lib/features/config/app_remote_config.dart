@@ -35,6 +35,16 @@ class AppRemoteConfig extends ChangeNotifier {
   bool newsFeedEnabled = true;
   bool passkeyLoginEnabled = true;
   bool helpSupportEnabled = true;
+  bool customCategoriesEnabled = true;
+  bool hideAmountsEnabled = true;
+  bool transactionTemplatesEnabled = true;
+  bool groupSplittingEnabled = true;
+  bool qrInvitesEnabled = true;
+  bool contactsDiscoveryEnabled = true;
+  bool lendingBalanceSyncEnabled = true;
+  bool overlayPopupsEnabled = true;
+  bool mandatoryAppLockEnabled = false;
+  int syncIntervalMinutes = 5;
   bool isLoaded = false;
 
   /// Effective news availability combining legacy and new flag keys.
@@ -110,6 +120,16 @@ class AppRemoteConfig extends ChangeNotifier {
     final newsFeed = values['news_feed_enabled'];
     final passkeyLogin = values['passkey_login_enabled'];
     final helpSupport = values['help_support_enabled'];
+    final customCategories = values['custom_categories_enabled'];
+    final hideAmounts = values['hide_amounts_enabled'];
+    final txTemplates = values['transaction_templates_enabled'];
+    final groupSplitting = values['group_splitting_enabled'];
+    final qrInvites = values['qr_invites_enabled'];
+    final contactsDiscovery = values['contacts_discovery_enabled'];
+    final lendingBalanceSync = values['lending_balance_sync_enabled'];
+    final overlayPopups = values['overlay_popups_enabled'];
+    final mandatoryAppLock = values['mandatory_app_lock_enabled'];
+    final syncInterval = values['sync_interval_minutes'];
     if (live is bool) publicSiteLive = live;
     if (maintenance is String && maintenance.trim().isNotEmpty) {
       maintenanceMessage = maintenance.trim();
@@ -136,5 +156,19 @@ class AppRemoteConfig extends ChangeNotifier {
     if (newsFeed is bool) newsFeedEnabled = newsFeed;
     if (passkeyLogin is bool) passkeyLoginEnabled = passkeyLogin;
     if (helpSupport is bool) helpSupportEnabled = helpSupport;
+    if (customCategories is bool) customCategoriesEnabled = customCategories;
+    if (hideAmounts is bool) hideAmountsEnabled = hideAmounts;
+    if (txTemplates is bool) transactionTemplatesEnabled = txTemplates;
+    if (groupSplitting is bool) groupSplittingEnabled = groupSplitting;
+    if (qrInvites is bool) qrInvitesEnabled = qrInvites;
+    if (contactsDiscovery is bool) contactsDiscoveryEnabled = contactsDiscovery;
+    if (lendingBalanceSync is bool) {
+      lendingBalanceSyncEnabled = lendingBalanceSync;
+    }
+    if (overlayPopups is bool) overlayPopupsEnabled = overlayPopups;
+    if (mandatoryAppLock is bool) mandatoryAppLockEnabled = mandatoryAppLock;
+    if (syncInterval is num && syncInterval >= 1 && syncInterval <= 60) {
+      syncIntervalMinutes = syncInterval.round();
+    }
   }
 }

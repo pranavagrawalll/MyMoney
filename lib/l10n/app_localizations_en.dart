@@ -499,7 +499,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartRulesTitle => 'Smart Rules & AI Engine';
 
   @override
-  String get householdTitle => 'Household & Group Splitting';
+  String get householdTitle => 'Group Splitting';
 
   @override
   String get languageTitle => 'Language';
@@ -664,7 +664,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get householdSubtitle =>
-      'Shared family budgets & unlimited free bill splitting';
+      'Shared budgets & unlimited free bill splitting';
 
   @override
   String get smartRulesSubtitle =>
@@ -5436,7 +5436,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get householdCreateGroupDialogTitle => 'Create Household / Group';
+  String get householdCreateGroupDialogTitle => 'Create Group';
 
   @override
   String get householdCreate => 'Create';

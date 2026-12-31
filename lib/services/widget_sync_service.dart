@@ -7,6 +7,7 @@ import 'package:home_widget/home_widget.dart';
 import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/services/currency_exchange_service.dart';
+import 'package:mymoney/services/transaction_template_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Deep-link targets launched from home-screen widgets, desktop widgets,
@@ -823,6 +824,15 @@ class WidgetSyncService {
     try {
       await Future.wait([
         HomeWidget.saveWidgetData<String>(keySnapshotJson, jsonString),
+        HomeWidget.saveWidgetData<String>(
+          'saved_templates_json',
+          jsonEncode(
+            TransactionTemplateService.instance.templates
+                .take(6)
+                .map((t) => t.toJson())
+                .toList(),
+          ),
+        ),
         HomeWidget.saveWidgetData<double>(
           keyTotalBalance,
           snapshot.totalBalance,

@@ -310,7 +310,7 @@ class PortalGlassDashboardLayout extends StatelessWidget {
                   AnimatedMetricValue(
                     value: data.totalInvestedAmount,
                     builder: (context, v) => Text(
-                      CurrencyFormatter.format(v, currency: data.currency),
+                      CurrencyFormatter.formatVisible(v, currency: data.currency),
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         color: palette.accent,

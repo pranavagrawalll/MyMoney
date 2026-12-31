@@ -11,11 +11,13 @@ class VideoSidebarNavItem {
   final IconData icon;
   final String label;
   final int? badgeCount;
+  final int? targetIndex;
 
   const VideoSidebarNavItem({
     required this.icon,
     required this.label,
     this.badgeCount,
+    this.targetIndex,
   });
 }
 
@@ -728,13 +730,14 @@ class _VideoNavigationSidebarState extends State<VideoNavigationSidebar> {
           ),
         ...List.generate(widget.items.length, (index) {
           final item = widget.items[index];
-          final selected = widget.selectedIndex == index;
+          final targetIndex = item.targetIndex ?? index;
+          final selected = widget.selectedIndex == targetIndex;
           return Padding(
             padding: const EdgeInsets.only(bottom: 5),
             child: Tooltip(
               message: collapsed ? item.label : '',
               child: InkWell(
-                onTap: () => widget.onSelectTab(index),
+                onTap: () => widget.onSelectTab(targetIndex),
                 borderRadius: BorderRadius.circular(14),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 280),

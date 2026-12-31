@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
+import android.provider.ContactsContract
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -158,6 +159,7 @@ class MainActivity : FlutterFragmentActivity() {
                             }
                             "camera" -> Manifest.permission.CAMERA
                             "location" -> Manifest.permission.ACCESS_COARSE_LOCATION
+                            "contacts" -> Manifest.permission.READ_CONTACTS
                             else -> null
                         }
                         if (androidPerm == null) {
@@ -166,6 +168,8 @@ class MainActivity : FlutterFragmentActivity() {
                         }
                         if (ContextCompat.checkSelfPermission(this, androidPerm) == PackageManager.PERMISSION_GRANTED) {
                             result.success(true)
+                        } else if (pendingRuntimePermissionResult != null) {
+                            result.success(false)
                         } else {
                             pendingRuntimePermissionResult = result
                             ActivityCompat.requestPermissions(
@@ -174,6 +178,18 @@ class MainActivity : FlutterFragmentActivity() {
                                 REQ_RUNTIME_PERMISSION
                             )
                         }
+                    }
+
+                    "readContacts" -> {
+                        if (ContextCompat.checkSelfPermission(
+                                this,
+                                Manifest.permission.READ_CONTACTS
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            result.success(emptyList<Map<String, String>>())
+                            return@setMethodCallHandler
+                        }
+                        readDeviceContactsAsync(result)
                     }
 
                     else -> result.notImplemented()
@@ -252,6 +268,88 @@ class MainActivity : FlutterFragmentActivity() {
             Manifest.permission.READ_SMS
         ) == PackageManager.PERMISSION_GRANTED
         return receive && read
+    }
+
+    private fun readDeviceContactsAsync(result: MethodChannel.Result) {
+        val resolver = applicationContext.contentResolver
+        Thread {
+            val contactsById = LinkedHashMap<Long, MutableMap<String, String>>()
+            val maxContacts = 2000
+            try {
+                val projection = arrayOf(
+                    ContactsContract.Data.CONTACT_ID,
+                    ContactsContract.Data.DISPLAY_NAME_PRIMARY,
+                    ContactsContract.Data.MIMETYPE,
+                    ContactsContract.Data.DATA1
+                )
+                val selection = "${ContactsContract.Data.MIMETYPE} IN (?, ?)"
+                val selectionArgs = arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE,
+                    ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE
+                )
+                val sortOrder = "${ContactsContract.Data.DISPLAY_NAME_PRIMARY} COLLATE NOCASE ASC"
+
+                resolver.query(
+                    ContactsContract.Data.CONTENT_URI,
+                    projection,
+                    selection,
+                    selectionArgs,
+                    sortOrder
+                )?.use { cursor ->
+                    val idCol = cursor.getColumnIndex(ContactsContract.Data.CONTACT_ID)
+                    val nameCol = cursor.getColumnIndex(ContactsContract.Data.DISPLAY_NAME_PRIMARY)
+                    val mimeCol = cursor.getColumnIndex(ContactsContract.Data.MIMETYPE)
+                    val dataCol = cursor.getColumnIndex(ContactsContract.Data.DATA1)
+                    if (idCol < 0 || nameCol < 0 || mimeCol < 0 || dataCol < 0) {
+                        return@use
+                    }
+
+                    while (cursor.moveToNext()) {
+                        val contactId = cursor.getLong(idCol)
+                        val existing = contactsById[contactId]
+                        if (existing == null && contactsById.size >= maxContacts) {
+                            continue
+                        }
+                        val displayName = cursor.getString(nameCol)?.trim().orEmpty()
+                        val mimeType = cursor.getString(mimeCol).orEmpty()
+                        val value = cursor.getString(dataCol)?.trim().orEmpty()
+                        if (value.isEmpty()) continue
+
+                        val entry = existing ?: mutableMapOf<String, String>().also {
+                            contactsById[contactId] = it
+                        }
+                        if (displayName.isNotEmpty() && !entry.containsKey("name")) {
+                            entry["name"] = displayName
+                        }
+                        when (mimeType) {
+                            ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE -> {
+                                if (!entry.containsKey("phone")) {
+                                    entry["phone"] = value
+                                }
+                            }
+                            ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE -> {
+                                if (!entry.containsKey("email")) {
+                                    entry["email"] = value
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (_: SecurityException) {
+                contactsById.clear()
+            } catch (_: Exception) {
+                contactsById.clear()
+            }
+
+            val payload = contactsById.values.filter {
+                !it["phone"].isNullOrEmpty() || !it["email"].isNullOrEmpty()
+            }.map { it.toMap() }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    result.success(payload)
+                }
+            }
+        }.start()
     }
 
     private fun hasNotificationListenerAccess(): Boolean {

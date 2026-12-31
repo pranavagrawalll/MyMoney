@@ -123,12 +123,12 @@ void main() {
         expect(find.text('Dashboard'), findsNothing);
         expect(find.text('Charts'), findsNothing);
 
-        final normalViewBtn = find.byKey(
-          const ValueKey('launcher_exit_button'),
+        expect(
+          find.byKey(const ValueKey('launcher_exit_button')),
+          findsNothing,
         );
-        expect(normalViewBtn, findsOneWidget);
-        await tester.tap(normalViewBtn);
-        expect(exited, isTrue);
+        expect(find.text('Normal View'), findsNothing);
+        expect(exited, isFalse);
       },
     );
   });
