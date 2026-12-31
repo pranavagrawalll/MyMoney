@@ -2148,6 +2148,8 @@
       }
     }
   },
+  "statementWebScannedPdfTitle": "Scanned PDF OCR Unavailable",
+  "statementWebScannedPdfHint": "This PDF appears to be scanned or image-only (no selectable text), and browser OCR could not extract transactions right now (it may be offline, blocked by browser security, or low contrast). Download a text-selectable PDF, .xlsx, .xls, or .csv statement from your bank or UPI app, or import this scanned PDF using the MyMoney desktop or mobile app.",
   "statementImportFileTooLarge": "Statement file must be 20 MB or smaller.",
   "statementImportError": "Could not import statement. Check that the file is a supported PDF, Excel, or CSV statement and try again.",
   "statementChooseMode": "Choose Statement Mode",

@@ -401,6 +401,288 @@ void main() {
       expect(result.warnings, isNotEmpty);
       expect(result.warnings.first.toLowerCase(), contains('ocr'));
     });
+
+    test('runs per-page browser OCR on web with progress updates and parses transactions', () async {
+      final doc = PdfDocument();
+      doc.pages.add();
+      doc.pages.add();
+      final scannedPdf = Uint8List.fromList(doc.saveSync());
+      doc.dispose();
+
+      final updates = <StatementImportProgress>[];
+      final result = await BankStatementParserService.parsePdfBytesWithOcrFallback(
+        scannedPdf,
+        fileName: 'hdfc_web_scan.pdf',
+        isWeb: true,
+        getPdfPageCount: (_) async => 2,
+        ocrPageFallback: (_, pageIndex) async => pageIndex == 0
+            ? '01/04/2026 UPI-SWIGGY-123456 450.00 Dr 9,550.00\n'
+            : '02/04/2026 NEFT CR ACME SALARY 50,000.00 Cr 59,550.00\n',
+        onProgress: updates.add,
+      );
+
+      expect(result.transactions.length, 2);
+      expect(result.totalExpense, closeTo(450.0, 0.01));
+      expect(result.totalIncome, closeTo(50000.0, 0.01));
+      final ocrUpdates = updates
+          .where((u) => u.stage == StatementImportStage.runningOcr)
+          .toList();
+      expect(ocrUpdates.any((u) => u.currentPage == 1 && u.totalPages == 2), isTrue);
+      expect(ocrUpdates.any((u) => u.currentPage == 2 && u.totalPages == 2), isTrue);
+      expect(updates.last.percent, 100);
+    });
+
+    test('skips OCR page loop on web when browser OCR fails to initialize (offline/blocked)', () async {
+      final blankPdf = _createBlankPdfBytes();
+      final updates = <StatementImportProgress>[];
+      var ocrPageCalled = false;
+      final result = await BankStatementParserService.parsePdfBytesWithOcrFallback(
+        blankPdf,
+        fileName: 'web_offline_scan.pdf',
+        isWeb: true,
+        getPdfPageCount: (_) async => null,
+        ocrPageFallback: (_, _) async {
+          ocrPageCalled = true;
+          return 'should not run when offline';
+        },
+        onProgress: updates.add,
+      );
+      expect(ocrPageCalled, isFalse);
+      expect(result.transactions, isEmpty);
+      expect(
+        updates.any((u) => u.stage == StatementImportStage.runningOcr),
+        isFalse,
+      );
+      expect(updates.last.percent, 100);
+      expect(result.warnings, isNotEmpty);
+      final msg = result.warnings.first.toLowerCase();
+      expect(msg, contains('browser ocr'));
+      expect(msg, contains('.xlsx'));
+      expect(msg, contains('.xls'));
+      expect(msg, contains('.csv'));
+      expect(msg, contains('desktop'));
+    });
+
+    test('returns clear fallback guidance on web when no OCR bridge is supplied', () async {
+      final blankPdf = _createBlankPdfBytes();
+      final updates = <StatementImportProgress>[];
+      final result = await BankStatementParserService.parsePdfBytesWithOcrFallback(
+        blankPdf,
+        fileName: 'web_no_bridge.pdf',
+        isWeb: true,
+        onProgress: updates.add,
+      );
+      expect(result.transactions, isEmpty);
+      expect(
+        updates.any((u) => u.stage == StatementImportStage.runningOcr),
+        isFalse,
+      );
+      expect(updates.last.percent, 100);
+      final msg = result.warnings.first.toLowerCase();
+      expect(msg, contains('browser ocr'));
+      expect(msg, contains('.xlsx'));
+      expect(msg, contains('.csv'));
+    });
+
+    test('distinguishes non-transaction selectable text PDF from scanned PDF on web', () async {
+      final doc = PdfDocument();
+      final page = doc.pages.add();
+      page.graphics.drawString(
+        'This document is a general bank policy notice and terms of service booklet without any account statement transactions or tabular ledger rows.',
+        PdfStandardFont(PdfFontFamily.helvetica, 12),
+      );
+      final bytes = Uint8List.fromList(doc.saveSync());
+      doc.dispose();
+
+      final result = await BankStatementParserService.parsePdfBytesWithOcrFallback(
+        bytes,
+        fileName: 'notice.pdf',
+        isWeb: true,
+      );
+      expect(result.transactions, isEmpty);
+      expect(result.warnings, isNotEmpty);
+      final msg = result.warnings.first.toLowerCase();
+      expect(msg, contains('text was read from this pdf'));
+      expect(msg, isNot(contains('scanned or image-only')));
+      expect(msg, contains('.csv'));
+    });
+
+    test('normalizes noisy OCR dates, split decimals, and lookalike digits into valid transactions', () async {
+      final doc = PdfDocument();
+      doc.pages.add();
+      final scannedPdf = Uint8List.fromList(doc.saveSync());
+      doc.dispose();
+
+      const noisyOcr = '''
+| O1/O4/2O26 UPI-SWIGGY-ORDER 45O . OO Dr 9,55O.OO
+] l2/04/2026 NEFT CR ACME SALARY
+MAR 2026 50 ,000.00 Cr 59,550,00
+03/04/2026 ZOMATO DINING 1,25O.5O Dr 58,299.5O
+04 Apr 2O26 UBER TRIP 250.OO Dr 58,049.50
+''';
+
+      final result = await BankStatementParserService.parsePdfBytesWithOcrFallback(
+        scannedPdf,
+        fileName: 'noisy_hdfc_scan.pdf',
+        isWeb: true,
+        getPdfPageCount: (_) async => 1,
+        ocrPageFallback: (_, _) async => noisyOcr,
+      );
+
+      expect(
+        result.transactions.length,
+        4,
+        reason:
+            'Got ${result.transactions.map((t) => '${t.date.toIso8601String().substring(0, 10)} ${t.isIncome ? '+' : '-'}${t.amount} ${t.rawDescription}').toList()} warnings=${result.warnings}',
+      );
+      expect(result.transactions[0].amount, closeTo(450.0, 0.01));
+      expect(result.transactions[0].isIncome, isFalse);
+      expect(result.transactions[1].amount, closeTo(50000.0, 0.01));
+      expect(result.transactions[1].isIncome, isTrue);
+      expect(result.transactions[2].amount, closeTo(1250.50, 0.01));
+      expect(result.transactions[2].isIncome, isFalse);
+      expect(result.transactions[3].amount, closeTo(250.0, 0.01));
+      expect(result.transactions[3].isIncome, isFalse);
+    });
+
+    test('OCR normalization does not turn plain prose words into fake transactions', () {
+      const prose = '''
+Dear Customer, please note that Option O1/O2 is for Office Hours only.
+Thank you for banking with us. Total items: 100.
+''';
+      final normalized = BankStatementParserService.normalizeOcrStatementText(prose);
+      final parsed = BankStatementParserService.parsePdfExtractedText(normalized);
+      expect(parsed.transactions, isEmpty);
+    });
+
+    test('parses multi-page noisy OCR statement across headers, page breaks, and varied artifacts', () async {
+      final doc = PdfDocument();
+      doc.pages.add();
+      doc.pages.add();
+      final scannedPdf = Uint8List.fromList(doc.saveSync());
+      doc.dispose();
+
+      const page1Ocr = '''
+Date | Details | Debit | Credit | Balance
+-----------------------------------------
+|01/04/2026 O1/04/2026 UPI-SWIGGY-ORDER 450.00 ( Dr ) 9,550.00
+2O26-O4-O2 NEFT CR ACME SALARY 5000,00 (Cr) 14,550.00
+===
+]03/04/2026 ZOMATO DINING
+''';
+      const page2Ocr = '''
+1 / 2
+Page-2
+Date | Details | Debit | Credit | Balance
+| | |
+1,250.50 (Dr) 13,299.50
+O4 Apr 2O26 UBER TRIP 250.O (Dr) 13,049.50
+Apr O5, 2O26 SALARY BONUS 46,500.50 Cr 59,55O,00
+''';
+
+      final result = await BankStatementParserService.parsePdfBytesWithOcrFallback(
+        scannedPdf,
+        fileName: 'multipage_noisy_scan.pdf',
+        isWeb: true,
+        getPdfPageCount: (_) async => 2,
+        ocrPageFallback: (_, pageIndex) async => pageIndex == 0 ? page1Ocr : page2Ocr,
+      );
+
+      expect(
+        result.transactions.length,
+        5,
+        reason:
+            'Got ${result.transactions.map((t) => '${t.date.toIso8601String().substring(0, 10)} ${t.isIncome ? '+' : '-'}${t.amount} ${t.rawDescription}').toList()} warnings=${result.warnings}',
+      );
+      expect(result.transactions[0].date, DateTime(2026, 4, 1));
+      expect(result.transactions[0].amount, closeTo(450.0, 0.01));
+      expect(result.transactions[0].isIncome, isFalse);
+
+      expect(result.transactions[1].date, DateTime(2026, 4, 2));
+      expect(result.transactions[1].amount, closeTo(5000.0, 0.01));
+      expect(result.transactions[1].isIncome, isTrue);
+
+      expect(result.transactions[2].date, DateTime(2026, 4, 3));
+      expect(result.transactions[2].amount, closeTo(1250.50, 0.01));
+      expect(result.transactions[2].isIncome, isFalse);
+
+      expect(result.transactions[3].date, DateTime(2026, 4, 4));
+      expect(result.transactions[3].amount, closeTo(250.0, 0.01));
+      expect(result.transactions[3].isIncome, isFalse);
+
+      expect(result.transactions[4].date, DateTime(2026, 4, 5));
+      expect(result.transactions[4].amount, closeTo(46500.50, 0.01));
+      expect(result.transactions[4].isIncome, isTrue);
+    });
+
+    test('warns distinctly when web OCR reads text but recognizes zero transactions', () async {
+      final blankPdf = _createBlankPdfBytes();
+      final result = await BankStatementParserService.parsePdfBytesWithOcrFallback(
+        blankPdf,
+        fileName: 'unrecognized_ocr.pdf',
+        isWeb: true,
+        getPdfPageCount: (_) async => 1,
+        ocrPageFallback: (_, _) async => '''
+Date | Details | Debit | Credit | Balance
+-----------------------------------------
+Page 1 / 1
+Thank you for banking with us.
+''',
+      );
+      expect(result.transactions, isEmpty);
+      expect(result.warnings, isNotEmpty);
+      expect(
+        result.warnings.first.toLowerCase(),
+        contains('ocr read text from this scanned pdf'),
+      );
+    });
+
+    test('recovers smashed OCR dates, space/glyph decimals, multi-sep balances, and wrapped Value Dt ref lines', () async {
+      final blankPdf = _createBlankPdfBytes();
+      const denseNoisyOcr = '''
+Date | Details | Ref No | Value Dt | Debit | Credit | Balance
+01|04|25 UPI-SWIGGY-ORDER 450 00 1.24,550.00
+02l04l25 NEFT CR ACME PAYOUT 5,000 50 1,29.550.50
+Q3/04/25 ZOMATO DINING 1,250·50 1,28,300.00
+04\\04\\25 UBER TRIP 250:00 1,28,050.00
+1Z/04/25 UPI-CROSSLINE-MERCHANT
+10/04/25 | 000041234567 1,000.00 1,27,050.00
+''';
+
+      final result = await BankStatementParserService.parsePdfBytesWithOcrFallback(
+        blankPdf,
+        fileName: 'dense_recall_ocr.pdf',
+        isWeb: true,
+        getPdfPageCount: (_) async => 1,
+        ocrPageFallback: (_, _) async => denseNoisyOcr,
+      );
+
+      expect(
+        result.transactions.length,
+        5,
+        reason:
+            'Got ${result.transactions.map((t) => '${t.date.toIso8601String().substring(0, 10)} ${t.isIncome ? '+' : '-'}${t.amount} ${t.rawDescription}').toList()} warnings=${result.warnings}',
+      );
+      expect(result.transactions[0].date, DateTime(2025, 4, 1));
+      expect(result.transactions[0].amount, closeTo(450.0, 0.01));
+      expect(result.transactions[0].isIncome, isFalse);
+
+      expect(result.transactions[1].date, DateTime(2025, 4, 2));
+      expect(result.transactions[1].amount, closeTo(5000.50, 0.01));
+      expect(result.transactions[1].isIncome, isTrue);
+
+      expect(result.transactions[2].date, DateTime(2025, 4, 3));
+      expect(result.transactions[2].amount, closeTo(1250.50, 0.01));
+      expect(result.transactions[2].isIncome, isFalse);
+
+      expect(result.transactions[3].date, DateTime(2025, 4, 4));
+      expect(result.transactions[3].amount, closeTo(250.0, 0.01));
+      expect(result.transactions[3].isIncome, isFalse);
+
+      expect(result.transactions[4].date, DateTime(2025, 4, 12));
+      expect(result.transactions[4].amount, closeTo(1000.0, 0.01));
+      expect(result.transactions[4].isIncome, isFalse);
+    });
   });
 
   group('4. Binary OLE2/BIFF8 .xls extraction & TSV fallback', () {

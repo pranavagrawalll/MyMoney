@@ -369,7 +369,11 @@ void main() {
         'bill_attachment_path': 'data:image/png;base64,AAAA',
         'bill_attachment_name': 'bill.png',
         'bill_fingerprint': 'abc123',
+        'bill_content_hash': 'hash456',
+        'bill_gstin': '27AABCU9603R1ZM',
+        'bill_invoice_number': 'INV-001',
         'is_bill_scanned': 1,
+        'tags': '["office","tax"]',
         'created_at': now.toIso8601String(),
         'updated_at': now.toIso8601String(),
         'sync_status': 'pending',
@@ -399,7 +403,11 @@ void main() {
       expect(pushedTxRow!.containsKey('bill_attachment_path'), isFalse);
       expect(pushedTxRow!.containsKey('bill_attachment_name'), isFalse);
       expect(pushedTxRow!.containsKey('bill_fingerprint'), isFalse);
+      expect(pushedTxRow!.containsKey('bill_content_hash'), isFalse);
+      expect(pushedTxRow!.containsKey('bill_gstin'), isFalse);
+      expect(pushedTxRow!.containsKey('bill_invoice_number'), isFalse);
       expect(pushedTxRow!.containsKey('is_bill_scanned'), isFalse);
+      expect(pushedTxRow!.containsKey('tags'), isFalse);
 
       // Second sync with unchanged row skips re-uploading it!
       final second = await sync.syncNow(

@@ -14,6 +14,10 @@ class AssetEducationProfile {
   final String taxCostSnapshotIndia;
   final String bestSuitedHorizon;
   final List<String> checklist;
+  final String? explainerVideoUrl;
+
+  static const String explainerVideoDisclaimer =
+      'Educational overview only · Not SEBI-registered financial advice · Market risks apply';
 
   const AssetEducationProfile({
     required this.kind,
@@ -25,6 +29,7 @@ class AssetEducationProfile {
     required this.taxCostSnapshotIndia,
     required this.bestSuitedHorizon,
     required this.checklist,
+    this.explainerVideoUrl,
   });
 
   static const List<AssetEducationProfile> all = [
@@ -47,6 +52,8 @@ class AssetEducationProfile {
         'Avoid concentrating too much of your portfolio in a single stock or sector.',
         'Review corporate governance, promoter pledging, and quarterly filings.',
       ],
+      explainerVideoUrl:
+          'https://sqfmybmrgkjygxnvwwyo.supabase.co/storage/v1/object/public/explainer-videos/stocks_explainer_v5_genz.mp4',
     ),
     AssetEducationProfile(
       kind: AssetEducationKind.ipos,
@@ -68,6 +75,8 @@ class AssetEducationProfile {
         'Check business profitability, customer concentration, and key litigations.',
         'Only apply with money that does not disrupt your monthly bills or emergency fund.',
       ],
+      explainerVideoUrl:
+          'https://sqfmybmrgkjygxnvwwyo.supabase.co/storage/v1/object/public/explainer-videos/ipos_explainer.mp4',
     ),
     AssetEducationProfile(
       kind: AssetEducationKind.goldSilver,
@@ -89,6 +98,8 @@ class AssetEducationProfile {
         'Track USD/INR and global spot trends rather than reacting to single-day spikes.',
         'Keep precious metals as a slice of your allocation rather than the entire portfolio.',
       ],
+      explainerVideoUrl:
+          'https://sqfmybmrgkjygxnvwwyo.supabase.co/storage/v1/object/public/explainer-videos/gold_silver_explainer.mp4',
     ),
     AssetEducationProfile(
       kind: AssetEducationKind.mutualIndexFunds,
@@ -110,6 +121,8 @@ class AssetEducationProfile {
         'Match the fund category to your goal timeline—avoid equity funds for near-term bills.',
         'Review SIPs periodically instead of chasing last year’s top performer.',
       ],
+      explainerVideoUrl:
+          'https://sqfmybmrgkjygxnvwwyo.supabase.co/storage/v1/object/public/explainer-videos/mutual_funds_explainer.mp4',
     ),
     AssetEducationProfile(
       kind: AssetEducationKind.fdsRds,
@@ -131,6 +144,8 @@ class AssetEducationProfile {
         'Check post-tax yield against inflation before locking long tenures.',
         'Consider laddering multiple smaller FDs so breaking one preserves rates on the rest.',
       ],
+      explainerVideoUrl:
+          'https://sqfmybmrgkjygxnvwwyo.supabase.co/storage/v1/object/public/explainer-videos/fds_rds_explainer.mp4',
     ),
   ];
 

@@ -6757,6 +6757,18 @@ abstract class AppLocalizations {
   /// **'No valid date and amount rows were detected in {fileName}.'**
   String statementNoValidRows(String fileName);
 
+  /// No description provided for @statementWebScannedPdfTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanned PDF OCR Unavailable'**
+  String get statementWebScannedPdfTitle;
+
+  /// No description provided for @statementWebScannedPdfHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This PDF appears to be scanned or image-only (no selectable text), and browser OCR could not extract transactions right now (it may be offline, blocked by browser security, or low contrast). Download a text-selectable PDF, .xlsx, .xls, or .csv statement from your bank or UPI app, or import this scanned PDF using the MyMoney desktop or mobile app.'**
+  String get statementWebScannedPdfHint;
+
   /// No description provided for @statementImportFileTooLarge.
   ///
   /// In en, this message translates to:

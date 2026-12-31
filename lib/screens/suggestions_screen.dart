@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/suggestions/models/asset_education_profile.dart';
 import 'package:mymoney/features/suggestions/models/finance_personalized_suggestion.dart';
 import 'package:mymoney/features/suggestions/models/finance_suggestion_snapshot.dart';
+import 'package:mymoney/features/suggestions/widgets/explainer_video_block.dart';
 import 'package:mymoney/features/suggestions/widgets/smart_allocation_planner_card.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
@@ -561,12 +562,12 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       key: key,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _riskBanner(),
+        const SizedBox(height: 12),
         SmartAllocationPlannerCard(
           snapshot: snapshot,
           currency: widget.currency,
         ),
-        const SizedBox(height: 12),
-        _riskBanner(),
         const SizedBox(height: 12),
         _metricCard(
           icon: Icons.account_balance_wallet_rounded,
@@ -634,6 +635,16 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                   children: [
                     _userSnapshotCallout(userSnapshot),
                     const SizedBox(height: 12),
+                    if (item.explainerVideoUrl != null) ...[
+                      AssetExplainerVideoBlock(
+                        title: item.name,
+                        videoUrl: item.explainerVideoUrl!,
+                        disclaimer:
+                            AssetEducationProfile.explainerVideoDisclaimer,
+                        accentColor: widget.palette.accent,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     _educationDetail(
                       l10n.suggestionsHowItWorks,
                       item.howItWorks,

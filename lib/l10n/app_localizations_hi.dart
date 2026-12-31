@@ -3807,6 +3807,13 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get statementWebScannedPdfTitle => 'स्कैन PDF OCR उपलब्ध नहीं हो सका';
+
+  @override
+  String get statementWebScannedPdfHint =>
+      'यह PDF स्कैन की हुई या केवल इमेज वाली लगती है (कोई सेलेक्टेबल टेक्स्ट नहीं मिला), और ब्राउज़र OCR अभी लेन-देन नहीं निकाल सका (यह ऑफ़लाइन, ब्लॉक या कम कंट्रास्ट के कारण हो सकता है)। कृपया अपने बैंक या UPI ऐप से टेक्स्ट-सेलेक्टेबल PDF, .xlsx, .xls या .csv स्टेटमेंट डाउनलोड करें, या इस स्कैन की हुई PDF को MyMoney डेस्कटॉप/मोबाइल ऐप में इम्पोर्ट करें।';
+
+  @override
   String get statementImportFileTooLarge =>
       'स्टेटमेंट फ़ाइल 20 MB या उससे छोटी होनी चाहिए।';
 

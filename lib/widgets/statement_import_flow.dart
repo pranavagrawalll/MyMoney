@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:developer' as developer;
 
@@ -12,6 +13,7 @@ import 'package:mymoney/models/finance_transaction.dart';
 import 'package:mymoney/repositories/transaction_repository.dart';
 import 'package:mymoney/services/bank_statement_parser_service.dart';
 import 'package:mymoney/services/statement_analysis_service.dart';
+import 'package:mymoney/services/web_pdf_ocr_bridge.dart';
 import 'package:mymoney/widgets/app_animations.dart';
 import 'package:mymoney/widgets/statement_analysis_screen.dart';
 import 'package:mymoney/widgets/statement_drop_zone_dialog.dart';
@@ -227,13 +229,25 @@ Future<void> startBankStatementImportFlow({
       progressNotifier.value = progress;
     }
 
+    ParsedStatementResult parsed;
+    WebPdfOcrBridge? webPdfOcr;
+    var webOcrDisposed = false;
+    void disposeWebOcrOnce() {
+      if (webOcrDisposed || webPdfOcr == null) return;
+      webOcrDisposed = true;
+      unawaited(webPdfOcr.dispose());
+    }
+
     final progressRoute = buildStatementProgressRoute(
       context: context,
       themes: dialogThemes,
       fileName: fileName,
       progressNotifier: progressNotifier,
       accentColor: accentColor,
-      onCancel: () => cancelToken.cancel(),
+      onCancel: () {
+        cancelToken.cancel();
+        disposeWebOcrOnce();
+      },
     );
     rootNavigator.push(progressRoute);
 
@@ -259,18 +273,31 @@ Future<void> startBankStatementImportFlow({
       return;
     }
 
-    ParsedStatementResult parsed;
     try {
       if (isPdf) {
-        parsed = await BankStatementParserService.parsePdfBytesWithOcrFallback(
-          bytes,
-          fileName: fileName,
-          getPdfPageCount: _tryNativePdfPageCount,
-          ocrPageFallback: _tryNativePdfPageOcr,
-          ocrFallback: _tryNativePdfOcrFallback,
-          onProgress: reportProgress,
-          cancelToken: cancelToken,
-        );
+        if (kIsWeb) {
+          webPdfOcr = createDefaultWebPdfOcrBridge();
+          final supported = await webPdfOcr.isSupported();
+          final bridge = supported ? webPdfOcr : null;
+          parsed = await BankStatementParserService.parsePdfBytesWithOcrFallback(
+            bytes,
+            fileName: fileName,
+            getPdfPageCount: bridge?.getPdfPageCount,
+            ocrPageFallback: bridge?.ocrPdfPage,
+            onProgress: reportProgress,
+            cancelToken: cancelToken,
+          );
+        } else {
+          parsed = await BankStatementParserService.parsePdfBytesWithOcrFallback(
+            bytes,
+            fileName: fileName,
+            getPdfPageCount: _tryNativePdfPageCount,
+            ocrPageFallback: _tryNativePdfPageOcr,
+            ocrFallback: _tryNativePdfOcrFallback,
+            onProgress: reportProgress,
+            cancelToken: cancelToken,
+          );
+        }
       } else {
         reportProgress(
           const StatementImportProgress(
@@ -316,6 +343,11 @@ Future<void> startBankStatementImportFlow({
     } catch (_) {
       await closeProgressDialog();
       rethrow;
+    } finally {
+      if (webPdfOcr != null && !webOcrDisposed) {
+        webOcrDisposed = true;
+        await webPdfOcr.dispose();
+      }
     }
 
     await closeProgressDialog();
@@ -323,13 +355,30 @@ Future<void> startBankStatementImportFlow({
 
     if (parsed.transactions.isEmpty) {
       final localizations = AppLocalizations.of(context);
-      final hint = parsed.warnings.isNotEmpty
-          ? parsed.warnings.first
+      final rawWarning = parsed.warnings.isNotEmpty ? parsed.warnings.first : '';
+      final warningLower = rawWarning.toLowerCase();
+      final ocrReadTextButNoRows = warningLower.contains(
+        'ocr read text from this scanned pdf',
+      );
+      final isWebScannedPdf =
+          kIsWeb &&
+          isPdf &&
+          !ocrReadTextButNoRows &&
+          (warningLower.contains('scanned') ||
+              warningLower.contains('image-only') ||
+              warningLower.contains('no selectable text'));
+      final title = isWebScannedPdf
+          ? localizations.statementWebScannedPdfTitle
+          : localizations.statementNoTransactions;
+      final hint = isWebScannedPdf
+          ? localizations.statementWebScannedPdfHint
+          : rawWarning.isNotEmpty
+          ? rawWarning
           : localizations.statementNoValidRows(parsed.fileName);
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text(localizations.statementNoTransactions),
+          title: Text(title),
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: SingleChildScrollView(child: Text(hint)),

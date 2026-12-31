@@ -301,6 +301,35 @@ Opening Balance Dr Count Cr Count Debits Credits Closing Bal
     );
 
     test(
+      'wrapped Value Dt 1-3 days after Txn Date stitches amount cleanly onto active record',
+      () {
+        const text = '''
+HDFC BANK LTD.
+Opening Balance 10,000.00
+Date Narration Chq./Ref.No. Value Dt Withdrawal Amt. Deposit Amt. Closing Balance
+01/04/25 NEFT CR-HDFC0000240-CLEARING-PAYOUT
+03/04/25 2,500.00 12,500.00
+04/04/25 UPI-SWIGGY-ORDER123@AXISBANK
+04/04/25 350.00 12,150.00
+04/04/25 UPI-SWIGGY-ORDER124@AXISBANK
+04/04/25 350.00 11,800.00
+''';
+        final res = BankStatementParserService.parsePdfExtractedText(
+          text,
+          fileName: 'hdfc_value_dt_wrap.pdf',
+        );
+        expect(res.transactions.length, 3);
+        expect(res.transactions[0].date, DateTime(2025, 4, 1));
+        expect(res.transactions[0].isIncome, isTrue);
+        expect(res.transactions[0].amount, closeTo(2500.0, 0.01));
+        expect(res.transactions[1].isIncome, isFalse);
+        expect(res.transactions[1].amount, closeTo(350.0, 0.01));
+        expect(res.transactions[2].isIncome, isFalse);
+        expect(res.transactions[2].amount, closeTo(350.0, 0.01));
+      },
+    );
+
+    test(
       'glued CR/DR prefix before decimal amount is parsed accurately',
       () {
         const text = '''
@@ -477,5 +506,248 @@ Date Narration Amount
         findsOneWidget,
       );
     });
+  });
+
+  group('Credit/debit classification & multi-row balance reconciliation', () {
+    test(
+      'small credits (0.50 / 1.00) in 3-token rows reconcile as credits instead of flipping to debits',
+      () {
+        const text = '''
+HDFC BANK LTD.
+Opening Balance 10,000.00
+Date Narration Chq./Ref.No. Value Dt Withdrawal Amt. Deposit Amt. Closing Balance
+01/04/25 PENNY DROP 0.50 0.00 10,000.50
+02/04/25 INTEREST CREDIT 0.00 0.50 10,001.00
+03/04/25 REFUND 12.50 1.00 10,002.00
+''';
+        final res = BankStatementParserService.parsePdfExtractedText(
+          text,
+          fileName: 'small_credits_3tok.pdf',
+        );
+        expect(res.transactions.length, 3);
+        expect(res.transactions[0].isIncome, isTrue);
+        expect(res.transactions[0].amount, closeTo(0.50, 0.001));
+        expect(res.transactions[1].isIncome, isTrue);
+        expect(res.transactions[1].amount, closeTo(0.50, 0.001));
+        expect(res.transactions[2].isIncome, isTrue);
+        expect(res.transactions[2].amount, closeTo(1.00, 0.001));
+        expect(res.totalIncome, closeTo(2.00, 0.001));
+        expect(res.totalExpense, closeTo(0.00, 0.001));
+      },
+    );
+
+    test(
+      'wrapped narration containing a decimal pairs with following pure Value-Dt + amount + balance line',
+      () {
+        const text = '''
+HDFC BANK LTD.
+Opening Balance 1,00,000.00
+Date Narration Chq./Ref.No. Value Dt Withdrawal Amt. Deposit Amt. Closing Balance
+01/04/25 NEFT CR-ACME PVT LTD-ORDER 12.50
+01/04/25 24,000.00 1,24,000.00
+02/04/25 UPI-SWIGGY-ORDER 2.50 KG
+02/04/25 450.00 1,23,550.00
+''';
+        final res = BankStatementParserService.parsePdfExtractedText(
+          text,
+          fileName: 'wrapped_decimal_narration.pdf',
+        );
+        expect(res.transactions.length, 2);
+        expect(res.transactions[0].isIncome, isTrue);
+        expect(res.transactions[0].amount, closeTo(24000.00, 0.01));
+        expect(res.transactions[1].isIncome, isFalse);
+        expect(res.transactions[1].amount, closeTo(450.00, 0.01));
+        expect(res.totalIncome, closeTo(24000.00, 0.01));
+        expect(res.totalExpense, closeTo(450.00, 0.01));
+      },
+    );
+
+    test(
+      'first row without prior balance does not let narration Cr token override debit transaction amount',
+      () {
+        const text = '''
+Date Narration Withdrawal Deposit Closing Balance
+01/04/25 UPI-PAYMENT-TO-VENDOR 12.50 CR 500.00 9,500.00
+02/04/25 NEFT CR-SALARY 25,000.00 34,500.00
+''';
+        final res = BankStatementParserService.parsePdfExtractedText(
+          text,
+          fileName: 'no_prior_balance.pdf',
+        );
+        expect(res.transactions.length, 2);
+        expect(res.transactions[0].isIncome, isFalse);
+        expect(res.transactions[0].amount, closeTo(500.00, 0.01));
+        expect(res.transactions[1].isIncome, isTrue);
+        expect(res.transactions[1].amount, closeTo(25000.00, 0.01));
+      },
+    );
+
+    test(
+      'earlier 1-token row does not steal pure amount pair from later 0-token narration-only credit row',
+      () {
+        const text = '''
+HDFC BANK LTD.
+Opening Balance 10,000.00
+Date Narration Chq./Ref.No. Value Dt Withdrawal Amt. Deposit Amt. Closing Balance
+01/04/25 UPI-VENDOR-ORDER 450.00
+01/04/25 UPI-CLIENT-PAYOUT
+01/04/25 5,000.00 14,550.00
+02/04/25 UPI-SWIGGY-ORDER 200.00 14,350.00
+''';
+        final res = BankStatementParserService.parsePdfExtractedText(
+          text,
+          fileName: 'pending_priority_zero_token.pdf',
+        );
+        expect(res.transactions.length, 3);
+        expect(res.transactions[0].amount, closeTo(450.00, 0.01));
+        expect(res.transactions[1].amount, closeTo(5000.00, 0.01));
+        expect(res.transactions[1].isIncome, isTrue);
+        expect(res.transactions[2].amount, closeTo(200.00, 0.01));
+        expect(res.transactions[2].isIncome, isFalse);
+      },
+    );
+
+    test(
+      'older 1-token row separated by complete 2-token rows does not steal pair from current wrapped decimal narration',
+      () {
+        const text = '''
+HDFC BANK LTD.
+Opening Balance 10,000.00
+Date Narration Chq./Ref.No. Value Dt Withdrawal Amt. Deposit Amt. Closing Balance
+01/04/25 UPI-FIRST-SINGLE 450.00
+01/04/25 UPI-COMPLETE-ROW 100.00 9,450.00
+01/04/25 NEFT CR-ACME PVT LTD-ORDER 12.50
+01/04/25 2,000.00 11,450.00
+''';
+        final res = BankStatementParserService.parsePdfExtractedText(
+          text,
+          fileName: 'contiguous_tail_guard.pdf',
+        );
+        expect(res.transactions.length, 3);
+        expect(res.transactions[0].amount, closeTo(450.00, 0.01));
+        expect(res.transactions[1].amount, closeTo(100.00, 0.01));
+        expect(res.transactions[1].isIncome, isFalse);
+        expect(res.transactions[2].amount, closeTo(2000.00, 0.01));
+        expect(res.transactions[2].isIncome, isTrue);
+      },
+    );
+
+    test(
+      'DEBIT CARD ANNUAL FEE row is not split at its Value Date by false "26 DEBIT" match and trailing date pipe is preserved',
+      () {
+        const raw = '''
+HDFC BANK LTD.
+Opening Balance 3,878.00
+Date Narration Chq./Ref.No. Value Dt Withdrawal Amt. Deposit Amt. Closing Balance
+29/04/26 DEBIT CARD ANNUAL FEE-APR-2026-EPR271197 EPR2711977478923 29/04/26 236.00 3,642.00
+05/06/26| UPI-8055018305PTYES-8055018305@PTYES-IBK 0000412650135256 05/06/26 800.00 2,842.00
+''';
+        final normalized =
+            BankStatementParserService.normalizeOcrStatementText(raw);
+        final res = BankStatementParserService.parsePdfExtractedText(
+          normalized,
+          fileName: 'debit_card_annual_fee.pdf',
+        );
+        expect(res.transactions.length, 2);
+        expect(res.transactions[0].date, DateTime(2026, 4, 29));
+        expect(res.transactions[0].isIncome, isFalse);
+        expect(res.transactions[0].amount, closeTo(236.00, 0.01));
+        expect(res.transactions[1].date, DateTime(2026, 6, 5));
+        expect(res.transactions[1].isIncome, isFalse);
+        expect(res.transactions[1].amount, closeTo(800.00, 0.01));
+      },
+    );
+
+    test(
+      'browser OCR one-slash smashed date (3006126) separates cleanly from previous row',
+      () {
+        const raw = '''
+HDFC BANK LTD.
+Opening Balance 11,061.96
+Date Narration Chq./Ref.No. Value Dt Withdrawal Amt. Deposit Amt. Closing Balance
+29/06/26 | UPI-MERCHANT-A 0000069461729478 | 29/06/26 40.00 11,021.96
+PAYMEN
+T FROM PHONE
+3006126 | UPI-FOOD-ORDER 0000831132794732 | 30/0626 252.94 10,769.02
+''';
+        final normalized =
+            BankStatementParserService.normalizeOcrStatementText(raw);
+        final res = BankStatementParserService.parsePdfExtractedText(
+          normalized,
+          fileName: 'browser_ocr_smashed_date.pdf',
+        );
+        expect(res.transactions.length, 2);
+        expect(res.transactions[0].date, DateTime(2026, 6, 29));
+        expect(res.transactions[0].isIncome, isFalse);
+        expect(res.transactions[0].amount, closeTo(40.00, 0.01));
+        expect(res.transactions[1].date, DateTime(2026, 6, 30));
+        expect(res.transactions[1].isIncome, isFalse);
+        expect(res.transactions[1].amount, closeTo(252.94, 0.01));
+      },
+    );
+
+    test(
+      'browser OCR dropped decimal point in amount (5351, 024) or balance (3031654) reconciles via running balance',
+      () {
+        const raw = '''
+HDFC BANK LTD.
+Opening Balance 5,484.80
+Date Narration Chq./Ref.No. Value Dt Withdrawal Amt. Deposit Amt. Closing Balance
+06/05/26 | AMB CHRG INCL GST EPR2712595665650 | 06/05/26 5351 5431.29
+31/05/26 | INSTAALERTCHG SMS EPR2715086610358 | 31/05/26 024 5431.05
+20/1126 | UPI-SAMPLE PAYER 0000632438739864 | 20/1126 24,000.00 2943105
+20/1126 | UPI-SECOND CREDIT 0000713914286024 | 20/11/26 8,500.00 37,931.05
+''';
+        final normalized =
+            BankStatementParserService.normalizeOcrStatementText(raw);
+        final res = BankStatementParserService.parsePdfExtractedText(
+          normalized,
+          fileName: 'browser_ocr_dropped_decimal.pdf',
+        );
+        expect(res.transactions.length, 4);
+        expect(res.transactions[0].isIncome, isFalse);
+        expect(res.transactions[0].amount, closeTo(53.51, 0.01));
+        expect(res.transactions[1].isIncome, isFalse);
+        expect(res.transactions[1].amount, closeTo(0.24, 0.01));
+        expect(res.transactions[2].isIncome, isTrue);
+        expect(res.transactions[2].amount, closeTo(24000.00, 0.01));
+        expect(res.transactions[3].isIncome, isTrue);
+        expect(res.transactions[3].amount, closeTo(8500.00, 0.01));
+        expect(res.totalIncome, closeTo(32500.00, 0.01));
+        expect(res.totalExpense, closeTo(53.75, 0.01));
+      },
+    );
+
+    test(
+      'browser OCR wrapped trailing decimal (0.0) and timestamp (622:02:41) do not corrupt amount or running balance',
+      () {
+        const raw = '''
+HDFC BANK LTD.
+Opening Balance 4,802.13
+Date Narration Chq./Ref.No. Value Dt Withdrawal Amt. Deposit Amt. Closing Balance
+22/1026 | UPI-VERIFY-CREDIT 0000104295452704 | 22/10/26 0.01 4,802.14
+PAID YOU
+0.0
+22/10/26 | UPI-VERIFY-DEBIT 0000463788744843 | 22/10/26 1.00 4,801.14
+06/12/26 | POS 652166XXXXXX7916 06DEC2 0000634026097325 | 06/12/26 4,712.00 89.14
+622:02:41 GURGAON SAMPLE STORE
+''';
+        final normalized =
+            BankStatementParserService.normalizeOcrStatementText(raw);
+        final res = BankStatementParserService.parsePdfExtractedText(
+          normalized,
+          fileName: 'browser_ocr_wrapped_noise.pdf',
+        );
+        expect(res.transactions.length, 3);
+        expect(res.transactions[0].isIncome, isTrue);
+        expect(res.transactions[0].amount, closeTo(0.01, 0.001));
+        expect(res.transactions[1].isIncome, isFalse);
+        expect(res.transactions[1].amount, closeTo(1.00, 0.01));
+        expect(res.transactions[2].isIncome, isFalse);
+        expect(res.transactions[2].amount, closeTo(4712.00, 0.01));
+        expect(res.totalIncome, closeTo(0.01, 0.001));
+        expect(res.totalExpense, closeTo(4713.00, 0.01));
+      },
+    );
   });
 }

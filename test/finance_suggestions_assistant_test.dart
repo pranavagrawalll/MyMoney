@@ -420,11 +420,17 @@ void main() {
         ),
         findsOneWidget,
       );
+      final disclaimerFinder = find.text(
+        'Investments are subject to market risk. All suggestions in MyMoney are for informational and educational purposes only—they do not constitute financial advice or guarantee any returns. Please do your own research or consult a SEBI-registered / qualified financial advisor before investing.',
+      );
+      expect(disclaimerFinder, findsNWidgets(2));
+      final plannerFinder = find.text(
+        'Smart Allocation Planner (Based on Your Live Balance)',
+      );
+      expect(plannerFinder, findsOneWidget);
       expect(
-        find.text(
-          'Investments are subject to market risk. All suggestions in MyMoney are for informational and educational purposes only—they do not constitute financial advice or guarantee any returns. Please do your own research or consult a SEBI-registered / qualified financial advisor before investing.',
-        ),
-        findsNWidgets(2),
+        tester.getTopLeft(disclaimerFinder.first).dy,
+        lessThan(tester.getTopLeft(plannerFinder).dy),
       );
       expect(tester.takeException(), isNull);
     },

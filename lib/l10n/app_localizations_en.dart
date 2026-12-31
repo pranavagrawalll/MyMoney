@@ -3829,6 +3829,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get statementWebScannedPdfTitle => 'Scanned PDF OCR Unavailable';
+
+  @override
+  String get statementWebScannedPdfHint =>
+      'This PDF appears to be scanned or image-only (no selectable text), and browser OCR could not extract transactions right now (it may be offline, blocked by browser security, or low contrast). Download a text-selectable PDF, .xlsx, .xls, or .csv statement from your bank or UPI app, or import this scanned PDF using the MyMoney desktop or mobile app.';
+
+  @override
   String get statementImportFileTooLarge =>
       'Statement file must be 20 MB or smaller.';
 

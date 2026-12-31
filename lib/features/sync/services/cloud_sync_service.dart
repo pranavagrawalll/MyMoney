@@ -161,6 +161,31 @@ class CloudSyncService extends ChangeNotifier {
     'autopay_mandates': 'autopay_mandates',
   };
 
+  static const Set<String> _localOnlyFinanceTransactionColumns = {
+    'bill_attachment_path',
+    'bill_attachment_name',
+    'bill_fingerprint',
+    'bill_content_hash',
+    'bill_gstin',
+    'bill_invoice_number',
+    'is_bill_scanned',
+    'tags',
+  };
+
+  static const Set<String> _localOnlyRefundTrackerColumns = {
+    'refund_type',
+    'source_transaction_id',
+    'expected_eta_date',
+    'utr_ref',
+    'detection_source',
+    'duplicate_group_id',
+  };
+
+  static const Map<String, Set<String>> _localOnlyColumnsByTable = {
+    'finance_transactions': _localOnlyFinanceTransactionColumns,
+    'refund_trackers': _localOnlyRefundTrackerColumns,
+  };
+
   static const String _prefLastSyncPrefix = 'mymoney_last_cloud_sync_';
   static const String _prefLastFullSyncPrefix = 'mymoney_last_full_cloud_sync_';
 
@@ -922,19 +947,11 @@ class CloudSyncService extends ChangeNotifier {
           copy['id'] = id;
           copy['owner_account_id'] = ownerId;
           copy.remove('sync_status');
-          if (table == 'finance_transactions') {
-            copy.remove('bill_attachment_path');
-            copy.remove('bill_attachment_name');
-            copy.remove('bill_fingerprint');
-            copy.remove('is_bill_scanned');
-          }
-          if (table == 'refund_trackers') {
-            copy.remove('refund_type');
-            copy.remove('source_transaction_id');
-            copy.remove('expected_eta_date');
-            copy.remove('utr_ref');
-            copy.remove('detection_source');
-            copy.remove('duplicate_group_id');
+          final localOnlyCols = _localOnlyColumnsByTable[table];
+          if (localOnlyCols != null) {
+            for (final col in localOnlyCols) {
+              copy.remove(col);
+            }
           }
           for (final tsCol in const [
             'created_at',
@@ -1251,16 +1268,8 @@ class CloudSyncService extends ChangeNotifier {
               (k) =>
                   k != 'sync_status' &&
                   k != 'owner_account_id' &&
-                  k != 'bill_attachment_path' &&
-                  k != 'bill_attachment_name' &&
-                  k != 'bill_fingerprint' &&
-                  k != 'is_bill_scanned' &&
-                  k != 'refund_type' &&
-                  k != 'source_transaction_id' &&
-                  k != 'expected_eta_date' &&
-                  k != 'utr_ref' &&
-                  k != 'detection_source' &&
-                  k != 'duplicate_group_id',
+                  !_localOnlyFinanceTransactionColumns.contains(k) &&
+                  !_localOnlyRefundTrackerColumns.contains(k),
             )
             .toList()
           ..sort();
