@@ -51,6 +51,14 @@ app.*.map.json
 .env
 .env.*
 !.env.example
+*.jks
+*.keystore
+key.properties
+*.pem
+*.p12
+*.key
+google-services.json
+GoogleService-Info.plist
 
 # Local backups and database/build artifacts.
 /backups/
