@@ -23,6 +23,7 @@ class AppLockService extends ChangeNotifier {
   static const String _prefPrefix = 'mymoney_app_lock_enabled_v1_';
   static const String _pinPrefix = 'mymoney_app_lock_pin_hash_v1_';
   static const String _webCredPrefix = 'mymoney_web_passkey_cred_v1_';
+  static const String _promptedSetupPrefix = 'mymoney_app_pwd_prompted_v1_';
 
   final LocalAuthentication? _localAuth;
   final AppLockVerifier? _verifier;
@@ -38,14 +39,22 @@ class AppLockService extends ChangeNotifier {
   bool _hasFallbackPin = false;
   bool _loaded = false;
   bool _needsMandatorySetup = false;
+  bool _needsOptionalSetupPrompt = false;
   int _externalPickerSuppressionDepth = 0;
   String? _accountId;
 
   bool get isEnabled => _enabled;
-  bool get isLocked => (_enabled && _isLocked) || _needsMandatorySetup;
+  bool get isLocked =>
+      (_enabled && _isLocked) ||
+      _needsMandatorySetup ||
+      _needsOptionalSetupPrompt;
   bool get needsMandatorySetup => _needsMandatorySetup;
+  bool get needsOptionalSetupPrompt => _needsOptionalSetupPrompt;
+  bool get needsSetupPrompt =>
+      _needsMandatorySetup || _needsOptionalSetupPrompt;
   bool get isSupported => _supported;
   bool get hasFallbackPin => _hasFallbackPin;
+  bool get hasAppPassword => _hasFallbackPin;
   bool get isLoaded => _loaded;
   bool get isSuppressedForExternalPicker =>
       _externalPickerSuppressionDepth > 0;
@@ -82,6 +91,9 @@ class AppLockService extends ChangeNotifier {
   String _webCredKey(String? accountId) =>
       '$_webCredPrefix${(accountId ?? _accountId ?? 'default').trim()}';
 
+  String _promptedSetupKey(String? accountId) =>
+      '$_promptedSetupPrefix${(accountId ?? _accountId ?? 'default').trim()}';
+
   String _hashPin(String pin, String? accountId) {
     final salt = (accountId ?? _accountId ?? 'default').trim();
     return sha256.convert(utf8.encode('mymoney_pin:$salt:$pin')).toString();
@@ -111,35 +123,90 @@ class AppLockService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Ensures a separate App Lock PIN or Passkey is configured on persistent
-  /// launches so returning users never bypass device lock protection.
+  /// Ensures a separate App Lock PIN / App Password or Passkey is configured
+  /// on persistent launches so returning users never bypass device lock.
   void requireMandatoryLockSetupIfUnconfigured() {
     if (_enabled && (_supported || _hasFallbackPin)) {
       _isLocked = true;
       _needsMandatorySetup = false;
+      _needsOptionalSetupPrompt = false;
     } else if (_hasFallbackPin) {
       _enabled = true;
       _isLocked = true;
       _needsMandatorySetup = false;
+      _needsOptionalSetupPrompt = false;
     } else {
       _needsMandatorySetup = true;
+      _needsOptionalSetupPrompt = false;
     }
     notifyListeners();
   }
 
-  /// Completes mandatory separate App Lock PIN setup (enabling lock immediately
-  /// without forcing the user to sign in with their password again).
+  /// Prompts first-time / new-device users (once per device+account) to set
+  /// up an App Password (and optionally Passkey/Biometrics) so they never have
+  /// to re-enter their account login password on every open/lock cycle.
+  Future<void> promptAppPasswordSetupIfUnconfigured({
+    String? accountId,
+  }) async {
+    final resolvedId = (accountId ?? _accountId)?.trim();
+    if (resolvedId == null || resolvedId.isEmpty) return;
+    if (_enabled || _hasFallbackPin) return;
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_promptedSetupKey(resolvedId)) ?? false) return;
+    _needsOptionalSetupPrompt = true;
+    notifyListeners();
+  }
+
+  /// Allows users to skip the optional first-time App Password prompt for now.
+  Future<void> dismissOptionalSetupPrompt({String? accountId}) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_promptedSetupKey(accountId), true);
+    _needsOptionalSetupPrompt = false;
+    _isLocked = false;
+    notifyListeners();
+  }
+
+  /// Completes separate App Password / PIN setup (enabling lock immediately
+  /// without forcing the user to sign in with their account password again).
   Future<void> completeMandatoryPinSetup(
     String pin, {
     String? accountId,
   }) async {
-    await setFallbackPin(pin, accountId: accountId);
+    await setAppPassword(pin, accountId: accountId);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_prefKey(accountId), true);
+    await prefs.setBool(_promptedSetupKey(accountId), true);
     _enabled = true;
     _needsMandatorySetup = false;
+    _needsOptionalSetupPrompt = false;
     _isLocked = false;
     notifyListeners();
+  }
+
+  /// Stores a hashed App Password (4+ chars, numeric PIN or alphanumeric) used
+  /// for fast local app unlocks and unhiding masked widget balances.
+  Future<void> setAppPassword(String password, {String? accountId}) =>
+      setFallbackPin(password, accountId: accountId);
+
+  /// Verifies the stored App Password / PIN without unlocking the main app
+  /// (useful for widget privacy unhide checks).
+  Future<bool> checkAppPassword(String password, {String? accountId}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedHash = prefs.getString(_pinKey(accountId));
+    if (savedHash == null || savedHash.isEmpty) return false;
+    return savedHash == _hashPin(password.trim(), accountId);
+  }
+
+  /// Verifies device biometric / passkey without mutating lock state (useful
+  /// for sensitive actions like unhiding masked widget amounts).
+  Future<bool> verifyDevicePasskey({
+    String reason = 'Verify to reveal MyMoney amounts',
+    String? accountId,
+  }) async {
+    final supported = await _checkSupport();
+    _supported = supported;
+    if (!supported) return false;
+    return _verify(reason, accountId: accountId);
   }
 
   Future<bool> _checkSupport() async {
@@ -302,12 +369,12 @@ class AppLockService extends ChangeNotifier {
     }
   }
 
-  /// Stores a hashed fallback PIN (4–6 digits) for unlocking when biometrics
-  /// are unavailable or declined.
+  /// Stores a hashed App Password or PIN (4+ chars) for unlocking when
+  /// biometrics are unavailable or declined.
   Future<void> setFallbackPin(String pin, {String? accountId}) async {
     final clean = pin.trim();
     if (clean.length < 4) {
-      throw ArgumentError('PIN must be at least 4 digits.');
+      throw ArgumentError('App Password / PIN must be at least 4 characters.');
     }
     if (accountId != null) _accountId = accountId;
     final prefs = await SharedPreferences.getInstance();
@@ -349,6 +416,7 @@ class AppLockService extends ChangeNotifier {
     _supported = supported;
     _isLocked = enabled;
     _needsMandatorySetup = false;
+    _needsOptionalSetupPrompt = false;
     _loaded = true;
     _externalPickerSuppressionDepth = 0;
     notifyListeners();

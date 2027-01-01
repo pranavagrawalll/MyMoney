@@ -1,6 +1,11 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/finance_account.dart';
+import 'package:mymoney/models/finance_transaction.dart';
 import 'package:mymoney/models/household_group.dart';
 import 'package:mymoney/models/lending_entry.dart';
 import 'package:mymoney/models/safekeeping_entry.dart';
@@ -8,9 +13,11 @@ import 'package:mymoney/models/ui_transaction.dart';
 import 'package:mymoney/screens/autopay_screen.dart';
 import 'package:mymoney/screens/budget_screen.dart';
 import 'package:mymoney/screens/emergency_screen.dart';
+import 'package:mymoney/screens/export_data_screen.dart';
 import 'package:mymoney/screens/lending_screen.dart';
 import 'package:mymoney/screens/refund_tracker_screen.dart';
 import 'package:mymoney/screens/safekeeping_screen.dart';
+import 'package:mymoney/services/data_export_service.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
@@ -96,6 +103,175 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     if (_section == section) return;
     setState(() => _section = section);
     widget.onSectionChanged?.call(section);
+  }
+
+  Future<void> _exportAnalysisReport(BuildContext context, ExportFormat format) async {
+    final now = DateTime.now();
+    final earliest = widget.transactions.isEmpty
+        ? now.subtract(const Duration(days: 90))
+        : widget.transactions
+              .map((t) => t.date)
+              .reduce((a, b) => a.isBefore(b) ? a : b);
+    final financeTxs = widget.transactions
+        .where((t) => !t.isTransfer && !t.isInvestment && !t.isLending && !t.isSafekeeping)
+        .map(
+          (t) => FinanceTransaction(
+            id: t.id,
+            accountId: t.accountId,
+            title: t.title,
+            amount: t.amount,
+            category: t.category,
+            paymentMethod: t.method,
+            isIncome: t.isIncome,
+            isEmergency: t.isEmergency,
+            emergencyReason: t.emergencyReason,
+            date: t.date,
+          ),
+        )
+        .toList();
+    final bundle = ExportDataBundle(
+      startDate: earliest,
+      endDate: now,
+      sections: {
+        ExportSection.analysis,
+        ExportSection.transactions,
+        if (_section == 'Lending' || _section == 'Safekeeping')
+          ExportSection.lendingLedger,
+      },
+      currencySymbol: widget.currency,
+      transactions: financeTxs,
+      accounts: widget.accounts,
+      lendingEntries: widget.lendingEntries,
+      safekeepingEntries: widget.safekeepingEntries,
+    );
+    try {
+      final Uint8List bytes = switch (format) {
+        ExportFormat.pdf => await DataExportService.buildPdf(bundle),
+        ExportFormat.xlsx => DataExportService.buildExcel(bundle),
+        ExportFormat.csv => Uint8List.fromList(
+          utf8.encode(DataExportService.buildCsv(bundle)),
+        ),
+        ExportFormat.json => Uint8List.fromList(
+          utf8.encode(DataExportService.buildJson(bundle)),
+        ),
+        ExportFormat.txt => Uint8List.fromList(
+          utf8.encode(DataExportService.buildText(bundle)),
+        ),
+      };
+      final ext = switch (format) {
+        ExportFormat.pdf => 'pdf',
+        ExportFormat.xlsx => 'xlsx',
+        ExportFormat.csv => 'csv',
+        ExportFormat.json => 'json',
+        ExportFormat.txt => 'txt',
+      };
+      final fileName =
+          'mymoney_analysis_${_section.toLowerCase()}_${now.toIso8601String().split('T').first}.$ext';
+      final savedPath = await FilePicker.saveFile(
+        dialogTitle: 'Export Analysis Report',
+        fileName: fileName,
+        bytes: bytes,
+      );
+      if (!context.mounted) return;
+      if (savedPath != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Exported $fileName')),
+        );
+      }
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Export failed: $e')),
+      );
+    }
+  }
+
+  Future<void> _openExportOptionsSheet(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.file_download_outlined, color: widget.palette.accent),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Export $_section Report',
+                    style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Download a clean report from Analysis in your preferred format.',
+                style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final entry in const [
+                    (ExportFormat.pdf, 'PDF', Icons.picture_as_pdf_outlined),
+                    (ExportFormat.xlsx, 'Excel', Icons.table_chart_outlined),
+                    (ExportFormat.csv, 'CSV', Icons.grid_on_rounded),
+                    (ExportFormat.json, 'JSON', Icons.data_object_rounded),
+                    (ExportFormat.txt, 'Text', Icons.description_outlined),
+                  ])
+                    ActionChip(
+                      key: ValueKey('analysis_export_${entry.$1.name}_btn'),
+                      avatar: Icon(entry.$3, size: 16, color: widget.palette.accent),
+                      label: Text(
+                        entry.$2,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        _exportAnalysisReport(context, entry.$1);
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  key: const ValueKey('analysis_open_full_export_btn'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: widget.palette.accent,
+                  ),
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ExportDataScreen(
+                          accentColor: widget.palette.accent,
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.tune_rounded, size: 18),
+                  label: const Text('Full Export & CA Reports'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _metricCard(
@@ -664,18 +840,41 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       ),
     ];
 
+    final headerPadH = MediaQuery.sizeOf(context).width < 400 ? 14.0 : 22.0;
     final header = Padding(
-      padding: const EdgeInsets.fromLTRB(22, 10, 22, 6),
+      padding: EdgeInsets.fromLTRB(headerPadH, 10, headerPadH, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            AppLocalizations.of(context).navAnalysis,
-            style: TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.bold,
-              color: widget.palette.accent,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  AppLocalizations.of(context).navAnalysis,
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                    color: widget.palette.accent,
+                  ),
+                ),
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('analysis_export_btn'),
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  foregroundColor: widget.palette.accent,
+                  side: BorderSide(
+                    color: widget.palette.accent.withValues(alpha: 0.45),
+                  ),
+                ),
+                onPressed: () => _openExportOptionsSheet(context),
+                icon: const Icon(Icons.file_download_outlined, size: 17),
+                label: const Text(
+                  'Export',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           TutorialAnchor(
@@ -820,28 +1019,53 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
               children: [
                 TutorialAnchor(
                   id: 'analysis.savings',
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _metricCard(
-                          context,
-                          AppLocalizations.of(context).monthlySavingsTitle,
-                          monthlyNet,
-                          AppLocalizations.of(context).monthlySavingsSubtitle,
-                          monthlyNet >= 0 ? incomeColor : expenseColor,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _metricCard(
-                          context,
-                          AppLocalizations.of(context).overallSavingsTitle,
-                          overallNet,
-                          AppLocalizations.of(context).overallSavingsSubtitle,
-                          overallNet >= 0 ? incomeColor : expenseColor,
-                        ),
-                      ),
-                    ],
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      if (constraints.maxWidth < 360) {
+                        return Column(
+                          children: [
+                            _metricCard(
+                              context,
+                              AppLocalizations.of(context).monthlySavingsTitle,
+                              monthlyNet,
+                              AppLocalizations.of(context).monthlySavingsSubtitle,
+                              monthlyNet >= 0 ? incomeColor : expenseColor,
+                            ),
+                            const SizedBox(height: 10),
+                            _metricCard(
+                              context,
+                              AppLocalizations.of(context).overallSavingsTitle,
+                              overallNet,
+                              AppLocalizations.of(context).overallSavingsSubtitle,
+                              overallNet >= 0 ? incomeColor : expenseColor,
+                            ),
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: _metricCard(
+                              context,
+                              AppLocalizations.of(context).monthlySavingsTitle,
+                              monthlyNet,
+                              AppLocalizations.of(context).monthlySavingsSubtitle,
+                              monthlyNet >= 0 ? incomeColor : expenseColor,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _metricCard(
+                              context,
+                              AppLocalizations.of(context).overallSavingsTitle,
+                              overallNet,
+                              AppLocalizations.of(context).overallSavingsSubtitle,
+                              overallNet >= 0 ? incomeColor : expenseColor,
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ),
                 const SizedBox(height: 12),

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mymoney/features/config/app_remote_config.dart';
 import 'package:mymoney/features/offers/data/student_offers_data.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/theme/app_theme.dart';
@@ -20,9 +21,24 @@ class _StudentOffersScreenState extends State<StudentOffersScreen> {
   StudentOfferVerification? _selectedVerification;
   String _query = '';
 
+  List<StudentOfferItem> get _allOffers {
+    final remoteRaw = AppRemoteConfig.instance.remoteStudentOffers;
+    if (remoteRaw.isEmpty) return kStudentOffers;
+    final remoteItems = remoteRaw
+        .map((m) => StudentOfferItem.fromJson(m))
+        .where((o) => o.name.trim().isNotEmpty)
+        .toList();
+    if (remoteItems.isEmpty) return kStudentOffers;
+    final remoteIds = {for (final r in remoteItems) r.id};
+    return [
+      ...remoteItems,
+      ...kStudentOffers.where((local) => !remoteIds.contains(local.id)),
+    ];
+  }
+
   List<StudentOfferItem> get _filteredOffers {
     final q = _query.trim();
-    final byFilters = kStudentOffers.where((item) {
+    final byFilters = _allOffers.where((item) {
       if (_selectedGroup != 'All' && item.perkGroup != _selectedGroup) {
         return false;
       }

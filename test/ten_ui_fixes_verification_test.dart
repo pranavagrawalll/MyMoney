@@ -71,7 +71,15 @@ void main() {
       expect(eyeToggle, findsOneWidget);
       await tester.tap(eyeToggle);
       await tester.pumpAndSettle();
-      expect(find.text('₹••••'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Text &&
+              w.data != null &&
+              RegExp(r'^₹[*#%&@?~!]{4,10}$').hasMatch(w.data!),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('supports toggleable and customisable 1-tap template buttons on Launcher', (tester) async {
@@ -223,7 +231,15 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('global_hide_amount_toggle')));
       await tester.pumpAndSettle();
-      expect(find.text('₹••••'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Text &&
+              w.data != null &&
+              RegExp(r'^₹[*#%&@?~!]{4,10}$').hasMatch(w.data!),
+        ),
+        findsOneWidget,
+      );
     });
   });
 

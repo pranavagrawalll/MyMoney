@@ -17,7 +17,7 @@ class AssetEducationProfile {
   final String? explainerVideoUrl;
 
   static const String explainerVideoDisclaimer =
-      'Educational overview only · Not SEBI-registered financial advice · Market risks apply';
+      'Informational purpose only · Not SEBI-registered financial advice · Market risks apply';
 
   const AssetEducationProfile({
     required this.kind,

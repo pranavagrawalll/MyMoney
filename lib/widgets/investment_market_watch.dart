@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mymoney/l10n/app_localizations.dart';
+import 'package:mymoney/models/investment_transaction.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/models/investment_market_price.dart';
 import 'package:mymoney/services/investment_historical_price_service.dart';
@@ -22,12 +23,18 @@ class InvestmentMarketWatch extends StatefulWidget {
   /// or `'charts_only'` (all historical graphs & comparative visuals).
   final String viewMode;
   final bool scrollable;
+  final List<InvestmentHolding> holdings;
+  final List<InvestmentMarketPrice> heldMarketPrices;
+  final Map<String, double> heldStockPrices;
 
   const InvestmentMarketWatch({
     super.key,
     this.initialSearchQuery,
     this.viewMode = 'all',
     this.scrollable = true,
+    this.holdings = const [],
+    this.heldMarketPrices = const [],
+    this.heldStockPrices = const {},
   });
 
   @override
@@ -75,6 +82,223 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
   void _onVisibleGraphItemsChanged(Set<String> visibleItems) {
     if (!mounted) return;
     setState(() => _visibleGraphItems = Set<String>.from(visibleItems));
+  }
+
+  Future<void> _openVisibilityCustomizer() async {
+    final draft = Set<String>.from(_visibleGraphItems);
+    const sectionItems = <(String key, String title, String subtitle)>[
+      (
+        'investedRates',
+        'My Invested Assets',
+        'Live / latest quotes for holdings in your portfolio',
+      ),
+      ('gold24k', 'Gold 24K', 'IBJA live & historical gold rate'),
+      ('silver', 'Silver', 'IBJA live & historical silver rate'),
+      ('copper', 'Copper LME', 'Physical copper benchmark section'),
+      ('copperScrap', 'Copper Scrap', 'Copper scrap market cards & rates'),
+      ('growwStocks', 'Groww Stocks', 'Live NSE/BSE stocks chart section'),
+      ('growwEtfs', 'Groww ETFs', 'Live ETFs chart section'),
+      ('comparison', 'Performance Comparison', 'Unified asset comparison chart'),
+      ('goldPurity', 'Gold Purity Mode', 'Enable 24K / 22K / 18K purity tab'),
+    ];
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Customize Market Watch',
+                    style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Show or hide commodities, Copper/Scrap sections, and graphs to keep your screen clean.',
+                    style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  for (final item in sectionItems)
+                    SwitchListTile(
+                      key: ValueKey('market_toggle_${item.$1}'),
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        item.$2,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text(
+                        item.$3,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      value: draft.contains(item.$1),
+                      onChanged: (enabled) async {
+                        setModalState(() {
+                          if (enabled) {
+                            draft.add(item.$1);
+                          } else {
+                            draft.remove(item.$1);
+                          }
+                        });
+                        setState(() => _visibleGraphItems = Set.from(draft));
+                        await MarketGraphPreferences.save(draft);
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInvestedHoldingsLiveRates(BuildContext context) {
+    final theme = Theme.of(context);
+    final activeHoldings = widget.holdings
+        .where((h) => h.quantity > 0)
+        .toList();
+    if (activeHoldings.isEmpty) return const SizedBox.shrink();
+
+    double? latestPriceFor(InvestmentHolding h) {
+      final sym = h.assetName.trim().toUpperCase();
+      final exactStock =
+          widget.heldStockPrices[sym] ??
+          widget.heldStockPrices[h.assetName.trim()];
+      if (exactStock != null && exactStock > 0) return exactStock;
+      final nseStock = widget.heldStockPrices['$sym.NS'];
+      if (nseStock != null && nseStock > 0) return nseStock;
+      for (final mp in widget.heldMarketPrices) {
+        if (mp.assetType.toLowerCase() == h.assetType.toLowerCase() &&
+            mp.price > 0) {
+          return mp.price;
+        }
+      }
+      final managerHit = _find(h.assetType, 'BUY') ?? _find(h.assetType, 'SELL');
+      if (managerHit != null && managerHit.price > 0) return managerHit.price;
+      return null;
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Card(
+        key: const ValueKey('market_invested_holdings_card'),
+        elevation: 0,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.pie_chart_outline_rounded,
+                    size: 19,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Your Invested Assets — Live Rates',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${activeHoldings.length} held',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Latest verified quotes specifically for the assets in your portfolio.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 10),
+              for (final h in activeHoldings) ...[
+                Builder(
+                  builder: (ctx) {
+                    final quote = latestPriceFor(h);
+                    final canJump =
+                        h.assetType == 'Gold' ||
+                        h.assetType == 'Silver' ||
+                        h.assetType == 'Stocks';
+                    return ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      onTap: canJump
+                          ? () => _jumpToChart(
+                              h.assetType,
+                              symbol: h.assetType == 'Stocks'
+                                  ? h.assetName.trim().toUpperCase()
+                                  : null,
+                            )
+                          : null,
+                      title: Text(
+                        h.assetName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text(
+                        '${h.assetType} • Qty ${h.quantity.toStringAsFixed(h.quantity % 1 == 0 ? 0 : 3)}',
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      trailing: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            quote != null
+                                ? '₹${quote.toStringAsFixed(2)}'
+                                : 'No live quote',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13.5,
+                              color: quote != null
+                                  ? theme.colorScheme.primary
+                                  : theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          if (quote != null)
+                            Text(
+                              'Val ₹${(quote * h.quantity).toStringAsFixed(0)}',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                if (h != activeHoldings.last) const Divider(height: 1),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -455,6 +679,8 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
           ),
           if (showQuotes) ...[
             const SizedBox(height: 14),
+            if (_visibleGraphItems.contains('investedRates'))
+              _buildInvestedHoldingsLiveRates(context),
             TutorialAnchor(
               id: 'market.list',
               child: Card(
@@ -474,6 +700,20 @@ class _InvestmentMarketWatchState extends State<InvestmentMarketWatch> {
                             ),
                           ),
                         ),
+                        ActionChip(
+                          key: const ValueKey('market_customize_btn'),
+                          avatar: const Icon(Icons.tune_rounded, size: 15),
+                          label: const Text(
+                            'Customize',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _openVisibilityCustomizer,
+                        ),
+                        const SizedBox(width: 4),
                         IconButton(
                           tooltip: l10n.marketRefreshPrices,
                           onPressed: _manager.isRefreshing

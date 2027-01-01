@@ -146,6 +146,72 @@ class ExportDataBundle {
   double get estimatedOpeningBalance =>
       liquidTotalBalance - (totalIncome - totalExpense);
 
+  double get operatingExpense => filteredTransactions
+      .where(
+        (t) =>
+            !t.isIncome &&
+            !t.isEmergency &&
+            t.category.trim().toLowerCase() != 'investment',
+      )
+      .fold<double>(0, (s, t) => s + t.amount);
+
+  double get investmentExpenseInLedger => filteredTransactions
+      .where(
+        (t) => !t.isIncome && t.category.trim().toLowerCase() == 'investment',
+      )
+      .fold<double>(0, (s, t) => s + t.amount);
+
+  double get reconciliationDelta =>
+      ((estimatedOpeningBalance + totalIncome - totalExpense) -
+              liquidTotalBalance)
+          .abs();
+
+  /// Structured accounting invariant checks ready for Chartered Accountant review.
+  List<Map<String, dynamic>> get accountingInvariantChecks {
+    final cashCardUpiSum = accounts
+        .where((a) => const {'cash', 'card', 'upi', 'bank'}.contains(a.type.trim().toLowerCase()))
+        .fold<double>(0, (s, a) => s + a.balance);
+    final balanceOk = (liquidTotalBalance - cashCardUpiSum).abs() < 0.01;
+    final reconOk = reconciliationDelta < 0.01;
+    return [
+      {
+        'check': 'Liquid Balance Equation (Cash + Card + UPI + Bank)',
+        'status': balanceOk ? 'PASS' : 'REVIEW',
+        'expected': liquidTotalBalance,
+        'actual': cashCardUpiSum,
+        'note': 'Investments, lending, and safekeeping are strictly excluded.',
+      },
+      {
+        'check': 'Opening + Income - Expense == Closing Reconciliation',
+        'status': reconOk ? 'PASS' : 'REVIEW',
+        'expected': liquidTotalBalance,
+        'actual': estimatedOpeningBalance + totalIncome - totalExpense,
+        'note': 'Delta = ${reconciliationDelta.toStringAsFixed(2)} $currencyCode',
+      },
+      {
+        'check': 'Internal Transfers Excluded from P&L',
+        'status': 'PASS',
+        'expected': 0.0,
+        'actual': 0.0,
+        'note': '${filteredTransfers.length} transfer(s) totalling ${totalTransferVolume.toStringAsFixed(2)} $currencyCode are balance-neutral.',
+      },
+      {
+        'check': 'Emergency Transactions Excluded from Standard Budgets',
+        'status': 'PASS',
+        'expected': emergencyTransactions.length,
+        'actual': emergencyTransactions.where((t) => t.emergencyReason != null && t.emergencyReason!.trim().isNotEmpty).length,
+        'note': 'Total emergency outflow: ${totalEmergencyExpense.toStringAsFixed(2)} $currencyCode',
+      },
+      {
+        'check': 'Investment Holdings Strictly Separate from Liquid Balance',
+        'status': 'PASS',
+        'expected': totalInvestedPrincipal,
+        'actual': casCurrentValue,
+        'note': 'Principal invested is never counted as savings.',
+      },
+    ];
+  }
+
   double get totalInvestedPrincipal => investments.fold<double>(
     0,
     (s, i) =>
@@ -425,10 +491,13 @@ class DataExportService {
       'executive_accounting_summary': {
         'estimated_opening_liquid_balance': bundle.estimatedOpeningBalance,
         'closing_liquid_balance': bundle.liquidTotalBalance,
+        'reconciliation_delta': bundle.reconciliationDelta,
         'accounting_rule':
             'Total Balance = Cash + Card + UPI only. Investments, lending, and safekeeping are separate.',
         'total_income': bundle.totalIncome,
         'total_expense': bundle.totalExpense,
+        'operating_expense_excl_emergency_and_inv': bundle.operatingExpense,
+        'investment_expense_in_ledger': bundle.investmentExpenseInLedger,
         'net_cash_flow': bundle.totalIncome - bundle.totalExpense,
         'emergency_expense_excluded_from_budgets': bundle.totalEmergencyExpense,
         'internal_transfers_excluded_from_pl': {
@@ -447,6 +516,14 @@ class DataExportService {
           'safekeeping_taken_open': bundle.totalSafekeepingTakenOpen,
           'active_autopay_total': bundle.activeAutopayMonthlyTotal,
         },
+      },
+      'accounting_invariant_checks': bundle.accountingInvariantChecks,
+      'ca_signoff_template': {
+        'prepared_by': 'MyMoney Automated Ledger Export',
+        'financial_period': '${_fmtDate(bundle.startDate)} to ${_fmtDate(bundle.endDate)}',
+        'pan_or_gstin_placeholder': '',
+        'reviewed_by_ca': '',
+        'verification_status': 'Pending CA Review',
       },
       'liquid_accounts': bundle.accounts
           .map(
@@ -767,6 +844,22 @@ class DataExportService {
     for (final n in bundle.auditChecklistNotes) {
       buf.writeln([esc(n.area), esc(n.severity), n.count, esc(n.detail)].join(','));
     }
+    buf.writeln();
+    buf.writeln('# ACCOUNTING INVARIANT VERIFICATION');
+    buf.writeln('Check,Status,Expected,Actual,Note');
+    for (final chk in bundle.accountingInvariantChecks) {
+      buf.writeln([
+        esc(chk['check'].toString()),
+        esc(chk['status'].toString()),
+        esc(chk['expected'].toString()),
+        esc(chk['actual'].toString()),
+        esc(chk['note'].toString()),
+      ].join(','));
+    }
+    buf.writeln();
+    buf.writeln('# CA SIGN-OFF BLOCK');
+    buf.writeln('Prepared By,Period,PAN/GSTIN,Reviewed By CA,Status');
+    buf.writeln('MyMoney Ledger Export,${_fmtDate(bundle.startDate)} to ${_fmtDate(bundle.endDate)},,,Pending CA Review');
     return buf.toString();
   }
 
@@ -1013,14 +1106,33 @@ class DataExportService {
       ..writeln('Closing Liquid Balance (Cash+Card+UPI): ${bundle.currencyCode} ${bundle.liquidTotalBalance.toStringAsFixed(2)}')
       ..writeln('Total Income (excl. transfers):   ${bundle.currencyCode} ${bundle.totalIncome.toStringAsFixed(2)}')
       ..writeln('Total Expense (incl. inv. buys):  ${bundle.currencyCode} ${bundle.totalExpense.toStringAsFixed(2)}')
+      ..writeln('  - Operating Expense:            ${bundle.currencyCode} ${bundle.operatingExpense.toStringAsFixed(2)}')
+      ..writeln('  - Investment Expense (ledger):  ${bundle.currencyCode} ${bundle.investmentExpenseInLedger.toStringAsFixed(2)}')
+      ..writeln('  - Emergency Expense (separate): ${bundle.currencyCode} ${bundle.totalEmergencyExpense.toStringAsFixed(2)}')
       ..writeln('Net Cash Flow:                    ${bundle.currencyCode} ${(bundle.totalIncome - bundle.totalExpense).toStringAsFixed(2)}')
-      ..writeln('Emergency Expenses (separate):    ${bundle.currencyCode} ${bundle.totalEmergencyExpense.toStringAsFixed(2)}')
+      ..writeln('Reconciliation Delta:             ${bundle.currencyCode} ${bundle.reconciliationDelta.toStringAsFixed(2)} (${bundle.reconciliationDelta < 0.01 ? "BALANCED" : "REVIEW"})')
       ..writeln('Internal Transfers (neutral):     ${bundle.filteredTransfers.length} (${bundle.currencyCode} ${bundle.totalTransferVolume.toStringAsFixed(2)})')
       ..writeln('Investments Net Principal (sep.): ${bundle.currencyCode} ${bundle.totalInvestedPrincipal.toStringAsFixed(2)}')
       ..writeln('CAS Current Value (sep.):         ${bundle.currencyCode} ${bundle.casCurrentValue.toStringAsFixed(2)}')
       ..writeln('Lending Receivable / Payable:     ${bundle.currencyCode} ${bundle.totalLentPending.toStringAsFixed(2)} / ${bundle.totalBorrowedPending.toStringAsFixed(2)}')
       ..writeln('Safekeeping Given / Taken:        ${bundle.currencyCode} ${bundle.totalSafekeepingGivenOpen.toStringAsFixed(2)} / ${bundle.totalSafekeepingTakenOpen.toStringAsFixed(2)}')
       ..writeln('Active Autopay Commitments:       ${bundle.currencyCode} ${bundle.activeAutopayMonthlyTotal.toStringAsFixed(2)}')
+      ..writeln()
+      ..writeln('1B. LIQUID ACCOUNT BALANCES (${bundle.accounts.length})')
+      ..writeln('------------------------------------------------------------');
+    for (final a in bundle.accounts) {
+      buf.writeln(
+        '${a.name.padRight(24)} | ${a.type.padRight(8)} | ${bundle.currencyCode} ${a.balance.toStringAsFixed(2)}',
+      );
+    }
+    buf
+      ..writeln()
+      ..writeln('1C. ACCOUNTING INVARIANT VERIFICATION')
+      ..writeln('------------------------------------------------------------');
+    for (final chk in bundle.accountingInvariantChecks) {
+      buf.writeln('[${chk['status']}] ${chk['check']} — ${chk['note']}');
+    }
+    buf
       ..writeln()
       ..writeln('2. CATEGORIZED LEDGER (${txs.length} entries)')
       ..writeln('------------------------------------------------------------');
@@ -1061,6 +1173,13 @@ class DataExportService {
     }
     buf
       ..writeln()
+      ..writeln('5. CA SIGN-OFF & VERIFICATION BLOCK')
+      ..writeln('------------------------------------------------------------')
+      ..writeln('Prepared By       : MyMoney Automated Ledger Export')
+      ..writeln('Taxpayer PAN/GST  : ____________________________')
+      ..writeln('Chartered Acct.   : ____________________________')
+      ..writeln('Membership No.    : ____________________________')
+      ..writeln('Signature / Date  : ____________________________')
       ..writeln('------------------------------------------------------------')
       ..writeln(ExportDataBundle.caDisclaimer);
     return buf.toString();

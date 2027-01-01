@@ -34,8 +34,10 @@ class CleanBentoDashboardLayout extends StatelessWidget {
           children: [
             Expanded(
               child: DashboardSummaryKpiCard(
-                title: AppLocalizations.of(context).monthlyIncome,
-                amount: data.monthlyIncome,
+                title: data.isOverallScope
+                    ? 'Overall Income'
+                    : AppLocalizations.of(context).monthlyIncome,
+                amount: data.activeIncome,
                 currency: data.currency,
                 icon: Icons.trending_up_rounded,
                 color: incomeColor,
@@ -45,8 +47,10 @@ class CleanBentoDashboardLayout extends StatelessWidget {
             const SizedBox(width: 14),
             Expanded(
               child: DashboardSummaryKpiCard(
-                title: AppLocalizations.of(context).monthlyExpensesTitle,
-                amount: data.monthlyExpense,
+                title: data.isOverallScope
+                    ? 'Overall Expenses'
+                    : AppLocalizations.of(context).monthlyExpensesTitle,
+                amount: data.activeExpense,
                 currency: data.currency,
                 icon: Icons.trending_down_rounded,
                 color: expenseColor,
@@ -148,8 +152,8 @@ class _AccountShareDonutCard extends StatelessWidget {
     final accentColor = theme.colorScheme.primary;
     final palette = data.palette;
     final maxBar = [
-      data.monthlyIncome,
-      data.monthlyExpense,
+      data.activeIncome,
+      data.activeExpense,
       data.totalInvestedAmount,
       1.0,
     ].reduce((a, b) => a > b ? a : b);
@@ -207,7 +211,7 @@ class _AccountShareDonutCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 _HorizBar(
                   label: AppLocalizations.of(context).incomeLabel,
-                  value: data.monthlyIncome,
+                  value: data.activeIncome,
                   max: maxBar,
                   color: incomeColor,
                   currency: data.currency,
@@ -215,7 +219,7 @@ class _AccountShareDonutCard extends StatelessWidget {
                 const SizedBox(height: 7),
                 _HorizBar(
                   label: AppLocalizations.of(context).expenseLabel,
-                  value: data.monthlyExpense,
+                  value: data.activeExpense,
                   max: maxBar,
                   color: expenseColor,
                   currency: data.currency,

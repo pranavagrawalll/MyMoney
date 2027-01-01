@@ -21,12 +21,17 @@ import 'package:mymoney/widgets/saved_templates_bar.dart';
 import 'package:mymoney/widgets/transaction_tile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+enum DashboardScope { monthly, overall }
+
 class DashboardViewData {
   final ThemePalette palette;
   final String currency;
   final double totalBalance;
   final double monthlyIncome;
   final double monthlyExpense;
+  final double? overallIncome;
+  final double? overallExpense;
+  final DashboardScope scope;
   final double totalInvestedAmount;
   final double cashBalance;
   final double cardBalance;
@@ -79,6 +84,9 @@ class DashboardViewData {
     required this.totalBalance,
     required this.monthlyIncome,
     required this.monthlyExpense,
+    this.overallIncome,
+    this.overallExpense,
+    this.scope = DashboardScope.monthly,
     required this.totalInvestedAmount,
     required this.cashBalance,
     required this.cardBalance,
@@ -123,18 +131,28 @@ class DashboardViewData {
       totalSafekeepingGiven > 0 ||
       totalSafekeepingTaken > 0;
 
+  bool get isOverallScope => scope == DashboardScope.overall;
+
+  double get activeIncome =>
+      isOverallScope ? (overallIncome ?? monthlyIncome) : monthlyIncome;
+
+  double get activeExpense =>
+      isOverallScope ? (overallExpense ?? monthlyExpense) : monthlyExpense;
+
+  String get activeScopeBadge => isOverallScope ? 'Overall' : 'This Month';
+
   double get budgetUsedPercent {
     final b = homeBudget;
     if (b == null || b.amount <= 0) {
-      if (monthlyIncome <= 0) return 0;
-      return ((monthlyExpense / monthlyIncome) * 100).clamp(0.0, 100.0);
+      if (activeIncome <= 0) return 0;
+      return ((activeExpense / activeIncome) * 100).clamp(0.0, 100.0);
     }
     return ((b.spent / b.amount) * 100).clamp(0.0, 100.0);
   }
 
   double get savingsRatePercent {
-    if (monthlyIncome <= 0) return 0;
-    return (((monthlyIncome - monthlyExpense) / monthlyIncome) * 100).clamp(
+    if (activeIncome <= 0) return 0;
+    return (((activeIncome - activeExpense) / activeIncome) * 100).clamp(
       -100.0,
       100.0,
     );

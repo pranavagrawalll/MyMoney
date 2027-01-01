@@ -71,7 +71,7 @@ class AppDatabase {
     _databasePathOverride = path;
   }
 
-  static const int _databaseVersion = 18;
+  static const int _databaseVersion = 19;
   static const String _databaseName = 'mymoney.db';
 
   static const String retentionSettingKey = 'trash_retention_days';
@@ -434,6 +434,9 @@ class AppDatabase {
         last_alert_for_date TEXT,
         notes TEXT,
         account_id TEXT,
+        linked_member_name TEXT,
+        linked_member_identifier TEXT,
+        linked_member_status TEXT NOT NULL DEFAULT 'none',
         status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'settled')),
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
@@ -450,6 +453,9 @@ class AppDatabase {
         entry_date TEXT NOT NULL,
         notes TEXT,
         account_id TEXT,
+        linked_member_name TEXT,
+        linked_member_identifier TEXT,
+        linked_member_status TEXT NOT NULL DEFAULT 'none',
         status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'returned')),
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
@@ -1228,6 +1234,35 @@ class AppDatabase {
         'finance_transactions',
         'transaction_nickname',
         'TEXT',
+      );
+    }
+
+    if (oldVersion < 19) {
+      await addColIfMissing('lending_entries', 'linked_member_name', 'TEXT');
+      await addColIfMissing(
+        'lending_entries',
+        'linked_member_identifier',
+        'TEXT',
+      );
+      await addColIfMissing(
+        'lending_entries',
+        'linked_member_status',
+        "TEXT NOT NULL DEFAULT 'none'",
+      );
+      await addColIfMissing(
+        'safekeeping_entries',
+        'linked_member_name',
+        'TEXT',
+      );
+      await addColIfMissing(
+        'safekeeping_entries',
+        'linked_member_identifier',
+        'TEXT',
+      );
+      await addColIfMissing(
+        'safekeeping_entries',
+        'linked_member_status',
+        "TEXT NOT NULL DEFAULT 'none'",
       );
     }
   }

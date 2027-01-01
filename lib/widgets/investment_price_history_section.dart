@@ -90,6 +90,7 @@ class _InvestmentPriceHistorySectionState
   int _stockUndoToken = 0;
   String _range = '90D';
   String _chartType = 'Candles';
+  String _comparisonTab = 'assets'; // 'assets' | 'purity'
   int _intradayIntervalMinutes = 1;
   int _visibleCandleLimit = 0; // 0 = show all bars in selected range
   bool _showVolumeBars = true;
@@ -2940,235 +2941,332 @@ class _InvestmentPriceHistorySectionState
                     ),
                   ),
               ],
-              if (_isGraphVisible('comparison')) ...[
+              if (_isGraphVisible('comparison') ||
+                  (_asset == 'Gold' && _isGraphVisible('goldPurity'))) ...[
                 const Divider(height: 28),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _asset == 'Stocks'
-                            ? localizations.marketStockComparisonTitle
-                            : localizations.marketAssetComparisonTitle,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                    ),
-                    TextButton.icon(
-                      key: const ValueKey('hide_comparison_graph_btn'),
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        foregroundColor: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      onPressed: () => _toggleGraphItem('comparison'),
-                      icon: const Icon(Icons.visibility_off_outlined, size: 16),
-                      label: const Text('Hide'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                MarketComparisonLegend(
-                  series: _comparisonSeries,
-                  keys: comparisonKeys,
-                  localizedNames: _localizedComparisonNames(localizations),
-                ),
-                if (_isGraphVisible('copper') && copperComparison.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Chip(
-                      avatar: const Icon(Icons.public_rounded, size: 16),
-                      label: Text(
-                        localizations.marketCopperSource(
-                          _copperSourceLabel(copperComparison),
-                        ),
-                      ),
-                    ),
-                  ),
-                if (_isGraphVisible('copper') &&
-                    (_comparisonSeries['Copper LME'] ?? const []).isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Chip(
-                      avatar: const Icon(Icons.sync_rounded, size: 16),
-                      label: Text(
-                        AppLocalizations.of(context).copperSyncingLabel,
-                      ),
-                    ),
-                  ),
                 Builder(
                   builder: (context) {
-                    final compCount = goldSilverSeries.values.fold<int>(
-                      0,
-                      (m, v) => math.max(m, v.length),
-                    );
-                    if (compCount == 0) {
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Text(
-                          localizations.notEnoughAlignedHistory,
-                          style: theme.textTheme.bodySmall,
+                    final canShowAssets = _isGraphVisible('comparison');
+                    final canShowPurity = _asset == 'Gold';
+                    final showPurity =
+                        canShowPurity &&
+                        (!canShowAssets ||
+                            _comparisonTab == 'purity');
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              showPurity
+                                  ? localizations.goldPurityComparisonTitle
+                                  : (_asset == 'Stocks'
+                                        ? localizations
+                                              .marketStockComparisonTitle
+                                        : localizations
+                                              .marketAssetComparisonTitle),
+                              style: theme.textTheme.titleMedium,
+                            ),
+                            if (canShowAssets && canShowPurity)
+                              SegmentedButton<String>(
+                                key: const ValueKey(
+                                  'comparison_graph_mode_switch',
+                                ),
+                                showSelectedIcon: false,
+                                style: const ButtonStyle(
+                                  visualDensity: VisualDensity.compact,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                segments: const [
+                                  ButtonSegment(
+                                    value: 'assets',
+                                    label: Text('Assets'),
+                                  ),
+                                  ButtonSegment(
+                                    value: 'purity',
+                                    label: Text('Purity'),
+                                  ),
+                                ],
+                                selected: {showPurity ? 'purity' : 'assets'},
+                                onSelectionChanged: (s) => setState(
+                                  () => _comparisonTab = s.first,
+                                ),
+                              ),
+                            TextButton.icon(
+                              key: ValueKey(
+                                showPurity
+                                    ? 'hide_gold_purity_graph_btn'
+                                    : 'hide_comparison_graph_btn',
+                              ),
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                foregroundColor:
+                                    theme.colorScheme.onSurfaceVariant,
+                              ),
+                              onPressed: () => _toggleGraphItem(
+                                showPurity ? 'goldPurity' : 'comparison',
+                              ),
+                              icon: const Icon(
+                                Icons.visibility_off_outlined,
+                                size: 16,
+                              ),
+                              label: const Text('Hide'),
+                            ),
+                          ],
                         ),
-                      );
-                    }
-                    return AnimatedChartReveal(
-                      revealKey: 'mkt_comp_${_asset}_${_range}_$compCount',
-                      builder: (context, progress) => InteractiveChartViewport(
-                        controller: _compZoom,
-                        itemCount: compCount,
-                        minVisibleItems: math.min(2, compCount),
-                        height: 240,
-                        leftPlotInset: 12,
-                        rightPlotInset: 12,
-                        tooltipBuilder: (context, window, visIdx, anchorX) {
-                          final globalIdx = window.startIndex + visIdx;
-                          return ChartFloatingTooltip(
-                            title: localizations.marketAlignedPoint(
-                              globalIdx + 1,
+                        const SizedBox(height: 6),
+                        if (!showPurity) ...[
+                          MarketComparisonLegend(
+                            series: _comparisonSeries,
+                            keys: comparisonKeys,
+                            localizedNames: _localizedComparisonNames(
+                              localizations,
                             ),
-                            anchorFractionX: anchorX,
-                            rows: [
-                              for (var k = 0; k < comparisonKeys.length; k++)
-                                if ((goldSilverSeries[comparisonKeys[k]]
-                                            ?.length ??
-                                        0) >
-                                    globalIdx)
-                                  (
-                                    label:
-                                        _localizedComparisonNames(
-                                          localizations,
-                                        )[comparisonKeys[k]] ??
-                                        comparisonKeys[k],
-                                    value:
-                                        goldSilverSeries[comparisonKeys[k]]![globalIdx]
-                                            .toStringAsFixed(1),
-                                    color:
-                                        marketComparisonColors[k %
-                                            marketComparisonColors.length],
+                          ),
+                          if (_isGraphVisible('copper') &&
+                              copperComparison.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Chip(
+                                avatar: const Icon(
+                                  Icons.public_rounded,
+                                  size: 16,
+                                ),
+                                label: Text(
+                                  localizations.marketCopperSource(
+                                    _copperSourceLabel(copperComparison),
                                   ),
-                            ],
-                          );
-                        },
-                        builder: (context, window, hoveredVisIdx) {
-                          final sliced = <String, List<double>>{};
-                          for (final e in goldSilverSeries.entries) {
-                            if (e.value.length > window.endIndex) {
-                              sliced[e.key] = e.value.sublist(
-                                window.startIndex,
-                                window.endIndex + 1,
-                              );
-                            } else {
-                              sliced[e.key] = e.value;
-                            }
-                          }
-                          return CustomPaint(
-                            painter: MarketComparisonChartPainter(
-                              series: sliced,
-                              gridColor: theme.dividerColor,
-                              selectedIndex: hoveredVisIdx,
-                              revealProgress: progress,
+                                ),
+                              ),
                             ),
-                            child: const SizedBox.expand(),
-                          );
-                        },
-                      ),
-                    );
-                  },
-                ),
-              ],
-              if (_asset == 'Gold' && _isGraphVisible('goldPurity')) ...[
-                const Divider(height: 28),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        AppLocalizations.of(context).goldPurityComparisonTitle,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                    ),
-                    TextButton.icon(
-                      key: const ValueKey('hide_gold_purity_graph_btn'),
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        foregroundColor: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      onPressed: () => _toggleGraphItem('goldPurity'),
-                      icon: const Icon(Icons.visibility_off_outlined, size: 16),
-                      label: const Text('Hide'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                MarketComparisonLegend(
-                  series: _comparisonSeries,
-                  keys: const ['Gold 24K', 'Gold 22K', 'Gold 18K'],
-                  localizedNames: _localizedComparisonNames(localizations),
-                ),
-                Builder(
-                  builder: (context) {
-                    final purCount = puritySeries.values.fold<int>(
-                      0,
-                      (m, v) => math.max(m, v.length),
-                    );
-                    if (purCount == 0) {
-                      return Text(
-                        localizations.marketNotEnoughGoldPurity,
-                        style: theme.textTheme.bodySmall,
-                      );
-                    }
-                    const purityKeys = ['Gold 24K', 'Gold 22K', 'Gold 18K'];
-                    return AnimatedChartReveal(
-                      revealKey: 'mkt_pur_${_range}_$purCount',
-                      builder: (context, progress) => InteractiveChartViewport(
-                        controller: _purityZoom,
-                        itemCount: purCount,
-                        minVisibleItems: math.min(2, purCount),
-                        height: 240,
-                        leftPlotInset: 12,
-                        rightPlotInset: 12,
-                        tooltipBuilder: (context, window, visIdx, anchorX) {
-                          final globalIdx = window.startIndex + visIdx;
-                          return ChartFloatingTooltip(
-                            title: localizations.marketPurityIndex(
-                              globalIdx + 1,
+                          if (_isGraphVisible('copper') &&
+                              (_comparisonSeries['Copper LME'] ?? const [])
+                                  .isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Chip(
+                                avatar: const Icon(
+                                  Icons.sync_rounded,
+                                  size: 16,
+                                ),
+                                label: Text(
+                                  AppLocalizations.of(
+                                    context,
+                                  ).copperSyncingLabel,
+                                ),
+                              ),
                             ),
-                            anchorFractionX: anchorX,
-                            rows: [
-                              for (var k = 0; k < purityKeys.length; k++)
-                                if ((puritySeries[purityKeys[k]]?.length ?? 0) >
-                                    globalIdx)
-                                  (
-                                    label: purityKeys[k],
-                                    value:
-                                        puritySeries[purityKeys[k]]![globalIdx]
-                                            .toStringAsFixed(1),
-                                    color:
-                                        marketComparisonColors[k %
-                                            marketComparisonColors.length],
+                          Builder(
+                            builder: (context) {
+                              final compCount = goldSilverSeries.values
+                                  .fold<int>(
+                                    0,
+                                    (m, v) => math.max(m, v.length),
+                                  );
+                              if (compCount == 0) {
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 12,
                                   ),
-                            ],
-                          );
-                        },
-                        builder: (context, window, hoveredVisIdx) {
-                          final sliced = <String, List<double>>{};
-                          for (final e in puritySeries.entries) {
-                            if (e.value.length > window.endIndex) {
-                              sliced[e.key] = e.value.sublist(
-                                window.startIndex,
-                                window.endIndex + 1,
+                                  child: Text(
+                                    localizations.notEnoughAlignedHistory,
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                );
+                              }
+                              return AnimatedChartReveal(
+                                revealKey:
+                                    'mkt_comp_${_asset}_${_range}_$compCount',
+                                builder: (context, progress) =>
+                                    InteractiveChartViewport(
+                                      controller: _compZoom,
+                                      itemCount: compCount,
+                                      minVisibleItems: math.min(2, compCount),
+                                      height: 240,
+                                      leftPlotInset: 12,
+                                      rightPlotInset: 12,
+                                      tooltipBuilder:
+                                          (context, window, visIdx, anchorX) {
+                                            final globalIdx =
+                                                window.startIndex + visIdx;
+                                            return ChartFloatingTooltip(
+                                              title: localizations
+                                                  .marketAlignedPoint(
+                                                    globalIdx + 1,
+                                                  ),
+                                              anchorFractionX: anchorX,
+                                              rows: [
+                                                for (
+                                                  var k = 0;
+                                                  k < comparisonKeys.length;
+                                                  k++
+                                                )
+                                                  if ((goldSilverSeries[comparisonKeys[k]]
+                                                              ?.length ??
+                                                          0) >
+                                                      globalIdx)
+                                                    (
+                                                      label:
+                                                          _localizedComparisonNames(
+                                                            localizations,
+                                                          )[comparisonKeys[k]] ??
+                                                          comparisonKeys[k],
+                                                      value:
+                                                          goldSilverSeries[comparisonKeys[k]]![globalIdx]
+                                                              .toStringAsFixed(
+                                                                1,
+                                                              ),
+                                                      color:
+                                                          marketComparisonColors[k %
+                                                              marketComparisonColors
+                                                                  .length],
+                                                    ),
+                                              ],
+                                            );
+                                          },
+                                      builder:
+                                          (context, window, hoveredVisIdx) {
+                                            final sliced =
+                                                <String, List<double>>{};
+                                            for (final e
+                                                in goldSilverSeries.entries) {
+                                              if (e.value.length >
+                                                  window.endIndex) {
+                                                sliced[e.key] = e.value.sublist(
+                                                  window.startIndex,
+                                                  window.endIndex + 1,
+                                                );
+                                              } else {
+                                                sliced[e.key] = e.value;
+                                              }
+                                            }
+                                            return CustomPaint(
+                                              painter:
+                                                  MarketComparisonChartPainter(
+                                                    series: sliced,
+                                                    gridColor:
+                                                        theme.dividerColor,
+                                                    selectedIndex:
+                                                        hoveredVisIdx,
+                                                    revealProgress: progress,
+                                                  ),
+                                              child: const SizedBox.expand(),
+                                            );
+                                          },
+                                    ),
                               );
-                            } else {
-                              sliced[e.key] = e.value;
-                            }
-                          }
-                          return CustomPaint(
-                            painter: MarketComparisonChartPainter(
-                              series: sliced,
-                              gridColor: theme.dividerColor,
-                              selectedIndex: hoveredVisIdx,
-                              revealProgress: progress,
+                            },
+                          ),
+                        ] else ...[
+                          MarketComparisonLegend(
+                            series: _comparisonSeries,
+                            keys: const ['Gold 24K', 'Gold 22K', 'Gold 18K'],
+                            localizedNames: _localizedComparisonNames(
+                              localizations,
                             ),
-                            child: const SizedBox.expand(),
-                          );
-                        },
-                      ),
+                          ),
+                          Builder(
+                            builder: (context) {
+                              final purCount = puritySeries.values.fold<int>(
+                                0,
+                                (m, v) => math.max(m, v.length),
+                              );
+                              if (purCount == 0) {
+                                return Text(
+                                  localizations.marketNotEnoughGoldPurity,
+                                  style: theme.textTheme.bodySmall,
+                                );
+                              }
+                              const purityKeys = [
+                                'Gold 24K',
+                                'Gold 22K',
+                                'Gold 18K',
+                              ];
+                              return AnimatedChartReveal(
+                                revealKey: 'mkt_pur_${_range}_$purCount',
+                                builder: (context, progress) =>
+                                    InteractiveChartViewport(
+                                      controller: _purityZoom,
+                                      itemCount: purCount,
+                                      minVisibleItems: math.min(2, purCount),
+                                      height: 240,
+                                      leftPlotInset: 12,
+                                      rightPlotInset: 12,
+                                      tooltipBuilder:
+                                          (context, window, visIdx, anchorX) {
+                                            final globalIdx =
+                                                window.startIndex + visIdx;
+                                            return ChartFloatingTooltip(
+                                              title: localizations
+                                                  .marketPurityIndex(
+                                                    globalIdx + 1,
+                                                  ),
+                                              anchorFractionX: anchorX,
+                                              rows: [
+                                                for (
+                                                  var k = 0;
+                                                  k < purityKeys.length;
+                                                  k++
+                                                )
+                                                  if ((puritySeries[purityKeys[k]]
+                                                              ?.length ??
+                                                          0) >
+                                                      globalIdx)
+                                                    (
+                                                      label: purityKeys[k],
+                                                      value:
+                                                          puritySeries[purityKeys[k]]![globalIdx]
+                                                              .toStringAsFixed(
+                                                                1,
+                                                              ),
+                                                      color:
+                                                          marketComparisonColors[k %
+                                                              marketComparisonColors
+                                                                  .length],
+                                                    ),
+                                              ],
+                                            );
+                                          },
+                                      builder:
+                                          (context, window, hoveredVisIdx) {
+                                            final sliced =
+                                                <String, List<double>>{};
+                                            for (final e
+                                                in puritySeries.entries) {
+                                              if (e.value.length >
+                                                  window.endIndex) {
+                                                sliced[e.key] = e.value.sublist(
+                                                  window.startIndex,
+                                                  window.endIndex + 1,
+                                                );
+                                              } else {
+                                                sliced[e.key] = e.value;
+                                              }
+                                            }
+                                            return CustomPaint(
+                                              painter:
+                                                  MarketComparisonChartPainter(
+                                                    series: sliced,
+                                                    gridColor:
+                                                        theme.dividerColor,
+                                                    selectedIndex:
+                                                        hoveredVisIdx,
+                                                    revealProgress: progress,
+                                                  ),
+                                              child: const SizedBox.expand(),
+                                            );
+                                          },
+                                    ),
+                              );
+                            },
+                          ),
+                        ],
+                      ],
                     );
                   },
                 ),

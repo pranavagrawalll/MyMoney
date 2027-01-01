@@ -13,6 +13,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/features/auth/services/auth_service.dart';
+import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:mymoney/features/sync/models/cloud_sync_config.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
@@ -67,6 +68,9 @@ void main() {
         occupation: 'QA',
       );
       await AuthService.instance.markEmailVerified(accountId: account.id);
+      await AppLockService.instance.dismissOptionalSetupPrompt(
+        accountId: account.id,
+      );
 
       final db = await AppDatabase.instance.database;
 

@@ -266,21 +266,69 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
                                     DateUtils.dateOnly(_calendarSelectedDate) ==
                                     date;
                                 final isToday = today == date;
+                                final isPastEmpty =
+                                    date.isBefore(today) && dayTx.isEmpty;
+                                final hasActivity = dayTx.isNotEmpty;
                                 final amountColor = net > 0
                                     ? upColor
                                     : net < 0
                                     ? downColor
                                     : theme.colorScheme.onSurfaceVariant;
+                                final Color tileFill;
+                                if (hasActivity && net > 0) {
+                                  tileFill = upColor.withValues(
+                                    alpha: isDark
+                                        ? (isSelected ? 0.34 : 0.22)
+                                        : (isSelected ? 0.24 : 0.14),
+                                  );
+                                } else if (hasActivity && net < 0) {
+                                  tileFill = downColor.withValues(
+                                    alpha: isDark
+                                        ? (isSelected ? 0.34 : 0.22)
+                                        : (isSelected ? 0.24 : 0.14),
+                                  );
+                                } else if (hasActivity) {
+                                  tileFill = widget.palette.accent.withValues(
+                                    alpha: isDark
+                                        ? (isSelected ? 0.28 : 0.16)
+                                        : (isSelected ? 0.20 : 0.12),
+                                  );
+                                } else if (isPastEmpty) {
+                                  tileFill = isDark
+                                      ? Colors.white.withValues(
+                                          alpha: isSelected ? 0.14 : 0.08,
+                                        )
+                                      : Colors.grey.shade300.withValues(
+                                          alpha: isSelected ? 0.85 : 0.62,
+                                        );
+                                } else if (isSelected) {
+                                  tileFill = widget.palette.accent.withValues(
+                                    alpha: isDark ? 0.24 : 0.16,
+                                  );
+                                } else if (isToday) {
+                                  tileFill = widget.palette.accent.withValues(
+                                    alpha: isDark ? 0.14 : 0.09,
+                                  );
+                                } else {
+                                  tileFill = Colors.transparent;
+                                }
+                                final dayNumberColor = isSelected
+                                    ? (hasActivity
+                                          ? amountColor
+                                          : widget.palette.accent)
+                                    : hasActivity
+                                    ? amountColor
+                                    : isPastEmpty
+                                    ? (isDark
+                                          ? Colors.grey.shade400
+                                          : Colors.grey.shade700)
+                                    : null;
                                 return Padding(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 2,
                                   ),
                                   child: Material(
-                                    color: isSelected
-                                        ? widget.palette.accent.withValues(
-                                            alpha: 0.14,
-                                          )
-                                        : Colors.transparent,
+                                    color: tileFill,
                                     borderRadius: BorderRadius.circular(10),
                                     child: InkWell(
                                       borderRadius: BorderRadius.circular(10),
@@ -299,12 +347,31 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
                                           ),
                                           border: Border.all(
                                             color: isSelected
-                                                ? widget.palette.accent
+                                                ? (hasActivity
+                                                      ? amountColor
+                                                      : widget.palette.accent)
                                                 : isToday
                                                 ? widget.palette.accent
-                                                      .withValues(alpha: 0.5)
+                                                      .withValues(alpha: 0.75)
+                                                : hasActivity
+                                                ? amountColor.withValues(
+                                                    alpha: 0.35,
+                                                  )
+                                                : isPastEmpty
+                                                ? (isDark
+                                                      ? Colors.white.withValues(
+                                                          alpha: 0.08,
+                                                        )
+                                                      : Colors.grey.shade400
+                                                            .withValues(
+                                                              alpha: 0.45,
+                                                            ))
                                                 : Colors.transparent,
-                                            width: isSelected ? 1.5 : 1,
+                                            width: isSelected
+                                                ? 1.8
+                                                : isToday
+                                                ? 1.3
+                                                : 0.8,
                                           ),
                                         ),
                                         child: Column(
@@ -316,12 +383,12 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
                                               style: TextStyle(
                                                 fontSize: 12,
                                                 fontWeight:
-                                                    isSelected || isToday
+                                                    isSelected ||
+                                                        isToday ||
+                                                        hasActivity
                                                     ? FontWeight.bold
                                                     : FontWeight.w500,
-                                                color: isSelected
-                                                    ? widget.palette.accent
-                                                    : null,
+                                                color: dayNumberColor,
                                               ),
                                             ),
                                             const SizedBox(height: 4),
@@ -354,6 +421,38 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
                       ],
                     ),
                   ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    _legendDot(
+                      label: localizations.calendarIncome,
+                      color: upColor.withValues(alpha: isDark ? 0.35 : 0.25),
+                      border: upColor.withValues(alpha: 0.6),
+                    ),
+                    _legendDot(
+                      label: localizations.calendarExpenses,
+                      color: downColor.withValues(alpha: isDark ? 0.35 : 0.25),
+                      border: downColor.withValues(alpha: 0.6),
+                    ),
+                    _legendDot(
+                      label: 'Past empty',
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.12)
+                          : Colors.grey.shade300,
+                      border: isDark
+                          ? Colors.white.withValues(alpha: 0.2)
+                          : Colors.grey.shade400,
+                    ),
+                    _legendDot(
+                      label: localizations.calendarToday,
+                      color: widget.palette.accent.withValues(alpha: 0.14),
+                      border: widget.palette.accent,
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -541,6 +640,37 @@ class _CalendarViewSectionState extends State<CalendarViewSection> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _legendDot({
+    required String label,
+    required Color color,
+    required Color border,
+  }) {
+    final theme = Theme.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 11,
+          height: 11,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(3),
+            border: Border.all(color: border, width: 1),
+          ),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
     );
   }
 

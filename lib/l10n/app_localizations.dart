@@ -1062,7 +1062,7 @@ abstract class AppLocalizations {
   /// No description provided for @moreFooter.
   ///
   /// In en, this message translates to:
-  /// **'MyMoney • Educational Purpose Only'**
+  /// **'MyMoney • Informational Purpose Only'**
   String get moreFooter;
 
   /// No description provided for @sectionAccountQuickSettings.
@@ -9626,7 +9626,7 @@ abstract class AppLocalizations {
   /// No description provided for @suggestionsEducationOnly.
   ///
   /// In en, this message translates to:
-  /// **'Educational insights based on your logged data — not licensed financial advice.'**
+  /// **'Informational insights based on your logged data — not licensed financial advice.'**
   String get suggestionsEducationOnly;
 
   /// No description provided for @suggestionsMonthSoFar.
@@ -9918,7 +9918,7 @@ abstract class AppLocalizations {
   /// No description provided for @suggestionsProductDisclaimer.
   ///
   /// In en, this message translates to:
-  /// **'Educational overview only. Product terms, taxes, and risks vary; no return is guaranteed.'**
+  /// **'Informational overview only. Product terms, taxes, and risks vary; no return is guaranteed.'**
   String get suggestionsProductDisclaimer;
 
   /// No description provided for @suggestionsRefreshingHistory.
@@ -10055,7 +10055,7 @@ abstract class AppLocalizations {
   /// No description provided for @suggestionsRiskDisclaimer.
   ///
   /// In en, this message translates to:
-  /// **'Investments are subject to market risk. All suggestions in MyMoney are for informational and educational purposes only—they do not constitute financial advice or guarantee any returns. Please do your own research or consult a SEBI-registered / qualified financial advisor before investing.'**
+  /// **'Investments are subject to market risk. All suggestions in MyMoney are for informational purposes only—they do not constitute financial advice or guarantee any returns. Please do your own research or consult a SEBI-registered / qualified financial advisor before investing.'**
   String get suggestionsRiskDisclaimer;
 
   /// No description provided for @personalizedMonthlySurplus.

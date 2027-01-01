@@ -513,6 +513,9 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
           ? InvestmentMarketWatch(
               viewMode: 'prices_only',
               scrollable: true,
+              holdings: _holdings,
+              heldMarketPrices: _marketPrices,
+              heldStockPrices: _stockLatestPrices,
               initialSearchQuery: _portfolioQuery.trim().isEmpty
                   ? widget.initialSearchQuery
                   : _portfolioQuery.trim(),
@@ -521,6 +524,9 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
           ? InvestmentMarketWatch(
               viewMode: 'charts_only',
               scrollable: true,
+              holdings: _holdings,
+              heldMarketPrices: _marketPrices,
+              heldStockPrices: _stockLatestPrices,
               initialSearchQuery: _portfolioQuery.trim().isEmpty
                   ? widget.initialSearchQuery
                   : _portfolioQuery.trim(),

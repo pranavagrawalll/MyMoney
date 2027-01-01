@@ -304,7 +304,7 @@ abstract final class PageTutorials {
       TutorialStep(
         title: 'Save More vs. Grow Money',
         description:
-            'Switch between practical expense-saving tips and educational growth insights tailored to your data.',
+            'Switch between practical expense-saving tips and informational growth insights tailored to your data.',
         icon: Icons.lightbulb_outline_rounded,
         targetId: 'suggestions.tabs',
         fallbackAlignment: Alignment(0, -0.58),

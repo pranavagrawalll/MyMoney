@@ -133,8 +133,8 @@ void main() {
       expect(kCardNetworks, containsAll(['Visa', 'Mastercard', 'RuPay', 'Amex', 'Diners Club']));
 
       final banks = kIndianCardBanks;
+      expect(banks, isNot(contains('HDFC Bank')));
       for (final requiredBank in const [
-        'HDFC Bank',
         'ICICI Bank',
         'SBI Card',
         'Axis Bank',
@@ -179,7 +179,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('card_net_rupay')));
       await tester.pumpAndSettle();
 
-      expect(find.text('HDFC Tata Neu Infinity'), findsOneWidget);
+      expect(find.text('ICICI Coral RuPay'), findsOneWidget);
       expect(find.text('Amex Platinum Travel'), findsNothing);
 
       // Search with typo "bpcl octne"

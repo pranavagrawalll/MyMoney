@@ -787,8 +787,8 @@ const List<ManualSection> _englishSections = [
         heading: 'Using Suggestions & What-If Cutback Tools Responsibly',
         steps: [
           'Save More tab: Identifies top expense categories and lets you simulate percentage cutbacks in the What-If planner.',
-          'Grow Money tab: Presents educational asset notes and historical trend snapshots built from stored public price history.',
-          'Smart Allocation & Risk Disclosures: Treat all planner outputs as educational budgeting guidance, never guaranteed returns or personalized financial advice.',
+          'Grow Money tab: Presents informational asset notes and historical trend snapshots built from stored public price history.',
+          'Smart Allocation & Risk Disclosures: Treat all planner outputs as informational budgeting guidance, never guaranteed returns or personalized financial advice.',
         ],
         tip: 'Use the one-tap action buttons inside Suggestions to jump straight to Budgets, Autopay, or filtered Transactions.',
       ),

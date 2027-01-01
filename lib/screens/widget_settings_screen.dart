@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/security/services/app_lock_service.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
+import 'package:mymoney/services/amount_visibility_service.dart';
 import 'package:mymoney/services/widget_sync_service.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/mymoney_logo.dart';
@@ -118,6 +119,120 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
         ),
       );
     }
+  }
+
+  /// Toggles widget balance visibility. Hiding is always instant; unhiding
+  /// requires Passkey / Biometrics or App Password when enabled and configured.
+  Future<void> _toggleWidgetBalanceVisibility() async {
+    if (!_customization.hideBalance) {
+      await _updateCustomization(_customization.copyWith(hideBalance: true));
+      return;
+    }
+    if (_customization.requireAuthToUnhide) {
+      final verified = await _verifyPasskeyOrAppPasswordForWidget();
+      if (!verified) return;
+    }
+    await _updateCustomization(_customization.copyWith(hideBalance: false));
+  }
+
+  Future<bool> _verifyPasskeyOrAppPasswordForWidget() async {
+    final lock = AppLockService.instance;
+    if (lock.isSupported && lock.isEnabled) {
+      final ok = await lock.verifyDevicePasskey(
+        reason: 'Verify with Passkey / Biometrics to unhide widget amounts',
+      );
+      if (ok) return true;
+    }
+    if (!lock.hasAppPassword) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Set up an App Password or Passkey in Account Security to lock widget unhiding.',
+            ),
+          ),
+        );
+      }
+      return true;
+    }
+    if (!mounted) return false;
+    final ctrl = TextEditingController();
+    String? error;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          key: const ValueKey('widget_unhide_auth_dialog'),
+          title: const Row(
+            children: [
+              Icon(Icons.lock_outline_rounded),
+              SizedBox(width: 8),
+              Expanded(child: Text('Verify to Unhide Amounts')),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Enter your App Password / PIN or use Passkey / Biometrics to reveal masked widget balances.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const ValueKey('widget_unhide_password_field'),
+                controller: ctrl,
+                obscureText: true,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: 'App Password / PIN',
+                  errorText: error,
+                  border: const OutlineInputBorder(),
+                ),
+                onSubmitted: (_) async {
+                  final match = await lock.checkAppPassword(ctrl.text);
+                  if (match && ctx.mounted) {
+                    Navigator.of(ctx).pop(true);
+                  } else {
+                    setModalState(() => error = 'Incorrect App Password.');
+                  }
+                },
+              ),
+            ],
+          ),
+          actions: [
+            if (lock.isSupported)
+              TextButton.icon(
+                onPressed: () async {
+                  final bioOk = await lock.verifyDevicePasskey(
+                    reason: 'Verify to unhide widget amounts',
+                  );
+                  if (bioOk && ctx.mounted) Navigator.of(ctx).pop(true);
+                },
+                icon: const Icon(Icons.fingerprint_rounded, size: 18),
+                label: const Text('Passkey'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const ValueKey('widget_unhide_verify_btn'),
+              onPressed: () async {
+                final match = await lock.checkAppPassword(ctrl.text);
+                if (match && ctx.mounted) {
+                  Navigator.of(ctx).pop(true);
+                } else {
+                  setModalState(() => error = 'Incorrect App Password.');
+                }
+              },
+              child: const Text('Unhide'),
+            ),
+          ],
+        ),
+      ),
+    );
+    ctrl.dispose();
+    return ok == true;
   }
 
   Future<void> _pickGalleryBackground() async {
@@ -509,6 +624,38 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  DropdownMenuItem(
+                    value: 'budget_pulse',
+                    child: Text(
+                      'Budget Pulse (New)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  DropdownMenuItem(
+                    value: 'investment_snapshot',
+                    child: Text(
+                      'Investments Snapshot (Separate)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  DropdownMenuItem(
+                    value: 'lending_summary',
+                    child: Text(
+                      'Lending & Safekeeping Summary',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  DropdownMenuItem(
+                    value: 'quick_actions_bar',
+                    child: Text(
+                      'Quick Actions Strip (Expense / Income / Scan)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ],
                 onChanged: (v) {
                   if (v != null) setState(() => _selectedWidgetKey = v);
@@ -882,6 +1029,64 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                 _customization.copyWith(showQuickActions: v),
               ),
             ),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Require Passkey / App Password to Unhide',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+              ),
+              subtitle: const Text(
+                'Masks widget balances instantly; asks for verification before showing.',
+                style: TextStyle(fontSize: 12),
+              ),
+              value: _customization.requireAuthToUnhide,
+              onChanged: (v) => _updateCustomization(
+                _customization.copyWith(requireAuthToUnhide: v),
+              ),
+            ),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Compact Layout & Show Sparkline',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+              ),
+              value: _customization.compactMode,
+              onChanged: (v) => _updateCustomization(
+                _customization.copyWith(compactMode: v),
+              ),
+            ),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Show Mini Cashflow Sparkline',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+              ),
+              value: _customization.showSparkline,
+              onChanged: (v) => _updateCustomization(
+                _customization.copyWith(showSparkline: v),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final style in const ['rounded', 'soft', 'sharp'])
+                  ChoiceChip(
+                    label: Text(
+                      style == 'rounded'
+                          ? 'Rounded Corners'
+                          : style == 'soft'
+                          ? 'Soft Corners'
+                          : 'Sharp Corners',
+                    ),
+                    selected: _customization.cornerStyle == style,
+                    onSelected: (_) => _updateCustomization(
+                      _customization.copyWith(cornerStyle: style),
+                    ),
+                  ),
+              ],
+            ),
           ],
         ),
       ),
@@ -903,29 +1108,35 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
     final fg = isLightMinimal ? const Color(0xFF064635) : Colors.white;
     final fgMuted = isLightMinimal ? const Color(0xFF475569) : Colors.white70;
 
+    final symbol = snapshot?.currencySymbol ?? '₹';
     final balanceText = _customization.hideBalance
-        ? '••••••'
+        ? '$symbol${AmountVisibilityService.buildCleanMask(length: 5)}'
         : snapshot == null
         ? '₹0.00'
         : '${snapshot.currencySymbol}${snapshot.totalBalance.toStringAsFixed(2)}';
     final incomeText = _customization.hideBalance
-        ? '••••'
+        ? '$symbol${AmountVisibilityService.buildCleanMask(length: 4)}'
         : snapshot == null
         ? '₹0'
         : '${snapshot.currencySymbol}${snapshot.monthlyIncome.toStringAsFixed(0)}';
     final expenseText = _customization.hideBalance
-        ? '••••'
+        ? '$symbol${AmountVisibilityService.buildCleanMask(length: 4)}'
         : snapshot == null
         ? '₹0'
         : '${snapshot.currencySymbol}${snapshot.monthlyExpense.toStringAsFixed(0)}';
     final savingsText = _customization.hideBalance
-        ? '••••'
+        ? '$symbol${AmountVisibilityService.buildCleanMask(length: 4)}'
         : snapshot == null
         ? '₹0'
         : '${snapshot.currencySymbol}${snapshot.netSavings.toStringAsFixed(0)}';
+    final previewRadius = switch (_customization.cornerStyle) {
+      'sharp' => 8.0,
+      'soft' => 14.0,
+      _ => 22.0,
+    };
 
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: EdgeInsets.all(_customization.compactMode ? 13 : 18),
       decoration: BoxDecoration(
         color: _customization.backgroundStyle == 'visual'
             ? null
@@ -937,7 +1148,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                 colors: activeVisual.colors,
               )
             : null,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(previewRadius),
         border: isLightMinimal
             ? Border.all(color: _emerald.withValues(alpha: 0.25))
             : null,
@@ -962,14 +1173,11 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                 ),
               ),
               IconButton(
+                key: const ValueKey('widget_preview_eye_toggle'),
                 tooltip: _customization.hideBalance
                     ? AppLocalizations.of(context).showBalanceLabel
                     : AppLocalizations.of(context).hideBalanceLabel,
-                onPressed: () => _updateCustomization(
-                  _customization.copyWith(
-                    hideBalance: !_customization.hideBalance,
-                  ),
-                ),
+                onPressed: _toggleWidgetBalanceVisibility,
                 icon: Icon(
                   _customization.hideBalance
                       ? Icons.visibility_outlined

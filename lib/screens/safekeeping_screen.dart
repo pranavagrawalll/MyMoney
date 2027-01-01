@@ -10,9 +10,11 @@ import 'package:mymoney/models/safekeeping_entry.dart';
 import 'package:mymoney/repositories/account_repository.dart';
 import 'package:mymoney/repositories/safekeeping_repository.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
+import 'package:mymoney/services/member_link_service.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/widgets/app_animations.dart';
+import 'package:mymoney/widgets/member_lookup_invite_field.dart';
 import 'package:mymoney/widgets/page_tutorial_overlay.dart';
 import 'package:mymoney/widgets/undo_delete_toast.dart';
 
@@ -82,6 +84,19 @@ class _SafekeepingScreenState extends State<SafekeepingScreen> {
     );
     if (entry == null || !mounted) return;
     await _repository.addEntry(entry);
+    if (entry.hasLinkedMember) {
+      await MemberLinkService.instance.sendInviteRequest(
+        sourceType: 'safekeeping',
+        entryId: entry.id,
+        targetName: entry.linkedMemberName ?? entry.counterparty,
+        targetIdentifier: entry.linkedMemberIdentifier!,
+        title: entry.direction == SafekeepingDirection.given
+            ? 'Safekeeping Deposit Invite'
+            : 'Safekeeping Received Invite',
+        message:
+            '${entry.counterparty} • ${CurrencyFormatter.format(entry.amount, decimals: 0)}. Accept to receive reminders & updates.',
+      );
+    }
     widget.onChanged?.call();
     await _load();
     if (!mounted) return;
@@ -418,6 +433,8 @@ class _SafekeepingEntryDialogState extends State<_SafekeepingEntryDialog> {
   late final TextEditingController _personController;
   late final TextEditingController _amountController;
   late final TextEditingController _notesController;
+  late final TextEditingController _memberNameController;
+  late final TextEditingController _memberIdController;
   late SafekeepingDirection _direction;
   late DateTime _entryDate;
   String? _selectedAccountId;
@@ -433,6 +450,12 @@ class _SafekeepingEntryDialogState extends State<_SafekeepingEntryDialog> {
       text: existing != null ? existing.amount.toStringAsFixed(2) : '',
     );
     _notesController = TextEditingController(text: existing?.notes ?? '');
+    _memberNameController = TextEditingController(
+      text: existing?.linkedMemberName ?? '',
+    );
+    _memberIdController = TextEditingController(
+      text: existing?.linkedMemberIdentifier ?? '',
+    );
     _direction = existing?.direction ?? SafekeepingDirection.given;
     _entryDate = existing?.date ?? DateTime.now();
     _selectedAccountId = existing?.accountId ??
@@ -444,6 +467,8 @@ class _SafekeepingEntryDialogState extends State<_SafekeepingEntryDialog> {
     _personController.dispose();
     _amountController.dispose();
     _notesController.dispose();
+    _memberNameController.dispose();
+    _memberIdController.dispose();
     super.dispose();
   }
 
@@ -463,6 +488,18 @@ class _SafekeepingEntryDialogState extends State<_SafekeepingEntryDialog> {
                   : _notesController.text.trim(),
               clearNotes: _notesController.text.trim().isEmpty,
               accountId: _selectedAccountId,
+              linkedMemberName: _memberNameController.text.trim().isEmpty
+                  ? null
+                  : _memberNameController.text.trim(),
+              linkedMemberIdentifier: _memberIdController.text.trim().isEmpty
+                  ? null
+                  : _memberIdController.text.trim(),
+              linkedMemberStatus: _memberIdController.text.trim().isEmpty
+                  ? 'none'
+                  : (existing.linkedMemberIdentifier ==
+                            _memberIdController.text.trim()
+                        ? existing.linkedMemberStatus
+                        : 'pending'),
             )
           : SafekeepingEntry(
               id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -472,6 +509,15 @@ class _SafekeepingEntryDialogState extends State<_SafekeepingEntryDialog> {
               date: _entryDate,
               notes: _notesController.text.trim(),
               accountId: _selectedAccountId,
+              linkedMemberName: _memberNameController.text.trim().isEmpty
+                  ? null
+                  : _memberNameController.text.trim(),
+              linkedMemberIdentifier: _memberIdController.text.trim().isEmpty
+                  ? null
+                  : _memberIdController.text.trim(),
+              linkedMemberStatus: _memberIdController.text.trim().isEmpty
+                  ? 'none'
+                  : 'pending',
             ),
     );
   }
@@ -554,6 +600,14 @@ class _SafekeepingEntryDialogState extends State<_SafekeepingEntryDialog> {
                     onChanged: (v) => setState(() => _selectedAccountId = v),
                   ),
                 ],
+                const SizedBox(height: 12),
+                MemberLookupInviteField(
+                  memberNameController: _memberNameController,
+                  memberIdController: _memberIdController,
+                  accentColor: theme.colorScheme.primary,
+                  keyPrefix: 'safekeeping',
+                  onChanged: () => setState(() {}),
+                ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _amountController,
@@ -836,6 +890,63 @@ class _EntryCard extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall,
+                        ),
+                      if (entry.hasLinkedMember)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              Chip(
+                                visualDensity: VisualDensity.compact,
+                                avatar: Icon(
+                                  Icons.link_rounded,
+                                  size: 13,
+                                  color: color,
+                                ),
+                                label: Text(
+                                  '${entry.linkedMemberName ?? entry.linkedMemberIdentifier} • ${MemberLinkStatus.fromString(entry.linkedMemberStatus).label}',
+                                  style: const TextStyle(fontSize: 10.5),
+                                ),
+                              ),
+                              if (!entry.isReturned)
+                                ActionChip(
+                                  visualDensity: VisualDensity.compact,
+                                  avatar: const Icon(
+                                    Icons.notifications_active_outlined,
+                                    size: 13,
+                                  ),
+                                  label: const Text(
+                                    'Remind',
+                                    style: TextStyle(fontSize: 10.5),
+                                  ),
+                                  onPressed: () async {
+                                    await MemberLinkService.instance
+                                        .sendMemberNotification(
+                                          sourceType: 'safekeeping',
+                                          entryId: entry.id,
+                                          memberName:
+                                              entry.linkedMemberName ??
+                                              entry.counterparty,
+                                          memberIdentifier:
+                                              entry.linkedMemberIdentifier!,
+                                          title: 'Safekeeping Reminder',
+                                          message:
+                                              'Reminder for ${CurrencyFormatter.format(entry.amount, decimals: 0)} safekeeping entry with ${entry.counterparty}.',
+                                        );
+                                    if (!context.mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'In-app reminder queued for ${entry.linkedMemberName ?? entry.linkedMemberIdentifier}.',
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                            ],
+                          ),
                         ),
                     ],
                   ),

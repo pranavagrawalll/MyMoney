@@ -5,7 +5,8 @@ import 'package:mymoney/services/amount_visibility_service.dart';
 class CurrencyFormatter {
   const CurrencyFormatter._();
 
-  /// Returns `••••` when the global Hide Amount eye toggle is active.
+  /// Returns a clean, uniform rounded-dot mask when the global Hide Amount
+  /// eye toggle is active.
   static String formatVisible(
     double amount, {
     String currency = '₹',
@@ -13,7 +14,7 @@ class CurrencyFormatter {
     bool showPositiveSign = false,
   }) {
     if (AmountVisibilityService.instance.isHidden) {
-      return '$currency${AmountVisibilityService.maskedValue}';
+      return '$currency${AmountVisibilityService.instance.maskForAmount(amount, length: 5)}';
     }
     return format(
       amount,
@@ -30,7 +31,7 @@ class CurrencyFormatter {
     int decimals = 0,
   }) {
     if (AmountVisibilityService.instance.isHidden) {
-      return '${isIncome ? '+' : '-'}$currency${AmountVisibilityService.maskedValue}';
+      return '${isIncome ? '+' : '-'}$currency${AmountVisibilityService.instance.maskForAmount(amount, length: 5)}';
     }
     return formatSigned(
       amount,
@@ -46,7 +47,7 @@ class CurrencyFormatter {
     bool showPositiveSign = false,
   }) {
     if (AmountVisibilityService.instance.isHidden) {
-      return '$currency${AmountVisibilityService.maskedValue}';
+      return '$currency${AmountVisibilityService.instance.maskForAmount(amount, length: 5)}';
     }
     return formatCompact(
       amount,

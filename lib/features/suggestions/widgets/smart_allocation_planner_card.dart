@@ -415,7 +415,7 @@ class _SmartAllocationPlannerCardState
             _allocationRow(
               'Diversified large-cap stocks',
               plan.largeCapStocks,
-              '${_percent(plan.largeCapStocks)} • educational ideas: diversified large-cap watchlists such as NIFTY 50 constituents; not a buy list',
+              '${_percent(plan.largeCapStocks)} • informational purpose: diversified large-cap watchlists such as NIFTY 50 constituents; not a buy list',
               const Color(0xFF2E9C7B),
             ),
             _allocationRow(
@@ -460,7 +460,7 @@ class _SmartAllocationPlannerCardState
             ),
             const SizedBox(height: 8),
             Text(
-              'Allocation weights are educational examples, not recommendations. Ideas such as NIFTYBEES and broad large-cap categories are examples only. MyMoney does not guarantee returns or provide SEBI-registered personalized advice. Market prices, taxes, fees, liquidity, and product risks may differ.',
+              'Allocation weights are for informational purposes only, not recommendations. Ideas such as NIFTYBEES and broad large-cap categories are examples only. MyMoney does not guarantee returns or provide SEBI-registered personalized advice. Market prices, taxes, fees, liquidity, and product risks may differ.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

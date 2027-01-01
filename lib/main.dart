@@ -72,6 +72,7 @@ import 'package:mymoney/screens/tx_detector_settings_screen.dart';
 import 'package:mymoney/screens/widget_settings_screen.dart';
 import 'package:mymoney/services/android_tx_detector_service.dart';
 import 'package:mymoney/services/amount_visibility_service.dart';
+import 'package:mymoney/services/app_notification_service.dart';
 import 'package:mymoney/services/app_update_service.dart';
 import 'package:mymoney/services/autopay_alert_service.dart';
 import 'package:mymoney/services/bill_scan_service.dart';
@@ -80,12 +81,14 @@ import 'package:mymoney/services/custom_category_service.dart';
 import 'package:mymoney/services/household_sync_service.dart';
 import 'package:mymoney/services/locale_service.dart';
 import 'package:mymoney/services/macos_menubar_service.dart';
+import 'package:mymoney/services/member_link_service.dart';
 import 'package:mymoney/services/notification_transaction_parser.dart';
 import 'package:mymoney/services/transaction_template_service.dart';
 import 'package:mymoney/services/widget_sync_service.dart';
 import 'package:mymoney/services/windows_tray_service.dart';
 import 'package:mymoney/widgets/hide_amount_toggle_button.dart';
 import 'package:mymoney/widgets/language_picker_sheet.dart';
+import 'package:mymoney/widgets/notification_center_sheet.dart';
 import 'package:mymoney/widgets/permission_onboarding_flow.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/widgets/app_animations.dart';
@@ -583,15 +586,29 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             accountId: _authService.currentAccount?.id,
             requireLockWhenConfigured: true,
           )
-          .then((_) {
+          .then((_) async {
             if (_remoteConfig.mandatoryAppLockEnabled) {
               AppLockService.instance.requireMandatoryLockSetupIfUnconfigured();
+            } else {
+              await AppLockService.instance.promptAppPasswordSetupIfUnconfigured(
+                accountId: _authService.currentAccount?.id,
+              );
             }
           }),
     );
     AmountVisibilityService.instance.addListener(_onAmountVisibilityChanged);
     unawaited(
       AmountVisibilityService.instance.load(
+        accountId: _authService.currentAccount?.id,
+      ),
+    );
+    unawaited(
+      AppNotificationService.instance.load(
+        accountId: _authService.currentAccount?.id,
+      ),
+    );
+    unawaited(
+      MemberLinkService.instance.load(
         accountId: _authService.currentAccount?.id,
       ),
     );
@@ -665,6 +682,17 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _checkForAppUpdate() async {
+    if (_remoteConfig.requiresForcedUpdate(AppUpdateService.defaultCurrentVersion)) {
+      if (!mounted) return;
+      await showForceAppUpdateDialog(
+        context: context,
+        message: _remoteConfig.forceUpdateMessage,
+        downloadUrl: _remoteConfig.forceUpdateDownloadUrl,
+        latestVersion: _remoteConfig.latestAppVersion,
+        service: AppUpdateService.instance,
+      );
+      return;
+    }
     final update = await AppUpdateService.instance.checkForUpdate();
     if (!mounted || update == null) return;
     await showAppUpdateDialog(
@@ -3040,21 +3068,91 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     }
   }
 
+  void _handleNotificationNavigate(AppNotificationTarget target) {
+    switch (target) {
+      case AppNotificationTarget.overview:
+        _selectTab(0);
+        return;
+      case AppNotificationTarget.transactions:
+        _selectTab(1);
+        return;
+      case AppNotificationTarget.lending:
+        setState(() {
+          selectedIndex = 2;
+          _analysisInitialSection = 'Lending';
+          _activeAnalysisSection = 'Lending';
+        });
+        return;
+      case AppNotificationTarget.safekeeping:
+        setState(() {
+          selectedIndex = 2;
+          _analysisInitialSection = 'Safekeeping';
+          _activeAnalysisSection = 'Safekeeping';
+        });
+        return;
+      case AppNotificationTarget.refunds:
+        setState(() {
+          selectedIndex = 2;
+          _analysisInitialSection = 'Refunds';
+          _activeAnalysisSection = 'Refunds';
+        });
+        return;
+      case AppNotificationTarget.autopay:
+        setState(() {
+          selectedIndex = 2;
+          _analysisInitialSection = 'Autopay';
+          _activeAnalysisSection = 'Autopay';
+        });
+        return;
+      case AppNotificationTarget.budgets:
+        setState(() {
+          selectedIndex = 2;
+          _analysisInitialSection = 'Budgets';
+          _activeAnalysisSection = 'Budgets';
+        });
+        return;
+      case AppNotificationTarget.groupSplitting:
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => HouseholdScreen(
+              accentColor: palette.accent,
+              onChanged: _loadFinanceData,
+            ),
+          ),
+        );
+        return;
+      case AppNotificationTarget.updates:
+        unawaited(_checkForAppUpdate());
+        return;
+      case AppNotificationTarget.general:
+        _selectTab(0);
+        return;
+    }
+  }
+
   Widget _buildTopBar({
     required bool isDesktop,
     required double availableWidth,
     bool hideSidebarForLauncher = false,
   }) {
     final theme = Theme.of(context);
-    final compactMobile = !isDesktop && availableWidth < 430;
+    final compactMobile = !isDesktop && availableWidth < 600;
+    final isTablet = !isDesktop && availableWidth >= 600;
     final minTapConstraints = compactMobile
-        ? const BoxConstraints(minWidth: 36, minHeight: 40)
-        : const BoxConstraints(minWidth: 44, minHeight: 44);
+        ? const BoxConstraints(minWidth: 38, minHeight: 40)
+        : const BoxConstraints(minWidth: 42, minHeight: 42);
+    final iconStyle = compactMobile
+        ? IconButton.styleFrom(
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: const EdgeInsets.all(6),
+          )
+        : null;
+    final l10n = AppLocalizations.of(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        isDesktop ? 22 : (compactMobile ? 10 : 14),
+        isDesktop ? 22 : (compactMobile ? 10 : 16),
         isDesktop ? 12 : 8,
-        isDesktop ? 22 : (compactMobile ? 6 : 10),
+        isDesktop ? 22 : (compactMobile ? 6 : 12),
         4,
       ),
       child: Row(
@@ -3072,10 +3170,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                           child: IconButton(
                             key: const ValueKey('launcher_menu_drawer_button'),
                             constraints: minTapConstraints,
-                            style: IconButton.styleFrom(
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              padding: const EdgeInsets.all(6),
-                            ),
+                            style: iconStyle,
                             onPressed: () =>
                                 Scaffold.maybeOf(btnContext)?.openDrawer(),
                             icon: const Icon(Icons.menu_rounded, size: 22),
@@ -3084,7 +3179,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                       ),
                     ),
                   const MyMoneyLogo(size: 26),
-                  SizedBox(width: compactMobile ? 5 : 8),
+                  SizedBox(width: compactMobile ? 6 : 8),
                   Flexible(
                     child: Text(
                       'MyMoney',
@@ -3113,10 +3208,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                           child: IconButton(
                             key: const ValueKey('launcher_menu_drawer_button'),
                             constraints: minTapConstraints,
-                            style: IconButton.styleFrom(
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              padding: const EdgeInsets.all(6),
-                            ),
+                            style: iconStyle,
                             onPressed: () =>
                                 Scaffold.maybeOf(btnContext)?.openDrawer(),
                             icon: const Icon(Icons.menu_rounded, size: 22),
@@ -3128,7 +3220,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                     child: Text(
                       selectedIndex == 0 &&
                               widget.controller.launcherViewEnabled
-                          ? AppLocalizations.of(context).launcherViewTitle
+                          ? l10n.launcherViewTitle
                           : _navigationItems[selectedIndex].label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -3143,35 +3235,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                 ],
               ),
             ),
-          if (compactMobile)
-            Tooltip(
-              message: _isViewingLauncher
-                  ? AppLocalizations.of(context).launcherSwitchToNormalView
-                  : AppLocalizations.of(context).launcherViewTitle,
-              child: IconButton(
-                key: const ValueKey('topbar_launcher_toggle'),
-                constraints: minTapConstraints,
-                style: IconButton.styleFrom(
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  padding: const EdgeInsets.all(6),
-                ),
-                onPressed: _toggleLauncherView,
-                icon: Icon(
-                  _isViewingLauncher
-                      ? Icons.dashboard_outlined
-                      : Icons.apps_rounded,
-                  size: 20,
-                  color: _isViewingLauncher ? palette.accent : null,
-                ),
-              ),
-            )
-          else
+          if (isDesktop)
             Padding(
               padding: const EdgeInsets.only(right: 4),
               child: Tooltip(
                 message: _isViewingLauncher
-                    ? AppLocalizations.of(context).launcherSwitchToNormalView
-                    : AppLocalizations.of(context).launcherViewTitle,
+                    ? l10n.launcherSwitchToNormalView
+                    : l10n.launcherViewTitle,
                 child: OutlinedButton.icon(
                   key: const ValueKey('topbar_launcher_toggle'),
                   onPressed: _toggleLauncherView,
@@ -3198,14 +3268,32 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   ),
                   label: Text(
                     _isViewingLauncher
-                        ? AppLocalizations.of(context)
-                              .launcherSwitchToNormalView
-                        : AppLocalizations.of(context).launcherViewTitle,
+                        ? l10n.launcherSwitchToNormalView
+                        : l10n.launcherViewTitle,
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
+                ),
+              ),
+            )
+          else if (isTablet)
+            Tooltip(
+              message: _isViewingLauncher
+                  ? l10n.launcherSwitchToNormalView
+                  : l10n.launcherViewTitle,
+              child: IconButton(
+                key: const ValueKey('topbar_launcher_toggle'),
+                constraints: minTapConstraints,
+                style: iconStyle,
+                onPressed: _toggleLauncherView,
+                icon: Icon(
+                  _isViewingLauncher
+                      ? Icons.dashboard_outlined
+                      : Icons.apps_rounded,
+                  size: 20,
+                  color: _isViewingLauncher ? palette.accent : null,
                 ),
               ),
             ),
@@ -3216,44 +3304,117 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               padding: compactMobile ? const EdgeInsets.all(6) : null,
             ),
           Tooltip(
-            message: AppLocalizations.of(context).mainSearchTooltip,
+            message: l10n.mainSearchTooltip,
             child: IconButton(
               constraints: minTapConstraints,
-              style: compactMobile
-                  ? IconButton.styleFrom(
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: const EdgeInsets.all(6),
-                    )
-                  : null,
+              style: iconStyle,
               onPressed: _openGlobalSearch,
               icon: const Icon(Icons.search_rounded, size: 20),
             ),
           ),
-          if (_remoteConfig.smartCalculatorEnabled)
+          NotificationBellButton(
+            palette: palette,
+            iconSize: 20,
+            constraints: minTapConstraints,
+            padding: compactMobile ? const EdgeInsets.all(6) : null,
+            onNavigate: _handleNotificationNavigate,
+          ),
+          if (!compactMobile && _remoteConfig.smartCalculatorEnabled)
             Tooltip(
-              message: AppLocalizations.of(context).smartCalculatorLabel,
+              message: l10n.smartCalculatorLabel,
               child: IconButton(
                 constraints: minTapConstraints,
-                style: compactMobile
-                    ? IconButton.styleFrom(
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: const EdgeInsets.all(6),
-                      )
-                    : null,
                 onPressed: _openSmartCalculator,
                 icon: const Icon(Icons.calculate_outlined, size: 20),
               ),
             ),
-          if (_remoteConfig.mymoneyCoinsEnabled)
+          if (isDesktop && _remoteConfig.mymoneyCoinsEnabled)
             CoinsHeaderPill(
               balance: _coinsBalance,
               palette: palette,
               onTap: _openCoinsWallet,
             ),
-          CloudSyncStatusPill(
-            syncService: _cloudSyncService,
-            compact: compactMobile,
-          ),
+          if (!compactMobile)
+            CloudSyncStatusPill(
+              syncService: _cloudSyncService,
+              compact: isTablet,
+            ),
+          if (compactMobile)
+            PopupMenuButton<String>(
+              key: const ValueKey('topbar_mobile_more_menu'),
+              tooltip: 'More actions',
+              icon: const Icon(Icons.more_vert_rounded, size: 20),
+              padding: const EdgeInsets.all(6),
+              constraints: minTapConstraints,
+              onSelected: (value) {
+                switch (value) {
+                  case 'launcher':
+                    _toggleLauncherView();
+                  case 'calculator':
+                    _openSmartCalculator();
+                  case 'coins':
+                    _openCoinsWallet();
+                  case 'sync':
+                    final acct = _authService.currentAccount;
+                    if (acct != null) {
+                      unawaited(_cloudSyncService.syncNow(account: acct));
+                    }
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'launcher',
+                  child: Row(
+                    children: [
+                      Icon(
+                        _isViewingLauncher
+                            ? Icons.dashboard_outlined
+                            : Icons.apps_rounded,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        _isViewingLauncher
+                            ? l10n.launcherSwitchToNormalView
+                            : l10n.launcherViewTitle,
+                      ),
+                    ],
+                  ),
+                ),
+                if (_remoteConfig.smartCalculatorEnabled)
+                  PopupMenuItem(
+                    value: 'calculator',
+                    child: Row(
+                      children: [
+                        const Icon(Icons.calculate_outlined, size: 18),
+                        const SizedBox(width: 10),
+                        Text(l10n.smartCalculatorLabel),
+                      ],
+                    ),
+                  ),
+                if (_remoteConfig.mymoneyCoinsEnabled)
+                  PopupMenuItem(
+                    value: 'coins',
+                    child: Row(
+                      children: [
+                        const Icon(Icons.monetization_on_outlined, size: 18),
+                        const SizedBox(width: 10),
+                        Text('Coins ($_coinsBalance)'),
+                      ],
+                    ),
+                  ),
+                const PopupMenuItem(
+                  value: 'sync',
+                  child: Row(
+                    children: [
+                      Icon(Icons.cloud_sync_outlined, size: 18),
+                      SizedBox(width: 10),
+                      Text('Cloud Sync'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           GlobalAccountAvatar(authService: _authService, palette: palette),
         ],
       ),
@@ -3510,6 +3671,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               totalBalance: totalBalance,
               monthlyIncome: monthlyIncome,
               monthlyExpense: monthlyExpense,
+              overallIncome: overallIncome,
+              overallExpense: overallExpense,
               totalInvestedAmount: totalInvestedAmount,
               cashBalance: cashBalance,
               cardBalance: cardBalance,
@@ -3808,6 +3971,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                                     hideSidebarForLauncher:
                                         hideSidebarForLauncher,
                                   ),
+                                  RemoteAnnouncementBanner(palette: palette),
                                   AppUpdateBanner(palette: palette),
                                   Expanded(
                                     child: Align(

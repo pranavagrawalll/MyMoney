@@ -110,8 +110,10 @@ class SplitSummaryDashboardLayout extends StatelessWidget {
           children: [
             Expanded(
               child: DashboardSummaryKpiCard(
-                title: AppLocalizations.of(context).monthlyIncome,
-                amount: data.monthlyIncome,
+                title: data.isOverallScope
+                    ? 'Overall Income'
+                    : AppLocalizations.of(context).monthlyIncome,
+                amount: data.activeIncome,
                 currency: data.currency,
                 icon: Icons.trending_up_rounded,
                 color: incomeColor,
@@ -121,8 +123,10 @@ class SplitSummaryDashboardLayout extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: DashboardSummaryKpiCard(
-                title: AppLocalizations.of(context).monthlyExpensesTitle,
-                amount: data.monthlyExpense,
+                title: data.isOverallScope
+                    ? 'Overall Expenses'
+                    : AppLocalizations.of(context).monthlyExpensesTitle,
+                amount: data.activeExpense,
                 currency: data.currency,
                 icon: Icons.trending_down_rounded,
                 color: expenseColor,

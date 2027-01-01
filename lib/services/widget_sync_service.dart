@@ -208,6 +208,11 @@ class WidgetCustomization {
   final bool showMonthlySummary;
   final bool showQuickActions;
   final bool hideBalance;
+  final bool compactMode;
+  final bool showSparkline;
+  final bool requireAuthToUnhide;
+  final String cornerStyle; // 'rounded' | 'soft' | 'sharp'
+  final String activeWidgetPreset;
 
   const WidgetCustomization({
     this.themeId = 'emerald',
@@ -217,6 +222,11 @@ class WidgetCustomization {
     this.showMonthlySummary = true,
     this.showQuickActions = true,
     this.hideBalance = false,
+    this.compactMode = false,
+    this.showSparkline = true,
+    this.requireAuthToUnhide = true,
+    this.cornerStyle = 'rounded',
+    this.activeWidgetPreset = 'quick_balance',
   });
 
   WidgetCustomization copyWith({
@@ -228,6 +238,11 @@ class WidgetCustomization {
     bool? showMonthlySummary,
     bool? showQuickActions,
     bool? hideBalance,
+    bool? compactMode,
+    bool? showSparkline,
+    bool? requireAuthToUnhide,
+    String? cornerStyle,
+    String? activeWidgetPreset,
   }) => WidgetCustomization(
     themeId: themeId ?? this.themeId,
     backgroundStyle: backgroundStyle ?? this.backgroundStyle,
@@ -238,6 +253,11 @@ class WidgetCustomization {
     showMonthlySummary: showMonthlySummary ?? this.showMonthlySummary,
     showQuickActions: showQuickActions ?? this.showQuickActions,
     hideBalance: hideBalance ?? this.hideBalance,
+    compactMode: compactMode ?? this.compactMode,
+    showSparkline: showSparkline ?? this.showSparkline,
+    requireAuthToUnhide: requireAuthToUnhide ?? this.requireAuthToUnhide,
+    cornerStyle: cornerStyle ?? this.cornerStyle,
+    activeWidgetPreset: activeWidgetPreset ?? this.activeWidgetPreset,
   );
 
   Map<String, dynamic> toJson() => {
@@ -248,6 +268,11 @@ class WidgetCustomization {
     'showMonthlySummary': showMonthlySummary,
     'showQuickActions': showQuickActions,
     'hideBalance': hideBalance,
+    'compactMode': compactMode,
+    'showSparkline': showSparkline,
+    'requireAuthToUnhide': requireAuthToUnhide,
+    'cornerStyle': cornerStyle,
+    'activeWidgetPreset': activeWidgetPreset,
   };
 
   factory WidgetCustomization.fromJson(Map<String, dynamic> json) =>
@@ -259,6 +284,12 @@ class WidgetCustomization {
         showMonthlySummary: json['showMonthlySummary'] != false,
         showQuickActions: json['showQuickActions'] != false,
         hideBalance: json['hideBalance'] == true,
+        compactMode: json['compactMode'] == true,
+        showSparkline: json['showSparkline'] != false,
+        requireAuthToUnhide: json['requireAuthToUnhide'] != false,
+        cornerStyle: json['cornerStyle']?.toString() ?? 'rounded',
+        activeWidgetPreset:
+            json['activeWidgetPreset']?.toString() ?? 'quick_balance',
       );
 }
 

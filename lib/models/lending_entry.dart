@@ -58,6 +58,9 @@ class LendingEntry {
   final String? notes;
   final bool isSettled;
   final String? accountId;
+  final String? linkedMemberName;
+  final String? linkedMemberIdentifier;
+  final String linkedMemberStatus;
   final List<LendingRepayment> repayments;
 
   const LendingEntry({
@@ -74,8 +77,15 @@ class LendingEntry {
     this.notes,
     this.isSettled = false,
     this.accountId,
+    this.linkedMemberName,
+    this.linkedMemberIdentifier,
+    this.linkedMemberStatus = 'none',
     this.repayments = const [],
   });
+
+  bool get hasLinkedMember =>
+      linkedMemberIdentifier != null &&
+      linkedMemberIdentifier!.trim().isNotEmpty;
 
   /// Duration in years used to calculate accrued interest up to [asOf]
   /// (or [dueDate] if provided and earlier/target calculation is requested).
@@ -154,6 +164,9 @@ class LendingEntry {
     String? notes,
     bool? isSettled,
     String? accountId,
+    String? linkedMemberName,
+    String? linkedMemberIdentifier,
+    String? linkedMemberStatus,
     List<LendingRepayment>? repayments,
   }) => LendingEntry(
     id: id,
@@ -169,6 +182,10 @@ class LendingEntry {
     notes: notes ?? this.notes,
     isSettled: isSettled ?? this.isSettled,
     accountId: accountId ?? this.accountId,
+    linkedMemberName: linkedMemberName ?? this.linkedMemberName,
+    linkedMemberIdentifier:
+        linkedMemberIdentifier ?? this.linkedMemberIdentifier,
+    linkedMemberStatus: linkedMemberStatus ?? this.linkedMemberStatus,
     repayments: repayments ?? this.repayments,
   );
 
@@ -191,6 +208,9 @@ class LendingEntry {
       'last_alert_for_date': lastAlertForDate,
       'notes': notes,
       'account_id': accountId,
+      'linked_member_name': linkedMemberName,
+      'linked_member_identifier': linkedMemberIdentifier,
+      'linked_member_status': linkedMemberStatus,
       'status': isSettled ? 'settled' : 'active',
       'created_at': now,
       'updated_at': now,
@@ -225,6 +245,10 @@ class LendingEntry {
       lastAlertForDate: map['last_alert_for_date'] as String?,
       notes: map['notes'] as String?,
       accountId: map['account_id'] as String?,
+      linkedMemberName: map['linked_member_name'] as String?,
+      linkedMemberIdentifier: map['linked_member_identifier'] as String?,
+      linkedMemberStatus:
+          (map['linked_member_status'] as String?) ?? 'none',
       isSettled: (map['status']?.toString() ?? 'active') == 'settled',
       repayments: repayments,
     );

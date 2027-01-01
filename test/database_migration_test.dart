@@ -182,7 +182,7 @@ void main() {
       AppDatabase.setDatabasePathForTesting(dbPath);
       final upgraded = await AppDatabase.instance.database;
 
-      expect(await upgraded.getVersion(), 18);
+      expect(await upgraded.getVersion(), 19);
 
       final transactionColumns = await upgraded.rawQuery(
         'PRAGMA table_info(finance_transactions)',

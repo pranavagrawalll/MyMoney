@@ -6,6 +6,7 @@ class MarketGraphPreferences {
   static const String storageKey = 'mymoney_market_visible_graph_items_v1';
 
   static const Map<String, String> labels = {
+    'investedRates': 'My Invested Assets Rates',
     'gold24k': 'Gold 24K',
     'silver': 'Silver',
     'copper': 'Copper LME',
@@ -21,7 +22,12 @@ class MarketGraphPreferences {
     'growwEtfs': 'Groww ETFs',
   };
 
-  static Set<String> get defaults => labels.keys.toSet();
+  /// Defaults keep only ONE primary comparison graph enabled (`comparison`);
+  /// `goldPurity` remains toggleable via Graph Preferences or the single
+  /// comparison card's segmented switcher.
+  static Set<String> get defaults => labels.keys
+      .where((k) => k != 'goldPurity')
+      .toSet();
 
   static Future<Set<String>> load() async {
     final preferences = await SharedPreferences.getInstance();

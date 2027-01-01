@@ -137,11 +137,13 @@ void main() {
       expect(CurrencyFormatter.formatVisible(12500), '₹12,500');
       await AmountVisibilityService.instance.toggle();
       expect(AmountVisibilityService.instance.isHidden, isTrue);
-      expect(CurrencyFormatter.formatVisible(12500), '₹••••');
-      expect(
-        CurrencyFormatter.formatSignedVisible(500, isIncome: true),
-        '+₹••••',
+      final masked = CurrencyFormatter.formatVisible(12500);
+      expect(masked, '₹•••••');
+      final signedMasked = CurrencyFormatter.formatSignedVisible(
+        500,
+        isIncome: true,
       );
+      expect(signedMasked, '+₹•••••');
       await AmountVisibilityService.instance.toggle();
       expect(CurrencyFormatter.formatVisible(12500), '₹12,500');
     });

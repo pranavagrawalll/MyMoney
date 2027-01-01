@@ -30,6 +30,50 @@ class StudentOfferItem {
     this.verificationNote,
   });
 
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'category': category,
+    'benefitSummary': benefitSummary,
+    'description': description,
+    'claimUrl': claimUrl,
+    'location': location,
+    'isGithubPack': isGithubPack,
+    'verificationType': verificationType.name,
+    'howToClaimSteps': howToClaimSteps,
+    'verificationNote': verificationNote,
+  };
+
+  factory StudentOfferItem.fromJson(Map<String, dynamic> json) {
+    final vtRaw = (json['verificationType']?.toString() ?? 'collegeEmail')
+        .toLowerCase();
+    final vt = switch (vtRaw) {
+      'studentid' || 'student_id' || 'id' => StudentOfferVerification.studentId,
+      'both' => StudentOfferVerification.both,
+      _ => StudentOfferVerification.collegeEmail,
+    };
+    final stepsRaw = json['howToClaimSteps'];
+    final steps = stepsRaw is List
+        ? stepsRaw
+              .map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty)
+              .toList()
+        : const <String>[];
+    return StudentOfferItem(
+      id: (json['id'] ?? json['name'] ?? '').toString(),
+      name: (json['name'] ?? 'Student Offer').toString(),
+      category: (json['category'] ?? 'Productivity').toString(),
+      benefitSummary: (json['benefitSummary'] ?? '').toString(),
+      description: (json['description'] ?? '').toString(),
+      claimUrl: (json['claimUrl'] ?? studentOffersSourceUrl).toString(),
+      location: (json['location'] ?? 'Global').toString(),
+      isGithubPack: json['isGithubPack'] == true,
+      verificationType: vt,
+      howToClaimSteps: steps,
+      verificationNote: json['verificationNote']?.toString(),
+    );
+  }
+
   /// High-level filter group shown as primary category chips in the UI.
   String get perkGroup {
     switch (category) {
@@ -69,7 +113,7 @@ const List<String> kStudentOfferGroups = [
 ];
 
 const String studentOffersSourceUrl = 'https://www.studentoffers.co/';
-const String studentOffersSnapshotDate = '2026-12-22';
+const String studentOffersSnapshotDate = '2027-01-01';
 
 const List<StudentOfferItem> kStudentOffers = [
   StudentOfferItem(
@@ -1402,6 +1446,180 @@ const List<StudentOfferItem> kStudentOffers = [
     ],
     verificationNote:
         'Check eligibility, refund policies, and travel-grant deadlines on each event\'s official registration page.',
+  ),
+  // --- Verified 2026–2027 Official Student Offers ---
+  StudentOfferItem(
+    id: 'mm-m365-edu-2027',
+    name: 'Microsoft 365 Education (Office + OneDrive)',
+    category: 'Productivity',
+    benefitSummary:
+        'Free Word, Excel, PowerPoint, OneNote & 1 TB OneDrive for eligible colleges (or ~50% off Personal)',
+    description:
+        'Full Microsoft productivity suite for academic coursework, spreadsheets, presentations, and cloud backup.',
+    claimUrl: 'https://www.microsoft.com/en-in/education/products/office',
+    location: 'India',
+    verificationType: StudentOfferVerification.collegeEmail,
+    howToClaimSteps: [
+      'Visit the official Microsoft 365 Education page linked below.',
+      'Enter your valid school or college email address (.edu / .ac.in) and click "Get started".',
+      'If your institution has a license, download desktop apps immediately; otherwise check student Personal pricing.',
+    ],
+    verificationNote:
+        'Desktop app access depends on your institution\'s Microsoft license tier. Verified January 2027.',
+  ),
+  StudentOfferItem(
+    id: 'mm-adobe-cc-india-2027',
+    name: 'Adobe Creative Cloud All Apps (Student India)',
+    category: 'Design & Creative',
+    benefitSummary:
+        'Heavily discounted Photoshop, Illustrator, Premiere Pro, After Effects & 100 GB cloud storage',
+    description:
+        'Industry-standard creative suite offered at special first-year student pricing in India (check current ₹/month rate at checkout).',
+    claimUrl: 'https://www.adobe.com/in/creativecloud/buy/students.html',
+    location: 'India',
+    verificationType: StudentOfferVerification.both,
+    howToClaimSteps: [
+      'Open Adobe India\'s official Students & Teachers pricing page.',
+      'Select Creative Cloud All Apps and enter your college name, institutional email, or upload proof of enrollment.',
+      'Review the first-year promotional rate and renewal price before completing payment.',
+    ],
+    verificationNote:
+        'Renewal pricing increases after year 1 — set a calendar/autopay reminder before renewal. Verified January 2027.',
+  ),
+  StudentOfferItem(
+    id: 'mm-figma-edu-2027',
+    name: 'Figma for Education (Free Professional Plan)',
+    category: 'Design & Creative',
+    benefitSummary:
+        'Free Figma Professional team workspace, FigJam whiteboards & Dev Mode for verified students',
+    description:
+        'Design UI/UX prototypes, wireframes, and collaborative class projects with unlimited files and team libraries.',
+    claimUrl: 'https://www.figma.com/education/',
+    location: 'Global',
+    verificationType: StudentOfferVerification.both,
+    howToClaimSteps: [
+      'Sign in to Figma with your school email or apply at figma.com/education.',
+      'Select "Verify your account" and choose Student status with your institution details.',
+      'Once approved, upgrade your class/project team to the free Education Professional tier.',
+    ],
+    verificationNote:
+        'Requires annual student status re-verification to maintain free Professional access. Verified January 2027.',
+  ),
+  StudentOfferItem(
+    id: 'mm-digitalocean-student-2027',
+    name: 'DigitalOcean Student Cloud Credits',
+    category: 'Cloud & Hosting',
+    benefitSummary:
+        'Free cloud hosting credits (typically \$200 for 1 year via GitHub Student Developer Pack)',
+    description:
+        'Deploy student APIs, Docker containers, PostgreSQL databases, and side projects on DigitalOcean droplets.',
+    claimUrl: 'https://www.digitalocean.com/github-students',
+    location: 'Global',
+    isGithubPack: true,
+    verificationType: StudentOfferVerification.both,
+    howToClaimSteps: [
+      'First verify your enrollment in the GitHub Student Developer Pack (education.github.com/pack).',
+      'Open the DigitalOcean student page and sign in with GitHub to redeem your promo credit.',
+      'Set a billing alert so your project never incurs unexpected charges after credits expire.',
+    ],
+    verificationNote:
+        'Credits apply to new accounts only and expire after 12 months. Verified January 2027.',
+  ),
+  StudentOfferItem(
+    id: 'mm-gemini-student-hub-2027',
+    name: 'Google Gemini Student Hub & AI Plus Offer',
+    category: 'AI & Machine Learning',
+    benefitSummary:
+        'Student AI hub with study guides, quiz tools & promotional Google AI Plus + cloud storage offers',
+    description:
+        'Official Google student portal bundling Gemini study tools and eligible promotional Google One storage benefits.',
+    claimUrl: 'https://gemini.google/students/',
+    location: 'Global',
+    verificationType: StudentOfferVerification.both,
+    howToClaimSteps: [
+      'Visit gemini.google/students while signed into your personal Google account.',
+      'Check if your country and university are eligible for the current promotional AI Plus/Pro trial.',
+      'Complete SheerID verification using your institutional email or College ID Card, and track the renewal date.',
+    ],
+    verificationNote:
+        'Promotional duration and storage quotas vary by country (e.g. India vs US). Always verify checkout renewal terms. Verified January 2027.',
+  ),
+  StudentOfferItem(
+    id: 'mm-apple-edu-india-2027',
+    name: 'Apple Education Pricing India (UNiDAYS)',
+    category: 'Shopping & Lifestyle',
+    benefitSummary:
+        'Year-round student discounts on MacBook, iPad & AppleCare+ plus seasonal Back-to-School perks',
+    description:
+        'Official discounted hardware store for university students, newly accepted students, and educators across India.',
+    claimUrl: 'https://www.apple.com/in-edu/store',
+    location: 'India',
+    verificationType: StudentOfferVerification.both,
+    howToClaimSteps: [
+      'Open the official Apple Store for Education India (apple.com/in-edu/store).',
+      'Verify your university enrollment digitally using UNiDAYS or institutional credentials.',
+      'Compare year-round education pricing and seasonal accessories bundles before checkout.',
+    ],
+    verificationNote:
+        'Valid for current and newly accepted higher-education students; purchase quantity limits apply per year. Verified January 2027.',
+  ),
+  StudentOfferItem(
+    id: 'mm-indian-railways-student-2027',
+    name: 'Indian Railways Student Concession Rules (Official)',
+    category: 'Travel & Railways',
+    benefitSummary:
+        'Official guidance on active institutional/exam-specific rail concessions & seasonal passes',
+    description:
+        'Check which student concession categories remain active (e.g., eligible hometown vacation passes or SC/ST/exam categories) directly through official channels.',
+    claimUrl: 'https://www.irctc.co.in/',
+    location: 'India',
+    verificationType: StudentOfferVerification.studentId,
+    howToClaimSteps: [
+      'Confirm eligibility through your school/college principal\'s office for the official railway concession form.',
+      'Submit the stamped institutional form and valid Student ID to the nearest railway reservation counter.',
+      'Verify current concession circulars before planning travel, as general post-pandemic concessions remain restricted.',
+    ],
+    verificationNote:
+        'General public student rail concessions remain largely restricted; only select notified categories qualify. Verified January 2027.',
+  ),
+  StudentOfferItem(
+    id: 'mm-postman-student-2027',
+    name: 'Postman Student Expert & API Credits',
+    category: 'Development Tools',
+    benefitSummary:
+        'Free Postman Student Expert certification, learning labs & team workspace collaboration perks',
+    description:
+        'Hands-on API testing, documentation, and Postman certification badge recognized in developer internships.',
+    claimUrl: 'https://www.postman.com/student-program/',
+    location: 'Global',
+    verificationType: StudentOfferVerification.collegeEmail,
+    howToClaimSteps: [
+      'Open postman.com/student-program and enroll in the Postman Student Expert training track.',
+      'Complete the interactive API collection exercises using your student account.',
+      'Claim your verified digital badge and share it on GitHub / LinkedIn.',
+    ],
+    verificationNote:
+        'Free self-paced certification program; verify current classroom/team workspace tiers on Postman\'s site. Verified January 2027.',
+  ),
+  StudentOfferItem(
+    id: 'mm-github-copilot-student-2027',
+    name: 'GitHub Copilot Student (Free Pro Access)',
+    category: 'AI & Machine Learning',
+    benefitSummary:
+        'Free GitHub Copilot AI coding assistant in VS Code, JetBrains & Neovim for verified students',
+    description:
+        'Includes code completions, chat, and workspace assistance included automatically with the GitHub Student Developer Pack.',
+    claimUrl: 'https://github.com/features/copilot',
+    location: 'Global',
+    isGithubPack: true,
+    verificationType: StudentOfferVerification.both,
+    howToClaimSteps: [
+      'Ensure your GitHub Education / Student Developer Pack application is approved.',
+      'Go to GitHub Settings → Copilot and activate your complimentary student subscription.',
+      'Install the GitHub Copilot extension in VS Code or JetBrains and sign in with GitHub.',
+    ],
+    verificationNote:
+        'Requires active GitHub Education verification; renews annually while you remain enrolled. Verified January 2027.',
   ),
 ];
 

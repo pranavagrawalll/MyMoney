@@ -45,10 +45,80 @@ class AppRemoteConfig extends ChangeNotifier {
   bool overlayPopupsEnabled = true;
   bool mandatoryAppLockEnabled = false;
   int syncIntervalMinutes = 5;
+
+  // Server-driven Live Push & Force Update controls (admin-managed).
+  int remoteConfigVersion = 1;
+  String pushMode = 'live_push'; // 'live_push' | 'force_update'
+  String lastPushedAt = '';
+  String remotePushNote = '';
+  bool forceUpdateEnabled = false;
+  String minSupportedVersion = '1.0.0';
+  String latestAppVersion = '1.0.0';
+  String forceUpdateMessage = 'New version available, kindly update the app';
+  String forceUpdateDownloadUrl =
+      'https://github.com/pranavagrawalll/MyMoney/releases';
+  String remoteAnnouncementBanner = '';
+  Map<String, String> remoteCopyOverrides = const {};
+  Map<String, dynamic> remoteThemeOverrides = const {};
+  Map<String, dynamic> remoteLayoutDefaults = const {};
+  Map<String, String> remoteFeatureBadges = const {};
+  List<Map<String, dynamic>> remoteStudentOffers = const [];
   bool isLoaded = false;
 
   /// Effective news availability combining legacy and new flag keys.
   bool get effectiveNewsEnabled => financeNewsEnabled && newsFeedEnabled;
+
+  /// Returns an admin-pushed copy override for [key], or [fallback].
+  String copyOr(String key, String fallback) {
+    final override = remoteCopyOverrides[key]?.trim();
+    return (override != null && override.isNotEmpty) ? override : fallback;
+  }
+
+  /// Returns an optional badge text pushed live from the Admin Site.
+  String? badgeFor(String featureKey) {
+    final b = remoteFeatureBadges[featureKey]?.trim();
+    return (b != null && b.isNotEmpty) ? b : null;
+  }
+
+  /// Returns `true` when the admin has forced a required binary update OR
+  /// when [runningVersion] is older than [minSupportedVersion].
+  bool requiresForcedUpdate(String runningVersion) {
+    if (forceUpdateEnabled || pushMode == 'force_update') {
+      return _isVersionStrictlyOlder(runningVersion, latestAppVersion) ||
+          forceUpdateEnabled;
+    }
+    return _isVersionStrictlyOlder(runningVersion, minSupportedVersion);
+  }
+
+  static bool _isVersionStrictlyOlder(String current, String target) {
+    List<int> parts(String raw) {
+      var v = raw.trim();
+      if (v.startsWith('v') || v.startsWith('V')) v = v.substring(1).trim();
+      final plus = v.indexOf('+');
+      if (plus >= 0) v = v.substring(0, plus);
+      final segs = v.split('.');
+      return List<int>.generate(3, (i) {
+        if (i >= segs.length) return 0;
+        final digits = RegExp(r'\d+').stringMatch(segs[i]);
+        return int.tryParse(digits ?? '0') ?? 0;
+      });
+    }
+
+    final c = parts(current);
+    final t = parts(target);
+    for (var i = 0; i < 3; i++) {
+      if (t[i] > c[i]) return true;
+      if (t[i] < c[i]) return false;
+    }
+    return false;
+  }
+
+  @visibleForTesting
+  void applyRemoteMapForTesting(Map<String, dynamic> values) {
+    _applyMap(values);
+    isLoaded = true;
+    notifyListeners();
+  }
 
   Future<void> load({http.Client? client}) async {
     final prefs = await SharedPreferences.getInstance();
@@ -169,6 +239,63 @@ class AppRemoteConfig extends ChangeNotifier {
     if (mandatoryAppLock is bool) mandatoryAppLockEnabled = mandatoryAppLock;
     if (syncInterval is num && syncInterval >= 1 && syncInterval <= 60) {
       syncIntervalMinutes = syncInterval.round();
+    }
+    final rcVer = values['remote_config_version'];
+    if (rcVer is num && rcVer >= 1) remoteConfigVersion = rcVer.round();
+    final mode = values['push_mode'];
+    if (mode is String && (mode == 'live_push' || mode == 'force_update')) {
+      pushMode = mode;
+    }
+    final pushedAt = values['last_pushed_at'];
+    if (pushedAt is String) lastPushedAt = pushedAt.trim();
+    final pushNote = values['remote_push_note'];
+    if (pushNote is String) remotePushNote = pushNote.trim();
+    final forceUpd = values['force_update_enabled'];
+    if (forceUpd is bool) forceUpdateEnabled = forceUpd;
+    final minVer = values['min_supported_version'];
+    if (minVer is String && minVer.trim().isNotEmpty) {
+      minSupportedVersion = minVer.trim();
+    }
+    final latestVer = values['latest_app_version'];
+    if (latestVer is String && latestVer.trim().isNotEmpty) {
+      latestAppVersion = latestVer.trim();
+    }
+    final forceMsg = values['force_update_message'];
+    if (forceMsg is String && forceMsg.trim().isNotEmpty) {
+      forceUpdateMessage = forceMsg.trim();
+    }
+    final forceUrl = values['force_update_download_url'];
+    if (forceUrl is String && forceUrl.trim().isNotEmpty) {
+      forceUpdateDownloadUrl = forceUrl.trim();
+    }
+    final banner = values['remote_announcement_banner'];
+    if (banner is String) remoteAnnouncementBanner = banner.trim();
+    final copyOverrides = values['remote_copy_overrides'];
+    if (copyOverrides is Map) {
+      remoteCopyOverrides = copyOverrides.map(
+        (k, v) => MapEntry(k.toString(), v?.toString() ?? ''),
+      );
+    }
+    final themeOverrides = values['remote_theme_overrides'];
+    if (themeOverrides is Map) {
+      remoteThemeOverrides = Map<String, dynamic>.from(themeOverrides);
+    }
+    final layoutDefaults = values['remote_layout_defaults'];
+    if (layoutDefaults is Map) {
+      remoteLayoutDefaults = Map<String, dynamic>.from(layoutDefaults);
+    }
+    final badges = values['remote_feature_badges'];
+    if (badges is Map) {
+      remoteFeatureBadges = badges.map(
+        (k, v) => MapEntry(k.toString(), v?.toString() ?? ''),
+      );
+    }
+    final offers = values['remote_student_offers'];
+    if (offers is List) {
+      remoteStudentOffers = offers
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
     }
   }
 }

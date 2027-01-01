@@ -688,7 +688,7 @@ class FinanceAssistantService {
           '- Diversified large-cap stocks: ${formattedMoney(plan.largeCapStocks)} (${plan.percentageOf(plan.largeCapStocks).toStringAsFixed(1)}%).\n'
           '- Gold: ${formattedMoney(plan.gold)} (${plan.percentageOf(plan.gold).toStringAsFixed(1)}%)${goldGrams == null ? '' : ' (about ${goldGrams.toStringAsFixed(goldGrams < 0.01 ? 4 : 2)} g at ${formattedMoney(marketPrices['goldPerGram']!)}/g)'}.\n'
           '- Silver: ${formattedMoney(plan.silver)} (${plan.percentageOf(plan.silver).toStringAsFixed(1)}%)${silverGrams == null ? '' : ' (about ${silverGrams.toStringAsFixed(silverGrams < 0.01 ? 4 : 2)} g at ${formattedMoney(marketPrices['silverPerGram']!)}/g)'}.\n'
-          '- Educational proportional split using a balanced profile; verify live prices, bills, fees, and risk before acting.';
+          '- Informational proportional split using a balanced profile; verify live prices, bills, fees, and risk before acting.';
     }
     if ((query.contains('price') || query.contains('rate')) &&
         (query.contains('gold') ||

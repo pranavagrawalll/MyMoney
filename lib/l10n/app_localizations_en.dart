@@ -587,7 +587,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Organized shortcuts to every MyMoney tool, offer, and setting.';
 
   @override
-  String get moreFooter => 'MyMoney • Educational Purpose Only';
+  String get moreFooter => 'MyMoney • Informational Purpose Only';
 
   @override
   String get sectionAccountQuickSettings => 'Account & Quick Settings';
@@ -5622,7 +5622,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get suggestionsEducationOnly =>
-      'Educational insights based on your logged data — not licensed financial advice.';
+      'Informational insights based on your logged data — not licensed financial advice.';
 
   @override
   String get suggestionsMonthSoFar => 'This month, so far';
@@ -5806,7 +5806,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get suggestionsProductDisclaimer =>
-      'Educational overview only. Product terms, taxes, and risks vary; no return is guaranteed.';
+      'Informational overview only. Product terms, taxes, and risks vary; no return is guaranteed.';
 
   @override
   String get suggestionsRefreshingHistory => 'Refreshing market history';
@@ -5898,7 +5898,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get suggestionsRiskDisclaimer =>
-      'Investments are subject to market risk. All suggestions in MyMoney are for informational and educational purposes only—they do not constitute financial advice or guarantee any returns. Please do your own research or consult a SEBI-registered / qualified financial advisor before investing.';
+      'Investments are subject to market risk. All suggestions in MyMoney are for informational purposes only—they do not constitute financial advice or guarantee any returns. Please do your own research or consult a SEBI-registered / qualified financial advisor before investing.';
 
   @override
   String personalizedMonthlySurplus(String surplus, String rate) {

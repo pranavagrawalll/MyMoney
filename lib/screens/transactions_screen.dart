@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/finance_account.dart';
@@ -12,8 +14,11 @@ import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/utils/fuzzy_search.dart';
 import 'package:mymoney/utils/transaction_selection_logic.dart';
 import 'package:mymoney/widgets/app_animations.dart';
+import 'package:mymoney/features/auth/services/account_storage_service.dart';
 import 'package:mymoney/widgets/page_tutorial_overlay.dart';
 import 'package:mymoney/widgets/transaction_tile.dart';
+import 'package:mymoney/widgets/transactions_account_layouts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class TransactionsScreen extends StatefulWidget {
   final List<Transaction> allTransactions;
@@ -66,9 +71,13 @@ class TransactionsScreen extends StatefulWidget {
 }
 
 class _TransactionsScreenState extends State<TransactionsScreen> {
+  static const String _layoutPrefKey = 'mymoney_tx_layout_v1';
   final TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounce;
   String _searchQuery = '';
   String _viewMode = 'List'; // 'List' | 'Calendar'
+  TransactionViewLayout _txLayout = TransactionViewLayout.list;
+  String? _activeLayoutAccountId;
   String _typeFilter = 'All';
   String _paymentFilter = 'All';
   String? _categoryFilter;
@@ -88,6 +97,17 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   List<RefundRecord>? _lastDupRefundRef;
   Set<String>? _lastDismissedDupRef;
   Set<String>? _lastDismissedCreditRef;
+
+  // Performance memoization caches to eliminate lag & jank with hundreds of txns.
+  List<Transaction>? _lastSummaryTxRef;
+  List<FinanceAccount>? _lastSummaryAccRef;
+  List<AccountFlowSummary>? _cachedAccountSummaries;
+  List<Transaction>? _cachedFiltered;
+  String? _lastFilterCacheKey;
+  List<Transaction>? _cachedDisplayedVisible;
+  String? _lastDisplayedCacheKey;
+  List<Object>? _cachedFlattenedRows; // DateTime header or Transaction tile
+  Map<DateTime, List<Transaction>>? _cachedGrouped;
 
   void _ensureDuplicateAlertsCache() {
     if (_cachedDupAlerts != null &&
@@ -431,6 +451,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   @override
   void initState() {
     super.initState();
+    _loadSavedLayout();
     final q = widget.initialSearchQuery?.trim() ?? '';
     if (q.isNotEmpty) {
       _searchQuery = q;
@@ -455,8 +476,102 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onSearchInputChanged(String value) {
+    _searchDebounce?.cancel();
+    if (value.trim().isEmpty) {
+      if (_searchQuery.isNotEmpty) {
+        setState(() => _searchQuery = '');
+      }
+      return;
+    }
+    _searchDebounce = Timer(const Duration(milliseconds: 120), () {
+      if (!mounted || value == _searchQuery) return;
+      setState(() => _searchQuery = value);
+    });
+  }
+
+  List<AccountFlowSummary> _getAccountSummariesCached() {
+    if (_cachedAccountSummaries != null &&
+        identical(_lastSummaryTxRef, widget.allTransactions) &&
+        identical(_lastSummaryAccRef, widget.accounts)) {
+      return _cachedAccountSummaries!;
+    }
+    _lastSummaryTxRef = widget.allTransactions;
+    _lastSummaryAccRef = widget.accounts;
+    _cachedAccountSummaries = buildAccountFlowSummaries(
+      accounts: widget.accounts,
+      transactions: widget.allTransactions,
+    );
+    return _cachedAccountSummaries!;
+  }
+
+  List<Transaction> _getFilteredCached() {
+    final filterKey =
+        '${identityHashCode(widget.allTransactions)}|${widget.allTransactions.length}|'
+        '$_searchQuery|$_typeFilter|$_paymentFilter|$_categoryFilter|'
+        '$_accountFilterId|${_dateRangeFilter?.start.millisecondsSinceEpoch}-'
+        '${_dateRangeFilter?.end.millisecondsSinceEpoch}|$_minAmountFilter|$_maxAmountFilter';
+    if (_cachedFiltered != null && _lastFilterCacheKey == filterKey) {
+      return _cachedFiltered!;
+    }
+    _lastFilterCacheKey = filterKey;
+    _cachedFiltered = _filtered();
+    return _cachedFiltered!;
+  }
+
+  ({
+    List<Transaction> displayed,
+    Map<DateTime, List<Transaction>> grouped,
+    List<Object> rows,
+  })
+  _getDisplayedAndRowsCached(
+    List<Transaction> visible,
+    String? effectiveLayoutAccountId,
+  ) {
+    final key = '$_lastFilterCacheKey|$effectiveLayoutAccountId|${identityHashCode(visible)}';
+    if (_cachedDisplayedVisible != null &&
+        _cachedGrouped != null &&
+        _cachedFlattenedRows != null &&
+        _lastDisplayedCacheKey == key) {
+      return (
+        displayed: _cachedDisplayedVisible!,
+        grouped: _cachedGrouped!,
+        rows: _cachedFlattenedRows!,
+      );
+    }
+    final displayed = effectiveLayoutAccountId == null
+        ? visible
+        : visible.where((tx) {
+            if (tx.accountId != null && tx.accountId!.isNotEmpty) {
+              return tx.accountId == effectiveLayoutAccountId;
+            }
+            final activeAcc = widget.accounts.firstWhere(
+              (a) => a.id == effectiveLayoutAccountId,
+            );
+            return tx.method.trim().toLowerCase() ==
+                activeAcc.type.trim().toLowerCase();
+          }).toList();
+    final grouped = <DateTime, List<Transaction>>{};
+    for (final tx in displayed) {
+      final date = DateTime(tx.date.year, tx.date.month, tx.date.day);
+      grouped.putIfAbsent(date, () => []).add(tx);
+    }
+    final dates = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
+    final rows = <Object>[];
+    for (final date in dates) {
+      rows.add(date);
+      rows.addAll(grouped[date]!);
+    }
+    _lastDisplayedCacheKey = key;
+    _cachedDisplayedVisible = displayed;
+    _cachedGrouped = grouped;
+    _cachedFlattenedRows = rows;
+    return (displayed: displayed, grouped: grouped, rows: rows);
   }
 
   static const List<({String label, double? min, double? max})> _amountPresets =
@@ -538,6 +653,48 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       'Above ₹5,000' => l10n.transactionAboveAmount('5,000'),
       _ => label,
     };
+  }
+
+  Future<void> _loadSavedLayout() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = AccountStorageService.instance.scopedPrefKey(_layoutPrefKey);
+      final saved = prefs.getString(key);
+      if (saved != null && mounted) {
+        setState(() {
+          _txLayout = TransactionViewLayout.fromId(saved);
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _setTxLayout(TransactionViewLayout next) async {
+    setState(() {
+      _viewMode = 'List';
+      _txLayout = next;
+      if (next != TransactionViewLayout.list &&
+          _activeLayoutAccountId == null &&
+          widget.accounts.isNotEmpty) {
+        _activeLayoutAccountId = widget.accounts.first.id;
+      }
+    });
+    _clearSelection();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = AccountStorageService.instance.scopedPrefKey(_layoutPrefKey);
+      await prefs.setString(key, next.id);
+    } catch (_) {}
+  }
+
+  Future<void> _openLayoutPicker() async {
+    final chosen = await showTransactionsLayoutPickerSheet(
+      context: context,
+      current: _txLayout,
+      palette: widget.palette,
+    );
+    if (chosen != null && mounted) {
+      await _setTxLayout(chosen);
+    }
   }
 
   List<String> _availableCategories() {
@@ -1107,7 +1264,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final visible = _filtered();
+    final horizontalPad = MediaQuery.sizeOf(context).width < 400 ? 14.0 : 22.0;
+    final visible = _getFilteredCached();
     final selectableVisibleIds = visible
         .where(
           (transaction) =>
@@ -1134,19 +1292,37 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     ].where((active) => active).length;
     final hasFilter = activeFilterCount > 0;
 
-    final grouped = <DateTime, List<Transaction>>{};
-    for (final tx in visible) {
-      final date = DateTime(tx.date.year, tx.date.month, tx.date.day);
-      grouped.putIfAbsent(date, () => []).add(tx);
-    }
-    final dates = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
+    final accountSummaries = _getAccountSummariesCached();
+    final effectiveLayoutAccountId =
+        (_txLayout != TransactionViewLayout.list &&
+            _viewMode == 'List' &&
+            widget.accounts.isNotEmpty)
+        ? (widget.accounts.any((a) => a.id == _activeLayoutAccountId)
+              ? _activeLayoutAccountId!
+              : widget.accounts.first.id)
+        : null;
+    final cachedSlice = _getDisplayedAndRowsCached(
+      visible,
+      effectiveLayoutAccountId,
+    );
+    final displayedVisible = cachedSlice.displayed;
+    final grouped = cachedSlice.grouped;
+    final flatRows = cachedSlice.rows;
+    final isListReady =
+        _viewMode == 'List' &&
+        !widget.isLoading &&
+        widget.loadError == null &&
+        displayedVisible.isNotEmpty;
 
     return SizedBox.expand(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(22, 10, 22, 108),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      child: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(horizontalPad, 10, horizontalPad, 0),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
             Wrap(
               spacing: 8,
               runSpacing: 6,
@@ -1319,7 +1495,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 accentColor: widget.palette.accent,
                 child: TextField(
                   controller: _searchController,
-                  onChanged: (value) => setState(() => _searchQuery = value),
+                  onChanged: _onSearchInputChanged,
                   decoration: InputDecoration(
                     isDense: true,
                     filled: !LiquidGlassScope.of(context),
@@ -1329,11 +1505,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     prefixIcon: const Icon(Icons.search_rounded, size: 20),
                     hintText: AppLocalizations.of(context)
                         .searchTransactionsLongHint,
-                    suffixIcon: _searchQuery.isNotEmpty
+                    suffixIcon: _searchQuery.isNotEmpty || _searchController.text.isNotEmpty
                         ? IconButton(
                             tooltip: AppLocalizations.of(context)
                                 .transactionClearSearchTooltip,
                             onPressed: () {
+                              _searchDebounce?.cancel();
                               _searchController.clear();
                               setState(() => _searchQuery = '');
                             },
@@ -1404,10 +1581,28 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     },
                   ),
                 ),
+                ActionChip(
+                  key: const ValueKey('tx_layout_picker_btn'),
+                  avatar: Icon(
+                    _txLayout.icon,
+                    size: 16,
+                    color: widget.palette.accent,
+                  ),
+                  label: Text(
+                    _txLayout == TransactionViewLayout.list
+                        ? 'Layout'
+                        : 'Layout: ${_txLayout.label}',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  onPressed: _openLayoutPicker,
+                ),
                 if (_viewMode == 'List')
                   Text(
                     AppLocalizations.of(context)
-                        .transactionEntriesCount(visible.length),
+                        .transactionEntriesCount(displayedVisible.length),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.w600,
@@ -1417,7 +1612,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             ),
             const SizedBox(height: 14),
             AnimatedTabStage(
-              activeKey: ValueKey<String>(_viewMode),
+              activeKey: ValueKey<String>('${_viewMode}_${_txLayout.id}'),
               child: _viewMode == 'Calendar'
                   ? CalendarViewSection(
                       transactions: visible,
@@ -1428,6 +1623,43 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (_txLayout != TransactionViewLayout.list) ...[
+                          TransactionsAccountLayoutSection(
+                            layout: _txLayout,
+                            summaries: accountSummaries,
+                            selectedAccountId: effectiveLayoutAccountId,
+                            palette: widget.palette,
+                            currency: widget.currency,
+                            onSelectAccount: (accId) => setState(() {
+                              _activeLayoutAccountId = accId;
+                            }),
+                          ),
+                          const SizedBox(height: 14),
+                          if (effectiveLayoutAccountId != null)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.filter_alt_outlined,
+                                    size: 16,
+                                    color: widget.palette.accent,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      'Filtered to ${_accountName(effectiveLayoutAccountId)} (${displayedVisible.length})',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: widget.palette.accent,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
                         if (hasFilter) ...[
                           Wrap(
                             spacing: 8,
@@ -1526,7 +1758,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                               ],
                             ),
                           )
-                        else if (visible.isEmpty)
+                        else if (displayedVisible.isEmpty)
                           FintechEmptyStateMotion(
                             child: LiquidGlassSurface(
                               borderRadius: BorderRadius.circular(18),
@@ -1539,94 +1771,109 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                               child: SizedBox(
                                 width: double.infinity,
                                 child: Column(
-                                children: [
-                                  BreathingAccentIcon(
-                                    icon: Icons.receipt_long_outlined,
-                                    color: widget.palette.accent,
-                                    size: 34,
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Text(
-                                    widget.allTransactions.isEmpty
-                                        ? AppLocalizations.of(context)
-                                              .noTransactionsYet
-                                        : AppLocalizations.of(context)
-                                              .noTransactionsFilterEmpty,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
+                                  children: [
+                                    BreathingAccentIcon(
+                                      icon: Icons.receipt_long_outlined,
+                                      color: widget.palette.accent,
+                                      size: 34,
                                     ),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  if (hasFilter)
-                                    TextButton(
-                                      onPressed: () => setState(() {
-                                        _typeFilter = 'All';
-                                        _paymentFilter = 'All';
-                                        _categoryFilter = null;
-                                        _accountFilterId = null;
-                                        _dateRangeFilter = null;
-                                        _minAmountFilter = null;
-                                        _maxAmountFilter = null;
-                                        _amountPresetLabel = null;
-                                      }),
-                                      child: Text(
-                                        AppLocalizations.of(context)
-                                            .transactionClearFilters,
-                                      ),
-                                    )
-                                  else
-                                    FilledButton.icon(
-                                      onPressed: widget.onAddTransaction,
-                                      icon: const Icon(Icons.add),
-                                      label: Text(
-                                        AppLocalizations.of(context)
-                                            .addTransaction,
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      widget.allTransactions.isEmpty
+                                          ? AppLocalizations.of(context)
+                                                .noTransactionsYet
+                                          : AppLocalizations.of(context)
+                                                .noTransactionsFilterEmpty,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
-                                ],
-                              ),
-                              ),
-                            ),
-                          )
-                        else
-                          for (final date in dates) ...[
-                            TransactionDateHeader(
-                              date: date,
-                              dayTransactions: grouped[date]!,
-                              palette: widget.palette,
-                              currency: widget.currency,
-                            ),
-                            ...grouped[date]!.map(
-                              (tx) => TransactionTile(
-                                transaction: tx,
-                                palette: widget.palette,
-                                currency: widget.currency,
-                                selectable:
-                                    !tx.isInvestment &&
-                                    !tx.isTransfer &&
-                                    !tx.isLending &&
-                                    !tx.isSafekeeping,
-                                selectionMode: _selectionMode,
-                                isSelected: _selectedIds.contains(tx.id),
-                                onToggleSelect: () => _toggleSelect(tx),
-                                onEditEmergency: () =>
-                                    widget.onEditEmergency(tx),
-                                onFlagDuplicate: () => _trackDuplicateAsRefund(
-                                  transaction: tx,
-                                  detectionSource: 'manual',
+                                    const SizedBox(height: 10),
+                                    if (hasFilter)
+                                      TextButton(
+                                        onPressed: () => setState(() {
+                                          _typeFilter = 'All';
+                                          _paymentFilter = 'All';
+                                          _categoryFilter = null;
+                                          _accountFilterId = null;
+                                          _dateRangeFilter = null;
+                                          _minAmountFilter = null;
+                                          _maxAmountFilter = null;
+                                          _amountPresetLabel = null;
+                                        }),
+                                        child: Text(
+                                          AppLocalizations.of(context)
+                                              .transactionClearFilters,
+                                        ),
+                                      )
+                                    else
+                                      FilledButton.icon(
+                                        onPressed: widget.onAddTransaction,
+                                        icon: const Icon(Icons.add),
+                                        label: Text(
+                                          AppLocalizations.of(context)
+                                              .addTransaction,
+                                        ),
+                                      ),
+                                  ],
                                 ),
-                                onDelete: () => widget.onDeleteTransaction(tx),
-                                onOpenLending: widget.onOpenLending,
-                                onOpenSafekeeping: widget.onOpenSafekeeping,
                               ),
                             ),
-                          ],
+                          ),
                       ],
                     ),
             ),
-          ],
-        ),
+                ],
+              ),
+            ),
+          ),
+          if (isListReady)
+            SliverPadding(
+              padding: EdgeInsets.symmetric(horizontal: horizontalPad),
+              sliver: SliverList.builder(
+                itemCount: flatRows.length,
+                itemBuilder: (context, index) {
+                  final row = flatRows[index];
+                  if (row is DateTime) {
+                    return TransactionDateHeader(
+                      key: ValueKey('tx_hdr_${row.millisecondsSinceEpoch}'),
+                      date: row,
+                      dayTransactions: grouped[row] ?? const [],
+                      palette: widget.palette,
+                      currency: widget.currency,
+                    );
+                  }
+                  final tx = row as Transaction;
+                  return RepaintBoundary(
+                    child: TransactionTile(
+                      key: ValueKey('tx_tile_${tx.id}'),
+                      transaction: tx,
+                      palette: widget.palette,
+                      currency: widget.currency,
+                      selectable:
+                          !tx.isInvestment &&
+                          !tx.isTransfer &&
+                          !tx.isLending &&
+                          !tx.isSafekeeping,
+                      selectionMode: _selectionMode,
+                      isSelected: _selectedIds.contains(tx.id),
+                      onToggleSelect: () => _toggleSelect(tx),
+                      onEditEmergency: () => widget.onEditEmergency(tx),
+                      onFlagDuplicate: () => _trackDuplicateAsRefund(
+                        transaction: tx,
+                        detectionSource: 'manual',
+                      ),
+                      onDelete: () => widget.onDeleteTransaction(tx),
+                      onOpenLending: widget.onOpenLending,
+                      onOpenSafekeeping: widget.onOpenSafekeeping,
+                    ),
+                  );
+                },
+              ),
+            ),
+          const SliverToBoxAdapter(child: SizedBox(height: 108)),
+        ],
       ),
     );
   }

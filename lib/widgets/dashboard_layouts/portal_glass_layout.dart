@@ -209,8 +209,10 @@ class PortalGlassDashboardLayout extends StatelessWidget {
               Expanded(
                 flex: 3,
                 child: DashboardSummaryKpiCard(
-                  title: l10n.monthlyIncome,
-                  amount: data.monthlyIncome,
+                  title: data.isOverallScope
+                      ? 'Overall Income'
+                      : l10n.monthlyIncome,
+                  amount: data.activeIncome,
                   currency: data.currency,
                   icon: Icons.south_west_rounded,
                   color: incomeColor,
@@ -221,8 +223,10 @@ class PortalGlassDashboardLayout extends StatelessWidget {
               Expanded(
                 flex: 3,
                 child: DashboardSummaryKpiCard(
-                  title: 'Monthly Expense',
-                  amount: data.monthlyExpense,
+                  title: data.isOverallScope
+                      ? 'Overall Expense'
+                      : 'Monthly Expense',
+                  amount: data.activeExpense,
                   currency: data.currency,
                   icon: Icons.north_east_rounded,
                   color: expenseColor,
@@ -239,8 +243,8 @@ class PortalGlassDashboardLayout extends StatelessWidget {
                 children: [
                   Expanded(
                     child: DashboardSummaryKpiCard(
-                      title: 'Income',
-                      amount: data.monthlyIncome,
+                      title: data.isOverallScope ? 'Overall Income' : 'Income',
+                      amount: data.activeIncome,
                       currency: data.currency,
                       icon: Icons.south_west_rounded,
                       color: incomeColor,
@@ -250,8 +254,8 @@ class PortalGlassDashboardLayout extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: DashboardSummaryKpiCard(
-                      title: 'Expense',
-                      amount: data.monthlyExpense,
+                      title: data.isOverallScope ? 'Overall Expense' : 'Expense',
+                      amount: data.activeExpense,
                       currency: data.currency,
                       icon: Icons.north_east_rounded,
                       color: expenseColor,

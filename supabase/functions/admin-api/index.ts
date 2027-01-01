@@ -398,7 +398,40 @@ async function handleAction(
         overlay_popups_enabled: "features",
         mandatory_app_lock_enabled: "features",
         sync_interval_minutes: "features",
+        remote_config_version: "features",
+        push_mode: "features",
+        last_pushed_at: "features",
+        remote_push_note: "features",
+        force_update_enabled: "features",
+        min_supported_version: "features",
+        latest_app_version: "features",
+        force_update_message: "features",
+        force_update_download_url: "features",
+        remote_announcement_banner: "features",
+        remote_copy_overrides: "features",
+        remote_theme_overrides: "features",
+        remote_layout_defaults: "features",
+        remote_feature_badges: "features",
+        remote_student_offers: "features",
       };
+      const stringKeys = new Set([
+        "maintenance_message",
+        "push_mode",
+        "last_pushed_at",
+        "remote_push_note",
+        "min_supported_version",
+        "latest_app_version",
+        "force_update_message",
+        "force_update_download_url",
+        "remote_announcement_banner",
+      ]);
+      const objectKeys = new Set([
+        "remote_copy_overrides",
+        "remote_theme_overrides",
+        "remote_layout_defaults",
+        "remote_feature_badges",
+      ]);
+      const arrayKeys = new Set(["remote_student_offers"]);
       const permission = requiredForKey[key];
       if (!permission || !has(permission)) throw new Error("Forbidden or unsupported app config key");
       if (key === "maintenance_message" && (typeof value !== "string" || value.length > 500)) throw new Error("Invalid maintenance message");
@@ -406,7 +439,26 @@ async function handleAction(
         if (typeof value !== "number" || !Number.isFinite(value) || value < 1 || value > 60) {
           throw new Error("sync_interval_minutes must be between 1 and 60");
         }
-      } else if (key !== "maintenance_message" && typeof value !== "boolean") {
+      } else if (key === "remote_config_version") {
+        if (typeof value !== "number" || !Number.isFinite(value) || value < 1) {
+          throw new Error("remote_config_version must be a positive number");
+        }
+      } else if (stringKeys.has(key)) {
+        if (typeof value !== "string" || value.length > 2000) {
+          throw new Error(`Invalid string value for ${key}`);
+        }
+        if (key === "push_mode" && value !== "live_push" && value !== "force_update") {
+          throw new Error("push_mode must be 'live_push' or 'force_update'");
+        }
+      } else if (objectKeys.has(key)) {
+        if (!isRecord(value)) {
+          throw new Error(`${key} must be a JSON object`);
+        }
+      } else if (arrayKeys.has(key)) {
+        if (!Array.isArray(value)) {
+          throw new Error(`${key} must be a JSON array`);
+        }
+      } else if (typeof value !== "boolean") {
         throw new Error("Config value must be boolean");
       }
       const { data: oldRow, error: readError } = await service.from("app_config").select("*").eq("key", key).maybeSingle();
@@ -417,6 +469,45 @@ async function handleAction(
       if (error) throw error;
       await logAudit(service, user, action, "app_config", key, oldRow, data);
       return data;
+    }
+    case "publish_live_push": {
+      if (!has("features")) throw new Error("Forbidden: missing features permission");
+      const updates = isRecord(params.updates) ? params.updates : {};
+      const allowedLiveKeys = new Set([
+        "push_mode",
+        "remote_push_note",
+        "force_update_enabled",
+        "min_supported_version",
+        "latest_app_version",
+        "force_update_message",
+        "force_update_download_url",
+        "remote_announcement_banner",
+        "remote_copy_overrides",
+        "remote_theme_overrides",
+        "remote_layout_defaults",
+        "remote_feature_badges",
+        "remote_student_offers",
+      ]);
+      const { data: existingVerRow } = await service
+        .from("app_config")
+        .select("value")
+        .eq("key", "remote_config_version")
+        .maybeSingle();
+      const prevVersion = typeof existingVerRow?.value === "number" ? existingVerRow.value : 0;
+      const nextVersion = prevVersion + 1;
+      const nowIso = new Date().toISOString();
+      const rows: Array<{ key: string; value: unknown; updated_by: string }> = [
+        { key: "remote_config_version", value: nextVersion, updated_by: user.id },
+        { key: "last_pushed_at", value: nowIso, updated_by: user.id },
+      ];
+      for (const [k, v] of Object.entries(updates)) {
+        if (!allowedLiveKeys.has(k)) continue;
+        rows.push({ key: k, value: v, updated_by: user.id });
+      }
+      const { error } = await service.from("app_config").upsert(rows);
+      if (error) throw error;
+      await logAudit(service, user, action, "app_config", "live_push_bundle", { version: prevVersion }, { version: nextVersion, pushed_at: nowIso, keys: rows.map((r) => r.key) });
+      return { remote_config_version: nextVersion, last_pushed_at: nowIso, updated_keys: rows.map((r) => r.key) };
     }
     case "get_feature_analytics": {
       const { data: feedbackRows, error: fbError } = await service

@@ -9,9 +9,11 @@ import 'package:mymoney/repositories/account_repository.dart';
 import 'package:mymoney/repositories/lending_repository.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
 import 'package:mymoney/services/lending_alert_service.dart';
+import 'package:mymoney/services/member_link_service.dart';
 import 'package:mymoney/theme/app_theme.dart';
 import 'package:mymoney/utils/currency_formatter.dart';
 import 'package:mymoney/utils/time_unit.dart';
+import 'package:mymoney/widgets/member_lookup_invite_field.dart';
 import 'package:mymoney/widgets/page_tutorial_overlay.dart';
 
 /// Dedicated Lending & Borrowing (IOU) & Loan Tracker screen.
@@ -129,6 +131,12 @@ class _LendingScreenState extends State<LendingScreen>
       text: (existing?.reminderDaysBefore ?? 3).toString(),
     );
     final notesCtrl = TextEditingController(text: existing?.notes ?? '');
+    final memberNameCtrl = TextEditingController(
+      text: existing?.linkedMemberName ?? '',
+    );
+    final memberIdCtrl = TextEditingController(
+      text: existing?.linkedMemberIdentifier ?? '',
+    );
     var direction = existing?.direction ?? LendingDirection.lent;
     var interestType = existing?.interestType ?? LendingInterestType.none;
     var startDate = existing?.startDate ?? DateTime.now();
@@ -194,6 +202,14 @@ class _LendingScreenState extends State<LendingScreen>
                         hintText: l10n.personNameHint,
                         border: const OutlineInputBorder(),
                       ),
+                    ),
+                    const SizedBox(height: 12),
+                    MemberLookupInviteField(
+                      memberNameController: memberNameCtrl,
+                      memberIdController: memberIdCtrl,
+                      accentColor: widget.accentColor,
+                      keyPrefix: 'lending',
+                      onChanged: () => setModalState(() {}),
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -474,6 +490,17 @@ class _LendingScreenState extends State<LendingScreen>
       lastAlertForDate: existing?.lastAlertForDate,
       notes: notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim(),
       accountId: selectedAccountId,
+      linkedMemberName: memberNameCtrl.text.trim().isEmpty
+          ? null
+          : memberNameCtrl.text.trim(),
+      linkedMemberIdentifier: memberIdCtrl.text.trim().isEmpty
+          ? null
+          : memberIdCtrl.text.trim(),
+      linkedMemberStatus: memberIdCtrl.text.trim().isEmpty
+          ? 'none'
+          : (existing?.linkedMemberIdentifier == memberIdCtrl.text.trim()
+                ? existing!.linkedMemberStatus
+                : 'pending'),
       isSettled: existing?.isSettled ?? false,
       repayments: existing?.repayments ?? const [],
     );
@@ -481,6 +508,21 @@ class _LendingScreenState extends State<LendingScreen>
       await _repository.updateEntry(entry);
     } else {
       await _repository.addEntry(entry);
+    }
+    if (entry.hasLinkedMember &&
+        (existing == null ||
+            existing.linkedMemberIdentifier != entry.linkedMemberIdentifier)) {
+      await MemberLinkService.instance.sendInviteRequest(
+        sourceType: 'lending',
+        entryId: entry.id,
+        targetName: entry.linkedMemberName ?? entry.counterparty,
+        targetIdentifier: entry.linkedMemberIdentifier!,
+        title: entry.direction == LendingDirection.lent
+            ? 'New Lending Record Invite'
+            : 'New Borrowing Record Invite',
+        message:
+            '${entry.counterparty} • ${CurrencyFormatter.format(entry.principalAmount, decimals: 0)}. Accept to receive reminders & updates.',
+      );
     }
     widget.onChanged?.call();
     await _load();
@@ -1078,6 +1120,63 @@ class _LendingScreenState extends State<LendingScreen>
               ),
             ),
             const SizedBox(height: 8),
+            if (entry.hasLinkedMember)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Chip(
+                      visualDensity: VisualDensity.compact,
+                      avatar: Icon(
+                        Icons.link_rounded,
+                        size: 14,
+                        color: color,
+                      ),
+                      label: Text(
+                        '${entry.linkedMemberName ?? entry.linkedMemberIdentifier} • ${MemberLinkStatus.fromString(entry.linkedMemberStatus).label}',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                    ),
+                    if (!entry.isSettled)
+                      ActionChip(
+                        visualDensity: VisualDensity.compact,
+                        avatar: const Icon(
+                          Icons.notifications_active_outlined,
+                          size: 14,
+                        ),
+                        label: const Text(
+                          'Remind Member',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                        onPressed: () async {
+                          await MemberLinkService.instance
+                              .sendMemberNotification(
+                                sourceType: 'lending',
+                                entryId: entry.id,
+                                memberName:
+                                    entry.linkedMemberName ??
+                                    entry.counterparty,
+                                memberIdentifier: entry.linkedMemberIdentifier!,
+                                title: 'Lending Reminder',
+                                message:
+                                    'Reminder for ${CurrencyFormatter.format(rem, decimals: 0)} remaining with ${entry.counterparty}.',
+                              );
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'In-app reminder queued for ${entry.linkedMemberName ?? entry.linkedMemberIdentifier}.',
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ),
             Wrap(
               spacing: 4,
               runSpacing: 4,

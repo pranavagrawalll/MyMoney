@@ -498,7 +498,7 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
                         optionsBuilder: (value) {
                           final q = value.text.trim();
                           if (q.isEmpty) {
-                            return CardOffersService.popularIndianCards;
+                            return const Iterable<String>.empty();
                           }
                           return FuzzySearch.filterAndRank<CardCatalogEntry>(
                             query: q,
@@ -556,25 +556,6 @@ class _CardOffersScreenState extends State<CardOffersScreen> {
                           prefixIcon: const Icon(Icons.stars_rounded),
                           border: const OutlineInputBorder(),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: CardOffersService.popularIndianCards
-                            .take(6)
-                            .map(
-                              (card) => ActionChip(
-                                label: Text(
-                                  card,
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                                visualDensity: VisualDensity.compact,
-                                onPressed: () =>
-                                    setState(() => _cardController.text = card),
-                              ),
-                            )
-                            .toList(),
                       ),
                       const SizedBox(height: 14),
                       FilledButton.icon(
