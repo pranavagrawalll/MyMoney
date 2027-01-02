@@ -518,32 +518,40 @@ class WidgetSyncService {
   final ValueNotifier<WidgetDeepLink?> pendingDeepLinkNotifier =
       ValueNotifier<WidgetDeepLink?>(null);
 
+  @visibleForTesting
+  bool? isWebOverride;
+
+  bool get _isWeb => isWebOverride ?? kIsWeb;
+
   bool _isInitialized = false;
   StreamSubscription<Uri?>? _widgetClickSub;
   WidgetDeepLink? _pendingDeepLink;
 
   /// Saves a deep link received before auth restoration completes.
   void setPendingDeepLink(WidgetDeepLink link) {
+    if (_isWeb) return;
     _pendingDeepLink = link;
     pendingDeepLinkNotifier.value = link;
   }
 
   /// Returns and clears any queued widget deep link.
   WidgetDeepLink? consumePendingDeepLink() {
+    if (_isWeb) return null;
     final next = _pendingDeepLink;
     _pendingDeepLink = null;
     pendingDeepLinkNotifier.value = null;
     return next;
   }
 
-  static bool get _supportsHomeWidget {
-    if (kIsWeb) return false;
+  bool get _supportsHomeWidget {
+    if (_isWeb) return false;
     return Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
   }
 
   Future<void> initialize({
     required void Function(WidgetDeepLink link) onDeepLink,
   }) async {
+    if (_isWeb) return;
     if (!_isInitialized) {
       _isInitialized = true;
       if (_supportsHomeWidget) {
@@ -604,11 +612,13 @@ class WidgetSyncService {
   }
 
   Future<bool> isAutoSyncEnabled() async {
+    if (_isWeb) return false;
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(prefAutoSync) ?? true;
   }
 
   Future<void> setAutoSyncEnabled(bool enabled) async {
+    if (_isWeb) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(prefAutoSync, enabled);
   }
@@ -623,6 +633,7 @@ class WidgetSyncService {
   }
 
   Future<void> setSelectedMarketSymbols(List<String> symbols) async {
+    if (_isWeb) return;
     final cleaned = symbols
         .map((s) => s.trim().toUpperCase())
         .where((s) => s.isNotEmpty)
@@ -655,6 +666,7 @@ class WidgetSyncService {
     WidgetCustomization customization, {
     bool syncAppPrivacy = false,
   }) async {
+    if (_isWeb) return;
     final prefs = await SharedPreferences.getInstance();
     final jsonString = jsonEncode(customization.toJson());
     await prefs.setString(prefCustomization, jsonString);
@@ -684,6 +696,7 @@ class WidgetSyncService {
   /// Pushes the app's privacy/hide-amounts preference directly to home-screen
   /// widgets without needing a full ledger reload.
   Future<void> syncPrivacyState(bool isHidden) async {
+    if (_isWeb) return;
     final current = await getCustomization();
     if (current.hideBalance == isHidden &&
         latestSnapshot.value?.customization.hideBalance == isHidden) {
@@ -769,6 +782,7 @@ class WidgetSyncService {
   }
 
   Future<DateTime?> getLastSyncedAt() async {
+    if (_isWeb) return null;
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(prefLastSyncedAt);
     return raw == null ? null : DateTime.tryParse(raw);
@@ -951,6 +965,7 @@ class WidgetSyncService {
     List<WidgetMarketRate>? marketRates,
     bool force = false,
   }) async {
+    if (_isWeb) return null;
     if (!force && !await isAutoSyncEnabled()) {
       return latestSnapshot.value;
     }

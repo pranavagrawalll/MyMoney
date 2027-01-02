@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/finance_account.dart';
@@ -27,7 +28,11 @@ class TxDetectorSettingsScreen extends StatefulWidget {
     required this.accounts,
     required this.onSaveTransaction,
     this.currency = '₹',
+    this.isWebOverride,
   });
+
+  @visibleForTesting
+  final bool? isWebOverride;
 
   @override
   State<TxDetectorSettingsScreen> createState() =>
@@ -36,6 +41,7 @@ class TxDetectorSettingsScreen extends StatefulWidget {
 
 class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
   final AndroidTxDetectorService _detector = AndroidTxDetectorService.instance;
+  bool get _isWeb => widget.isWebOverride ?? kIsWeb;
   final DetectedNotificationRepository _repo = DetectedNotificationRepository();
   final TextEditingController _sampleCtrl = TextEditingController(
     text:
@@ -51,6 +57,10 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
   @override
   void initState() {
     super.initState();
+    if (_isWeb) {
+      _loading = false;
+      return;
+    }
     _load();
   }
 
@@ -61,6 +71,7 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
   }
 
   Future<void> _load() async {
+    if (_isWeb) return;
     setState(() => _loading = true);
     final status = await _detector.getPermissionStatus();
     final appPrefs = await _detector.getAppPreferences();
@@ -75,6 +86,7 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
   }
 
   Future<void> _simulateMessage() async {
+    if (_isWeb) return;
     final text = _sampleCtrl.text.trim();
     if (text.isEmpty) return;
     final candidate = await _detector.ingestRawMessage(
@@ -119,6 +131,51 @@ class _TxDetectorSettingsScreenState extends State<TxDetectorSettingsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
+    if (_isWeb) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.txDetectorTitle)),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.security_rounded,
+                    size: 52,
+                    color: widget.palette.accent,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Permissions & SMS Auto-Detect are not available on Web',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'SMS and notification permission controls are only supported on the MyMoney Android app.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: const Icon(Icons.arrow_back_rounded),
+                    label: const Text('Go Back'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final status = _permStatus;
 
     final liquidGlass = LiquidGlassScope.of(context);

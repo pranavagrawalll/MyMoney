@@ -19,7 +19,11 @@ class WidgetSettingsScreen extends StatefulWidget {
     required this.palette,
     required this.onRefreshNow,
     this.onTriggerDeepLink,
+    this.isWebOverride,
   });
+
+  @visibleForTesting
+  final bool? isWebOverride;
 
   @override
   State<WidgetSettingsScreen> createState() => _WidgetSettingsScreenState();
@@ -28,6 +32,8 @@ class WidgetSettingsScreen extends StatefulWidget {
 class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
   static const Color _emerald = Color(0xFF064635);
   static const MethodChannel _widgetsChannel = MethodChannel('mymoney/widgets');
+
+  bool get _isWeb => widget.isWebOverride ?? kIsWeb;
 
   bool _autoSync = true;
   List<String> _selectedSymbols = List<String>.from(
@@ -87,10 +93,15 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
   @override
   void initState() {
     super.initState();
+    if (_isWeb) {
+      _loading = false;
+      return;
+    }
     _loadPrefs();
   }
 
   Future<void> _loadPrefs() async {
+    if (_isWeb) return;
     final service = WidgetSyncService.instance;
     final results = await Future.wait([
       service.isAutoSyncEnabled(),
@@ -111,6 +122,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
   }
 
   Future<void> _updateCustomization(WidgetCustomization next) async {
+    if (_isWeb) return;
     final prevHide = _customization.hideBalance;
     setState(() => _customization = next);
     await WidgetSyncService.instance.saveCustomization(
@@ -274,11 +286,13 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
   }
 
   Future<void> _toggleAutoSync(bool value) async {
+    if (_isWeb) return;
     setState(() => _autoSync = value);
     await WidgetSyncService.instance.setAutoSyncEnabled(value);
   }
 
   Future<void> _toggleSymbol(String symbol) async {
+    if (_isWeb) return;
     final next = List<String>.from(_selectedSymbols);
     if (next.contains(symbol)) {
       if (next.length <= 1) {
@@ -307,7 +321,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
   }
 
   Future<void> _refreshNow({bool silent = false}) async {
-    if (_refreshing) return;
+    if (_isWeb || _refreshing) return;
     setState(() => _refreshing = true);
     try {
       final snapshot = await widget.onRefreshNow();
@@ -339,7 +353,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
   }
 
   Future<void> _handleAddToHomeScreen() async {
-    if (_pinning) return;
+    if (_isWeb || _pinning) return;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       setState(() => _pinning = true);
       try {
@@ -731,6 +745,53 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
+    if (_isWeb) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(l10n.widgetsQuickAccessTitle),
+        ),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.widgets_outlined,
+                    size: 52,
+                    color: widget.palette.accent,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Home Screen Widgets are not available on Web',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Use the MyMoney Android, iOS, macOS, or Windows app to configure and sync home screen widgets.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: const Icon(Icons.arrow_back_rounded),
+                    label: const Text('Go Back'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         title: Text(AppLocalizations.of(context).widgetsQuickAccessTitle),

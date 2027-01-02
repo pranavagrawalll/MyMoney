@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/l10n/app_localizations.dart';
 import 'package:mymoney/models/finance_account.dart';
@@ -207,18 +208,19 @@ List<GlobalSearchHit> queryMyMoneyApp({
       targetTab: 4,
       subSectionHint: 'import_statement',
     ),
-    GlobalSearchHit(
-      kind: GlobalSearchKind.section,
-      title: localizations.searchSmsTitle,
-      subtitle: localizations.searchSmsSubtitle,
-      searchTerms: const [
-        'SMS Notification Auto-Detect',
-        'Configure Android SMS UPI app listeners auto-feed alerts',
-      ],
-      icon: Icons.sms_outlined,
-      targetTab: 4,
-      subSectionHint: 'auto_detect',
-    ),
+    if (!kIsWeb)
+      GlobalSearchHit(
+        kind: GlobalSearchKind.section,
+        title: localizations.searchSmsTitle,
+        subtitle: localizations.searchSmsSubtitle,
+        searchTerms: const [
+          'SMS Notification Auto-Detect',
+          'Configure Android SMS UPI app listeners auto-feed alerts',
+        ],
+        icon: Icons.sms_outlined,
+        targetTab: 4,
+        subSectionHint: 'auto_detect',
+      ),
     GlobalSearchHit(
       kind: GlobalSearchKind.section,
       title: localizations.searchCardOffersTitle,

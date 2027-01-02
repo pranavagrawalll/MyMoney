@@ -43,6 +43,11 @@ class PermissionOnboardingService {
   static const MethodChannel _platformChannel =
       MethodChannel('mymoney/permissions');
 
+  @visibleForTesting
+  bool? isWebOverride;
+
+  bool get _isWeb => isWebOverride ?? kIsWeb;
+
   final ValueNotifier<bool> _promptActive = ValueNotifier<bool>(false);
   int _activePromptDepth = 0;
 
@@ -53,6 +58,7 @@ class PermissionOnboardingService {
   bool get isPromptActive => _promptActive.value;
 
   void beginPromptFlow() {
+    if (_isWeb) return;
     _activePromptDepth++;
     if (!_promptActive.value) {
       _promptActive.value = true;
@@ -60,6 +66,7 @@ class PermissionOnboardingService {
   }
 
   void endPromptFlow() {
+    if (_isWeb) return;
     if (_activePromptDepth > 0) {
       _activePromptDepth--;
     }
@@ -128,11 +135,13 @@ class PermissionOnboardingService {
     OnboardingPermission perm,
     PermissionDecision decision,
   ) async {
+    if (_isWeb) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('$_prefPrefix${perm.name}', decision.name);
   }
 
   Future<List<PermissionItemSpec>> pendingPrompts() async {
+    if (_isWeb) return const [];
     final specs = specsForCurrentPlatform();
     final pending = <PermissionItemSpec>[];
     for (final spec in specs) {
@@ -151,11 +160,13 @@ class PermissionOnboardingService {
   }
 
   Future<void> markInitialRunSeen() async {
+    if (_isWeb) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_prefCompletedOnce, true);
   }
 
   Future<bool> requestPermission(OnboardingPermission perm) async {
+    if (_isWeb) return false;
     bool granted = false;
     try {
       switch (perm) {
@@ -177,16 +188,12 @@ class PermissionOnboardingService {
         case OnboardingPermission.notifications:
         case OnboardingPermission.camera:
         case OnboardingPermission.location:
-          if (kIsWeb) {
-            granted = true;
-          } else {
-            granted =
-                await _platformChannel.invokeMethod<bool>(
-                  'request',
-                  {'permission': perm.name},
-                ) ??
-                false;
-          }
+          granted =
+              await _platformChannel.invokeMethod<bool>(
+                'request',
+                {'permission': perm.name},
+              ) ??
+              false;
           break;
       }
     } catch (_) {
@@ -202,6 +209,7 @@ class PermissionOnboardingService {
   }
 
   Future<void> resetAll() async {
+    if (_isWeb) return;
     final prefs = await SharedPreferences.getInstance();
     for (final spec in allSpecs) {
       await prefs.remove('$_prefPrefix${spec.id.name}');

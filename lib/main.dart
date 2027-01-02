@@ -134,13 +134,16 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
   void initState() {
     super.initState();
     _authService.addListener(_onAuthChanged);
-    WidgetSyncService.instance.pendingDeepLinkNotifier.addListener(
-      _onGlobalPendingWidgetDeepLink,
-    );
+    if (!kIsWeb) {
+      WidgetSyncService.instance.pendingDeepLinkNotifier.addListener(
+        _onGlobalPendingWidgetDeepLink,
+      );
+    }
     _bootstrap();
   }
 
   void _onGlobalPendingWidgetDeepLink() {
+    if (kIsWeb) return;
     final link = WidgetSyncService.instance.pendingDeepLinkNotifier.value;
     if (link == null) return;
     final isQuickAdd =
@@ -181,11 +184,13 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
       await _authService.initialize(restorePersistentSession: true);
     }
     _loadedScopeAccountId = _authService.activeAccountId;
-    unawaited(
-      WidgetSyncService.instance.initialize(
-        onDeepLink: WidgetSyncService.instance.setPendingDeepLink,
-      ),
-    );
+    if (!kIsWeb) {
+      unawaited(
+        WidgetSyncService.instance.initialize(
+          onDeepLink: WidgetSyncService.instance.setPendingDeepLink,
+        ),
+      );
+    }
     await LocaleService.instance.load();
     await controller.load(accountId: _loadedScopeAccountId);
     unawaited(_remoteConfig.load());
@@ -320,9 +325,11 @@ class _MyMoneyAppState extends State<MyMoneyApp> {
 
   @override
   void dispose() {
-    WidgetSyncService.instance.pendingDeepLinkNotifier.removeListener(
-      _onGlobalPendingWidgetDeepLink,
-    );
+    if (!kIsWeb) {
+      WidgetSyncService.instance.pendingDeepLinkNotifier.removeListener(
+        _onGlobalPendingWidgetDeepLink,
+      );
+    }
     _authService.removeListener(_onAuthChanged);
     controller.dispose();
     super.dispose();
@@ -655,10 +662,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _loadSeenBadges();
     _loadFinanceData();
     _loadSidebarWidth();
-    if (_remoteConfig.smsAutodetectEnabled) unawaited(_initTxDetector());
-    unawaited(
-      WidgetSyncService.instance.initialize(onDeepLink: _handleWidgetDeepLink),
-    );
+    if (!kIsWeb && _remoteConfig.smsAutodetectEnabled) {
+      unawaited(_initTxDetector());
+    }
+    if (!kIsWeb) {
+      unawaited(
+        WidgetSyncService.instance.initialize(
+          onDeepLink: _handleWidgetDeepLink,
+        ),
+      );
+    }
     unawaited(
       WindowsTrayService.instance.initialize(
         onDeepLink: _handleWidgetDeepLink,
@@ -672,11 +685,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        final pending = WidgetSyncService.instance.consumePendingDeepLink();
-        if (pending != null) {
-          _handleWidgetDeepLink(pending);
+        if (!kIsWeb) {
+          final pending = WidgetSyncService.instance.consumePendingDeepLink();
+          if (pending != null) {
+            _handleWidgetDeepLink(pending);
+          }
+          unawaited(PermissionOnboardingFlow.runIfNeeded(context));
         }
-        unawaited(PermissionOnboardingFlow.runIfNeeded(context));
         unawaited(_checkForAppUpdate());
       }
     });
@@ -759,7 +774,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       _lastSmsAutodetectEnabled = smsAutodetectEnabled;
       _lastRemoteFeatureStates = featureStates;
     });
-    if (smsAutodetectEnabled != wasSmsAutodetectEnabled) {
+    if (!kIsWeb && smsAutodetectEnabled != wasSmsAutodetectEnabled) {
       if (smsAutodetectEnabled) {
         unawaited(_initTxDetector());
       } else {
@@ -782,11 +797,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
   void _onAmountVisibilityChanged() {
     if (mounted) setState(() {});
-    unawaited(
-      WidgetSyncService.instance.syncPrivacyState(
-        AmountVisibilityService.instance.isHidden,
-      ),
-    );
+    if (!kIsWeb) {
+      unawaited(
+        WidgetSyncService.instance.syncPrivacyState(
+          AmountVisibilityService.instance.isHidden,
+        ),
+      );
+    }
   }
 
   String _holdingBadgeKey(InvestmentHolding h) =>
@@ -904,7 +921,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       }
       AppLockService.instance.lockNow();
     } else if (state == AppLifecycleState.resumed) {
-      unawaited(WidgetSyncService.instance.pullPrivacyFromWidgetIfChanged());
+      if (!kIsWeb) {
+        unawaited(WidgetSyncService.instance.pullPrivacyFromWidgetIfChanged());
+      }
       final active = _authService.currentAccount;
       if (active != null) {
         _cloudSyncService.attachActiveAccount(active);
@@ -935,7 +954,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _remoteConfig.removeListener(_onNewsPreferenceChanged);
     _cloudSyncService.cancelPendingTimers();
     _cloudSyncService.removeListener(_onCloudSyncChanged);
-    unawaited(WidgetSyncService.instance.disposeListeners());
+    if (!kIsWeb) {
+      unawaited(WidgetSyncService.instance.disposeListeners());
+    }
     WindowsTrayService.instance.dispose();
     MacOsMenuBarService.instance.dispose();
     super.dispose();
@@ -1437,7 +1458,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           accountId: _authService.activeAccountId,
         ),
       );
-      unawaited(_syncWidgets());
+      if (!kIsWeb) unawaited(_syncWidgets());
     } catch (error, stackTrace) {
       debugPrint('MYMONEY DATABASE ERROR: $error');
       debugPrintStack(stackTrace: stackTrace);
@@ -2469,6 +2490,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   Future<WidgetSnapshot?> _syncWidgets({bool force = false}) {
+    if (kIsWeb) return Future<WidgetSnapshot?>.value(null);
     final totalBalance = cashBalance + cardBalance + upiBalance;
     return WidgetSyncService.instance.sync(
       totalBalance: totalBalance,
@@ -2483,7 +2505,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   void _handleWidgetDeepLink(WidgetDeepLink link) {
-    if (!mounted) return;
+    if (kIsWeb || !mounted) return;
     if (AppLockService.instance.isLocked) {
       _pendingPostUnlockDeepLink = link;
       return;
@@ -2769,7 +2791,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           keywords: const ['rbi', 'refund', 'tat', 'compensation', 'failed upi'],
           onTap: _openRefunds,
         ),
-      if (_remoteConfig.smsAutodetectEnabled)
+      if (!kIsWeb && _remoteConfig.smsAutodetectEnabled)
         LauncherItem(
           id: 'autodetect',
           categoryKey: 'utilities',
@@ -2779,15 +2801,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           keywords: const ['sms', 'notification', 'auto detect'],
           onTap: _openAutoDetect,
         ),
-      LauncherItem(
-        id: 'widgets',
-        categoryKey: 'utilities',
-        title: l10n.widgetsQuickAccessTitle,
-        subtitle: l10n.widgetsQuickAccessSubtitle,
-        icon: Icons.widgets_outlined,
-        keywords: const ['widget', 'home screen', 'quick add', 'popup'],
-        onTap: _openWidgetSettings,
-      ),
+      if (!kIsWeb)
+        LauncherItem(
+          id: 'widgets',
+          categoryKey: 'utilities',
+          title: l10n.widgetsQuickAccessTitle,
+          subtitle: l10n.widgetsQuickAccessSubtitle,
+          icon: Icons.widgets_outlined,
+          keywords: const ['widget', 'home screen', 'quick add', 'popup'],
+          onTap: _openWidgetSettings,
+        ),
       LauncherItem(
         id: 'card_offers',
         categoryKey: 'utilities',
@@ -2864,16 +2887,17 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         keywords: const ['hindi', 'marathi', 'english', 'language', 'locale'],
         onTap: () => LanguagePickerSheet.show(context),
       ),
-      LauncherItem(
-        id: 'permissions',
-        categoryKey: 'settings',
-        title: l10n.permissionsTitle,
-        subtitle: l10n.permissionsSubtitle,
-        icon: Icons.security_rounded,
-        keywords: const ['permissions', 'privacy', 'sms', 'notification'],
-        onTap: () =>
-            PermissionOnboardingFlow.runIfNeeded(context, forceAll: true),
-      ),
+      if (!kIsWeb)
+        LauncherItem(
+          id: 'permissions',
+          categoryKey: 'settings',
+          title: l10n.permissionsTitle,
+          subtitle: l10n.permissionsSubtitle,
+          icon: Icons.security_rounded,
+          keywords: const ['permissions', 'privacy', 'sms', 'notification'],
+          onTap: () =>
+              PermissionOnboardingFlow.runIfNeeded(context, forceAll: true),
+        ),
       if (_remoteConfig.aiChatbotEnabled)
         LauncherItem(
           id: 'assistant',
@@ -2910,6 +2934,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openWidgetSettings() async {
+    if (kIsWeb) return;
     await Navigator.of(context).push(
       AnimatedScreenRoute(
         builder: (_) => WidgetSettingsScreen(
@@ -2922,6 +2947,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openAutoDetect() async {
+    if (kIsWeb) return;
     if (!_requireFeature('sms_autodetect_enabled')) return;
     await Navigator.of(context).push(
       AnimatedScreenRoute(
@@ -3521,7 +3547,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         _openStatementImport();
         return;
       case 'auto_detect':
-        _openAutoDetect();
+        if (!kIsWeb) _openAutoDetect();
         return;
       case 'theme_settings':
         showThemeSettings();
@@ -3902,10 +3928,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         onOpenAutopay: _remoteConfig.autopayRemindersEnabled
             ? _openAutopay
             : null,
-        onOpenAutoDetect: _remoteConfig.smsAutodetectEnabled
+        onOpenAutoDetect: !kIsWeb && _remoteConfig.smsAutodetectEnabled
             ? _openAutoDetect
             : null,
-        onOpenWidgetSettings: _openWidgetSettings,
+        onOpenWidgetSettings: !kIsWeb ? _openWidgetSettings : null,
         onOpenBudget: _remoteConfig.budgetPlannerEnabled ? _openBudget : null,
         onOpenLending: _openLending,
         onOpenSafekeeping: _openSafekeeping,
@@ -3937,8 +3963,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           );
         },
         onOpenLanguage: () => LanguagePickerSheet.show(context),
-        onOpenPermissions: () =>
-            PermissionOnboardingFlow.runIfNeeded(context, forceAll: true),
+        onOpenPermissions: !kIsWeb
+            ? () => PermissionOnboardingFlow.runIfNeeded(
+                context,
+                forceAll: true,
+              )
+            : null,
         onOpenEmergency: _remoteConfig.emergencyPaymentsEnabled
             ? _openEmergency
             : null,

@@ -54,14 +54,21 @@ class AndroidTxDetectorService {
   Stream<DetectedTransactionCandidate> get onCandidateDetected =>
       _candidateController.stream;
 
-  bool get isAndroidPlatform => !kIsWeb && Platform.isAndroid;
+  @visibleForTesting
+  bool? isWebOverride;
+
+  bool get _isWeb => isWebOverride ?? kIsWeb;
+
+  bool get isAndroidPlatform => !_isWeb && Platform.isAndroid;
 
   Future<bool> isMasterEnabled() async {
+    if (_isWeb) return false;
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_prefMasterKey) ?? true;
   }
 
   Future<void> setMasterEnabled(bool enabled) async {
+    if (_isWeb) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_prefMasterKey, enabled);
     if (isAndroidPlatform) {
@@ -82,11 +89,20 @@ class AndroidTxDetectorService {
   }
 
   Future<void> setAppEnabled(String appName, bool enabled) async {
+    if (_isWeb) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_prefAppKey(appName), enabled);
   }
 
   Future<DetectorPermissionStatus> getPermissionStatus() async {
+    if (_isWeb) {
+      return const DetectorPermissionStatus(
+        isAndroid: false,
+        smsGranted: false,
+        notificationAccessGranted: false,
+        masterEnabled: false,
+      );
+    }
     final master = await isMasterEnabled();
     if (!isAndroidPlatform) {
       return DetectorPermissionStatus(
@@ -134,7 +150,7 @@ class AndroidTxDetectorService {
   }
 
   Future<void> startListening() async {
-    if (!AppRemoteConfig.instance.smsAutodetectEnabled) return;
+    if (_isWeb || !AppRemoteConfig.instance.smsAutodetectEnabled) return;
     if (_started) return;
     _started = true;
 
@@ -166,6 +182,7 @@ class AndroidTxDetectorService {
 
   Future<List<DetectedTransactionCandidate>>
   pollPendingNativeDetections() async {
+    if (_isWeb) return const [];
     if (isAndroidPlatform) {
       try {
         final rawList = await _channel.invokeListMethod<dynamic>(
@@ -189,7 +206,8 @@ class AndroidTxDetectorService {
     DateTime? timestamp,
     bool emitToStream = true,
   }) async {
-    if (!AppRemoteConfig.instance.smsAutodetectEnabled ||
+    if (_isWeb ||
+        !AppRemoteConfig.instance.smsAutodetectEnabled ||
         !(await isMasterEnabled())) {
       return null;
     }

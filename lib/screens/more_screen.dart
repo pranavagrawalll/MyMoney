@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 import 'package:mymoney/features/auth/models/user_account.dart';
 import 'package:mymoney/features/sync/services/cloud_sync_service.dart';
@@ -63,6 +64,10 @@ class MoreScreen extends StatelessWidget {
   final VoidCallback onOpenTrash;
   final VoidCallback onOpenThemeSettings;
   final VoidCallback onConfirmExit;
+  @visibleForTesting
+  final bool? isWebOverride;
+
+  bool get _isWeb => isWebOverride ?? kIsWeb;
 
   const MoreScreen({
     super.key,
@@ -102,6 +107,7 @@ class MoreScreen extends StatelessWidget {
     required this.onOpenTrash,
     required this.onOpenThemeSettings,
     required this.onConfirmExit,
+    this.isWebOverride,
   });
 
   @override
@@ -325,21 +331,21 @@ class MoreScreen extends StatelessWidget {
                   icon: Icons.download_rounded,
                   onTap: onOpenExportData!,
                 ),
-              if (onOpenPermissions != null)
+              if (!_isWeb && onOpenPermissions != null)
                 _MoreMenuItem(
                   title: l10n.permissionsTitle,
                   subtitle: l10n.permissionsSubtitle,
                   icon: Icons.security_rounded,
                   onTap: onOpenPermissions!,
                 ),
-              if (onOpenAutoDetect != null)
+              if (!_isWeb && onOpenAutoDetect != null)
                 _MoreMenuItem(
                   title: l10n.smsAutoDetectTitle,
                   subtitle: l10n.smsAutoDetectSubtitle,
                   icon: Icons.sms_outlined,
                   onTap: onOpenAutoDetect!,
                 ),
-              if (onOpenWidgetSettings != null)
+              if (!_isWeb && onOpenWidgetSettings != null)
                 _MoreMenuItem(
                   title: l10n.widgetsQuickAccessTitle,
                   subtitle: l10n.widgetsQuickAccessSubtitle,
