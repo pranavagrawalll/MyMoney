@@ -71,7 +71,7 @@ class AppDatabase {
     _databasePathOverride = path;
   }
 
-  static const int _databaseVersion = 19;
+  static const int _databaseVersion = 20;
   static const String _databaseName = 'mymoney.db';
 
   static const String retentionSettingKey = 'trash_retention_days';
@@ -257,6 +257,7 @@ class AppDatabase {
         currency TEXT NOT NULL DEFAULT 'INR',
         transaction_date TEXT NOT NULL,
         notes TEXT,
+        show_on_home INTEGER NOT NULL DEFAULT 0 CHECK (show_on_home IN (0, 1)),
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         deleted_at TEXT,
@@ -1263,6 +1264,14 @@ class AppDatabase {
         'safekeeping_entries',
         'linked_member_status',
         "TEXT NOT NULL DEFAULT 'none'",
+      );
+    }
+
+    if (oldVersion < 20) {
+      await addColIfMissing(
+        'investment_transactions',
+        'show_on_home',
+        'INTEGER NOT NULL DEFAULT 0 CHECK (show_on_home IN (0, 1))',
       );
     }
   }

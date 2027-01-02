@@ -182,7 +182,7 @@ void main() {
       AppDatabase.setDatabasePathForTesting(dbPath);
       final upgraded = await AppDatabase.instance.database;
 
-      expect(await upgraded.getVersion(), 19);
+      expect(await upgraded.getVersion(), 20);
 
       final transactionColumns = await upgraded.rawQuery(
         'PRAGMA table_info(finance_transactions)',
@@ -295,6 +295,7 @@ void main() {
       final invs = await upgraded.query('investment_transactions');
       expect(invs.length, 1);
       expect(invs.first['purity'], '24K');
+      expect(invs.first['show_on_home'], 0);
     },
   );
 }

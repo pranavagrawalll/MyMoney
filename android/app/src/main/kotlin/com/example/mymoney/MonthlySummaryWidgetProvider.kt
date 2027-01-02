@@ -12,6 +12,7 @@ class MonthlySummaryWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray
     ) {
         val snapshot = MyMoneyWidgetHelpers.loadSnapshot(context)
+        val hideBalance = MyMoneyWidgetHelpers.isHidden(context)
         val symbol = snapshot?.optString("currencySymbol", "₹") ?: "₹"
         val income = snapshot?.optDouble("monthlyIncome", 0.0) ?: 0.0
         val expense = snapshot?.optDouble("monthlyExpense", 0.0) ?: 0.0
@@ -24,15 +25,15 @@ class MonthlySummaryWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_monthly_summary).apply {
                 setTextViewText(
                     R.id.tv_monthly_income,
-                    MyMoneyWidgetHelpers.formatMoney(income, symbol, decimals = false)
+                    MyMoneyWidgetHelpers.formatOrMask(income, hideBalance, symbol, decimals = false, maskLength = 4)
                 )
                 setTextViewText(
                     R.id.tv_monthly_expense,
-                    MyMoneyWidgetHelpers.formatMoney(expense, symbol, decimals = false)
+                    MyMoneyWidgetHelpers.formatOrMask(expense, hideBalance, symbol, decimals = false, maskLength = 4)
                 )
                 setTextViewText(
                     R.id.tv_net_savings,
-                    MyMoneyWidgetHelpers.formatMoney(savings, symbol, decimals = false)
+                    MyMoneyWidgetHelpers.formatOrMask(savings, hideBalance, symbol, decimals = false, maskLength = 4)
                 )
                 setImageViewBitmap(R.id.iv_sparkline, sparkline)
                 setOnClickPendingIntent(

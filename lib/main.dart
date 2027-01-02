@@ -447,6 +447,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       FinanceNewsPreferences.instance;
   bool _lastNewsEnabled = false;
   bool _lastSmsAutodetectEnabled = true;
+  String? _lastCheckedUpdateSignature;
   int selectedIndex = 0;
   double _sidebarWidth = 242;
   bool _sidebarCollapsed = false;
@@ -682,17 +683,50 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _checkForAppUpdate() async {
-    if (_remoteConfig.requiresForcedUpdate(AppUpdateService.defaultCurrentVersion)) {
+    const runningVersion = AppUpdateService.defaultCurrentVersion;
+    final signature =
+        '${_remoteConfig.isLoaded}|${_remoteConfig.remoteConfigVersion}|'
+        '${_remoteConfig.pushMode}|${_remoteConfig.forceUpdateEnabled}|'
+        '${_remoteConfig.latestAppVersion}|${_remoteConfig.minSupportedVersion}';
+    if (_lastCheckedUpdateSignature == signature) return;
+    _lastCheckedUpdateSignature = signature;
+
+    if (_remoteConfig.requiresForcedUpdate(runningVersion)) {
       if (!mounted) return;
       await showForceAppUpdateDialog(
         context: context,
-        message: _remoteConfig.forceUpdateMessage,
+        message: _remoteConfig.effectiveUpdateMessage,
         downloadUrl: _remoteConfig.forceUpdateDownloadUrl,
         latestVersion: _remoteConfig.latestAppVersion,
         service: AppUpdateService.instance,
       );
       return;
     }
+
+    if (_remoteConfig.requiresOptionalUpdate(runningVersion)) {
+      final tagName = 'v${AppUpdateService.normalizeVersion(_remoteConfig.latestAppVersion)}';
+      if (await AppUpdateService.instance.isSuppressed(tagName)) {
+        return;
+      }
+      if (!mounted) return;
+      final optionalUpdate = AppUpdateInfo(
+        currentVersion: AppUpdateService.normalizeVersion(runningVersion),
+        latestVersion: AppUpdateService.normalizeVersion(
+          _remoteConfig.latestAppVersion,
+        ),
+        tagName: tagName,
+        releaseName: 'MyMoney $tagName',
+        releaseNotes: _remoteConfig.effectiveUpdateMessage,
+        releaseUrl: _remoteConfig.forceUpdateDownloadUrl,
+      );
+      await showAppUpdateDialog(
+        context: context,
+        update: optionalUpdate,
+        service: AppUpdateService.instance,
+      );
+      return;
+    }
+
     final update = await AppUpdateService.instance.checkForUpdate();
     if (!mounted || update == null) return;
     await showAppUpdateDialog(
@@ -736,6 +770,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         changedFeatures.contains('investments_enabled')) {
       unawaited(_loadFinanceData());
     }
+    unawaited(_checkForAppUpdate());
   }
 
   void _onCloudSyncChanged() {
@@ -747,6 +782,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
   void _onAmountVisibilityChanged() {
     if (mounted) setState(() {});
+    unawaited(
+      WidgetSyncService.instance.syncPrivacyState(
+        AmountVisibilityService.instance.isHidden,
+      ),
+    );
   }
 
   String _holdingBadgeKey(InvestmentHolding h) =>
@@ -864,6 +904,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       }
       AppLockService.instance.lockNow();
     } else if (state == AppLifecycleState.resumed) {
+      unawaited(WidgetSyncService.instance.pullPrivacyFromWidgetIfChanged());
       final active = _authService.currentAccount;
       if (active != null) {
         _cloudSyncService.attachActiveAccount(active);
@@ -1286,6 +1327,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   isIncome: !item.isBuy,
                   date: item.date,
                   isInvestment: true,
+                  showOnHome: item.showOnHome,
                 ),
               ),
               ...loadedTransfers.map((trf) {
@@ -2430,6 +2472,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final totalBalance = cashBalance + cardBalance + upiBalance;
     return WidgetSyncService.instance.sync(
       totalBalance: totalBalance,
+      cashBalance: cashBalance,
+      cardBalance: cardBalance,
+      upiBalance: upiBalance,
       monthlyIncome: monthlyIncome,
       monthlyExpense: monthlyExpense,
       transactions: List<Transaction>.from(transactions),

@@ -64,6 +64,11 @@ void main() {
       final now = DateTime(2026, 12, 23, 10, 30);
       final snapshot = WidgetSnapshot(
         totalBalance: 45250.75,
+        cashBalance: 5250.75,
+        cardBalance: 15000.0,
+        upiBalance: 25000.0,
+        todayIncome: 2000.0,
+        todayExpense: 240.0,
         monthlyIncome: 80000,
         monthlyExpense: 34749.25,
         netSavings: 45250.75,
@@ -120,6 +125,11 @@ void main() {
       final decoded = WidgetSnapshot.fromJsonString(encoded);
 
       expect(decoded.totalBalance, 45250.75);
+      expect(decoded.cashBalance, 5250.75);
+      expect(decoded.cardBalance, 15000.0);
+      expect(decoded.upiBalance, 25000.0);
+      expect(decoded.todayIncome, 2000.0);
+      expect(decoded.todayExpense, 240.0);
       expect(decoded.monthlyIncome, 80000);
       expect(decoded.monthlyExpense, 34749.25);
       expect(decoded.netSavings, 45250.75);
@@ -214,24 +224,50 @@ void main() {
 
       final snapshot = WidgetSyncService.buildSnapshot(
         totalBalance: 25000,
+        cashBalance: 3000,
+        cardBalance: 7000,
+        upiBalance: 15000,
         monthlyIncome: 50000,
         monthlyExpense: 17499,
-        transactions: txs,
+        transactions: [
+          ...txs,
+          Transaction(
+            id: 'inv_hidden',
+            accountId: 'acc_upi',
+            title: 'Buy • Gold',
+            category: 'Gold',
+            method: 'UPI',
+            amount: 5000,
+            isIncome: false,
+            isInvestment: true,
+            showOnHome: false,
+            date: DateTime(2026, 12, 23, 15, 0),
+          ),
+        ],
         marketRates: rates,
         now: now,
       );
 
+      expect(snapshot.cashBalance, 3000);
+      expect(snapshot.cardBalance, 7000);
+      expect(snapshot.upiBalance, 15000);
+      expect(snapshot.todayIncome, 0);
+      // Today (Dec 23) = 15000 + 300 + 5000 (investment BUY counts as expense)
+      expect(snapshot.todayExpense, 20300);
       expect(snapshot.netSavings, 32501);
       expect(snapshot.dailyExpenses7d.length, 7);
-      // Today (Dec 23) = 15000 + 300
-      expect(snapshot.dailyExpenses7d.last.amount, 15300);
+      expect(snapshot.dailyExpenses7d.last.amount, 20300);
       // Dec 22 only had income & transfer -> 0 expense
       expect(snapshot.dailyExpenses7d[5].amount, 0);
       // Dec 20 = 1200
       expect(snapshot.dailyExpenses7d[3].amount, 1200);
-      // Capped at 4 items sorted newest first
+      // Capped at 4 items sorted newest first, unpinned investment hidden
       expect(snapshot.recentTransactions.length, 4);
       expect(snapshot.recentTransactions.first.id, '2');
+      expect(
+        snapshot.recentTransactions.any((t) => t.id == 'inv_hidden'),
+        isFalse,
+      );
       expect(snapshot.marketRates.length, 4);
     });
   });

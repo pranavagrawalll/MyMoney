@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:mymoney/database/app_database.dart';
 import 'package:mymoney/models/ui_transaction.dart';
+import 'package:mymoney/services/amount_visibility_service.dart';
 import 'package:mymoney/services/currency_exchange_service.dart';
 import 'package:mymoney/services/transaction_template_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -295,6 +296,11 @@ class WidgetCustomization {
 
 class WidgetSnapshot {
   final double totalBalance;
+  final double cashBalance;
+  final double cardBalance;
+  final double upiBalance;
+  final double todayIncome;
+  final double todayExpense;
   final double monthlyIncome;
   final double monthlyExpense;
   final double netSavings;
@@ -307,6 +313,11 @@ class WidgetSnapshot {
 
   const WidgetSnapshot({
     required this.totalBalance,
+    this.cashBalance = 0.0,
+    this.cardBalance = 0.0,
+    this.upiBalance = 0.0,
+    this.todayIncome = 0.0,
+    this.todayExpense = 0.0,
     required this.monthlyIncome,
     required this.monthlyExpense,
     required this.netSavings,
@@ -320,6 +331,11 @@ class WidgetSnapshot {
 
   Map<String, dynamic> toJson() => {
     'totalBalance': totalBalance,
+    'cashBalance': cashBalance,
+    'cardBalance': cardBalance,
+    'upiBalance': upiBalance,
+    'todayIncome': todayIncome,
+    'todayExpense': todayExpense,
     'monthlyIncome': monthlyIncome,
     'monthlyExpense': monthlyExpense,
     'netSavings': netSavings,
@@ -340,6 +356,11 @@ class WidgetSnapshot {
 
     return WidgetSnapshot(
       totalBalance: (json['totalBalance'] as num?)?.toDouble() ?? 0.0,
+      cashBalance: (json['cashBalance'] as num?)?.toDouble() ?? 0.0,
+      cardBalance: (json['cardBalance'] as num?)?.toDouble() ?? 0.0,
+      upiBalance: (json['upiBalance'] as num?)?.toDouble() ?? 0.0,
+      todayIncome: (json['todayIncome'] as num?)?.toDouble() ?? 0.0,
+      todayExpense: (json['todayExpense'] as num?)?.toDouble() ?? 0.0,
       monthlyIncome: (json['monthlyIncome'] as num?)?.toDouble() ?? 0.0,
       monthlyExpense: (json['monthlyExpense'] as num?)?.toDouble() ?? 0.0,
       netSavings: (json['netSavings'] as num?)?.toDouble() ?? 0.0,
@@ -407,11 +428,17 @@ class WidgetSyncService {
   /// Storage keys inside HomeWidget / App Group UserDefaults / SharedPreferences.
   static const String keySnapshotJson = 'mymoney_widget_snapshot';
   static const String keyTotalBalance = 'mymoney_widget_total_balance';
+  static const String keyCashBalance = 'mymoney_widget_cash_balance';
+  static const String keyCardBalance = 'mymoney_widget_card_balance';
+  static const String keyUpiBalance = 'mymoney_widget_upi_balance';
+  static const String keyTodayIncome = 'mymoney_widget_today_income';
+  static const String keyTodayExpense = 'mymoney_widget_today_expense';
   static const String keyMonthlyIncome = 'mymoney_widget_monthly_income';
   static const String keyMonthlyExpense = 'mymoney_widget_monthly_expense';
   static const String keyNetSavings = 'mymoney_widget_net_savings';
   static const String keyUpdatedAt = 'mymoney_widget_updated_at';
   static const String keyCustomizationJson = 'mymoney_widget_customization';
+  static const String keyHideAmounts = 'mymoney_widget_hide_amounts';
 
   /// Preference keys inside Flutter `SharedPreferences`.
   static const String prefAutoSync = 'mymoney_widget_auto_sync';
@@ -624,27 +651,119 @@ class WidgetSyncService {
     return const WidgetCustomization();
   }
 
-  Future<void> saveCustomization(WidgetCustomization customization) async {
+  Future<void> saveCustomization(
+    WidgetCustomization customization, {
+    bool syncAppPrivacy = false,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     final jsonString = jsonEncode(customization.toJson());
     await prefs.setString(prefCustomization, jsonString);
+    if (syncAppPrivacy &&
+        AmountVisibilityService.instance.isHidden !=
+            customization.hideBalance) {
+      await AmountVisibilityService.instance.setHidden(
+        customization.hideBalance,
+      );
+    }
     if (_supportsHomeWidget) {
       try {
-        await HomeWidget.saveWidgetData<String>(
-          keyCustomizationJson,
-          jsonString,
-        );
-        if (Platform.isAndroid) {
-          for (final androidName in androidWidgetNames) {
-            await HomeWidget.updateWidget(androidName: androidName);
-          }
-        } else if (Platform.isIOS || Platform.isMacOS) {
-          for (final kind in appleWidgetKinds) {
-            await HomeWidget.updateWidget(iOSName: kind, name: kind);
-          }
-        }
+        await Future.wait([
+          HomeWidget.saveWidgetData<String>(keyCustomizationJson, jsonString),
+          HomeWidget.saveWidgetData<bool>(
+            keyHideAmounts,
+            customization.hideBalance,
+          ),
+        ]);
+        await _reloadNativeWidgets();
       } catch (error) {
         debugPrint('WidgetSyncService customization push skipped: $error');
+      }
+    }
+  }
+
+  /// Pushes the app's privacy/hide-amounts preference directly to home-screen
+  /// widgets without needing a full ledger reload.
+  Future<void> syncPrivacyState(bool isHidden) async {
+    final current = await getCustomization();
+    if (current.hideBalance == isHidden &&
+        latestSnapshot.value?.customization.hideBalance == isHidden) {
+      return;
+    }
+    final next = current.copyWith(hideBalance: isHidden);
+    final prefs = await SharedPreferences.getInstance();
+    final jsonString = jsonEncode(next.toJson());
+    await prefs.setString(prefCustomization, jsonString);
+
+    final prevSnapshot = latestSnapshot.value;
+    if (prevSnapshot != null) {
+      final updatedSnapshot = WidgetSnapshot(
+        totalBalance: prevSnapshot.totalBalance,
+        cashBalance: prevSnapshot.cashBalance,
+        cardBalance: prevSnapshot.cardBalance,
+        upiBalance: prevSnapshot.upiBalance,
+        todayIncome: prevSnapshot.todayIncome,
+        todayExpense: prevSnapshot.todayExpense,
+        monthlyIncome: prevSnapshot.monthlyIncome,
+        monthlyExpense: prevSnapshot.monthlyExpense,
+        netSavings: prevSnapshot.netSavings,
+        dailyExpenses7d: prevSnapshot.dailyExpenses7d,
+        marketRates: prevSnapshot.marketRates,
+        recentTransactions: prevSnapshot.recentTransactions,
+        currencySymbol: prevSnapshot.currencySymbol,
+        updatedAt: prevSnapshot.updatedAt,
+        customization: next,
+      );
+      latestSnapshot.value = updatedSnapshot;
+      await prefs.setString(prefLastSnapshot, updatedSnapshot.toJsonString());
+    }
+
+    if (_supportsHomeWidget) {
+      try {
+        await Future.wait([
+          HomeWidget.saveWidgetData<String>(keyCustomizationJson, jsonString),
+          HomeWidget.saveWidgetData<bool>(keyHideAmounts, isHidden),
+        ]);
+        await _reloadNativeWidgets();
+      } catch (error) {
+        debugPrint('WidgetSyncService privacy sync skipped: $error');
+      }
+    }
+  }
+
+  /// Reads the widget's privacy toggle state on app resume so tapping the eye
+  /// button directly on a home-screen widget syncs back into the app.
+  Future<bool?> pullPrivacyFromWidgetIfChanged() async {
+    if (!_supportsHomeWidget) return null;
+    try {
+      final raw = await HomeWidget.getWidgetData<String>(keyCustomizationJson);
+      if (raw == null || raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      final widgetHidden = decoded['hideBalance'] == true;
+      final current = await getCustomization();
+      final prefs = await SharedPreferences.getInstance();
+      if (current.hideBalance != widgetHidden) {
+        final next = current.copyWith(hideBalance: widgetHidden);
+        await prefs.setString(prefCustomization, jsonEncode(next.toJson()));
+      }
+      if (AmountVisibilityService.instance.isHidden != widgetHidden) {
+        await AmountVisibilityService.instance.setHidden(widgetHidden);
+      }
+      return widgetHidden;
+    } catch (error) {
+      debugPrint('WidgetSyncService pullPrivacy skipped: $error');
+      return null;
+    }
+  }
+
+  Future<void> _reloadNativeWidgets() async {
+    if (Platform.isAndroid) {
+      for (final androidName in androidWidgetNames) {
+        await HomeWidget.updateWidget(androidName: androidName);
+      }
+    } else if (Platform.isIOS || Platform.isMacOS) {
+      for (final kind in appleWidgetKinds) {
+        await HomeWidget.updateWidget(iOSName: kind, name: kind);
       }
     }
   }
@@ -657,8 +776,12 @@ class WidgetSyncService {
 
   /// Builds a pure [WidgetSnapshot] from in-memory accounting totals,
   /// transactions, and cached market rates.
+  /// Total Balance strictly reflects Cash + Card + UPI (never investments).
   static WidgetSnapshot buildSnapshot({
     required double totalBalance,
+    double cashBalance = 0.0,
+    double cardBalance = 0.0,
+    double upiBalance = 0.0,
     required double monthlyIncome,
     required double monthlyExpense,
     required List<Transaction> transactions,
@@ -676,9 +799,19 @@ class WidgetSyncService {
       dailyTotals[day] = 0.0;
     }
 
+    var todayIncome = 0.0;
+    var todayExpense = 0.0;
     for (final tx in transactions) {
-      if (tx.isTransfer || tx.isIncome) continue;
+      if (tx.isTransfer || tx.isLending || tx.isSafekeeping) continue;
       final day = DateTime(tx.date.year, tx.date.month, tx.date.day);
+      if (day == today) {
+        if (tx.isIncome && !tx.isInvestment) {
+          todayIncome += tx.amount;
+        } else if (!tx.isIncome) {
+          todayExpense += tx.amount;
+        }
+      }
+      if (tx.isIncome) continue;
       if (dailyTotals.containsKey(day)) {
         dailyTotals[day] = (dailyTotals[day] ?? 0.0) + tx.amount;
       }
@@ -694,8 +827,9 @@ class WidgetSyncService {
         )
         .toList();
 
-    final sortedRecent = List<Transaction>.from(transactions)
-      ..sort((a, b) => b.date.compareTo(a.date));
+    final sortedRecent = List<Transaction>.from(
+      transactions.where((tx) => tx.isVisibleOnHome),
+    )..sort((a, b) => b.date.compareTo(a.date));
 
     final recentItems = sortedRecent
         .take(4)
@@ -714,6 +848,11 @@ class WidgetSyncService {
 
     return WidgetSnapshot(
       totalBalance: totalBalance,
+      cashBalance: cashBalance,
+      cardBalance: cardBalance,
+      upiBalance: upiBalance,
+      todayIncome: todayIncome,
+      todayExpense: todayExpense,
       monthlyIncome: monthlyIncome,
       monthlyExpense: monthlyExpense,
       netSavings: monthlyIncome - monthlyExpense,
@@ -803,6 +942,9 @@ class WidgetSyncService {
   /// and notifies listeners (in-app preview / Windows tray).
   Future<WidgetSnapshot?> sync({
     required double totalBalance,
+    double cashBalance = 0.0,
+    double cardBalance = 0.0,
+    double upiBalance = 0.0,
     required double monthlyIncome,
     required double monthlyExpense,
     required List<Transaction> transactions,
@@ -814,9 +956,15 @@ class WidgetSyncService {
     }
 
     final resolvedMarkets = marketRates ?? await loadCachedMarketRates();
-    final customization = await getCustomization();
+    final savedCustomization = await getCustomization();
+    final customization = savedCustomization.copyWith(
+      hideBalance: AmountVisibilityService.instance.isHidden,
+    );
     final baseSnapshot = buildSnapshot(
       totalBalance: totalBalance,
+      cashBalance: cashBalance,
+      cardBalance: cardBalance,
+      upiBalance: upiBalance,
       monthlyIncome: monthlyIncome,
       monthlyExpense: monthlyExpense,
       transactions: transactions,
@@ -824,6 +972,11 @@ class WidgetSyncService {
     );
     final snapshot = WidgetSnapshot(
       totalBalance: baseSnapshot.totalBalance,
+      cashBalance: baseSnapshot.cashBalance,
+      cardBalance: baseSnapshot.cardBalance,
+      upiBalance: baseSnapshot.upiBalance,
+      todayIncome: baseSnapshot.todayIncome,
+      todayExpense: baseSnapshot.todayExpense,
       monthlyIncome: baseSnapshot.monthlyIncome,
       monthlyExpense: baseSnapshot.monthlyExpense,
       netSavings: baseSnapshot.netSavings,
@@ -837,6 +990,7 @@ class WidgetSyncService {
 
     final jsonString = snapshot.toJsonString();
     final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(prefCustomization, jsonEncode(customization.toJson()));
     await prefs.setString(prefLastSnapshot, jsonString);
     await prefs.setString(prefLastSyncedAt, snapshot.updatedAt.toIso8601String());
     latestSnapshot.value = snapshot;
@@ -869,6 +1023,26 @@ class WidgetSyncService {
           snapshot.totalBalance,
         ),
         HomeWidget.saveWidgetData<double>(
+          keyCashBalance,
+          snapshot.cashBalance,
+        ),
+        HomeWidget.saveWidgetData<double>(
+          keyCardBalance,
+          snapshot.cardBalance,
+        ),
+        HomeWidget.saveWidgetData<double>(
+          keyUpiBalance,
+          snapshot.upiBalance,
+        ),
+        HomeWidget.saveWidgetData<double>(
+          keyTodayIncome,
+          snapshot.todayIncome,
+        ),
+        HomeWidget.saveWidgetData<double>(
+          keyTodayExpense,
+          snapshot.todayExpense,
+        ),
+        HomeWidget.saveWidgetData<double>(
           keyMonthlyIncome,
           snapshot.monthlyIncome,
         ),
@@ -885,17 +1059,13 @@ class WidgetSyncService {
           keyCustomizationJson,
           jsonEncode(snapshot.customization.toJson()),
         ),
+        HomeWidget.saveWidgetData<bool>(
+          keyHideAmounts,
+          snapshot.customization.hideBalance,
+        ),
       ]);
 
-      if (Platform.isAndroid) {
-        for (final androidName in androidWidgetNames) {
-          await HomeWidget.updateWidget(androidName: androidName);
-        }
-      } else if (Platform.isIOS || Platform.isMacOS) {
-        for (final kind in appleWidgetKinds) {
-          await HomeWidget.updateWidget(iOSName: kind, name: kind);
-        }
-      }
+      await _reloadNativeWidgets();
     } catch (error) {
       debugPrint('WidgetSyncService native push skipped: $error');
     }

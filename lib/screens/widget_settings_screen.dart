@@ -103,14 +103,20 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
       _autoSync = results[0] as bool;
       _selectedSymbols = List<String>.from(results[1] as List<String>);
       _lastSyncedAt = results[2] as DateTime?;
-      _customization = results[3] as WidgetCustomization;
+      _customization = (results[3] as WidgetCustomization).copyWith(
+        hideBalance: AmountVisibilityService.instance.isHidden,
+      );
       _loading = false;
     });
   }
 
   Future<void> _updateCustomization(WidgetCustomization next) async {
+    final prevHide = _customization.hideBalance;
     setState(() => _customization = next);
-    await WidgetSyncService.instance.saveCustomization(next);
+    await WidgetSyncService.instance.saveCustomization(
+      next,
+      syncAppPrivacy: prevHide != next.hideBalance,
+    );
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -1109,23 +1115,34 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
     final fgMuted = isLightMinimal ? const Color(0xFF475569) : Colors.white70;
 
     final symbol = snapshot?.currencySymbol ?? '₹';
+    final masked5 = '$symbol${AmountVisibilityService.buildCleanMask(length: 5)}';
+    final masked4 = '$symbol${AmountVisibilityService.buildCleanMask(length: 4)}';
     final balanceText = _customization.hideBalance
-        ? '$symbol${AmountVisibilityService.buildCleanMask(length: 5)}'
+        ? masked5
         : snapshot == null
         ? '₹0.00'
         : '${snapshot.currencySymbol}${snapshot.totalBalance.toStringAsFixed(2)}';
+    final upiText = _customization.hideBalance
+        ? masked4
+        : '$symbol${(snapshot?.upiBalance ?? 0).toStringAsFixed(0)}';
+    final cashText = _customization.hideBalance
+        ? masked4
+        : '$symbol${(snapshot?.cashBalance ?? 0).toStringAsFixed(0)}';
+    final cardText = _customization.hideBalance
+        ? masked4
+        : '$symbol${(snapshot?.cardBalance ?? 0).toStringAsFixed(0)}';
     final incomeText = _customization.hideBalance
-        ? '$symbol${AmountVisibilityService.buildCleanMask(length: 4)}'
+        ? masked4
         : snapshot == null
         ? '₹0'
         : '${snapshot.currencySymbol}${snapshot.monthlyIncome.toStringAsFixed(0)}';
     final expenseText = _customization.hideBalance
-        ? '$symbol${AmountVisibilityService.buildCleanMask(length: 4)}'
+        ? masked4
         : snapshot == null
         ? '₹0'
         : '${snapshot.currencySymbol}${snapshot.monthlyExpense.toStringAsFixed(0)}';
     final savingsText = _customization.hideBalance
-        ? '$symbol${AmountVisibilityService.buildCleanMask(length: 4)}'
+        ? masked4
         : snapshot == null
         ? '₹0'
         : '${snapshot.currencySymbol}${snapshot.netSavings.toStringAsFixed(0)}';
@@ -1203,6 +1220,40 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
               letterSpacing: -0.5,
             ),
           ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _previewBreakdownPill(
+                  'UPI',
+                  upiText,
+                  fg: fg,
+                  fgMuted: fgMuted,
+                  light: isLightMinimal,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _previewBreakdownPill(
+                  'Cash',
+                  cashText,
+                  fg: fg,
+                  fgMuted: fgMuted,
+                  light: isLightMinimal,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _previewBreakdownPill(
+                  'Card',
+                  cardText,
+                  fg: fg,
+                  fgMuted: fgMuted,
+                  light: isLightMinimal,
+                ),
+              ),
+            ],
+          ),
           if (_customization.showMonthlySummary) ...[
             const SizedBox(height: 12),
             Row(
@@ -1262,6 +1313,38 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
       ),
     );
   }
+
+  Widget _previewBreakdownPill(
+    String label,
+    String value, {
+    required Color fg,
+    required Color fgMuted,
+    required bool light,
+  }) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+    decoration: BoxDecoration(
+      color: light
+          ? _emerald.withValues(alpha: 0.08)
+          : Colors.white.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: TextStyle(color: fgMuted, fontSize: 10)),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: fg,
+            fontWeight: FontWeight.w700,
+            fontSize: 12,
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _previewActionPill(
     String label, {

@@ -21,6 +21,7 @@ class RecentTransactionsWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray
     ) {
         val snapshot = MyMoneyWidgetHelpers.loadSnapshot(context)
+        val hideBalance = MyMoneyWidgetHelpers.isHidden(context)
         val symbol = snapshot?.optString("currencySymbol", "₹") ?: "₹"
         val txs = snapshot?.optJSONArray("recentTransactions")
 
@@ -50,7 +51,11 @@ class RecentTransactionsWidgetProvider : AppWidgetProvider() {
                         isIncome -> "+"
                         else -> "-"
                     }
-                    val amountText = "$prefix${MyMoneyWidgetHelpers.formatMoney(amount, symbol, decimals = false)}"
+                    val amountText = if (hideBalance) {
+                        MyMoneyWidgetHelpers.maskMoney(symbol, 4)
+                    } else {
+                        "$prefix${MyMoneyWidgetHelpers.formatMoney(amount, symbol, decimals = false)}"
+                    }
                     val line = if (category.isNotEmpty()) {
                         "$title · $category   $amountText"
                     } else {

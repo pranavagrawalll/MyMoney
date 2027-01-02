@@ -2804,6 +2804,9 @@ class DashboardRecentSection extends StatelessWidget {
     final theme = Theme.of(context);
     final palette = data.palette;
     final l10n = AppLocalizations.of(context);
+    final homeVisibleTransactions = data.recentTransactions
+        .where((tx) => tx.isVisibleOnHome)
+        .toList();
     return TutorialAnchor(
       id: 'overview.recent',
       child: Column(
@@ -2816,7 +2819,7 @@ class DashboardRecentSection extends StatelessWidget {
             onAction: data.onViewAllTransactions,
           ),
         const SizedBox(height: 10),
-        if (data.recentTransactions.isEmpty)
+        if (homeVisibleTransactions.isEmpty)
           SizedBox(
             width: double.infinity,
             child: LiquidGlassSurface(
@@ -2831,7 +2834,7 @@ class DashboardRecentSection extends StatelessWidget {
             ),
           )
         else
-          ...data.recentTransactions
+          ...homeVisibleTransactions
               .take(maxItems)
               .map(
                 (tx) => TransactionTile(

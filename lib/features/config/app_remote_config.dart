@@ -46,18 +46,22 @@ class AppRemoteConfig extends ChangeNotifier {
   bool mandatoryAppLockEnabled = false;
   int syncIntervalMinutes = 5;
 
-  // Server-driven Live Push & Force Update controls (admin-managed).
+  // Server-driven Live Push & Update Mode controls (admin-managed).
+  static const String defaultLatestReleaseUrl =
+      'https://github.com/pranavagrawalll/MyMoney/releases/latest';
+
   int remoteConfigVersion = 1;
-  String pushMode = 'live_push'; // 'live_push' | 'force_update'
+  String pushMode = 'live_push'; // 'live_push' | 'optional_update' | 'force_update'
   String lastPushedAt = '';
   String remotePushNote = '';
   bool forceUpdateEnabled = false;
   String minSupportedVersion = '1.0.0';
   String latestAppVersion = '1.0.0';
+  String updateMessage = 'New version available, kindly update the app';
   String forceUpdateMessage = 'New version available, kindly update the app';
-  String forceUpdateDownloadUrl =
-      'https://github.com/pranavagrawalll/MyMoney/releases';
+  String forceUpdateDownloadUrl = defaultLatestReleaseUrl;
   String remoteAnnouncementBanner = '';
+  String remoteAnnouncementSubtitle = '';
   Map<String, String> remoteCopyOverrides = const {};
   Map<String, dynamic> remoteThemeOverrides = const {};
   Map<String, dynamic> remoteLayoutDefaults = const {};
@@ -67,6 +71,24 @@ class AppRemoteConfig extends ChangeNotifier {
 
   /// Effective news availability combining legacy and new flag keys.
   bool get effectiveNewsEnabled => financeNewsEnabled && newsFeedEnabled;
+
+  /// Effective update message preferring `update_message` with fallback to
+  /// `force_update_message`.
+  String get effectiveUpdateMessage {
+    final msg = updateMessage.trim();
+    if (msg.isNotEmpty) return msg;
+    final legacy = forceUpdateMessage.trim();
+    return legacy.isNotEmpty
+        ? legacy
+        : 'New version available, kindly update the app';
+  }
+
+  /// Effective banner subtitle preferring `remote_announcement_subtitle`
+  /// with fallback to `remote_push_note`.
+  String get effectiveAnnouncementSubtitle {
+    final sub = remoteAnnouncementSubtitle.trim();
+    return sub.isNotEmpty ? sub : remotePushNote.trim();
+  }
 
   /// Returns an admin-pushed copy override for [key], or [fallback].
   String copyOr(String key, String fallback) {
@@ -88,6 +110,55 @@ class AppRemoteConfig extends ChangeNotifier {
           forceUpdateEnabled;
     }
     return _isVersionStrictlyOlder(runningVersion, minSupportedVersion);
+  }
+
+  /// Returns `true` when the server requested a dismissible optional update
+  /// (`push_mode == 'optional_update'`) and [runningVersion] is older than
+  /// [latestAppVersion] (and not already escalated to a forced update).
+  bool requiresOptionalUpdate(String runningVersion) {
+    if (requiresForcedUpdate(runningVersion)) return false;
+    return pushMode == 'optional_update' &&
+        _isVersionStrictlyOlder(runningVersion, latestAppVersion);
+  }
+
+  static Map<String, dynamic>? _decodeJsonMap(dynamic raw) {
+    if (raw is Map) {
+      return Map<String, dynamic>.from(raw);
+    }
+    if (raw is String && raw.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          return Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  static List<Map<String, dynamic>>? _decodeJsonMapList(dynamic raw) {
+    if (raw is List) {
+      return raw
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
+    if (raw is String && raw.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          return decoded
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        }
+      } catch (_) {
+        return null;
+      }
+    }
+    return null;
   }
 
   static bool _isVersionStrictlyOlder(String current, String target) {
@@ -243,7 +314,10 @@ class AppRemoteConfig extends ChangeNotifier {
     final rcVer = values['remote_config_version'];
     if (rcVer is num && rcVer >= 1) remoteConfigVersion = rcVer.round();
     final mode = values['push_mode'];
-    if (mode is String && (mode == 'live_push' || mode == 'force_update')) {
+    if (mode is String &&
+        (mode == 'live_push' ||
+            mode == 'optional_update' ||
+            mode == 'force_update')) {
       pushMode = mode;
     }
     final pushedAt = values['last_pushed_at'];
@@ -260,9 +334,19 @@ class AppRemoteConfig extends ChangeNotifier {
     if (latestVer is String && latestVer.trim().isNotEmpty) {
       latestAppVersion = latestVer.trim();
     }
+    final updMsg = values['update_message'];
     final forceMsg = values['force_update_message'];
+    if (updMsg is String && updMsg.trim().isNotEmpty) {
+      updateMessage = updMsg.trim();
+      if (forceMsg is! String || forceMsg.trim().isEmpty) {
+        forceUpdateMessage = updMsg.trim();
+      }
+    }
     if (forceMsg is String && forceMsg.trim().isNotEmpty) {
       forceUpdateMessage = forceMsg.trim();
+      if (updMsg is! String || updMsg.trim().isEmpty) {
+        updateMessage = forceMsg.trim();
+      }
     }
     final forceUrl = values['force_update_download_url'];
     if (forceUrl is String && forceUrl.trim().isNotEmpty) {
@@ -270,32 +354,31 @@ class AppRemoteConfig extends ChangeNotifier {
     }
     final banner = values['remote_announcement_banner'];
     if (banner is String) remoteAnnouncementBanner = banner.trim();
-    final copyOverrides = values['remote_copy_overrides'];
-    if (copyOverrides is Map) {
+    final subtitle = values['remote_announcement_subtitle'];
+    if (subtitle is String) remoteAnnouncementSubtitle = subtitle.trim();
+    final copyOverrides = _decodeJsonMap(values['remote_copy_overrides']);
+    if (copyOverrides != null) {
       remoteCopyOverrides = copyOverrides.map(
-        (k, v) => MapEntry(k.toString(), v?.toString() ?? ''),
+        (k, v) => MapEntry(k, v?.toString() ?? ''),
       );
     }
-    final themeOverrides = values['remote_theme_overrides'];
-    if (themeOverrides is Map) {
-      remoteThemeOverrides = Map<String, dynamic>.from(themeOverrides);
+    final themeOverrides = _decodeJsonMap(values['remote_theme_overrides']);
+    if (themeOverrides != null) {
+      remoteThemeOverrides = themeOverrides;
     }
-    final layoutDefaults = values['remote_layout_defaults'];
-    if (layoutDefaults is Map) {
-      remoteLayoutDefaults = Map<String, dynamic>.from(layoutDefaults);
+    final layoutDefaults = _decodeJsonMap(values['remote_layout_defaults']);
+    if (layoutDefaults != null) {
+      remoteLayoutDefaults = layoutDefaults;
     }
-    final badges = values['remote_feature_badges'];
-    if (badges is Map) {
+    final badges = _decodeJsonMap(values['remote_feature_badges']);
+    if (badges != null) {
       remoteFeatureBadges = badges.map(
-        (k, v) => MapEntry(k.toString(), v?.toString() ?? ''),
+        (k, v) => MapEntry(k, v?.toString() ?? ''),
       );
     }
-    final offers = values['remote_student_offers'];
-    if (offers is List) {
-      remoteStudentOffers = offers
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
+    final offers = _decodeJsonMapList(values['remote_student_offers']);
+    if (offers != null) {
+      remoteStudentOffers = offers;
     }
   }
 }

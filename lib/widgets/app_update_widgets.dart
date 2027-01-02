@@ -169,9 +169,9 @@ class RemoteAnnouncementBanner extends StatelessWidget {
                           color: palette.accent,
                         ),
                       ),
-                      if (rc.remotePushNote.isNotEmpty)
+                      if (rc.effectiveAnnouncementSubtitle.isNotEmpty)
                         Text(
-                          rc.remotePushNote,
+                          rc.effectiveAnnouncementSubtitle,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 11),

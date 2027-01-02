@@ -386,6 +386,183 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
     setState(() => _pendingDeleteEntry = null);
   }
 
+  Future<void> _toggleShowOnHome(
+    InvestmentTransaction item,
+    bool nextShowOnHome,
+  ) async {
+    try {
+      await _repository.setShowOnHome(item.id, nextShowOnHome);
+      if (!mounted) return;
+      setState(() {
+        _activity = _activity
+            .map(
+              (entry) => entry.id == item.id
+                  ? entry.copyWith(showOnHome: nextShowOnHome)
+                  : entry,
+            )
+            .toList();
+      });
+      await widget.onChanged?.call();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          content: Text(
+            nextShowOnHome
+                ? 'Shown on Home Screen'
+                : 'Hidden from Home Screen',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  Future<void> _showActivityDetailSheet(InvestmentTransaction item) async {
+    var pinned = item.showOnHome;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        final isBuy = item.isBuy;
+        return StatefulBuilder(
+          builder: (ctx, setModalState) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: (isBuy ? Colors.orange : Colors.green)
+                            .withValues(alpha: 0.14),
+                        child: Icon(
+                          isBuy
+                              ? Icons.south_west_rounded
+                              : Icons.north_east_rounded,
+                          color: isBuy
+                              ? Colors.orange.shade800
+                              : Colors.green.shade700,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${isBuy ? 'Buy' : 'Sell'} • ${item.assetName}',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              '${item.assetType} • ${item.paymentMethod}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        CurrencyFormatter.formatSigned(
+                          item.totalAmount,
+                          isIncome: !isBuy,
+                          decimals: 2,
+                        ),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: isBuy
+                              ? theme.colorScheme.error
+                              : Colors.green.shade700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Quantity: ${item.quantity} ${item.quantityUnit} × ₹${item.unitPrice.toStringAsFixed(2)}',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Date: ${item.date.day}/${item.date.month}/${item.date.year}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  if (item.notes != null && item.notes!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Notes: ${item.notes!.trim()}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  const Divider(height: 1),
+                  SwitchListTile.adaptive(
+                    key: ValueKey('inv_detail_show_on_home_${item.id}'),
+                    contentPadding: EdgeInsets.zero,
+                    secondary: Icon(
+                      pinned ? Icons.home_rounded : Icons.home_outlined,
+                      color: pinned
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                    title: Text(
+                      pinned ? 'Hide from Home Screen' : 'Show on Home Screen',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: const Text(
+                      'Visibility only — never changes Total Balance, holdings, or expense totals.',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    value: pinned,
+                    onChanged: (value) async {
+                      setModalState(() => pinned = value);
+                      await _toggleShowOnHome(item, value);
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.of(ctx).pop();
+                            _deleteEntry(item);
+                          },
+                          icon: const Icon(Icons.delete_outline_rounded),
+                          label: const Text('Move to Trash'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          child: const Text('Done'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -768,6 +945,9 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                         child: _ActivityTile(
                           item: e.value,
                           isCollapsed: _pendingDeleteEntry?.id == e.value.id,
+                          onTap: () => _showActivityDetailSheet(e.value),
+                          onToggleShowOnHome: () =>
+                              _toggleShowOnHome(e.value, !e.value.showOnHome),
                           onDelete: () => _deleteEntry(e.value),
                         ),
                       ),
@@ -1604,11 +1784,15 @@ class _HoldingTile extends StatelessWidget {
 class _ActivityTile extends StatelessWidget {
   final InvestmentTransaction item;
   final bool isCollapsed;
+  final VoidCallback? onTap;
+  final VoidCallback? onToggleShowOnHome;
   final VoidCallback onDelete;
 
   const _ActivityTile({
     required this.item,
     this.isCollapsed = false,
+    this.onTap,
+    this.onToggleShowOnHome,
     required this.onDelete,
   });
 
@@ -1616,6 +1800,9 @@ class _ActivityTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isBuy = item.isBuy;
+    final homeTooltip = item.showOnHome
+        ? 'Hide from Home Screen'
+        : 'Show on Home Screen';
     return AnimatedSize(
       duration: const Duration(milliseconds: 240),
       curve: Curves.easeOutCubic,
@@ -1625,6 +1812,7 @@ class _ActivityTile extends StatelessWidget {
               elevation: 0,
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
+                onTap: onTap,
                 leading: CircleAvatar(
                   backgroundColor: (isBuy ? Colors.orange : Colors.green)
                       .withValues(alpha: 0.12),
@@ -1635,9 +1823,39 @@ class _ActivityTile extends StatelessWidget {
                         : Colors.green.shade700,
                   ),
                 ),
-                title: Text(
-                  '${isBuy ? 'Buy' : 'Sell'} • ${item.assetName}',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                title: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        '${isBuy ? 'Buy' : 'Sell'} • ${item.assetName}',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    if (item.showOnHome) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primary.withValues(
+                            alpha: 0.12,
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'Home',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
                 subtitle: Text(
                   '${item.quantity} ${item.quantityUnit} × ₹${item.unitPrice.toStringAsFixed(2)}'
@@ -1646,7 +1864,7 @@ class _ActivityTile extends StatelessWidget {
                 ),
                 isThreeLine: true,
                 trailing: SizedBox(
-                  width: 105,
+                  width: 112,
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.end,
@@ -1664,14 +1882,47 @@ class _ActivityTile extends StatelessWidget {
                               : Colors.green.shade700,
                         ),
                       ),
-                      IconButton(
-                        tooltip: 'Move to Trash',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: onDelete,
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          size: 19,
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (onToggleShowOnHome != null)
+                            IconButton(
+                              key: ValueKey(
+                                'inv_toggle_home_btn_${item.id}',
+                              ),
+                              tooltip: homeTooltip,
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 30,
+                                minHeight: 28,
+                              ),
+                              onPressed: onToggleShowOnHome,
+                              icon: Icon(
+                                item.showOnHome
+                                    ? Icons.home_rounded
+                                    : Icons.home_outlined,
+                                size: 18,
+                                color: item.showOnHome
+                                    ? theme.colorScheme.primary
+                                    : theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          IconButton(
+                            tooltip: 'Move to Trash',
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 30,
+                              minHeight: 28,
+                            ),
+                            onPressed: onDelete,
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 19,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),

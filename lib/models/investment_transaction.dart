@@ -14,6 +14,7 @@ class InvestmentTransaction {
   final String currency;
   final DateTime date;
   final String? notes;
+  final bool showOnHome;
   final DateTime? deletedAt;
 
   const InvestmentTransaction({
@@ -32,10 +33,33 @@ class InvestmentTransaction {
     this.currency = 'INR',
     required this.date,
     this.notes,
+    this.showOnHome = false,
     this.deletedAt,
   });
 
   bool get isBuy => transactionType.toUpperCase() == 'BUY';
+
+  InvestmentTransaction copyWith({
+    bool? showOnHome,
+  }) => InvestmentTransaction(
+    id: id,
+    assetType: assetType,
+    assetName: assetName,
+    symbol: symbol,
+    purity: purity,
+    accountId: accountId,
+    paymentMethod: paymentMethod,
+    transactionType: transactionType,
+    quantity: quantity,
+    quantityUnit: quantityUnit,
+    unitPrice: unitPrice,
+    totalAmount: totalAmount,
+    currency: currency,
+    date: date,
+    notes: notes,
+    showOnHome: showOnHome ?? this.showOnHome,
+    deletedAt: deletedAt,
+  );
 
   Map<String, dynamic> toMap() {
     final now = DateTime.now().toIso8601String();
@@ -55,6 +79,7 @@ class InvestmentTransaction {
       'currency': currency,
       'transaction_date': date.toIso8601String(),
       'notes': notes,
+      'show_on_home': showOnHome ? 1 : 0,
       'created_at': now,
       'updated_at': now,
       'sync_status': 'pending',
@@ -62,6 +87,7 @@ class InvestmentTransaction {
   }
 
   factory InvestmentTransaction.fromMap(Map<String, dynamic> map) {
+    final rawShowOnHome = map['show_on_home'];
     return InvestmentTransaction(
       id: map['id'] as String,
       assetType: map['asset_type'] as String,
@@ -78,6 +104,8 @@ class InvestmentTransaction {
       currency: map['currency'] as String? ?? 'INR',
       date: DateTime.parse(map['transaction_date'] as String),
       notes: map['notes'] as String?,
+      showOnHome:
+          rawShowOnHome == 1 || rawShowOnHome == true || rawShowOnHome == '1',
       deletedAt: map['deleted_at'] == null
           ? null
           : DateTime.tryParse(map['deleted_at'] as String),

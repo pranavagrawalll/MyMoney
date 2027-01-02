@@ -5,8 +5,9 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg_emerald"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:padding="12dp">
 
+    <!-- Header Row (always visible): Logo + Title + Eye toggle + Quick + Add -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -20,21 +21,46 @@
             android:src="@drawable/widget_logo_m" />
 
         <TextView
+            android:id="@+id/tv_widget_title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="Total Balance"
             android:textColor="#CCFFFFFF"
             android:textSize="11sp"
             android:textStyle="bold" />
+
+        <ImageView
+            android:id="@+id/btn_toggle_hide"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:background="@drawable/widget_btn_emerald_light"
+            android:contentDescription="Toggle hide amount"
+            android:padding="5dp"
+            android:src="@drawable/ic_widget_eye" />
+
+        <TextView
+            android:id="@+id/btn_header_add"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/widget_btn_emerald_light"
+            android:gravity="center"
+            android:text="+"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
+    <!-- Total Balance (always visible) -->
     <TextView
         android:id="@+id/tv_total_balance"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="4dp"
         android:ellipsize="end"
         android:maxLines="1"
         android:text="₹0.00"
@@ -46,15 +72,171 @@
         android:id="@+id/tv_updated_hint"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:maxLines="1"
         android:text="Cash + Card + UPI"
         android:textColor="#99FFFFFF"
         android:textSize="10sp" />
 
+    <!-- Medium+ tier: UPI / Cash / Card breakdown row -->
     <LinearLayout
+        android:id="@+id/ll_account_breakdown"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/pill_upi"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_btn_emerald_light"
+            android:orientation="vertical"
+            android:paddingStart="7dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="7dp"
+            android:paddingBottom="4dp">
+
+            <TextView
+                android:id="@+id/tv_upi_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="UPI"
+                android:textColor="#B3FFFFFF"
+                android:textSize="9sp" />
+
+            <TextView
+                android:id="@+id/tv_upi_value"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="₹0"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/pill_cash"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_btn_emerald_light"
+            android:orientation="vertical"
+            android:paddingStart="7dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="7dp"
+            android:paddingBottom="4dp">
+
+            <TextView
+                android:id="@+id/tv_cash_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="Cash"
+                android:textColor="#B3FFFFFF"
+                android:textSize="9sp" />
+
+            <TextView
+                android:id="@+id/tv_cash_value"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="₹0"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/pill_card"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@drawable/widget_btn_emerald_light"
+            android:orientation="vertical"
+            android:paddingStart="7dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="7dp"
+            android:paddingBottom="4dp">
+
+            <TextView
+                android:id="@+id/tv_card_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="Card"
+                android:textColor="#B3FFFFFF"
+                android:textSize="9sp" />
+
+            <TextView
+                android:id="@+id/tv_card_value"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="₹0"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Large tier: Today's & Monthly Income/Expense summary + Recent status -->
+    <LinearLayout
+        android:id="@+id/ll_summary_section"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tv_today_summary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Today: +₹0  •  -₹0"
+            android:textColor="#E6FFFFFF"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tv_monthly_summary_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Month: +₹0  •  -₹0"
+            android:textColor="#B3FFFFFF"
+            android:textSize="10.5sp" />
+
+        <TextView
+            android:id="@+id/tv_recent_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="No recent entries"
+            android:textColor="#CCFFFFFF"
+            android:textSize="10.5sp" />
+    </LinearLayout>
+
+    <!-- Medium/Large tier: Quick action buttons -->
+    <LinearLayout
+        android:id="@+id/ll_quick_actions"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="8dp"
         android:layout_weight="1"
         android:gravity="bottom"
         android:orientation="horizontal">
@@ -62,11 +244,12 @@
         <TextView
             android:id="@+id/btn_add_expense"
             android:layout_width="0dp"
-            android:layout_height="34dp"
+            android:layout_height="30dp"
             android:layout_marginEnd="5dp"
             android:layout_weight="1"
             android:background="@drawable/widget_btn_emerald_light"
             android:gravity="center"
+            android:maxLines="1"
             android:text="- Exp"
             android:textColor="#FFFFFF"
             android:textSize="11sp"
@@ -75,11 +258,12 @@
         <TextView
             android:id="@+id/btn_add_income"
             android:layout_width="0dp"
-            android:layout_height="34dp"
+            android:layout_height="30dp"
             android:layout_marginEnd="5dp"
             android:layout_weight="1"
             android:background="@drawable/widget_btn_emerald_light"
             android:gravity="center"
+            android:maxLines="1"
             android:text="+ Inc"
             android:textColor="#FFFFFF"
             android:textSize="11sp"
@@ -88,10 +272,11 @@
         <TextView
             android:id="@+id/btn_calculator"
             android:layout_width="0dp"
-            android:layout_height="34dp"
+            android:layout_height="30dp"
             android:layout_weight="1"
             android:background="@drawable/widget_btn_emerald_light"
             android:gravity="center"
+            android:maxLines="1"
             android:text="Calc"
             android:textColor="#FFFFFF"
             android:textSize="11sp"

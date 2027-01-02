@@ -11,6 +11,7 @@ private enum MyMoneyWidgetConfig {
     static let appGroupId = "group.com.mymoney.widgets"
     static let snapshotKey = "mymoney_widget_snapshot"
     static let customizationKey = "mymoney_widget_customization"
+    static let hideAmountsKey = "mymoney_widget_hide_amounts"
 
     static let emerald = Color(red: 6 / 255, green: 70 / 255, blue: 53 / 255)
     static let emeraldAccent = Color(red: 32 / 255, green: 164 / 255, blue: 119 / 255)
@@ -32,22 +33,29 @@ struct MyMoneyWidgetCustomization: Codable {
     static let `default` = MyMoneyWidgetCustomization()
 
     static func load() -> MyMoneyWidgetCustomization {
-        guard let defaults = UserDefaults(suiteName: MyMoneyWidgetConfig.appGroupId),
-              let raw = defaults.string(forKey: MyMoneyWidgetConfig.customizationKey),
-              let data = raw.data(using: .utf8),
-              let decoded = try? JSONDecoder().decode(MyMoneyWidgetCustomization.self, from: data) else {
+        guard let defaults = UserDefaults(suiteName: MyMoneyWidgetConfig.appGroupId) else {
             return .default
         }
-        return decoded
+        var config = MyMoneyWidgetCustomization.default
+        if let raw = defaults.string(forKey: MyMoneyWidgetConfig.customizationKey),
+           let data = raw.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode(MyMoneyWidgetCustomization.self, from: data) {
+            config = decoded
+        } else if defaults.object(forKey: MyMoneyWidgetConfig.hideAmountsKey) != nil {
+            config.hideBalance = defaults.bool(forKey: MyMoneyWidgetConfig.hideAmountsKey)
+        }
+        return config
     }
 
     func save() {
-        guard let defaults = UserDefaults(suiteName: MyMoneyWidgetConfig.appGroupId),
-              let data = try? JSONEncoder().encode(self),
-              let raw = String(data: data, encoding: .utf8) else {
+        guard let defaults = UserDefaults(suiteName: MyMoneyWidgetConfig.appGroupId) else {
             return
         }
-        defaults.set(raw, forKey: MyMoneyWidgetConfig.customizationKey)
+        defaults.set(hideBalance, forKey: MyMoneyWidgetConfig.hideAmountsKey)
+        if let data = try? JSONEncoder().encode(self),
+           let raw = String(data: data, encoding: .utf8) {
+            defaults.set(raw, forKey: MyMoneyWidgetConfig.customizationKey)
+        }
     }
 
     var isLight: Bool {
@@ -164,10 +172,20 @@ struct QuickLogPresetExpenseIntent: AppIntent {
            var snap = try? JSONSerialization.jsonObject(with: snapData) as? [String: Any] {
             let total = (snap["totalBalance"] as? Double) ?? 0.0
             let monthlyExp = (snap["monthlyExpense"] as? Double) ?? 0.0
+            let todayExp = (snap["todayExpense"] as? Double) ?? 0.0
             let net = (snap["netSavings"] as? Double) ?? 0.0
             snap["totalBalance"] = total - amount
             snap["monthlyExpense"] = monthlyExp + amount
+            snap["todayExpense"] = todayExp + amount
             snap["netSavings"] = net - amount
+            switch method.lowercased() {
+            case "cash":
+                snap["cashBalance"] = ((snap["cashBalance"] as? Double) ?? 0.0) - amount
+            case "card":
+                snap["cardBalance"] = ((snap["cardBalance"] as? Double) ?? 0.0) - amount
+            default:
+                snap["upiBalance"] = ((snap["upiBalance"] as? Double) ?? 0.0) - amount
+            }
             if let outData = try? JSONSerialization.data(withJSONObject: snap),
                let outStr = String(data: outData, encoding: .utf8) {
                 defaults.set(outStr, forKey: MyMoneyWidgetConfig.snapshotKey)
@@ -210,6 +228,11 @@ struct MyMoneyTxItem: Decodable, Identifiable {
 
 struct MyMoneyWidgetSnapshot: Decodable {
     let totalBalance: Double
+    let cashBalance: Double
+    let cardBalance: Double
+    let upiBalance: Double
+    let todayIncome: Double
+    let todayExpense: Double
     let monthlyIncome: Double
     let monthlyExpense: Double
     let netSavings: Double
@@ -218,6 +241,64 @@ struct MyMoneyWidgetSnapshot: Decodable {
     let recentTransactions: [MyMoneyTxItem]
     let currencySymbol: String
     let updatedAt: String
+
+    enum CodingKeys: String, CodingKey {
+        case totalBalance, cashBalance, cardBalance, upiBalance
+        case todayIncome, todayExpense
+        case monthlyIncome, monthlyExpense, netSavings
+        case dailyExpenses7d, marketRates, recentTransactions
+        case currencySymbol, updatedAt
+    }
+
+    init(
+        totalBalance: Double,
+        cashBalance: Double = 0.0,
+        cardBalance: Double = 0.0,
+        upiBalance: Double = 0.0,
+        todayIncome: Double = 0.0,
+        todayExpense: Double = 0.0,
+        monthlyIncome: Double,
+        monthlyExpense: Double,
+        netSavings: Double,
+        dailyExpenses7d: [MyMoneyDailyExpense],
+        marketRates: [MyMoneyMarketRate],
+        recentTransactions: [MyMoneyTxItem],
+        currencySymbol: String,
+        updatedAt: String
+    ) {
+        self.totalBalance = totalBalance
+        self.cashBalance = cashBalance
+        self.cardBalance = cardBalance
+        self.upiBalance = upiBalance
+        self.todayIncome = todayIncome
+        self.todayExpense = todayExpense
+        self.monthlyIncome = monthlyIncome
+        self.monthlyExpense = monthlyExpense
+        self.netSavings = netSavings
+        self.dailyExpenses7d = dailyExpenses7d
+        self.marketRates = marketRates
+        self.recentTransactions = recentTransactions
+        self.currencySymbol = currencySymbol
+        self.updatedAt = updatedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        totalBalance = try c.decodeIfPresent(Double.self, forKey: .totalBalance) ?? 0.0
+        cashBalance = try c.decodeIfPresent(Double.self, forKey: .cashBalance) ?? 0.0
+        cardBalance = try c.decodeIfPresent(Double.self, forKey: .cardBalance) ?? 0.0
+        upiBalance = try c.decodeIfPresent(Double.self, forKey: .upiBalance) ?? 0.0
+        todayIncome = try c.decodeIfPresent(Double.self, forKey: .todayIncome) ?? 0.0
+        todayExpense = try c.decodeIfPresent(Double.self, forKey: .todayExpense) ?? 0.0
+        monthlyIncome = try c.decodeIfPresent(Double.self, forKey: .monthlyIncome) ?? 0.0
+        monthlyExpense = try c.decodeIfPresent(Double.self, forKey: .monthlyExpense) ?? 0.0
+        netSavings = try c.decodeIfPresent(Double.self, forKey: .netSavings) ?? 0.0
+        dailyExpenses7d = try c.decodeIfPresent([MyMoneyDailyExpense].self, forKey: .dailyExpenses7d) ?? []
+        marketRates = try c.decodeIfPresent([MyMoneyMarketRate].self, forKey: .marketRates) ?? []
+        recentTransactions = try c.decodeIfPresent([MyMoneyTxItem].self, forKey: .recentTransactions) ?? []
+        currencySymbol = try c.decodeIfPresent(String.self, forKey: .currencySymbol) ?? "₹"
+        updatedAt = try c.decodeIfPresent(String.self, forKey: .updatedAt) ?? ""
+    }
 
     static let placeholder = MyMoneyWidgetSnapshot(
         totalBalance: 0.0,
@@ -277,6 +358,21 @@ private func formatMoney(_ value: Double, symbol: String = "₹", decimals: Bool
     return value < 0 ? "-\(symbol)\(absStr)" : "\(symbol)\(absStr)"
 }
 
+private func maskMoney(symbol: String = "₹", length: Int = 5) -> String {
+    return "\(symbol)\(String(repeating: "•", count: max(4, min(8, length))))"
+}
+
+private func formatOrMask(
+    _ value: Double,
+    hidden: Bool,
+    symbol: String = "₹",
+    decimals: Bool = false,
+    maskLength: Int = 5
+) -> String {
+    if hidden { return maskMoney(symbol: symbol, length: maskLength) }
+    return formatMoney(value, symbol: symbol, decimals: decimals)
+}
+
 private struct EmeraldMBrandMark: View {
     var body: some View {
         ZStack {
@@ -309,49 +405,147 @@ struct QuickBalanceWidgetView: View {
 
     var body: some View {
         let style = MyMoneyWidgetCustomization.load()
+        let sym = entry.snapshot.currencySymbol
         let fg = style.isLight ? MyMoneyWidgetConfig.emerald : Color.white
         let fgMuted = style.isLight ? MyMoneyWidgetConfig.muted : Color.white.opacity(0.75)
-        let pillBg = style.isLight ? MyMoneyWidgetConfig.emerald.opacity(0.1) : Color.white.opacity(0.18)
+        let pillBg = style.isLight ? MyMoneyWidgetConfig.emerald.opacity(0.1) : Color.white.opacity(0.16)
 
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: family == .systemSmall ? 6 : 8) {
+            // Header row (always visible): Logo + Title + Eye toggle + Quick +
             HStack(spacing: 6) {
                 EmeraldMBrandMark()
                 Text("Total Balance")
                     .font(.caption.weight(.bold))
                     .foregroundColor(fgMuted)
-                Spacer()
+                    .lineLimit(1)
+                Spacer(minLength: 2)
                 #if canImport(AppIntents)
                 if #available(iOS 17.0, macOS 14.0, *) {
                     Button(intent: ToggleWidgetBalanceVisibilityIntent()) {
-                        Image(systemName: style.hideBalance ? "eye.fill" : "eye.slash.fill")
-                            .font(.caption2)
-                            .foregroundColor(fgMuted)
+                        Image(systemName: style.hideBalance ? "eye.slash.fill" : "eye.fill")
+                            .font(.caption2.weight(.bold))
+                            .foregroundColor(fg)
+                            .frame(width: 24, height: 24)
+                            .background(pillBg)
+                            .cornerRadius(7)
                     }
                     .buttonStyle(.plain)
                 }
                 #endif
+                Link(destination: URL(string: "mymoney://add?type=expense")!) {
+                    Image(systemName: "plus")
+                        .font(.caption2.weight(.bold))
+                        .foregroundColor(fg)
+                        .frame(width: 24, height: 24)
+                        .background(pillBg)
+                        .cornerRadius(7)
+                }
             }
 
             Text(
-                style.hideBalance
-                    ? "••••••"
-                    : formatMoney(entry.snapshot.totalBalance, symbol: entry.snapshot.currencySymbol, decimals: true)
+                formatOrMask(
+                    entry.snapshot.totalBalance,
+                    hidden: style.hideBalance,
+                    symbol: sym,
+                    decimals: true,
+                    maskLength: 5
+                )
             )
-                .font(family == .systemSmall ? .title3.weight(.heavy) : .title2.weight(.heavy))
-                .foregroundColor(fg)
-                .minimumScaleFactor(0.65)
-                .lineLimit(1)
+            .font(family == .systemSmall ? .title3.weight(.heavy) : .title2.weight(.heavy))
+            .foregroundColor(fg)
+            .minimumScaleFactor(0.65)
+            .lineLimit(1)
 
             Text("Cash + Card + UPI")
-                .font(.system(size: 10))
+                .font(.system(size: 9.5))
                 .foregroundColor(fgMuted)
+                .lineLimit(1)
+
+            // Medium & Large: UPI / Cash / Card breakdown row
+            if family != .systemSmall {
+                HStack(spacing: 6) {
+                    breakdownPill(
+                        "UPI",
+                        formatOrMask(entry.snapshot.upiBalance, hidden: style.hideBalance, symbol: sym, maskLength: 4),
+                        fg: fg,
+                        fgMuted: fgMuted,
+                        bg: pillBg
+                    )
+                    breakdownPill(
+                        "Cash",
+                        formatOrMask(entry.snapshot.cashBalance, hidden: style.hideBalance, symbol: sym, maskLength: 4),
+                        fg: fg,
+                        fgMuted: fgMuted,
+                        bg: pillBg
+                    )
+                    breakdownPill(
+                        "Card",
+                        formatOrMask(entry.snapshot.cardBalance, hidden: style.hideBalance, symbol: sym, maskLength: 4),
+                        fg: fg,
+                        fgMuted: fgMuted,
+                        bg: pillBg
+                    )
+                }
+            }
+
+            // Large: Today & Monthly summary + compact recent transactions
+            if family == .systemLarge {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        summaryPill(
+                            "Today",
+                            inValue: formatOrMask(entry.snapshot.todayIncome, hidden: style.hideBalance, symbol: sym, maskLength: 4),
+                            outValue: formatOrMask(entry.snapshot.todayExpense, hidden: style.hideBalance, symbol: sym, maskLength: 4),
+                            fg: fg,
+                            fgMuted: fgMuted,
+                            bg: pillBg
+                        )
+                        summaryPill(
+                            "Month",
+                            inValue: formatOrMask(entry.snapshot.monthlyIncome, hidden: style.hideBalance, symbol: sym, maskLength: 4),
+                            outValue: formatOrMask(entry.snapshot.monthlyExpense, hidden: style.hideBalance, symbol: sym, maskLength: 4),
+                            fg: fg,
+                            fgMuted: fgMuted,
+                            bg: pillBg
+                        )
+                    }
+
+                    if !entry.snapshot.recentTransactions.isEmpty {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Recent")
+                                .font(.system(size: 9.5, weight: .bold))
+                                .foregroundColor(fgMuted)
+                            ForEach(entry.snapshot.recentTransactions.prefix(2)) { tx in
+                                HStack {
+                                    Text(tx.title)
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundColor(fg)
+                                        .lineLimit(1)
+                                    Spacer()
+                                    let sign = tx.isTransfer ? "" : (tx.isIncome ? "+" : "-")
+                                    Text(
+                                        style.hideBalance
+                                            ? maskMoney(symbol: sym, length: 4)
+                                            : "\(sign)\(formatMoney(tx.amount, symbol: sym))"
+                                    )
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundColor(fg)
+                                }
+                            }
+                        }
+                        .padding(8)
+                        .background(pillBg)
+                        .cornerRadius(9)
+                    }
+                }
+            }
 
             Spacer(minLength: 2)
 
-            if style.showQuickActions {
+            if style.showQuickActions && family != .systemSmall {
                 HStack(spacing: 6) {
                     Link(destination: URL(string: "mymoney://add?type=expense")!) {
-                        Text(family == .systemSmall ? "- Exp" : "+ Expense")
+                        Text("+ Expense")
                             .font(.caption2.weight(.bold))
                             .foregroundColor(fg)
                             .frame(maxWidth: .infinity)
@@ -360,7 +554,7 @@ struct QuickBalanceWidgetView: View {
                             .cornerRadius(8)
                     }
                     Link(destination: URL(string: "mymoney://add?type=income")!) {
-                        Text(family == .systemSmall ? "+ Inc" : "+ Income")
+                        Text("+ Income")
                             .font(.caption2.weight(.bold))
                             .foregroundColor(fg)
                             .frame(maxWidth: .infinity)
@@ -368,23 +562,10 @@ struct QuickBalanceWidgetView: View {
                             .background(pillBg)
                             .cornerRadius(8)
                     }
-                    if family != .systemSmall {
-                        #if canImport(AppIntents)
-                        if #available(iOS 17.0, macOS 14.0, *) {
-                            Button(intent: QuickLogPresetExpenseIntent(amount: 10, method: "UPI")) {
-                                Text("-₹10")
-                                    .font(.caption2.weight(.bold))
-                                    .foregroundColor(fg)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 6)
-                                    .background(pillBg)
-                                    .cornerRadius(8)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        #endif
-                        Link(destination: URL(string: "mymoney://calculator")!) {
-                            Text("Calc")
+                    #if canImport(AppIntents)
+                    if #available(iOS 17.0, macOS 14.0, *) {
+                        Button(intent: QuickLogPresetExpenseIntent(amount: 10, method: "UPI")) {
+                            Text("-₹10")
                                 .font(.caption2.weight(.bold))
                                 .foregroundColor(fg)
                                 .frame(maxWidth: .infinity)
@@ -392,12 +573,60 @@ struct QuickBalanceWidgetView: View {
                                 .background(pillBg)
                                 .cornerRadius(8)
                         }
+                        .buttonStyle(.plain)
+                    }
+                    #endif
+                    Link(destination: URL(string: "mymoney://calculator")!) {
+                        Text("Calc")
+                            .font(.caption2.weight(.bold))
+                            .foregroundColor(fg)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                            .background(pillBg)
+                            .cornerRadius(8)
                     }
                 }
             }
         }
         .padding(12)
         .modifier(DynamicWidgetBackground(style: style))
+    }
+
+    private func breakdownPill(_ label: String, _ value: String, fg: Color, fgMuted: Color, bg: Color) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label)
+                .font(.system(size: 9))
+                .foregroundColor(fgMuted)
+                .lineLimit(1)
+            Text(value)
+                .font(.caption2.weight(.bold))
+                .foregroundColor(fg)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 5)
+        .background(bg)
+        .cornerRadius(8)
+    }
+
+    private func summaryPill(_ title: String, inValue: String, outValue: String, fg: Color, fgMuted: Color, bg: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.system(size: 9.5, weight: .bold))
+                .foregroundColor(fgMuted)
+            Text("+\(inValue)  •  -\(outValue)")
+                .font(.caption2.weight(.bold))
+                .foregroundColor(fg)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(bg)
+        .cornerRadius(8)
     }
 }
 
@@ -430,8 +659,8 @@ struct MyMoneyQuickBalanceWidget: Widget {
             QuickBalanceWidgetView(entry: entry)
         }
         .configurationDisplayName("MyMoney Balance")
-        .description("Total balance with quick + Expense, + Income, and Calculator shortcuts.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .description("Responsive balance widget with eye toggle, UPI/Cash/Card breakdown, summaries, and quick + Add.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
@@ -441,6 +670,8 @@ struct MonthlySummaryWidgetView: View {
     let entry: MyMoneyEntry
 
     var body: some View {
+        let style = MyMoneyWidgetCustomization.load()
+        let sym = entry.snapshot.currencySymbol
         let maxExpense = max(entry.snapshot.dailyExpenses7d.map(\.amount).max() ?? 1, 1)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -454,11 +685,11 @@ struct MonthlySummaryWidgetView: View {
             }
 
             HStack {
-                summaryCol("Income", formatMoney(entry.snapshot.monthlyIncome, symbol: entry.snapshot.currencySymbol), MyMoneyWidgetConfig.emerald)
+                summaryCol("Income", formatOrMask(entry.snapshot.monthlyIncome, hidden: style.hideBalance, symbol: sym, maskLength: 4), MyMoneyWidgetConfig.emerald)
                 Spacer()
-                summaryCol("Expense", formatMoney(entry.snapshot.monthlyExpense, symbol: entry.snapshot.currencySymbol), MyMoneyWidgetConfig.danger)
+                summaryCol("Expense", formatOrMask(entry.snapshot.monthlyExpense, hidden: style.hideBalance, symbol: sym, maskLength: 4), MyMoneyWidgetConfig.danger)
                 Spacer()
-                summaryCol("Savings", formatMoney(entry.snapshot.netSavings, symbol: entry.snapshot.currencySymbol), MyMoneyWidgetConfig.emerald)
+                summaryCol("Savings", formatOrMask(entry.snapshot.netSavings, hidden: style.hideBalance, symbol: sym, maskLength: 4), MyMoneyWidgetConfig.emerald)
             }
 
             Spacer(minLength: 4)
@@ -582,6 +813,8 @@ struct RecentTransactionsWidgetView: View {
     let entry: MyMoneyEntry
 
     var body: some View {
+        let style = MyMoneyWidgetCustomization.load()
+        let sym = entry.snapshot.currencySymbol
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Recent Transactions")
@@ -617,7 +850,11 @@ struct RecentTransactionsWidgetView: View {
                         }
                         Spacer()
                         let sign = tx.isTransfer ? "" : (tx.isIncome ? "+" : "-")
-                        Text("\(sign)\(formatMoney(tx.amount, symbol: entry.snapshot.currencySymbol))")
+                        Text(
+                            style.hideBalance
+                                ? maskMoney(symbol: sym, length: 4)
+                                : "\(sign)\(formatMoney(tx.amount, symbol: sym))"
+                        )
                             .font(.caption.weight(.bold))
                             .foregroundColor(tx.isTransfer ? .secondary : (tx.isIncome ? MyMoneyWidgetConfig.emerald : MyMoneyWidgetConfig.danger))
                     }

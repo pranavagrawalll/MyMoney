@@ -13,6 +13,7 @@ class Transaction {
   final bool isEmergency;
   final String? emergencyReason;
   final bool isInvestment;
+  final bool showOnHome;
   final bool isTransfer;
   final String? fromAccountId;
   final String? toAccountId;
@@ -44,6 +45,7 @@ class Transaction {
     this.isEmergency = false,
     this.emergencyReason,
     this.isInvestment = false,
+    this.showOnHome = false,
     this.isTransfer = false,
     this.fromAccountId,
     this.toAccountId,
@@ -65,4 +67,9 @@ class Transaction {
 
   bool get hasBillAttachment =>
       billAttachmentPath != null && billAttachmentPath!.trim().isNotEmpty;
+
+  /// Controls visibility on the main Home Screen recent transactions feed.
+  /// Non-investment entries are always visible; investment BUY/SELL entries
+  /// are hidden by default and only appear when explicitly pinned by the user.
+  bool get isVisibleOnHome => !isInvestment || showOnHome;
 }

@@ -17,6 +17,8 @@ import kotlin.math.max
 
 object MyMoneyWidgetHelpers {
     private const val SNAPSHOT_KEY = "mymoney_widget_snapshot"
+    private const val CUSTOMIZATION_KEY = "mymoney_widget_customization"
+    private const val HIDE_AMOUNTS_KEY = "mymoney_widget_hide_amounts"
     private val EMERALD = Color.parseColor("#064635")
     private val EMERALD_LIGHT = Color.parseColor("#D5E3DC")
     private val TEXT_MUTED = Color.parseColor("#596579")
@@ -30,6 +32,57 @@ object MyMoneyWidgetHelpers {
         } catch (_: Exception) {
             null
         }
+    }
+
+    fun loadCustomization(context: Context): JSONObject {
+        return try {
+            val prefs = HomeWidgetPlugin.getData(context)
+            val raw = prefs.getString(CUSTOMIZATION_KEY, null)
+            if (raw != null && raw.isNotBlank()) JSONObject(raw) else JSONObject()
+        } catch (_: Exception) {
+            JSONObject()
+        }
+    }
+
+    fun isHidden(context: Context): Boolean {
+        return try {
+            val prefs = HomeWidgetPlugin.getData(context)
+            val custom = loadCustomization(context)
+            if (custom.has("hideBalance")) {
+                custom.optBoolean("hideBalance", false)
+            } else {
+                prefs.getBoolean(HIDE_AMOUNTS_KEY, false)
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun toggleHidden(context: Context): Boolean {
+        val prefs = context.getSharedPreferences("HomeWidgetPreferences", Context.MODE_PRIVATE)
+        val custom = loadCustomization(context)
+        val next = !isHidden(context)
+        custom.put("hideBalance", next)
+        prefs.edit()
+            .putString(CUSTOMIZATION_KEY, custom.toString())
+            .putBoolean(HIDE_AMOUNTS_KEY, next)
+            .apply()
+        return next
+    }
+
+    fun maskMoney(symbol: String = "₹", length: Int = 5): String {
+        return "$symbol${"•".repeat(length.coerceIn(4, 8))}"
+    }
+
+    fun formatOrMask(
+        amount: Double,
+        hidden: Boolean,
+        symbol: String = "₹",
+        decimals: Boolean = true,
+        maskLength: Int = 5
+    ): String {
+        return if (hidden) maskMoney(symbol, maskLength)
+        else formatMoney(amount, symbol, decimals)
     }
 
     fun launchIntent(context: Context, uriString: String) =

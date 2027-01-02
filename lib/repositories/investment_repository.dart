@@ -33,6 +33,7 @@ class InvestmentRepository {
     required DateTime date,
     String? notes,
     String currency = 'INR',
+    bool showOnHome = false,
   }) {
     return _add(
       type: 'BUY',
@@ -48,6 +49,7 @@ class InvestmentRepository {
       date: date,
       notes: notes,
       currency: currency,
+      showOnHome: showOnHome,
     );
   }
 
@@ -64,6 +66,7 @@ class InvestmentRepository {
     required DateTime date,
     String? notes,
     String currency = 'INR',
+    bool showOnHome = false,
   }) {
     return _add(
       type: 'SELL',
@@ -79,6 +82,7 @@ class InvestmentRepository {
       date: date,
       notes: notes,
       currency: currency,
+      showOnHome: showOnHome,
     );
   }
 
@@ -98,6 +102,7 @@ class InvestmentRepository {
     required DateTime date,
     String? notes,
     required String currency,
+    bool showOnHome = false,
   }) async {
     final cleanType = assetType.trim();
     final cleanName = assetName.trim();
@@ -169,6 +174,7 @@ class InvestmentRepository {
         currency: currency,
         date: date,
         notes: notes,
+        showOnHome: showOnHome,
       );
 
       await txn.insert('investment_transactions', entry.toMap());
@@ -278,6 +284,25 @@ class InvestmentRepository {
       (a, b) => a.assetName.toLowerCase().compareTo(b.assetName.toLowerCase()),
     );
     return holdings;
+  }
+
+  /// Toggles whether a specific investment transaction is pinned to the main
+  /// Home Screen recent transactions list. Visibility only — never alters
+  /// account balances, investment holdings, or income/expense calculations.
+  Future<void> setShowOnHome(String id, bool showOnHome) async {
+    final db = await _appDatabase.database;
+    final now = DateTime.now().toIso8601String();
+    await db.update(
+      'investment_transactions',
+      {
+        'show_on_home': showOnHome ? 1 : 0,
+        'updated_at': now,
+        'sync_status': 'pending',
+      },
+      where: 'id = ? AND deleted_at IS NULL',
+      whereArgs: [id],
+    );
+    CloudSyncService.instance.notifyLocalChange();
   }
 
   // Soft delete reverses the original account movement:

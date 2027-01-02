@@ -107,4 +107,118 @@ void main() {
       expect(remoteConfig.marketWatchEnabled, isTrue);
     },
   );
+
+  group('Live Push overrides & 3 update modes', () {
+    setUp(() {
+      final rc = AppRemoteConfig.instance;
+      rc
+        ..pushMode = 'live_push'
+        ..forceUpdateEnabled = false
+        ..minSupportedVersion = '1.0.0'
+        ..latestAppVersion = '1.0.0'
+        ..updateMessage = 'New version available, kindly update the app'
+        ..forceUpdateMessage = 'New version available, kindly update the app'
+        ..forceUpdateDownloadUrl = AppRemoteConfig.defaultLatestReleaseUrl
+        ..remoteAnnouncementBanner = ''
+        ..remoteAnnouncementSubtitle = ''
+        ..remotePushNote = ''
+        ..remoteCopyOverrides = const {}
+        ..remoteThemeOverrides = const {}
+        ..remoteLayoutDefaults = const {}
+        ..remoteFeatureBadges = const {}
+        ..remoteStudentOffers = const [];
+    });
+
+    test('parses live push banner, subtitle, and JSON-encoded overrides safely', () {
+      final rc = AppRemoteConfig.instance;
+      rc.applyRemoteMapForTesting({
+        'remote_config_version': 12,
+        'push_mode': 'live_push',
+        'remote_announcement_banner': 'Festive update live!',
+        'remote_announcement_subtitle': 'New responsive widgets available.',
+        'remote_copy_overrides': jsonEncode({'home_title': 'MyMoney Pro'}),
+        'remote_theme_overrides': jsonEncode({'accent': '#064635'}),
+        'remote_layout_defaults': jsonEncode({'preset': 'cleanBento'}),
+        'remote_feature_badges': jsonEncode({'widgets': 'NEW'}),
+        'remote_student_offers': jsonEncode([
+          {'id': 'offer_1', 'name': 'Cloud Credits'},
+        ]),
+      });
+
+      expect(rc.remoteConfigVersion, 12);
+      expect(rc.pushMode, 'live_push');
+      expect(rc.remoteAnnouncementBanner, 'Festive update live!');
+      expect(
+        rc.effectiveAnnouncementSubtitle,
+        'New responsive widgets available.',
+      );
+      expect(rc.copyOr('home_title', 'Fallback'), 'MyMoney Pro');
+      expect(rc.remoteThemeOverrides['accent'], '#064635');
+      expect(rc.remoteLayoutDefaults['preset'], 'cleanBento');
+      expect(rc.badgeFor('widgets'), 'NEW');
+      expect(rc.remoteStudentOffers, hasLength(1));
+      expect(rc.requiresForcedUpdate('1.0.0'), isFalse);
+      expect(rc.requiresOptionalUpdate('1.0.0'), isFalse);
+      expect(
+        rc.forceUpdateDownloadUrl,
+        'https://github.com/pranavagrawalll/MyMoney/releases/latest',
+      );
+    });
+
+    test('handles malformed JSON override strings without crashing', () {
+      final rc = AppRemoteConfig.instance;
+      rc.applyRemoteMapForTesting({
+        'remote_copy_overrides': '{bad json',
+        'remote_theme_overrides': 12345,
+        'remote_layout_defaults': 'not a map',
+        'remote_feature_badges': null,
+        'remote_student_offers': '[broken',
+      });
+
+      expect(rc.remoteCopyOverrides, isEmpty);
+      expect(rc.remoteThemeOverrides, isEmpty);
+      expect(rc.remoteLayoutDefaults, isEmpty);
+      expect(rc.remoteFeatureBadges, isEmpty);
+      expect(rc.remoteStudentOffers, isEmpty);
+    });
+
+    test('supports optional_update dismissible mode and force_update gate', () {
+      final rc = AppRemoteConfig.instance;
+
+      // Optional update when latest_app_version > runningVersion
+      rc.applyRemoteMapForTesting({
+        'push_mode': 'optional_update',
+        'force_update_enabled': false,
+        'min_supported_version': '1.0.0',
+        'latest_app_version': '1.3.0',
+        'update_message': 'Try the new responsive home widgets!',
+      });
+      expect(rc.pushMode, 'optional_update');
+      expect(rc.effectiveUpdateMessage, 'Try the new responsive home widgets!');
+      expect(rc.requiresForcedUpdate('1.0.0'), isFalse);
+      expect(rc.requiresOptionalUpdate('1.0.0'), isTrue);
+      expect(rc.requiresOptionalUpdate('1.3.0'), isFalse);
+
+      // Escalates to force_update when runningVersion < min_supported_version
+      rc.applyRemoteMapForTesting({
+        'push_mode': 'optional_update',
+        'min_supported_version': '1.2.0',
+        'latest_app_version': '1.3.0',
+      });
+      expect(rc.requiresForcedUpdate('1.0.0'), isTrue);
+      expect(rc.requiresOptionalUpdate('1.0.0'), isFalse);
+
+      // Explicit force_update mode
+      rc.applyRemoteMapForTesting({
+        'push_mode': 'force_update',
+        'force_update_enabled': true,
+        'min_supported_version': '1.0.0',
+        'latest_app_version': '2.0.0',
+        'update_message': 'Critical update required.',
+      });
+      expect(rc.requiresForcedUpdate('1.0.0'), isTrue);
+      expect(rc.requiresOptionalUpdate('1.0.0'), isFalse);
+      expect(rc.effectiveUpdateMessage, 'Critical update required.');
+    });
+  });
 }
